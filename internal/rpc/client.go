@@ -76,6 +76,8 @@ func Start(entry string, options Options) (*Client, error) {
 		args = append(args, "--model", options.Model)
 	}
 	cmd := exec.Command("node", args...)
+	// This client consumes events but has no dialog response channel.
+	cmd.Env = append(os.Environ(), "CIEL_RPC_HEADLESS=1")
 	cmd.Stderr = os.Stderr
 	isolateSignals(cmd)
 	return start(cmd, 2*time.Second)

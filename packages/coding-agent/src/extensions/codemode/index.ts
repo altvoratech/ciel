@@ -9,7 +9,7 @@
  * connecting; pi appends the section when it changed.
  */
 
-import type { ExtensionAPI, ExtensionFactory } from "../../core/extensions/types.ts";
+import type { ExtensionAPI, ExtensionFactory, PendingNamespace } from "../../core/extensions/types.ts";
 import { SETTINGS_DEFAULTS } from "../../core/settings-defaults.ts";
 import type { CodemodeMode } from "../../core/settings-manager.ts";
 import { CODEMODE_TOOL_NAME, createCodemodeSection, createCodemodeToolDefinition } from "./tool.ts";
@@ -39,11 +39,20 @@ export function createCodemodeExtension(options: CodemodeExtensionOptions = {}):
 		const getMode = () => options.mode ?? readMode(pi);
 		// The direct tools active when the last `codemode` section was written; undefined before the first.
 		let listed: ReadonlySet<string> | undefined;
+		// A connection listed in the prompt can fail during policy evaluation,
+		// before the script starts. Keep its rejection visible for this turn.
+		let failed = new Map<string, PendingNamespace>();
 		pi.registerTool({
 			...createCodemodeToolDefinition({
 				appendEntry: (customType, data) => pi.appendEntry(customType, data),
 				models: options.models ?? true,
-				getPendingNamespaces: () => pi.getPendingNamespaces(),
+				getPendingNamespaces: () => {
+					const pending = pi.getPendingNamespaces();
+					if (!failed.size) return pending;
+					const current = new Map(failed);
+					for (const entry of pending) current.set(entry.namespace.name, entry);
+					return [...current.values()];
+				},
 				getToolNamespace: (name) => pi.getAllTools().find((tool) => tool.name === name)?.namespace,
 				getToolGuidelines: () =>
 					new Map(pi.getAllTools().map((tool) => [tool.name, tool.promptGuidelines ?? []] as const)),
@@ -56,17 +65,17 @@ export function createCodemodeExtension(options: CodemodeExtensionOptions = {}):
 			const { sections } = event.systemPromptOptions;
 			const active = new Set(pi.getActiveTools());
 			const tools = pi.getAllTools();
+			const pending = pi.getPendingNamespaces();
+			const failures = new Map<string, PendingNamespace>();
+			failed = failures;
+			for (const entry of pending) {
+				entry.ready.catch(() => failures.set(entry.namespace.name, entry));
+			}
 			listed = new Set(
 				tools.filter((tool) => tool.exposure === "direct" && active.has(tool.name)).map((tool) => tool.name),
 			);
 			const section = active.has(CODEMODE_TOOL_NAME)
-				? createCodemodeSection(
-						tools,
-						pi.getPendingNamespaces(),
-						active,
-						getMode(),
-						options.inlineBudget ?? readInlineBudget(pi),
-					)
+				? createCodemodeSection(tools, pending, active, getMode(), options.inlineBudget ?? readInlineBudget(pi))
 				: undefined;
 			if (section) sections[CODEMODE_TOOL_NAME] = section;
 			else delete sections[CODEMODE_TOOL_NAME];

@@ -35,6 +35,45 @@ Consultas de estado e `abort` podem ocorrer durante o turno.
   evento atrasado finalize outro turno. Ao fechar, o cliente envia EOF e
   aguarda até dois segundos antes de encerrar à força um processo travado.
 
+## Governança e aprovações
+
+`make build` cria `ciel-policy` junto à CLI. A sessão usa JSONL em stdin/stdout
+privados, uma solicitação por vez, IDs numéricos crescentes e limite de 4 MiB
+por solicitação. O avaliador recebe ferramenta, diretórios, caminho, comando
+efetivo e indicação de operação destrutiva. Não recebe o conteúdo de `write`
+ou as substituições de `edit`. A inspeção tem prazo de três segundos; a sessão
+descarta a conexão se não obtiver resposta válida em cinco segundos. Não há
+reenvio da operação afetada.
+
+1. `evaluate` recebe os dados da operação e as entradas `ciel-aprovacao` do
+   ramo ativo em ordem. `allow` libera a chamada. `deny` prevalece sobre todas
+   as outras regras. `prior-refusal` mantém uma recusa explícita e `prior`
+   mantém um bloqueio sem atribuí-lo ao usuário.
+2. `ask` e `review` exigem uma escolha, com todos os motivos no mesmo diálogo.
+   A sessão envia `answer` com `ticket` igual ao ID de `evaluate`. O Go consome
+   o pedido antes de responder e repete a inspeção ao aprovar. Se os achados
+   mudarem, a ação é cancelada. Só `approved` após **Permitir** autoriza.
+3. **Negar** grava `ids`, `refused: true` e `explicit: true`. A chave de uma
+   ação inclui diretório, regra e recursos, sem o ID transitório da chamada.
+   `/ciel reabrir <id>` envia `reopen` e grava `refused: false` apenas se o
+   ramo contiver a recusa. Isso permite nova revisão. Encerrar o seletor,
+   expirar, abortar ou perder o avaliador não cria recusa.
+4. Os registros `ciel-decisao` e `ciel-aprovacao` usam o escritor da sessão.
+   A auditoria contém ferramenta, `toolCallId`, `parentToolCallId` quando
+   houver, resultado, regras e motivos estáticos. Os detalhes de revisão
+   não são copiados para a auditoria. Ações comuns liberadas não geram entrada.
+
+O RPC reutiliza `extension_ui_request` com `method: "select"` e prazo de
+120 segundos. A resposta é `{"type":"extension_ui_response","id":"…","value":"Permitir"}`
+ou `"Negar"`; só a primeira resposta do diálogo vale. `abort_bash` interrompe
+o Bash direto e `abort` interrompe o turno. O cliente `ciel prompt` define
+`CIEL_RPC_HEADLESS=1`; assim como impressão e JSON, bloqueia sem abrir diálogo.
+
+Diferenças em relação ao `ciel-pi`: proteção do perfil Ciel inteiro, parser
+Bash em Go, revisão obrigatória de PowerShell e de mutações MCP reconhecidas,
+incluindo ferramentas com `destructiveHint`. `secure_sudo` permanece bloqueado
+até a entrega do executor. Regras e limites em [SECURITY.md](../SECURITY.md).
+
 ## Servidor local
 
 `ciel-server` escuta em `127.0.0.1` e imprime a URL na primeira linha.

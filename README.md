@@ -22,7 +22,7 @@ os eventos em tempo real. A CLI funciona sem servidor HTTP e sem instalar o Pi.
 
 ## Primeiros passos
 
-Você precisa de **Go 1.27.5+**, **Node.js 22.19+**, npm e GNU Make.
+Você precisa de **Go 1.27.5+**, **Node.js 22.19+**, Git, npm e GNU Make.
 O primeiro build baixa os catálogos de modelos.
 
 ```sh
@@ -55,6 +55,7 @@ o modelo dela. Use `--continue --model provedor/id` para escolher outro.
 | Consultar a sessão salva sem chamar o modelo | `ciel state --continue` |
 | Fazer uma consulta sem salvar a conversa | `ciel prompt --no-session "Explique o Makefile"` |
 | Acompanhar eventos em JSONL | `ciel prompt --continue --json "Mostre os testes relevantes"` |
+| Reabrir uma recusa no ramo atual | `/ciel reabrir <id>` no terminal |
 
 ### Uma conversa em vários comandos
 
@@ -72,6 +73,18 @@ Passe as opções antes das mensagens. O prazo padrão é de cinco minutos por
 turno. Ajuste com `--timeout 10m` ou pressione **Ctrl+C** para cancelar a
 execução e descartar os turnos restantes.
 
+### Aprovações
+
+Ao apagar um arquivo versionado, por exemplo, o Ciel mostra o comando e o
+alvo. **Permitir** vale uma vez. **Negar** impede novas tentativas no ramo,
+inclusive depois de retomar a sessão. Para voltar a receber a pergunta, use
+o comando `/ciel reabrir` com o identificador mostrado na recusa. Fechar o
+seletor cancela apenas aquela chamada.
+
+`ciel prompt` e `-p` bloqueiam ações que exigem aprovação. A política também
+vale com `--no-extensions`. Se o avaliador estiver ausente, rode `make build`
+na raiz do checkout. Consulte os [limites de confiança](SECURITY.md).
+
 ### Onde ficam os dados
 
 | Recurso | Caminho padrão |
@@ -87,14 +100,14 @@ Veja [configuração e provedores](packages/coding-agent/README.md) e
 
 ## Como funciona hoje
 
-**Go** inicia o terminal e controla `state` e `prompt` pelo protocolo RPC.
+**Go** inicia o terminal, avalia as operações e controla `state` e `prompt` pelo protocolo RPC.
 **TypeScript** fornece a interface interativa, os provedores, as ferramentas
 e a gravação das conversas. O executor **Rust** já participa dos testes de
 leitura; a CLI ainda lê arquivos pelo Node.js.
 
 O `ciel-server` é opcional. Por enquanto, escuta apenas em `127.0.0.1`,
-imprime a URL local e responde a `GET /healthz`. O webchat e as aprovações
-estão no [plano de migração](TODO.md).
+imprime a URL local e responde a `GET /healthz`. O webchat está no
+[plano de migração](TODO.md).
 
 ## Desenvolvimento
 

@@ -26,8 +26,9 @@ test-contract:
 
 test-integration: build
 	node scripts/ciel-smoke.mjs .artifacts/ciel
+	cd packages/coding-agent && node ../../node_modules/vitest/dist/cli.js --run test/suite/agent-session-governance.test.ts
 
-coverage:
+coverage: build
 	mkdir -p coverage
 	go test -coverprofile=coverage/go.out ./...
 	go tool cover -func=coverage/go.out

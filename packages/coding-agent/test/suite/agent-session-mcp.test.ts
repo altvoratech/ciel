@@ -141,6 +141,7 @@ describe("AgentSession MCP integration", () => {
 			toolExposure?: Record<string, McpExposure>;
 			resources?: boolean;
 			withoutToolSearch?: boolean;
+			select?: () => Promise<string>;
 			description?: string;
 			instructions?: string;
 		} = {},
@@ -155,6 +156,7 @@ describe("AgentSession MCP integration", () => {
 			toolExposure,
 			resources,
 			withoutToolSearch,
+			select,
 			description,
 			instructions,
 			...configOptions
@@ -196,7 +198,11 @@ describe("AgentSession MCP integration", () => {
 		});
 		harnesses.push(harness);
 		await harness.session.bindExtensions({
-			uiContext: createTestUiContext({ notify: (message) => notifications.push(message) }),
+			mode: select ? "tui" : "print",
+			uiContext: createTestUiContext({
+				notify: (message) => notifications.push(message),
+				...(select ? { select } : {}),
+			}),
 		});
 		// The first prompt waits only for servers with direct tools; wait for the others here.
 		if (waitForTools) {
@@ -323,7 +329,8 @@ describe("AgentSession MCP integration", () => {
 	});
 
 	it("exposes codemode-only MCP tools through codemode and hides them from the model", async () => {
-		const { harness, calls } = await setup("codemode");
+		const select = vi.fn(async () => "Permitir");
+		const { harness, calls } = await setup("codemode", undefined, { select });
 		const searchName = createMcpToolName("docs", "search");
 		// MCP tools resolve to their CallToolResult, errors included.
 		harness.setResponses([
@@ -383,6 +390,11 @@ describe("AgentSession MCP integration", () => {
 			found: [searchName],
 		});
 		expect(result.content).toHaveLength(4);
+		expect(select).toHaveBeenCalledExactlyOnceWith(
+			expect.stringContaining("mcp__docs__fail"),
+			expect.any(Array),
+			expect.any(Object),
+		);
 		expect(calls).toEqual(['search:{"query":"mcp"}', 'search:{"query":"pi"}', "fail:{}", "shot:{}"]);
 	});
 

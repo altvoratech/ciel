@@ -4,9 +4,9 @@
 operações que precisem de controle de baixo nível ou tenham um gargalo medido.
 Conservar o runtime TypeScript até demonstrar paridade em cada substituição.
 
-**Próxima entrega: fase 4.** A CLI Go já conduz vários turnos por processo RPC.
-O próximo passo é implementar a avaliação de políticas em Go e demonstrar que
-uma recusa impede a execução em todos os caminhos de ferramenta.
+**Próxima entrega: fase 5.** A sessão já consulta o avaliador Go antes de
+executar ferramentas. O próximo passo é implementar o cliente persistente
+do executor Rust e comparar a leitura com a implementação TypeScript.
 
 ## Responsabilidades
 
@@ -70,15 +70,15 @@ uma recusa impede a execução em todos os caminhos de ferramenta.
 
 ### 4. Governança e aprovações — Go + TS
 
-- [ ] Portar as regras de `ciel-pi/src/policy/` para Go. Testar `allow`, `ask`,
+- [x] Portar as regras de `ciel-pi/src/policy/` para Go. Testar `allow`, `ask`,
   `deny`, aprovação de uso único, recusas por ramo e `/ciel reabrir`.
-- [ ] Integrar a mesma decisão ao [AgentSession](packages/coding-agent/src/core/agent-session.ts)
+- [x] Integrar a mesma decisão ao [AgentSession](packages/coding-agent/src/core/agent-session.ts)
   antes do retorno por ausência de extensões em `_beforeToolCall()`. Cobrir
   ferramentas aninhadas, MCP, CodeMode e `executeBash()` do RPC.
-- [ ] Demonstrar ausência de efeitos após recusa, cancelamento, `ask` sem UI
+- [x] Demonstrar ausência de efeitos após recusa, cancelamento, `ask` sem UI
   ou falha do avaliador, inclusive com `--no-extensions`. Testar duas respostas
   simultâneas e troca de ramo. Registrar motivo, chamada e chamada pai.
-- [ ] Definir isolamento para extensões JS externas com acesso direto ao sistema.
+- [x] Definir [isolamento para extensões JS](SECURITY.md) com acesso direto ao sistema.
   A política de ferramentas só cobre as operações mediadas pelo runtime.
 
 ### 5. Executor especializado — Go + Rust

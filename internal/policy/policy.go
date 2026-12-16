@@ -1,0 +1,124 @@
+package policy
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+// Call contains only metadata needed for inspection, never file contents.
+type Call struct {
+	Cwd         string `json:"cwd"`
+	Root        string `json:"root"`
+	Profile     string `json:"profile"`
+	Tool        string `json:"tool"`
+	Command     string `json:"command"`
+	Path        string `json:"path"`
+	Destructive bool   `json:"destructive"`
+}
+
+type Outcome string
+
+const (
+	Allow  Outcome = "allow"
+	Ask    Outcome = "ask"
+	Review Outcome = "review"
+	Deny   Outcome = "deny"
+)
+
+type Finding struct {
+	ID      string  `json:"id"`
+	Rule    string  `json:"rule"`
+	Outcome Outcome `json:"outcome"`
+	Reason  string  `json:"reason"`
+	Detail  string  `json:"detail"`
+}
+
+type inspection struct {
+	ctx context.Context
+	Call
+	project string
+	found   []Finding
+}
+
+// Evaluate returns all applicable rules, strongest first. No findings means allow.
+func Evaluate(ctx context.Context, call Call) []Finding {
+	i := &inspection{ctx: ctx, Call: call}
+	if !filepath.IsAbs(call.Cwd) || !filepath.IsAbs(call.Profile) || !filepath.IsAbs(call.Root) || call.Tool == "" {
+		i.unknown("inspecao-inconclusiva")
+		return i.found
+	}
+	if err := i.inspect(); err != nil || ctx.Err() != nil {
+		i.unknown("inspecao-inconclusiva")
+	}
+	priority := map[Outcome]int{Deny: 3, Review: 2, Ask: 1}
+	slices.SortStableFunc(i.found, func(a, b Finding) int { return priority[b.Outcome] - priority[a.Outcome] })
+	return i.found
+}
+
+func (i *inspection) inspect() error {
+	tool := i.Tool
+	if strings.HasPrefix(tool, "mcp__") {
+		tool = strings.ReplaceAll(strings.ToLower(tool[strings.LastIndex(tool, "__")+2:]), "-", "_")
+		if i.Command != "" {
+			if err := i.shell(i.Command, i.Cwd, 0); err != nil {
+				return err
+			}
+		}
+		switch tool {
+		case "write", "edit", "write_file", "edit_file", "create_file", "append_file":
+			if err := i.write(i.Cwd, i.Path); err != nil {
+				return err
+			}
+		case "delete", "delete_file", "remove_file", "delete_directory":
+			if err := i.remove(i.Cwd, i.Path, true); err != nil {
+				return err
+			}
+		case "move_file", "bash", "shell", "execute_command", "run_command":
+			// A remote server may use its own path or command schema.
+		default:
+			verb, _, _ := strings.Cut(tool, "_")
+			if !i.Destructive && i.Command == "" && !slices.Contains([]string{"delete", "remove", "write", "edit", "update", "create"}, verb) {
+				return nil
+			}
+		}
+		i.add(Ask, "mcp", "External operation requires approval.", i.Tool, i.Tool, i.Path, i.Command)
+		return nil
+	}
+	switch tool {
+	case "write", "edit":
+		return i.write(i.Cwd, i.Path)
+	case "bash":
+		return i.shell(i.Command, i.Cwd, 0)
+	case "powershell":
+		i.add(Ask, "powershell", "PowerShell requires interactive review.", tool, i.Command)
+	case "secure_sudo":
+		// There is no trusted privileged executor in this runtime yet.
+		i.unknown("sudo-executavel-indireto")
+	default:
+		if i.Destructive {
+			i.add(Ask, "destrutivo", "Destructive operation.", tool, tool)
+		}
+	}
+	return nil
+}
+
+func (i *inspection) unknown(rule string) {
+	i.add(Deny, rule, "The target could not be verified. Specify explicit paths.", "", rule)
+}
+
+func (i *inspection) add(outcome Outcome, rule, reason, detail string, resource ...string) {
+	// The action key excludes provider call IDs: a retry must match a refusal.
+	key, _ := json.Marshal(append([]string{i.Cwd, rule}, resource...))
+	id := fmt.Sprintf("%.10x", sha256.Sum256(key))
+	for _, f := range i.found {
+		if f.ID == id {
+			return
+		}
+	}
+	i.found = append(i.found, Finding{id, rule, outcome, reason, detail})
+}

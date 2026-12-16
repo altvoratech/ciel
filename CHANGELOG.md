@@ -15,6 +15,9 @@ versão do pacote interno, não uma versão publicada do fork.
 - Cancelamento com Ctrl+C e prazo por turno. Se o processo parar de responder,
   o cliente encerra a conexão sem reenviar a mensagem.
 - `ciel-server` com `GET /healthz` em endereço local e encerramento controlado.
+- Avaliador Go por sessão para terminal, impressão e RPC, inclusive sem extensões.
+  Aprovações valem uma vez. Recusas acompanham o ramo e podem ser reabertas
+  com `/ciel reabrir <id>`.
 - [Verificação integrada](TESTING.md) com provedor simulado, testes de concorrência
   e falhas, cobertura Go e comparação da leitura TypeScript com o daemon Rust.
 - [Fundação do fork](https://github.com/altvoratech/ciel/commit/3d0a68f3d081326c164abd6a34c57adc5e55d5d7):

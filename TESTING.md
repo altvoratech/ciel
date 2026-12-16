@@ -7,7 +7,7 @@ temporário. O teste cria suas próprias credenciais e não consome tokens.
 
 ## Preparar o checkout
 
-Execute os comandos na raiz. Use Go 1.27.5+, Node.js 22.19+, npm, GNU Make e
+Execute os comandos na raiz. Use Go 1.27.5+, Node.js 22.19+, Git, npm, GNU Make e
 um shell POSIX. Para `-race`, use uma plataforma compatível, CGO e um compilador C.
 Para o executor, instale Cargo e a [versão de Rust fixada no projeto](packages/env/daemon/rust-toolchain.toml).
 
@@ -25,9 +25,9 @@ atualizar `dist/` com os dados locais. `make build` recompila apenas Go.
 
 | Comando | Quando usar |
 | --- | --- |
-| `make test-go` | Argumentos da CLI, configuração, protocolo RPC e servidor local. |
+| `make test-go` | CLI, configuração, governança, aprovações, protocolo RPC e servidor local. |
 | `make test-race` | Mudanças em concorrência, cancelamento ou encerramento de processos Go. |
-| `make test-integration` | Conversa, ferramentas, seleção de modelo e retomada entre Go e TypeScript. |
+| `make test-integration` | Conversa, ferramentas, aprovações, seleção de modelo e retomada entre Go e TypeScript. |
 | `make test-rust` | Testes do daemon via `cargo test --locked`. |
 | `make test-contract` | Compilação do daemon, comparação de `read` e quatro suítes de `packages/env`. |
 | `make test` | Go, Rust, contratos e integração. |
@@ -58,12 +58,37 @@ O teste verifica o canal de atualização e executa a seguinte sequência:
 5. Uma chamada com `--model` e `-p` passa pela entrada Go e chega ao modelo
    alternativo da CLI TypeScript.
 
-Para verificar só a camada TypeScript compilada, rode `node scripts/ciel-smoke.mjs`.
+Para verificar a CLI TypeScript com o avaliador Go, rode `make build` seguido
+de `node scripts/ciel-smoke.mjs`. A suíte de ferramentas requer `ciel-policy`
+mesmo quando a entrada principal é Node.
 Para testar o lançador direto do código-fonte em um perfil temporário:
 
 ```sh
 ./test.sh ./scripts/ciel-dev.sh --offline --no-extensions --version
 ```
+
+### Governança e aprovações
+
+```sh
+make build
+go test -race -cover ./internal/policy ./internal/approval ./cmd/ciel-policy
+cd packages/coding-agent
+node ../../node_modules/vitest/dist/cli.js --run test/suite/agent-session-governance.test.ts
+```
+
+Os [casos de conformidade](internal/policy/policy_test.go) usam índices Git
+temporários, hooks, scripts npm e links simbólicos. Reproduzem os cenários
+de Bash e arquivos do `ciel-pi`. Os [testes de aprovação](internal/approval/gate_test.go)
+disputam uma mesma autorização entre respostas concorrentes e mudam o destino
+de um link durante a espera.
+
+Na [sessão real com modelo simulado](packages/coding-agent/test/suite/agent-session-governance.test.ts),
+os testes verificam os bytes em disco após cancelamento, recusa e troca de ramo.
+Também exercitam MCP direto e pelo CodeMode, ausência do binário e resposta
+com ID incorreto. O teste de integração da CLI usa `--no-extensions`: recusa
+a edição de um arquivo gerado sem interface, abre o RPC, envia uma resposta
+duplicada, reinicia o processo, reabre a recusa e cancela a revisão. Só a
+última tentativa, aprovada explicitamente, pode criar o arquivo.
 
 ### Concorrência e falhas
 
@@ -110,7 +135,7 @@ go tool cover -html=coverage/go.out
 `coverage/cli.*` contém uma execução isolada do binário instrumentado pelo
 teste de integração. As medições se sobrepõem e não devem ser somadas.
 
-Referência local de **16/12/2026**, em Linux, após as fases 1 a 3:
+Referência local de **16/12/2026**, em Linux, após as fases 1 a 4:
 
 | Verificação | Resultado |
 | --- | ---: |
@@ -118,8 +143,10 @@ Referência local de **16/12/2026**, em Linux, após as fases 1 a 3:
 | Testes Rust | 90/90 |
 | Quatro suítes TypeScript do executor | 86/86 |
 | Casos de leitura comparados | 7/7 |
-| Cobertura dos testes Go, total | 63,2% |
-| Cobertura de `internal/rpc` nos testes Go | 78,6% |
+| Cobertura dos testes Go, total | 76,6% |
+| Cobertura de `internal/policy` | 84,4% |
+| Cobertura de `internal/approval` | 100% |
+| Cobertura de `internal/rpc` nos testes Go | 78,2% |
 | Cobertura de `cmd/ciel` na integração | 73,7% |
 
 Antes de substituir uma implementação, reproduza sucesso, falha e cancelamento

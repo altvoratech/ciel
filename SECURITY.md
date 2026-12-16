@@ -2,8 +2,32 @@
 
 O Ciel executa ferramentas com as permissões do usuário que iniciou a CLI.
 O perfil `~/.ciel/agent/` separa credenciais e sessões das do Pi, mas não
-isola o processo do sistema operacional. As aprovações nativas estão previstas
-na [fase 4](TODO.md).
+isola o processo do sistema operacional. O [avaliador Go](internal/policy/)
+é obrigatório nas chamadas mediadas pela sessão, inclusive com `--no-extensions`.
+
+## Alcance da política
+
+O Ciel verifica ferramentas diretas, chamadas filhas (inclusive CodeMode),
+operações MCP reconhecidas e Bash da sessão. O avaliador bloqueia elevação
+de privilégio pelo Bash e alterações no perfil. Protege o código do próprio
+Ciel quando o projeto aberto é outro. Se faltar o avaliador ou a inspeção
+de um alvo falhar, a chamada é bloqueada.
+
+A análise de Bash é estática. Ela reconhece operações e caminhos, sem executar
+scripts para descobrir seus efeitos. Não prevê o comportamento de programas
+arbitrários, aliases, servidores MCP ou alterações concorrentes no sistema de
+arquivos. O diretório temporário fora de repositórios é área de rascunho.
+Uma aprovação não dá isolamento de processo.
+
+Extensões JS executam no processo do usuário. Uma chamada via `ctx.executeTool`
+passa pela política; código que usa `fs`, `child_process`, `pi.exec` ou trata
+`user_bash` diretamente pode agir por conta própria. Carregue somente extensões
+e servidores confiáveis. Para código de terceiros não confiável, desative as
+extensões externas e use uma conta ou contêiner separado, com perfil descartável,
+acesso apenas ao projeto necessário e sem credenciais do hospedeiro.
+
+Os registros de decisão guardam regras e identificadores. O histórico normal
+da conversa ainda pode conter comandos, argumentos e resultados sensíveis.
 
 ## Limites de confiança
 

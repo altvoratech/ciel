@@ -1,11 +1,12 @@
 // Exercise the built Ciel CLI, real tools and session storage against a loopback-only model.
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
@@ -46,7 +47,12 @@ const server = createServer(async (request, response) => {
 		return;
 	}
 	const delta = { role: "assistant" };
-	if (requests.length <= 2) {
+	if (messageText(requests.at(-1).messages.at(-1)) === "Generate manually") {
+		delta.tool_calls = [{
+			index: 0, id: `call_${requests.length}`, type: "function",
+			function: { name: "write", arguments: JSON.stringify({ path: "generated", content: "unexpected" }) },
+		}];
+	} else if (requests.length <= 2) {
 		const writing = requests.length === 1;
 		const args = writing ? { path: "sample.txt", content: "ciel-local" } : { path: "sample.txt" };
 		delta.tool_calls = [
@@ -75,6 +81,62 @@ async function run(args, { entry = cli, input, overrides } = {}) {
 	// Print mode reads redirected input until EOF before it starts the turn.
 	result.child.stdin.end(input);
 	return (await result).stdout.trim();
+}
+
+async function policyRPC(resume) {
+	const child = spawn(process.execPath, [rpc, "--continue", "--no-extensions"], {
+		cwd, env: { ...env, PATH: process.env.PATH }, timeout: 15000, stdio: ["pipe", "pipe", "inherit"],
+	});
+	const exit = once(child, "exit");
+	const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+	const send = (command) => child.stdin.write(`${JSON.stringify(command)}\n`);
+	const next = async (key) => {
+		while (true) {
+			const { done, value } = await lines.next();
+			assert.ok(!done, `RPC closed before ${key}`);
+			const event = JSON.parse(value);
+			if (event.type === "response") {
+				assert.equal(event.id, key, JSON.stringify(event));
+				return event;
+			}
+			if (event.method === key) return event;
+			assert.notEqual(event.method, "select", `unexpected second review: ${key}`);
+		}
+	};
+	const bash = (id) => send({ type: "bash", id, command: "printf approved > generated" });
+	const answer = (id, value) => send({ type: "extension_ui_response", id, value });
+	try {
+		if (!resume) {
+			bash("first");
+			const dialog = await next("select");
+			assert.match(dialog.title, /npm run generate/);
+			answer(dialog.id, "Negar");
+			answer(dialog.id, "Permitir");
+			const note = await next("notify");
+			assert.match(note.message, /^\/ciel reabrir [a-f0-9]{20}$/);
+			assert.match((await next("first")).error, /user denied/);
+			assert.ok(!existsSync(join(cwd, "generated")));
+			return note.message;
+		}
+		bash("retry");
+		assert.match((await next("retry")).error, /earlier denial/);
+		send({ type: "prompt", message: resume, id: "reopen" });
+		assert.equal((await next("reopen")).data.disposition, "handled");
+		bash("abort");
+		const pending = await next("select");
+		send({ type: "abort_bash", id: "stop" });
+		answer(pending.id, "Permitir");
+		assert.equal((await next("stop")).success, true);
+		assert.equal((await next("abort")).data.cancelled, true);
+		assert.ok(!existsSync(join(cwd, "generated")));
+		bash("approve");
+		answer((await next("select")).id, "Permitir");
+		assert.equal((await next("approve")).data.exitCode, 0);
+		assert.equal(readFileSync(join(cwd, "generated"), "utf8"), "approved");
+	} finally {
+		child.stdin.end();
+		assert.equal((await exit)[0], 0);
+	}
 }
 
 try {
@@ -125,6 +187,11 @@ try {
 	assert.equal(state.success, true);
 	assert.equal(state.data.model.provider, "fixture");
 	assert.equal(state.data.sessionFile, join(profile, "sessions", sessions[0]));
+	execFileSync("git", ["init", "-q"], { cwd, env: { ...env, PATH: process.env.PATH } });
+	writeFileSync(join(cwd, "package.json"), JSON.stringify({ scripts: { generate: "echo auto > generated" } }));
+	assert.equal(await run([...args, "--no-session", "Generate manually"]), "smoke-ok");
+	assert.match(messageText(requests.at(-1).messages.at(-1)), /requires interactive approval/);
+	assert.ok(!existsSync(join(cwd, "generated")));
 	if (goCli) {
 		const goEnv = { ...env, PATH: dirname(process.execPath) };
 		if (process.env.GOCOVERDIR) goEnv.GOCOVERDIR = process.env.GOCOVERDIR;
@@ -181,7 +248,12 @@ try {
 		assert.equal(requests.at(-1).model, "alternate");
 		assert.equal(messageText(requests.at(-1).messages.at(-1)), "Model selection");
 		console.log("Ciel Go: terminal CLI received the selected model and prompt.");
+		assert.equal(await query("prompt", "--no-session", "--model", "fixture/local", "Generate manually"), "smoke-ok");
+		assert.match(messageText(requests.at(-1).messages.at(-1)), /requires interactive approval/);
+		assert.ok(!existsSync(join(cwd, "generated")));
 	}
+	await policyRPC(await policyRPC());
+	console.log("Ciel: headless block, RPC refusal, duplicate response, resume, reopen, abort and approval passed.");
 	assert.deepEqual(readdirSync(upstream), ["auth.json"]);
 	assert.equal(JSON.parse(readFileSync(join(upstream, "auth.json"), "utf8")).fixture.key, "pi-only");
 	console.log("Ciel: CLI, updates, isolated credentials, tool calls, session persistence and RPC resume passed.");

@@ -41,6 +41,7 @@ O [TODO](../TODO.md) registra o progresso e os critérios de cada fase.
 Hoje:
   ciel (Go) [--model …] ──> terminal TS ──> sessão TS ──> histórico JSONL
   ciel (Go) state/prompt ── RPC JSONL ──> sessão TS ──> histórico JSONL
+                                          └── JSONL ──> ciel-policy (Go)
   ciel-server (Go) ──> GET /healthz
 
 Destino:
@@ -57,10 +58,15 @@ ordem. Como os eventos do agente não têm ID de comando, o cliente mantém
 apenas um prompt ativo por sessão e libera o próximo após `agent_settled`
 ou a confirmação de que o runtime tratou o pedido sem iniciar um turno.
 
-Durante a transição, `AgentSession` continua
-escrevendo as sessões e deverá consultar o mesmo avaliador Go antes de cada
-execução, inclusive nos caminhos que não usam extensões. A autorização deve
-valer para uma única chamada. Se o executor perder a conexão após uma escrita,
+`AgentSession` continua escrevendo as sessões. Na primeira chamada de ferramenta,
+inicia `.artifacts/ciel-policy` por canais privados, sem depender de um processo
+Go pai ou do servidor HTTP. O mesmo [adaptador](../packages/coding-agent/src/core/governance.ts)
+atende terminal, impressão e RPC. O Go inspeciona o alvo, consulta as recusas do
+ramo e consome a resposta uma única vez. O TypeScript mantém a fila de diálogos,
+interrompe esperas e grava a decisão na árvore JSONL. Mudar de ramo descarta o
+avaliador e as respostas pendentes.
+
+Na migração do executor, se ele perder a conexão após uma escrita,
 o cliente informa resultado desconhecido em vez de repetir a operação.
 
 O [daemon Rust](../packages/env/README.md) já atende ao Durable. A primeira
@@ -87,6 +93,6 @@ git merge --no-commit upstream/main
 
 Revise mudanças em `piConfig`, `bin`, perfis, OAuth, atualizações e ordem dos
 eventos. Confira os dois lockfiles após mudanças no manifesto. Execute
-`npm ci --ignore-scripts`, `npm run build`, `npm run check`,
+`npm ci --ignore-scripts`, `npm run build`, `make build`, `npm run check`,
 `node scripts/ciel-smoke.mjs` e os testes das áreas afetadas. Integre o
 resultado revisado em `origin/main` mantendo o histórico do Pi.

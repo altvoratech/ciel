@@ -13,6 +13,7 @@
  * Modes use this class and add their own I/O layer on top.
  */
 
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import {
@@ -115,6 +116,7 @@ import {
 	wrapRegisteredTools,
 } from "./extensions/index.ts";
 import { type BeforeAgentStartTrigger, emitSessionShutdownEvent } from "./extensions/runner.ts";
+import { Governance } from "./governance.ts";
 import { createToolNameMatcher, isMcpToolName } from "./mcp-servers.ts";
 import { type BashExecutionMessage, type CustomMessage, convertToLlm } from "./messages.ts";
 import { ModelRegistry } from "./model-registry.ts";
@@ -517,6 +519,8 @@ export class AgentSession {
 	private _sessionStartEvent: SessionStartEvent;
 	private _extensionUIContext?: ExtensionUIContext;
 	private _extensionMode: ExtensionMode = "print";
+	private readonly _governance: Governance;
+	private _toolShellPrefix?: string;
 	private _extensionCommandContextActions?: ExtensionCommandContextActions;
 	private _extensionAbortHandler?: () => void;
 	private _extensionShutdownHandler?: ShutdownHandler;
@@ -545,6 +549,10 @@ export class AgentSession {
 	constructor(config: AgentSessionConfig) {
 		this.agent = config.agent;
 		this.sessionManager = config.sessionManager;
+		this._governance = new Governance(this.sessionManager, (type, data) => {
+			const entry = this.sessionManager.getEntry(this.sessionManager.appendCustomEntry(type, data));
+			if (entry) this._emit({ type: "entry_appended", entry });
+		});
 		this.settingsManager = config.settingsManager;
 		this._scopedModels = config.scopedModels ?? [];
 		this._resourceLoader = config.resourceLoader;
@@ -738,7 +746,7 @@ export class AgentSession {
 	 * happens here instead of in wrappers.
 	 */
 	private _installAgentToolHooks(): void {
-		this.agent.beforeToolCall = (context) => this._beforeToolCall(context);
+		this.agent.beforeToolCall = (context, signal) => this._beforeToolCall(context, signal);
 		this.agent.afterToolCall = (context) => this._afterToolCall(context);
 		this.agent.missingToolError = (toolCall) => this._directCallError(toolCall.name);
 	}
@@ -770,11 +778,33 @@ export class AgentSession {
 		return undefined;
 	}
 
+	private get _approvalUI(): ExtensionUIContext | undefined {
+		if (this._extensionMode === "tui" || (this._extensionMode === "rpc" && process.env.CIEL_RPC_HEADLESS !== "1")) {
+			return this._extensionUIContext;
+		}
+		return undefined;
+	}
+
 	/** `tool_call` handlers. `parentToolCallId` is set for calls another tool made. */
 	private async _beforeToolCall(
 		{ toolCall, args }: BeforeToolCallContext,
+		signal?: AbortSignal,
 		parentToolCallId?: string,
 	): Promise<BeforeToolCallResult | undefined> {
+		const reason = await this._governance.check(
+			{
+				tool: toolCall.name,
+				toolCallId: toolCall.id,
+				parentToolCallId,
+				cwd: this._cwd,
+				input: args,
+				prefix: this._toolShellPrefix,
+				destructive: this.getToolDefinition(toolCall.name)?.annotations?.destructiveHint,
+			},
+			this._approvalUI,
+			signal,
+		);
+		if (reason) return { block: true, reason };
 		const runner = this._extensionRunner;
 		if (!runner.hasHandlers("tool_call")) {
 			return undefined;
@@ -865,7 +895,7 @@ export class AgentSession {
 					tools: this._getCallableTools(),
 					assistantMessage,
 					context: { messages: this.agent.state.messages, tools: this.agent.state.tools },
-					beforeToolCall: (context) => this._beforeToolCall(context, parentId),
+					beforeToolCall: (context, childSignal) => this._beforeToolCall(context, childSignal, parentId),
 					afterToolCall: (context) => this._afterToolCall(context, parentId),
 					signal,
 					onUpdate,
@@ -1530,6 +1560,7 @@ export class AgentSession {
 	 * Call this when completely done with the session.
 	 */
 	dispose(): void {
+		this._governance.close();
 		try {
 			this.abortRetry();
 			this.abortCompaction();
@@ -2390,6 +2421,17 @@ export class AgentSession {
 		const spaceIndex = text.indexOf(" ");
 		const commandName = spaceIndex === -1 ? text.slice(1) : text.slice(1, spaceIndex);
 		const args = spaceIndex === -1 ? "" : text.slice(spaceIndex + 1);
+
+		if (commandName === "ciel" && /^reabrir(?:\s|$)/.test(args)) {
+			const reopened = await this._governance.reopen(args.slice("reabrir".length).trim());
+			this._approvalUI?.notify(
+				reopened
+					? "Recusa reaberta. A próxima tentativa exige nova aprovação."
+					: "Recusa não encontrada neste ramo.",
+				reopened ? "info" : "warning",
+			);
+			return true;
+		}
 
 		const command = this._extensionRunner.getCommand(commandName);
 		if (!command) return false;
@@ -3890,6 +3932,7 @@ export class AgentSession {
 	}): void {
 		const autoResizeImages = this.settingsManager.getImageAutoResize();
 		const shellCommandPrefix = this.settingsManager.getShellCommandPrefix();
+		this._toolShellPrefix = shellCommandPrefix;
 		const shellPath = this.settingsManager.getShellPath();
 		const baseToolDefinitions = this._baseToolsOverride
 			? Object.fromEntries(
@@ -4135,9 +4178,24 @@ export class AgentSession {
 		const resolvedCommand = prefix ? `${prefix}\n${command}` : command;
 
 		try {
+			const cwd = this.sessionManager.getCwd();
+			const reason = await this._governance.check(
+				{
+					tool: "bash",
+					toolCallId: options?.id ?? randomUUID(),
+					cwd,
+					input: { command: resolvedCommand },
+				},
+				this._approvalUI,
+				abortController.signal,
+			);
+			if (abortController.signal.aborted) {
+				return { output: "", exitCode: undefined, cancelled: true, truncated: false };
+			}
+			if (reason) throw new Error(reason);
 			const result = await executeBashWithOperations(
 				resolvedCommand,
-				this.sessionManager.getCwd(),
+				cwd,
 				options?.operations ?? createLocalBashOperations({ shellPath }),
 				{
 					onChunk: (delta) => {
@@ -4373,6 +4431,7 @@ export class AgentSession {
 			}
 
 			// Switch leaf (with or without summary)
+			this._governance.changeBranch();
 			// Summary is attached at the navigation target position (newLeafId), not the old branch
 			let summaryEntry: BranchSummaryEntry | undefined;
 			if (summaryText) {

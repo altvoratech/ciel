@@ -1,0 +1,259 @@
+package policy
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+)
+
+var errTarget = errors.New("unverified target")
+
+// Resolve parents and dangling links even when the final file does not exist.
+// Cleaning ".." before following a link can inspect a different shell target.
+func canonical(cwd, path string) (string, error) {
+	if path == "" || cwd == "" || strings.ContainsRune(path, 0) {
+		return "", errTarget
+	}
+	if !filepath.IsAbs(path) {
+		path = cwd + string(filepath.Separator) + path
+	}
+	return resolve(path, 0)
+}
+
+func resolve(path string, links int) (string, error) {
+	if links > 40 {
+		return "", errTarget
+	}
+	volume := filepath.VolumeName(path)
+	dir := volume + string(filepath.Separator)
+	parts := strings.Split(filepath.ToSlash(path[len(volume):]), "/")
+	for n, part := range parts {
+		if part == "" || part == "." {
+			continue
+		}
+		if part == ".." {
+			dir = filepath.Dir(dir)
+			continue
+		}
+		next := filepath.Join(dir, part)
+		info, err := os.Lstat(next)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return "", err
+		}
+		if info != nil && info.Mode()&fs.ModeSymlink != 0 {
+			dest, err := os.Readlink(next)
+			if err != nil {
+				return "", err
+			}
+			if !filepath.IsAbs(dest) {
+				dest = dir + "/" + dest
+			}
+			return resolve(dest+"/"+strings.Join(parts[n+1:], "/"), links+1)
+		}
+		dir = next
+	}
+	return dir, nil
+}
+
+func inside(path, root string) bool {
+	rel, err := filepath.Rel(root, path)
+	return err == nil && filepath.IsLocal(rel)
+}
+
+// Walk markers first: ordinary writes and reads need no Git subprocess.
+func gitRoot(path string) (string, error) {
+	info, err := os.Stat(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
+	if info == nil || !info.IsDir() {
+		path = filepath.Dir(path)
+	}
+	for {
+		if _, err := os.Lstat(filepath.Join(path, ".git")); err == nil {
+			return path, nil
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return "", err
+		}
+		parent := filepath.Dir(path)
+		if parent == path {
+			return "", nil
+		}
+		path = parent
+	}
+}
+
+func (i *inspection) git(root string, args ...string) ([]byte, error) {
+	// Inspection must not start a repository's configured file monitor.
+	cmd := exec.CommandContext(i.ctx, "git", append([]string{"-c", "core.fsmonitor=false"}, args...)...)
+	cmd.Dir = root
+	for _, v := range os.Environ() {
+		if !strings.HasPrefix(v, "GIT_") {
+			cmd.Env = append(cmd.Env, v)
+		}
+	}
+	cmd.Env = append(cmd.Env, "GIT_OPTIONAL_LOCKS=0")
+	return cmd.Output()
+}
+
+func (i *inspection) gates(cwd string) (bool, error) {
+	root, err := gitRoot(cwd)
+	if err != nil || root == "" {
+		return false, err
+	}
+	path, err := i.git(root, "rev-parse", "--git-path", "hooks")
+	if err != nil {
+		return false, err
+	}
+	hooks := strings.TrimSuffix(string(path), "\n")
+	if !filepath.IsAbs(hooks) {
+		hooks = filepath.Join(root, hooks)
+	}
+	for _, path := range []string{"pre-commit", "commit-msg", "pre-push", "pre-merge-commit", ".husky",
+		"lint-staged.config.mjs", "lint-staged.config.js", ".lintstagedrc", ".lintstagedrc.json"} {
+		dir := hooks
+		if strings.HasPrefix(path, ".") || strings.HasPrefix(path, "lint-") {
+			dir = root
+		}
+		if _, err := os.Stat(filepath.Join(dir, path)); err == nil {
+			return true, nil
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return false, err
+		}
+	}
+	return false, nil
+}
+
+func (i *inspection) target(path string, deleting bool) (root string, outside bool, err error) {
+	if i.project == "" {
+		i.Cwd, err = canonical(i.Cwd, i.Cwd)
+		if err != nil {
+			return
+		}
+		i.project, err = gitRoot(i.Cwd)
+		if err != nil {
+			return
+		}
+		if i.project == "" {
+			i.project = i.Cwd
+		}
+		i.Root, err = canonical(i.Cwd, i.Root)
+		if err != nil {
+			return
+		}
+		i.Profile, err = canonical(i.Cwd, i.Profile)
+		if err != nil {
+			return
+		}
+	}
+	if inside(path, i.Profile) || deleting && inside(i.Profile, path) ||
+		i.project != i.Root && (inside(path, i.Root) || deleting && inside(i.Root, path)) {
+		i.add(Deny, "autodefesa", "Ciel profile and source files are protected.", path, path)
+		return
+	}
+	root, err = gitRoot(path)
+	outside = !inside(path, i.project) && !(root == "" && inside(path, os.TempDir()))
+	if outside {
+		i.add(Ask, "fora-do-projeto", "Target outside the project.", path, path)
+	}
+	return
+}
+
+func (i *inspection) write(cwd, name string) error {
+	path, err := canonical(cwd, name)
+	if err != nil || path == os.DevNull {
+		return err
+	}
+	root, _, err := i.target(path, false)
+	if err != nil || root == "" {
+		return err
+	}
+	data, err := os.ReadFile(filepath.Join(root, "package.json"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var pkg struct{ Scripts map[string]string }
+	if err := json.Unmarshal(data, &pkg); err != nil {
+		return err
+	}
+	for script, source := range pkg.Scripts {
+		if !strings.Contains(source, ">") {
+			continue
+		}
+		err := walkShell(source, root, func(cmd command) error {
+			for _, dest := range cmd.redirects {
+				if dest == "" || cmd.cwd == "" {
+					continue
+				}
+				file, err := canonical(cmd.cwd, dest)
+				if err != nil {
+					return err
+				}
+				if file == path {
+					i.add(Review, "arquivo-gerado", "Generated file. Run the generator instead.", path+" → npm run "+script, path)
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (i *inspection) remove(cwd, name string, forced bool) error {
+	if name == "" || cwd == "" {
+		i.unknown("exclusao-alvo-dinamico")
+		return nil
+	}
+	// Unlinking a symlink removes its directory entry, not its referent.
+	dir, base := filepath.Split(name)
+	parent, err := canonical(cwd, dir+".")
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(parent, base)
+	root, outside, err := i.target(path, true)
+	if err != nil {
+		return err
+	}
+	if root != "" {
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		files, err := i.git(root, "--literal-pathspecs", "ls-files", "-z", "--", rel)
+		if err != nil {
+			return err
+		}
+		if len(files) > 0 {
+			first, _, _ := bytes.Cut(files, []byte{0})
+			detail := path + " → " + string(first)
+			i.add(Ask, "exclusao-versionada", "Deletion of tracked files.", detail, path)
+			return nil
+		}
+		if forced && rel != "." {
+			_, err = i.git(root, "check-ignore", "-q", "--", rel)
+			if err == nil {
+				return nil
+			}
+			var exit *exec.ExitError
+			if !errors.As(err, &exit) || exit.ExitCode() != 1 {
+				return err
+			}
+		}
+	}
+	if forced && !outside {
+		i.add(Ask, "exclusao-nao-versionada", "Recursive forced deletion of untracked files.", path, path)
+	}
+	return nil
+}
