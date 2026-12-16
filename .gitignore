@@ -35,11 +35,14 @@ compaction-results/
 syntax.jsonl
 out.jsonl
 pi-*.html
+ciel-session-*.html
+.ciel/settings.json
 out.html
 packages/coding-agent/binaries/
 packages/env/bin/
 packages/env/daemon/target/
 todo.md
+!/TODO.md
 plans/
 .pi/hf-sessions/
 .pi/hf-sessions-backup/

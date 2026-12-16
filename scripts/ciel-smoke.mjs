@@ -5,7 +5,7 @@ import { once } from "node:events";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
@@ -13,6 +13,7 @@ const root = fileURLToPath(new URL("../packages/coding-agent/", import.meta.url)
 const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const cli = join(root, manifest.bin.ciel);
 const rpc = join(root, manifest.exports["./rpc-entry"].import);
+const goCli = process.argv[2] && resolve(process.argv[2]);
 const home = mkdtempSync(join(tmpdir(), "ciel-smoke-"));
 const cwd = join(home, "project");
 const profile = join(home, ".ciel", "agent");
@@ -29,10 +30,21 @@ const env = {
 };
 
 const requests = [];
+const blocked = Promise.withResolvers();
+function messageText({ content }) {
+	return Array.isArray(content) ? content.map((part) => part.text).join("") : content;
+}
+
 const server = createServer(async (request, response) => {
 	let body = "";
 	for await (const chunk of request) body += chunk;
 	requests.push({ headers: request.headers, ...JSON.parse(body) });
+	if (messageText(requests.at(-1).messages.at(-1)) === "Hold for abort") {
+		response.writeHead(200, { "Content-Type": "text/event-stream" });
+		response.flushHeaders();
+		blocked.resolve();
+		return;
+	}
 	const delta = { role: "assistant" };
 	if (requests.length <= 2) {
 		const writing = requests.length === 1;
@@ -113,6 +125,63 @@ try {
 	assert.equal(state.success, true);
 	assert.equal(state.data.model.provider, "fixture");
 	assert.equal(state.data.sessionFile, join(profile, "sessions", sessions[0]));
+	if (goCli) {
+		const goEnv = { ...env, PATH: dirname(process.execPath) };
+		if (process.env.GOCOVERDIR) goEnv.GOCOVERDIR = process.env.GOCOVERDIR;
+		const query = async (...args) => {
+			const result = promisify(execFile)(goCli, args, { cwd, env: goEnv, timeout: 35000 });
+			result.child.stdin.end();
+			return (await result).stdout.trim();
+		};
+		assert.equal(await query("--version"), manifest.version);
+		const calls = requests.length;
+		const resumed = JSON.parse(await query("state", "--continue"));
+		assert.equal(resumed.sessionId, state.data.sessionId);
+		assert.equal(resumed.sessionFile, state.data.sessionFile);
+		assert.equal(resumed.messageCount, state.data.messageCount);
+		assert.deepEqual(resumed.model, { provider: "fixture", id: "local" });
+		const memory = JSON.parse(await query("state"));
+		assert.notEqual(memory.sessionId, resumed.sessionId);
+		assert.equal(memory.sessionFile, undefined);
+		assert.equal(memory.messageCount, 0);
+		assert.equal(requests.length, calls);
+		console.log("Ciel Go: RPC state and resume matched the TypeScript runtime without model calls.");
+		const reply = await query("prompt", "--continue", "First Go turn", "Second Go turn");
+		assert.equal(reply, "smoke-ok\nsmoke-ok");
+		assert.equal(requests.length, calls + 2);
+		assert.ok(requests.at(-1).messages.map(messageText).includes("First Go turn"));
+		assert.equal(messageText(requests.at(-1).messages.at(-1)), "Second Go turn");
+		const events = (await query("prompt", "--json", "--no-session", "--model", "fixture/local", "Stream"))
+			.split("\n")
+			.map((line) => JSON.parse(line));
+		assert.equal(events.at(-1).type, "agent_settled");
+		assert.ok(events.some((event) => event.assistantMessageEvent?.delta === "smoke-ok"));
+		assert.ok(events.every((event) => event.type !== "response"));
+		assert.ok(!requests.at(-1).messages.map(messageText).includes("First Go turn"));
+		if (process.platform !== "win32") {
+			const pending = promisify(execFile)(goCli, ["prompt", "--continue", "Hold for abort", "Must not run"], {
+				cwd,
+				env: goEnv,
+				timeout: 15000,
+			});
+			await Promise.race([blocked.promise, pending]);
+			assert.equal(pending.child.kill("SIGINT"), true);
+			await assert.rejects(pending, { code: 130 });
+			assert.equal(requests.length, calls + 4);
+		}
+		const after = JSON.parse(await query("state", "--continue"));
+		assert.equal(after.sessionId, resumed.sessionId);
+		assert.equal(after.sessionFile, resumed.sessionFile);
+		assert.ok(after.messageCount >= resumed.messageCount + 4);
+		console.log("Ciel Go: consecutive turns, JSONL events and session recovery passed.");
+		provider.models.push({ id: "alternate" });
+		writeFileSync(join(profile, "models.json"), JSON.stringify({ providers: { fixture: provider } }));
+		const flags = ["--model", "fixture/alternate", "--no-session", "--no-extensions", "-p", "Model selection"];
+		assert.equal(await query(...flags), "smoke-ok");
+		assert.equal(requests.at(-1).model, "alternate");
+		assert.equal(messageText(requests.at(-1).messages.at(-1)), "Model selection");
+		console.log("Ciel Go: terminal CLI received the selected model and prompt.");
+	}
 	assert.deepEqual(readdirSync(upstream), ["auth.json"]);
 	assert.equal(JSON.parse(readFileSync(join(upstream, "auth.json"), "utf8")).fixture.key, "pi-only");
 	console.log("Ciel: CLI, updates, isolated credentials, tool calls, session persistence and RPC resume passed.");

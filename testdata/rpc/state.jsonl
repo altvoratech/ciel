@@ -1,0 +1,3 @@
+{"type":"agent_start"}
+{"type":"response","id":"other","command":"get_state","success":true,"data":{"sessionId":"wrong"}}
+{"type":"response","id":"1","command":"get_state","success":true,"data":{"sessionId":"local-1","sessionFile":"example.jsonl","messageCount":3,"model":{"provider":"fixture","id":"local","headers":{"Authorization":"private"}}}}

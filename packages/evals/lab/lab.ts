@@ -1,5 +1,5 @@
-// The code mode lab: runs scenarios against real models through pi's CLI (this checkout's source, the user's
-// ~/.pi/agent sign-ins), records what the model did, and renders `api()` answers over the real MCP catalog.
+// The code mode lab: runs scenarios against real models through the selected checkout's CLI,
+// records what the model did, and renders `api()` answers over the real MCP catalog.
 // See README.md.
 
 import { spawn } from "node:child_process";
@@ -135,12 +135,16 @@ async function run(args: string[]): Promise<void> {
 		writeFileSync(join(cwd, file), contents);
 	}
 	const records: RunRecord[] = [];
+	// --pi-root can also point to an upstream checkout.
+	const root = resolve(values["pi-root"]);
+	const ciel = join(root, "scripts", "ciel-dev.sh");
+	const launcher = existsSync(ciel) ? ciel : join(root, "pi-test.sh");
 	let next = 1;
 	const worker = async () => {
 		while (next <= reps) {
 			const index = next++;
 			const env = { ...process.env, LAB_SCENARIO: path, LAB_PRESENTATION: values.presentation };
-			const record = await runOnce(index, dir, cwd, join(values["pi-root"], "pi-test.sh"), piArgs, env, scenario);
+			const record = await runOnce(index, dir, cwd, launcher, piArgs, env, scenario);
 			records.push(record);
 			console.log(line(record));
 		}

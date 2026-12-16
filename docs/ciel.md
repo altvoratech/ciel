@@ -6,7 +6,12 @@ checkout compilado. Os instaladores e pacotes publicados pelo Pi instalam o Pi.
 
 ## Caminho de execução
 
-`packages/coding-agent/src/cli.ts` inicializa o processo e chama `main.ts`.
+`cmd/ciel` é a entrada principal. Sem argumentos ou com opções como `--model`,
+o binário Go inicia a CLI indicada por `bin.ciel` no manifesto do checkout,
+com o mesmo terminal, ambiente e diretório. `state` e `prompt` usam o cliente
+RPC em Go. `--help` e `--version` são tratados pelo próprio binário.
+
+Na interface TypeScript, `packages/coding-agent/src/cli.ts` chama `main.ts`.
 `config.ts` lê `piConfig` do manifesto e resolve caminhos no momento do uso,
 inclusive depois de `--agent-dir`. `ModelRuntime` registra provedores e resolve
 credenciais. `AgentSession` reúne ferramentas, mensagens, eventos e persistência
@@ -25,25 +30,47 @@ atualização personalizada, configure também `CIEL_SELF_UPDATE_COMMAND` ou
 visualizador de `/share` ainda usam serviços do Pi por padrão; são distintos
 do canal de distribuição do executável.
 
-## Fases
+## Migração nativa
 
-1. **Fundação:** CLI `ciel`, perfil `.ciel`, identidade de rede, OAuth próprio,
-   isolamento do atualizador e teste local da CLI compilada.
-2. **Governança:** migrar as decisões de política e aprovação do `ciel-pi`
-   para `AgentSession._beforeToolCall()`. Verificar que uma negativa impede
-   a execução em todos os modos.
-3. **Modos:** aplicar os mesmos modos e permissões em cada cliente.
-4. **Instruções, skills e modelos:** comparar as correções de Qwen com as já
-   presentes no Pi antes de portar as diferenças.
-5. **Observabilidade e terminal:** apresentar eventos, decisões e estado da sessão.
-6. **Webchat:** adaptar o React do `ciel-omp` ao runtime Node.js local. No
-   adaptador HTTP/SSE, adiar `tool_start` até a aprovação: o runtime atual emite
-   `tool_execution_start` antes de `beforeToolCall`.
-7. **Distribuição:** definir nome público, versão, artefatos e canal de atualização
-   próprios e validar a instalação em uma máquina limpa.
+Go é o destino da CLI, do ciclo do agente, das políticas e do gerenciamento de
+sessões. Rust executará operações de baixo nível. Hoje a CLI Go experimental
+consulta o estado e conduz turnos no runtime TS. O servidor Go oferece uma rota de saúde.
+O [TODO](../TODO.md) registra o progresso e os critérios de cada fase.
 
-Os repositórios `ciel-pi` e `ciel-omp` são referências externas. Nenhum dos dois
-é necessário para compilar ou executar este checkout.
+```text
+Hoje:
+  ciel (Go) [--model …] ──> terminal TS ──> sessão TS ──> histórico JSONL
+  ciel (Go) state/prompt ── RPC JSONL ──> sessão TS ──> histórico JSONL
+  ciel-server (Go) ──> GET /healthz
+
+Destino:
+  CLI/TUI Go ────────────────┐
+  React ── HTTP/SSE ──> Go ──┴─> núcleo Go ──> políticas e aprovações
+                                    ├──> executor Rust (protocolo binário)
+                                    ├──> histórico JSONL e índices SQLite
+                                    └──> provedores e integrações JS opcionais
+```
+
+O servidor HTTP é opcional. O [cliente Go](../internal/rpc/client.go) inicia
+um processo Node por sessão ativa. Comandos podem receber respostas fora de
+ordem. Como os eventos do agente não têm ID de comando, o cliente mantém
+apenas um prompt ativo por sessão e libera o próximo após `agent_settled`
+ou a confirmação de que o runtime tratou o pedido sem iniciar um turno.
+
+Durante a transição, `AgentSession` continua
+escrevendo as sessões e deverá consultar o mesmo avaliador Go antes de cada
+execução, inclusive nos caminhos que não usam extensões. A autorização deve
+valer para uma única chamada. Se o executor perder a conexão após uma escrita,
+o cliente informa resultado desconhecido em vez de repetir a operação.
+
+O [daemon Rust](../packages/env/README.md) já atende ao Durable. A primeira
+comparação com a ferramenta `read` da CLI roda em um [teste de contrato](../scripts/ciel-read-contract.mjs).
+O caminho de produção ainda usa Node.js. Consulte os [contratos](../contracts/README.md)
+e as [instruções de teste](../TESTING.md).
+
+Trad, Project Map e Ciel Export servem de referência para testes, filas,
+indexação e privacidade. Assim como `ciel-pi` e `ciel-omp`, são projetos
+externos e não participam do build ou da execução.
 
 ## Sincronizar com o Pi
 

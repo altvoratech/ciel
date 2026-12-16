@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 
-$scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$root = Split-Path -Parent $PSScriptRoot
 $noEnv = $false
 $forwardArgs = New-Object System.Collections.Generic.List[string]
 
@@ -59,8 +59,8 @@ if ($noEnv) {
 }
 
 # --import takes a module specifier, so pass the resolver as a file URL (Windows paths are not specifiers).
-$resolverUrl = ([System.Uri](Join-Path $scriptDir "packages/coding-agent/src/experimental/source-resolver.ts")).AbsoluteUri
-$cliPath = Join-Path $scriptDir "packages/coding-agent/src/cli.ts"
+$resolverUrl = ([System.Uri](Join-Path $root "packages/coding-agent/src/experimental/source-resolver.ts")).AbsoluteUri
+$cliPath = Join-Path $root "packages/coding-agent/src/cli.ts"
 & node --import $resolverUrl $cliPath @forwardArgs
 $exitCode = $LASTEXITCODE
 if ($exitCode -ne 0) {

@@ -1,0 +1,32 @@
+# Changelog do Ciel
+
+Mudanças do fork desde o [Pi 1.10.0](https://github.com/earendil-works/pi/commit/026b82d03).
+O Ciel é executado a partir do código-fonte. `ciel --version` ainda mostra a
+versão do pacote interno, não uma versão publicada do fork.
+
+## [Unreleased]
+
+### Added
+
+- CLI Go com `ciel state` para consultar uma sessão em memória e `ciel state
+  --continue` para inspecionar a última conversa sem chamar o provedor.
+- `ciel prompt` envia vários turnos pelo mesmo processo RPC, permite selecionar
+  o modelo, retomar a conversa e emitir eventos JSONL com `--json`.
+- Cancelamento com Ctrl+C e prazo por turno. Se o processo parar de responder,
+  o cliente encerra a conexão sem reenviar a mensagem.
+- `ciel-server` com `GET /healthz` em endereço local e encerramento controlado.
+- [Verificação integrada](TESTING.md) com provedor simulado, testes de concorrência
+  e falhas, cobertura Go e comparação da leitura TypeScript com o daemon Rust.
+- [Fundação do fork](https://github.com/altvoratech/ciel/commit/3d0a68f3d081326c164abd6a34c57adc5e55d5d7):
+  identidade Ciel, perfil `~/.ciel/agent/`, configuração `.ciel` por projeto
+  e variáveis `CIEL_*`.
+
+### Changed
+
+- `make build` gera a entrada principal em `.artifacts/ciel`. Sem argumentos,
+  ela abre a interface TypeScript. `--model`, `--continue` e `--resume` chegam
+  ao terminal pelo mesmo executável.
+- O Ciel usa um canal de atualização próprio e opcional. A integração Google AI
+  Ultra requer um cliente OAuth registrado para o fork.
+- Os lançadores de desenvolvimento `pi-test.*` passaram para `scripts/ciel-dev.*`.
+  O laboratório de avaliações também pode usar um checkout externo do Pi.
