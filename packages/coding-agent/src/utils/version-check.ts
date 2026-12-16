@@ -2,7 +2,6 @@ import { compare, valid } from "semver";
 import { fetchWithRetry } from "./management-http.ts";
 import { getPiUserAgent } from "./pi-user-agent.ts";
 
-const LATEST_VERSION_URL = "https://pi.dev/api/latest-version";
 const DEFAULT_VERSION_CHECK_TIMEOUT_MS = 10000;
 
 export interface LatestPiRelease {
@@ -53,9 +52,12 @@ export async function getLatestPiRelease(
 	options: { timeoutMs?: number; retry?: boolean } = {},
 ): Promise<LatestPiRelease | undefined> {
 	if (process.env.PI_OFFLINE) return undefined;
+	// Source builds have no release channel. Never fall back to the upstream Pi feed.
+	const releaseUrl = process.env.CIEL_VERSION_URL?.trim();
+	if (!releaseUrl) return undefined;
 
 	const response = await fetchWithRetry(
-		LATEST_VERSION_URL,
+		releaseUrl,
 		{
 			headers: {
 				"User-Agent": getPiUserAgent(currentVersion),
@@ -95,7 +97,7 @@ export async function getLatestPiVersion(
 }
 
 export async function checkForNewPiVersion(currentVersion: string): Promise<LatestPiRelease | undefined> {
-	if (process.env.PI_SKIP_VERSION_CHECK) return undefined;
+	if (process.env.CIEL_SKIP_VERSION_CHECK) return undefined;
 
 	try {
 		const latestRelease = await getLatestPiRelease(currentVersion);

@@ -340,7 +340,7 @@ ${chalk.bold("Commands:")}
   ${APP_NAME} install <source> [-l]     Install extension source and add to settings
   ${APP_NAME} remove <source> [-l]      Remove extension source from settings
   ${APP_NAME} uninstall <source> [-l]   Alias for remove
-  ${APP_NAME} update [source|self|pi]   Update pi, extensions, or model catalogs
+  ${APP_NAME} update [source|self|${APP_NAME}] Update ${APP_NAME}, extensions, or model catalogs
   ${APP_NAME} list                      List installed extensions from settings
   ${APP_NAME} config [-l]               Open TUI to enable/disable package resources (Tab switches scope)
   ${APP_NAME} auth <command>            Log in or out, print credentials, or check provider readiness
@@ -391,7 +391,7 @@ ${chalk.bold("Options:")}
   --tui-mode <mode>              TUI mode: fullscreen (default) or regular
   --approve, -a                  Trust project-local files for this run
   --no-approve, -na              Ignore project-local files for this run
-  --offline                      Disable startup network operations (same as PI_OFFLINE=1)
+  --offline                      Disable startup network operations (same as CIEL_OFFLINE=1)
   --                             End option parsing; treat remaining arguments as messages/files
   --help, -h                     Show this help
   --version, -v                  Show version number
@@ -514,10 +514,14 @@ ${chalk.bold("Environment Variables:")}
   AWS_REGION                       - AWS region for Amazon Bedrock (e.g., us-east-1)
   ${ENV_AGENT_DIR.padEnd(32)} - Config directory (default: ~/${CONFIG_DIR_NAME}/agent, overridden by --agent-dir)
   ${ENV_SESSION_DIR.padEnd(32)} - Session storage directory (overridden by --session-dir)
-  PI_PACKAGE_DIR                   - Override package directory (for Nix/Guix store paths)
-  PI_OFFLINE                       - Disable startup network operations when set to 1/true/yes
-  PI_SELF_UPDATE_COMMAND           - Command pi update runs to update pi itself ({packageName}, {version}, {installSpec})
-  PI_SHARE_VIEWER_URL              - Base URL for /share command (default: https://pi.dev/session/)
+  CIEL_PACKAGE_DIR                 - Override package directory (for Nix/Guix store paths)
+  CIEL_OFFLINE                     - Disable startup network operations when set to 1/true/yes
+  CIEL_VERSION_URL                 - URL of a trusted Ciel release manifest (no default)
+  CIEL_SKIP_VERSION_CHECK          - Skip automatic release checks
+  CIEL_SELF_UPDATE_COMMAND          - Custom update command ({packageName}, {version}, {installSpec})
+  CIEL_SHARE_VIEWER_URL            - Base URL for /share command (default: https://pi.dev/session/)
+  CIEL_GOOGLE_AI_ULTRA_CLIENT_ID   - Google AI Ultra desktop OAuth client ID
+  CIEL_GOOGLE_AI_ULTRA_CLIENT_SECRET - Matching desktop OAuth client secret
 
 ${chalk.bold("Built-in Tool Names:")}
   read       - Read file contents

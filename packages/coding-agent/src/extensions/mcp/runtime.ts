@@ -38,7 +38,7 @@ import {
 	type McpOAuthSettings,
 	type OAuthChallenge,
 } from "@earendil-works/pi-mcp/oauth";
-import { VERSION } from "../../config.ts";
+import { APP_NAME, VERSION } from "../../config.ts";
 import { resolveConfigValueOrThrow, resolveHeadersOrThrow } from "../../core/resolve-config-value.ts";
 import { sliceTail } from "../../core/tools/truncate.ts";
 import type { McpServerEntry } from "./config.ts";
@@ -395,7 +395,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 	private async connectOnce(protocol: McpProtocolMode, connectTimeoutMs?: number): Promise<McpClient> {
 		const log = this.log;
 		const client = new McpClient({
-			name: "pi",
+			name: APP_NAME,
 			version: VERSION,
 			protocol,
 			requestTimeoutMs: this.timeoutMs,

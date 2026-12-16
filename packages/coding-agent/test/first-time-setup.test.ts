@@ -41,8 +41,8 @@ describe("shouldRunFirstTimeSetup", () => {
 		}
 	});
 
-	it("returns true when experimental, default agent dir, and no settings.json", () => {
-		expect(shouldRunFirstTimeSetup(settingsPath)).toBe(true);
+	it("skips the upstream analytics prompt even on the first experimental Ciel launch", () => {
+		expect(shouldRunFirstTimeSetup(settingsPath)).toBe(false);
 	});
 
 	it("returns false when experimental features are disabled", () => {
@@ -108,13 +108,14 @@ describe("FirstTimeSetupComponent", () => {
 		setKeybindings(KeybindingsManager.create());
 	});
 
-	it("renders the colored pi logo and analytics opt-in without a theme picker", () => {
+	it("renders the distribution wordmark and analytics opt-in without a theme picker", () => {
 		const component = new FirstTimeSetupComponent({
 			onSubmit: vi.fn(),
 			onCancel: vi.fn(),
 		});
 
 		const output = component.render(80).join("\n");
+		expect(output).toContain("Ciel");
 		const expectedLogoLines = supportsPiLogo() ? piLogoLines() : [piWordmark()];
 
 		for (const line of expectedLogoLines) {

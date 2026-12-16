@@ -2,7 +2,7 @@ import { colorToHex, okhslColor } from "@earendil-works/pi-tui";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getThemeExportColors } from "../src/modes/interactive/theme/theme.ts";
 
 type ThemeFile = {
@@ -18,22 +18,17 @@ type ThemeFile = {
 
 describe("getThemeExportColors", () => {
 	let tempRoot: string;
-	let previousAgentDir: string | undefined;
+	let themesDir: string;
 
 	beforeEach(() => {
 		tempRoot = mkdtempSync(join(tmpdir(), "pi-theme-export-"));
-		previousAgentDir = process.env.PI_CODING_AGENT_DIR;
-		process.env.PI_CODING_AGENT_DIR = join(tempRoot, "agent");
-		mkdirSync(join(process.env.PI_CODING_AGENT_DIR, "themes"), { recursive: true });
+		vi.stubEnv("CIEL_CODING_AGENT_DIR", join(tempRoot, "agent"));
+		themesDir = join(tempRoot, "agent", "themes");
+		mkdirSync(themesDir, { recursive: true });
 	});
 
 	afterEach(() => {
 		rmSync(tempRoot, { recursive: true, force: true });
-		if (previousAgentDir === undefined) {
-			delete process.env.PI_CODING_AGENT_DIR;
-		} else {
-			process.env.PI_CODING_AGENT_DIR = previousAgentDir;
-		}
 	});
 
 	it("resolves export variable references using the same syntax as colors", () => {
@@ -58,10 +53,7 @@ describe("getThemeExportColors", () => {
 			},
 		};
 
-		writeFileSync(
-			join(process.env.PI_CODING_AGENT_DIR!, "themes", "custom-export-vars.json"),
-			JSON.stringify(customTheme, null, 2),
-		);
+		writeFileSync(join(themesDir, "custom-export-vars.json"), JSON.stringify(customTheme, null, 2));
 
 		expect(getThemeExportColors("custom-export-vars")).toEqual({
 			pageBg: "#112233",
@@ -80,10 +72,7 @@ describe("getThemeExportColors", () => {
 			vars: { card: "okhsl(250 20% 20%)" },
 			export: { pageBg: "okhsl(250 20% 15%)", cardBg: "card", infoBg: "oklch(30% 0.05 80)" },
 		};
-		writeFileSync(
-			join(process.env.PI_CODING_AGENT_DIR!, "themes", "custom-export-okhsl.json"),
-			JSON.stringify(customTheme, null, 2),
-		);
+		writeFileSync(join(themesDir, "custom-export-okhsl.json"), JSON.stringify(customTheme, null, 2));
 
 		expect(getThemeExportColors("custom-export-okhsl")).toEqual({
 			pageBg: colorToHex(okhslColor(250, 0.2, 0.15)),
@@ -113,10 +102,7 @@ describe("getThemeExportColors", () => {
 			},
 		};
 
-		writeFileSync(
-			join(process.env.PI_CODING_AGENT_DIR!, "themes", "custom-export-recursive.json"),
-			JSON.stringify(customTheme, null, 2),
-		);
+		writeFileSync(join(themesDir, "custom-export-recursive.json"), JSON.stringify(customTheme, null, 2));
 
 		expect(getThemeExportColors("custom-export-recursive")).toEqual({
 			pageBg: "#abcdef",

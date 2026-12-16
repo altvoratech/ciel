@@ -4,12 +4,13 @@ import { createModelRegistry, getModelRuntime } from "./model-runtime-test-utils
  */
 
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { Agent } from "@earendil-works/pi-agent-core";
 import type { OAuthCredentials } from "@earendil-works/pi-ai";
 import { getModel, streamSimple } from "@earendil-works/pi-ai/compat";
 import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
+import { getAgentDir, getAuthPath } from "../src/config.ts";
 import { AgentSession } from "../src/core/agent-session.ts";
 import { AuthStorage } from "../src/core/auth-storage.ts";
 import { createEventBus } from "../src/core/event-bus.ts";
@@ -32,10 +33,8 @@ import { createCodingTools } from "../src/index.ts";
 export const API_KEY = process.env.ANTHROPIC_OAUTH_TOKEN || process.env.ANTHROPIC_API_KEY;
 
 // ============================================================================
-// OAuth API key resolution from ~/.pi/agent/auth.json
+// OAuth API key resolution from the active Ciel profile
 // ============================================================================
-
-const AUTH_PATH = join(homedir(), ".pi", "agent", "auth.json");
 
 type ApiKeyCredential = {
 	type: "api_key";
@@ -51,11 +50,12 @@ type AuthCredential = ApiKeyCredential | OAuthCredentialEntry;
 type AuthStorageData = Record<string, AuthCredential>;
 
 function loadAuthStorage(): AuthStorageData {
-	if (!existsSync(AUTH_PATH)) {
+	const authPath = getAuthPath();
+	if (!existsSync(authPath)) {
 		return {};
 	}
 	try {
-		const content = readFileSync(AUTH_PATH, "utf-8");
+		const content = readFileSync(authPath, "utf-8");
 		return JSON.parse(content);
 	} catch {
 		return {};
@@ -63,16 +63,17 @@ function loadAuthStorage(): AuthStorageData {
 }
 
 function saveAuthStorage(storage: AuthStorageData): void {
-	const configDir = dirname(AUTH_PATH);
+	const authPath = getAuthPath();
+	const configDir = dirname(authPath);
 	if (!existsSync(configDir)) {
 		mkdirSync(configDir, { recursive: true, mode: 0o700 });
 	}
-	writeFileSync(AUTH_PATH, JSON.stringify(storage, null, 2), "utf-8");
-	chmodSync(AUTH_PATH, 0o600);
+	writeFileSync(authPath, JSON.stringify(storage, null, 2), "utf-8");
+	chmodSync(authPath, 0o600);
 }
 
 /**
- * Resolve API key for a provider from ~/.pi/agent/auth.json
+ * Resolve API key for a provider from the active Ciel profile.
  *
  * For API key credentials, returns the key directly.
  * For OAuth credentials, returns the access token (refreshing if expired and saving back).
@@ -104,22 +105,22 @@ export async function resolveApiKey(provider: string): Promise<string | undefine
 }
 
 /**
- * Check if a provider has credentials in ~/.pi/agent/auth.json
+ * Check if a provider has credentials in the active Ciel profile.
  */
 export function hasAuthForProvider(provider: string): boolean {
 	const storage = loadAuthStorage();
 	return provider in storage;
 }
 
-/** Path to the real pi agent config directory */
-export const PI_AGENT_DIR = join(homedir(), ".pi", "agent");
+/** Path to the agent config directory at test startup. */
+export const PI_AGENT_DIR = getAgentDir();
 
 /**
- * Get an AuthStorage instance backed by ~/.pi/agent/auth.json
+ * Get an AuthStorage instance backed by the active Ciel profile.
  * Use this for tests that need real OAuth credentials.
  */
 export function getRealAuthStorage(): AuthStorage {
-	return AuthStorage.create(AUTH_PATH);
+	return AuthStorage.create(getAuthPath());
 }
 
 /**

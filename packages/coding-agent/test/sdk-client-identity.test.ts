@@ -6,14 +6,15 @@ import {
 	type AssistantMessage,
 	createAssistantMessageEventStream,
 	getAttributionHeaders,
+	InMemoryCredentialStore,
 	type Model,
 	normalizeContext,
-	PI_ATTRIBUTION,
 	type SimpleStreamOptions,
 } from "@earendil-works/pi-ai";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VERSION } from "../src/config.ts";
 import { AuthStorage } from "../src/core/auth-storage.ts";
+import { ModelRuntime } from "../src/core/model-runtime.ts";
 import { createAgentSession } from "../src/core/sdk.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
@@ -127,19 +128,40 @@ describe("createAgentSession client identity", () => {
 		}
 	}
 
-	it("identifies pi with a detailed User-Agent and attribution as a CLI agent", async () => {
+	it.each([
+		[undefined, undefined, false],
+		["client", " ", false],
+		[undefined, "secret", false],
+		["client", "secret", true],
+	] as const)("registers Google AI Ultra only with both Ciel OAuth values (case %#)", async (id, secret, enabled) => {
+		vi.stubEnv("CIEL_GOOGLE_AI_ULTRA_CLIENT_ID", id);
+		vi.stubEnv("CIEL_GOOGLE_AI_ULTRA_CLIENT_SECRET", secret);
+		const runtime = await ModelRuntime.create({
+			credentials: new InMemoryCredentialStore(),
+			modelsPath: null,
+			refreshOnCreate: false,
+		});
+		try {
+			expect(Boolean(runtime.getProvider("google-ai-ultra")?.auth.oauth)).toBe(enabled);
+			expect(runtime.getProvider("google")).toBeDefined();
+		} finally {
+			await runtime.dispose();
+		}
+	});
+
+	it("identifies Ciel with a detailed User-Agent and attribution as a CLI agent", async () => {
 		const model = createModel("openrouter", "https://openrouter.ai/api/v1");
 		const options = await captureOptions(model);
 
 		expect(options?.identity).toEqual({
-			userAgent: "detailed",
+			userAgent: { custom: expect.stringContaining(`ciel/${VERSION} `) },
 			version: VERSION,
-			client: "pi-coding-agent",
-			attribution: PI_ATTRIBUTION,
+			client: "ciel-coding-agent",
+			attribution: { name: "ciel", url: "https://github.com/altvoratech/ciel", categories: ["cli-agent"] },
 		});
 		expect(getAttributionHeaders(model, options?.identity)).toEqual({
-			"HTTP-Referer": "https://pi.dev",
-			"X-OpenRouter-Title": "pi",
+			"HTTP-Referer": "https://github.com/altvoratech/ciel",
+			"X-OpenRouter-Title": "ciel",
 			"X-OpenRouter-Categories": "cli-agent",
 		});
 	});
@@ -147,20 +169,14 @@ describe("createAgentSession client identity", () => {
 	it("always sends provider attribution headers", async () => {
 		const nvidiaModel = createModel("nvidia", "https://integrate.api.nvidia.com/v1");
 		const nvidiaOptions = await captureOptions(nvidiaModel);
-		expect(nvidiaOptions?.identity).toEqual({
-			userAgent: "detailed",
-			version: VERSION,
-			client: "pi-coding-agent",
-			attribution: PI_ATTRIBUTION,
-		});
 		expect(getAttributionHeaders(nvidiaModel, nvidiaOptions?.identity)).toEqual({
-			"X-BILLING-INVOKE-ORIGIN": "Pi",
+			"X-BILLING-INVOKE-ORIGIN": "Ciel",
 		});
 
 		const opencodeModel = createModel("opencode", "https://opencode.ai/zen/v1");
 		const opencodeOptions = await captureOptions(opencodeModel);
 		expect(getAttributionHeaders(opencodeModel, opencodeOptions?.identity)).toEqual({
-			"x-opencode-client": "pi",
+			"x-opencode-client": "ciel",
 		});
 	});
 

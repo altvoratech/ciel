@@ -1,5 +1,13 @@
 # Development Rules
 
+## Ciel
+
+- This checkout is `altvoratech/ciel` (`origin`). `earendil-works/pi` is the read-only sync source (`upstream`). Target this fork for issues, PRs and pushes.
+- Read [the fork roadmap](docs/ciel.md) before migrating a feature. `ciel-pi` and `ciel-omp` are external references, never runtime dependencies. Implement shared behavior in the session runtime so terminal, print, RPC and future web clients agree.
+- Keep `@earendil-works/*` workspace imports and the `pi` extension manifest format. Use `APP_NAME`, `APP_TITLE`, `CONFIG_DIR_NAME`, `ENV_AGENT_DIR`, `ENV_SESSION_DIR` and the path helpers in `packages/coding-agent/src/config.ts` for application identity and storage.
+- Test against temporary profiles, never against a real Pi or Ciel home. After identity, authentication, packaging or session changes, rebuild and run `node scripts/ciel-smoke.mjs` from the repository root. The script uses a local model fixture and a clean environment.
+- The release instructions and installers inherited from Pi target upstream. Ciel currently runs from a checkout. Keep upstream credentials, installers and release feeds out of Ciel builds.
+
 ## Conversational Style
 
 - Keep answers short and concise

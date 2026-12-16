@@ -1,6 +1,7 @@
-import { formatUserAgent } from "@earendil-works/pi-ai";
+import { APP_NAME } from "../config.ts";
 
-/** pi's `User-Agent` for its own network requests; the same detailed form pi-ai sends to providers. */
+/** The same application identity for management and provider requests. */
 export function getPiUserAgent(version: string): string {
-	return formatUserAgent({ userAgent: "detailed", version, client: "pi-coding-agent" });
+	const runtime = process.versions.bun ? `bun/${process.versions.bun}` : `node/${process.version}`;
+	return `${APP_NAME}/${version} (${process.platform}; ${runtime}; ${process.arch}) ${APP_NAME}-coding-agent`;
 }

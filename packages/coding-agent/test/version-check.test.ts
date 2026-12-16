@@ -9,19 +9,16 @@ import {
 } from "../src/utils/version-check.ts";
 import { allowNetwork } from "./test-network-env.ts";
 
-const originalSkipVersionCheck = process.env.PI_SKIP_VERSION_CHECK;
+const releaseUrl = "https://releases.example.test/ciel/latest";
 
 beforeEach(() => {
 	allowNetwork();
+	vi.stubEnv("CIEL_VERSION_URL", releaseUrl);
+	vi.stubEnv("CIEL_SKIP_VERSION_CHECK", undefined);
 });
 
 afterEach(() => {
 	vi.unstubAllGlobals();
-	if (originalSkipVersionCheck === undefined) {
-		delete process.env.PI_SKIP_VERSION_CHECK;
-	} else {
-		process.env.PI_SKIP_VERSION_CHECK = originalSkipVersionCheck;
-	}
 });
 
 describe("version checks", () => {
@@ -42,16 +39,25 @@ describe("version checks", () => {
 		await expect(checkForNewPiVersion("1.2.2")).resolves.toEqual({ version: "1.2.3" });
 	});
 
-	it("uses the pi.dev version check api with a pi user agent", async () => {
+	it("does not query Pi or any other channel by default", async () => {
+		vi.stubEnv("CIEL_VERSION_URL", undefined);
+		const fetchMock = vi.fn();
+		vi.stubGlobal("fetch", fetchMock);
+		await expect(checkForNewPiVersion("1.2.3")).resolves.toBeUndefined();
+		await expect(getLatestPiRelease("1.2.3")).resolves.toBeUndefined();
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it("uses the configured channel with a Ciel user agent", async () => {
 		const fetchMock = vi.fn(async () => Response.json({ version: "1.2.4" }));
 		vi.stubGlobal("fetch", fetchMock);
 
 		await expect(getLatestPiVersion("1.2.3")).resolves.toBe("1.2.4");
 		expect(fetchMock).toHaveBeenCalledWith(
-			"https://pi.dev/api/latest-version",
+			releaseUrl,
 			expect.objectContaining({
 				headers: expect.objectContaining({
-					"User-Agent": expect.stringMatching(/^pi\/1\.2\.3 /),
+					"User-Agent": expect.stringMatching(/^ciel\/1\.2\.3 /),
 					accept: "application/json",
 				}),
 			}),
@@ -112,7 +118,7 @@ describe("version checks", () => {
 	});
 
 	it("skips automatic api calls when version checks are disabled", async () => {
-		process.env.PI_SKIP_VERSION_CHECK = "1";
+		vi.stubEnv("CIEL_SKIP_VERSION_CHECK", "1");
 		const fetchMock = vi.fn();
 		vi.stubGlobal("fetch", fetchMock);
 
@@ -121,7 +127,7 @@ describe("version checks", () => {
 	});
 
 	it("allows direct api calls when automatic version checks are disabled", async () => {
-		process.env.PI_SKIP_VERSION_CHECK = "1";
+		vi.stubEnv("CIEL_SKIP_VERSION_CHECK", "1");
 		const fetchMock = vi.fn(async () => Response.json({ version: "1.2.4" }));
 		vi.stubGlobal("fetch", fetchMock);
 
