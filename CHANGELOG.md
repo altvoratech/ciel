@@ -49,3 +49,5 @@ versão do pacote interno, não uma versão publicada do fork.
   `CIEL_BASH_TIMEOUT_SECONDS`. O prazo explícito tem precedência.
 - Ajustes de esforço e orçamento para Qwen 3.8, GLM e DeepSeek nos quatro
   provedores Qwen Token Plan.
+- Prompt padrão inspirado no OMP, com inventário de ferramentas por pedido,
+  orientações de investigação e instruções de edição e aprovação em Build.

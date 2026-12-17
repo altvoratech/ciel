@@ -98,12 +98,15 @@ export class CielPreferences {
 			delete sections["ciel-codemode"];
 			sections[modeEntry] =
 				this.mode === "ask"
-					? "Read-only analysis. Answer from evidence, explain defects and identify missing evidence. Do not implement changes."
-					: "Read-only planning. Investigate and deliver an actionable plan in the conversation. Leave implementation to Build mode.";
+					? "Read-only analysis. Trace the relevant behavior, cite evidence and explain the impact and uncertainties. No shell, writes or implementation, even through another tool."
+					: "Read-only planning. Investigate and deliver an actionable plan in the conversation: affected files, dependencies, risks and verification steps. No shell or writes. Leave implementation to Build mode.";
 		}
 		// Forced prompts are projected separately. Keep the recorded sections stable.
 		if (options.customPrompt) return;
 		sections.ciel = this.instructions("append");
+		if (this.mode === "build") {
+			sections.ciel = [sections.ciel, this.instructions("build")].filter(Boolean).join("\n\n");
+		}
 		const family = familyOf(options.model?.id ?? "");
 		if (this.enabled && family) {
 			sections[instructionsEntry] = this.instructions(
@@ -112,7 +115,12 @@ export class CielPreferences {
 		} else {
 			delete sections[instructionsEntry];
 		}
-		if (this.mode === "build" && selectedTools.includes("codemode") && process.env.CIEL_CODEMODE_PROMPT !== "0") {
+		if (
+			this.mode === "build" &&
+			selectedTools.includes("codemode") &&
+			!options.hiddenTools.includes("codemode") &&
+			process.env.CIEL_CODEMODE_PROMPT !== "0"
+		) {
 			sections["ciel-codemode"] = this.instructions("codemode");
 		} else {
 			delete sections["ciel-codemode"];

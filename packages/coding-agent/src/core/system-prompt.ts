@@ -118,6 +118,18 @@ function buildRules(
 	const hasFind = selectedTools.includes("find");
 	const hasLs = selectedTools.includes("ls");
 
+	if (selectedTools.includes("read"))
+		addRule("Use read with path; for long files use a 1-based offset and a line limit.");
+	if (hasGrep) addRule("Use grep with pattern and a scoped path to locate symbols or text.");
+	if (hasFind) addRule("Use find with a glob pattern to locate files by name.");
+	if (hasLs) addRule("Use ls to inspect a directory when its layout matters.");
+	if (selectedTools.includes("ciel_consulta")) {
+		addRule(
+			"Use ciel_consulta to combine active readers in JavaScript. Await calls and return only the relevant data. No model access or persistent storage.",
+		);
+	}
+	if (hasPowerShell) addRule("PowerShell requires interactive review.");
+	if (hasBash) addRule("Use bash for commands and checks. Keep targets explicit and inspect the exit status.");
 	if ((hasBash || hasPowerShell) && !hasGrep && !hasFind && !hasLs) {
 		if (hasBash && hasPowerShell) {
 			addRule("Use bash or PowerShell for file operations like listing, searching, and finding files");
@@ -171,11 +183,15 @@ export function buildSystemPromptSections(input: BuildSystemPromptOptions): Syst
 	if (customPrompt) {
 		promptSections.preamble = customPrompt;
 	} else {
-		promptSections.preamble = `You are a coding assistant running inside ${APP_TITLE}, a coding agent harness. Help users inspect files, run commands, and modify code.`;
+		promptSections.preamble = `You are a coding assistant running inside ${APP_TITLE}, a coding agent harness. Follow the active mode and the tools declared for this request.`;
 		const visibleTools = declaredTools.filter((name) => !!toolSnippets[name]);
-		const tools =
-			visibleTools.length > 0 ? visibleTools.map((name) => `- ${name}: ${toolSnippets[name]}`).join("\n") : "(none)";
-		promptSections.tools = `${tools}\n\nAdditional tools may be available.`;
+		const tools = visibleTools.map((name) => `- ${name}: ${toolSnippets[name]}`);
+		if (declaredTools.length === 0) {
+			promptSections.tools = "(none)\n\nNo direct tools are available. Answer from the supplied context.";
+		} else {
+			tools.push("Use the current tool declarations for exact parameters and tools without a summary.");
+			promptSections.tools = tools.join("\n");
+		}
 		promptSections.rules = buildRules(declaredTools, toolGuidelines, promptGuidelines);
 		promptSections.docs = `${APP_TITLE} documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):
 - Main documentation: ${getReadmePath()}

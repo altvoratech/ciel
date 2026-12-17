@@ -63,6 +63,13 @@ describe("Ciel modes", () => {
 			const path = join(h.tempDir, "file");
 			const { tools, result } = await invoke("write", { path, content: "no" });
 			expect(tools).toEqual(["read"]);
+			const readOnly = getCurrentSystemMessage(h.session.messages)?.sections;
+			expect(readOnly?.tools).toContain("- read:");
+			expect(readOnly?.tools).not.toMatch(/- (bash|edit|write):/);
+			expect(readOnly?.rules).toContain("1-based offset");
+			expect(readOnly?.rules).not.toContain("Use bash");
+			expect(readOnly?.ciel).not.toContain("## Build");
+			expect(readOnly?.preamble).not.toContain("run commands");
 			expect(result.isError).toBe(true);
 			expect(getMessageText(result)).toContain("Read-only");
 			expect(h.session.systemPrompt).toContain(mode === "plan" ? "actionable plan" : "Read-only analysis");
@@ -80,6 +87,10 @@ describe("Ciel modes", () => {
 			await h.session.prompt("/ciel modo build");
 			const build = await invoke("write", { path, content: "yes" });
 			expect(build.tools).toContain("write");
+			const restored = getCurrentSystemMessage(h.session.messages)?.sections;
+			expect(restored?.tools).toContain("- write:");
+			expect(restored?.ciel).toContain("A aprovação do Ciel vale para uma chamada");
+			expect(restored?.["ciel-modo"]).toBeFalsy();
 			expect(build.result.isError).toBe(false);
 			expect(existsSync(path)).toBe(true);
 		},
@@ -211,6 +222,7 @@ describe("Ciel modes", () => {
 		});
 		const { tools, result } = await invoke("read", {});
 		expect(tools).toEqual([]);
+		expect(getCurrentSystemMessage(h.session.messages)?.sections?.tools).toContain("No direct tools");
 		expect(result.isError).toBe(true);
 		expect(execute).not.toHaveBeenCalled();
 	});
@@ -238,6 +250,7 @@ describe("Ciel modes", () => {
 			code: `store("a", 1); return [await tools.read({path:"note"}), typeof models, "write" in tools, "mcp__demo__secret" in tools]`,
 		});
 		expect(tools).toEqual(["read", "ciel_consulta"]);
+		expect(getCurrentSystemMessage(h.session.messages)?.sections?.rules).toContain("Use ciel_consulta");
 		expect(getMessageText(result)).toMatch(/evidence.*undefined.*false.*false/s);
 		expect(result.nestedCalls?.calls.map((call) => call.name)).toEqual(["read"]);
 		expect(getCurrentSystemMessage(h.session.messages)?.sections?.codemode).toBeFalsy();
@@ -250,6 +263,7 @@ describe("Ciel modes", () => {
 		expect(h.session.getActiveToolNames()).not.toContain("ciel_consulta");
 		const build = await invoke("codemode", { code: "return 42" });
 		expect(build.tools).toEqual(["codemode"]);
+		expect(getCurrentSystemMessage(h.session.messages)?.sections?.tools).not.toMatch(/- (read|write|ciel_consulta):/);
 		expect(getMessageText(build.result)).toContain("42");
 		expect(getCurrentSystemMessage(h.session.messages)?.sections?.["ciel-codemode"]).toBeTruthy();
 	});
@@ -293,6 +307,7 @@ describe("Ciel modes", () => {
 		expect(getMessageText(result)).not.toContain("private");
 		const sections = getCurrentSystemMessage(h.session.messages)?.sections;
 		expect(sections?.skills).toContain("guide-2");
+		expect(sections?.tools).toContain("- ciel_skill_search:");
 		expect(sections?.skills).not.toContain("guide-3");
 		expect(sections?.["ciel-skills"]).toContain("ciel_skill_search");
 		vi.stubEnv("CIEL_SKILLS_MODE", "native");

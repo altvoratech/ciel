@@ -63,6 +63,7 @@ export class CielSkills {
 	readonly tool = {
 		name: "ciel_skill_search",
 		label: "Buscar skills",
+		promptSnippet: "Search by task or skill name with query; inspect the matching SKILL.md before applying it",
 		description: "Search available skills by name or task. Returns up to five descriptions and paths to read.",
 		parameters: schema,
 		execute: async (_id, { query }) => {

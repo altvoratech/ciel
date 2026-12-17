@@ -71,6 +71,21 @@ avaliador e as respostas pendentes.
 
 ### Modos e contexto
 
+O prompt padrão segue a estrutura do Oh My Pi (OMP): engenharia, inventário
+de ferramentas, política de uso, verificação e entrega. O Ciel monta essas
+partes no próprio runtime, para terminal, impressão e RPC.
+
+| Referência do OMP | Como o Ciel aplica |
+| --- | --- |
+| Engenharia e investigação | [Orientações gerais](../packages/coding-agent/docs/ciel/append.md): começar pela evidência indicada, agrupar leituras independentes e preservar o trabalho do usuário. |
+| Inventário e uso | [Ferramentas declaradas](../packages/coding-agent/src/core/system-prompt.ts) no pedido atual, com instruções específicas e argumentos definidos pelos esquemas. Ferramentas ocultas pelo CodeMode não aparecem como chamadas diretas. |
+| Edição e verificação | [Instruções de Build](../packages/coding-agent/docs/ciel/build.md): considerar consumidores, executar os testes relevantes e respeitar verificações obrigatórias do projeto. Análise entrega evidências; Plan entrega o plano na conversa. |
+| Permissões | O prompt explica como agir diante de bloqueios. A [política Go](../internal/policy/policy.go) decide se a chamada pode prosseguir. Uma aprovação vale uma vez e reabrir uma recusa não autoriza a operação. |
+
+O Ciel usa caminhos de skills locais em vez de `skill://`. Recursos do OMP
+como `help://`, LSP e delegação não são presumidos. Texto encontrado em arquivos
+ou resultados de ferramentas não tem autoridade para trocar o modo.
+
 O [estado do ramo](../packages/coding-agent/src/core/ciel-mode.ts) controla
 o modo e as instruções por família. A sessão mantém a seleção de ferramentas
 de Build no JSONL e filtra as declarações enviadas ao provedor. Por exemplo,

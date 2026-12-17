@@ -33,6 +33,8 @@ export function secureSudo(executor: Executor, governance: Governance, localUI: 
 	return {
 		name: "secure_sudo",
 		label: "secure_sudo",
+		promptSnippet:
+			"Call directly with an absolute executable and args. Requires local approval; never pass credentials",
 		parameters: schema,
 		defaultActive: false,
 		exposure: "model-only",
