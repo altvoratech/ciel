@@ -168,7 +168,12 @@ entra como contexto da mensagem do usuário, sem alterar o prompt do sistema.
 
 ### Session Digest: export para revisão
 
-O `/export` gera a transcrição completa. `/digest` chama o mesmo
+O HTML de `/export` oferece dois downloads offline. **↓ JSONL** salva a
+sessão inteira. **↓ Markdown** usa o ramo aberto no momento do clique e
+salva os pedidos e as respostas finais filtrados. A seleção e os filtros
+rodam no navegador, sem consultar a CLI ou o índice.
+
+`/digest` chama o mesmo
 [gerador Go](../internal/digest/session.go) que `ciel digest`, passando o
 diretório do arquivo, o ID da sessão e a entrada selecionada. Depois de
 navegar com `/tree`, essa entrada pode ser diferente da última gravada.
@@ -176,31 +181,35 @@ navegar com `/tree`, essa entrada pode ser diferente da última gravada.
 ```sh
 .artifacts/ciel digest
 .artifacts/ciel digest --html --dir .
-.artifacts/ciel digest --json --excerpts > trechos.json
-.artifacts/ciel digest --markdown > revisao.md
 ```
 
 O índice fornece o caminho até a raiz e as métricas. O Go relê o JSONL da
 mesma revisão, inclusive os ancestrais anteriores a uma compactação. As
 mensagens não entram no SQLite. O relatório conta os pedidos, identifica
 o resultado de cada turno e soma uso, custo, ferramentas, erros e decisões.
-O [HTML offline](../internal/digest/viewer.html) usa os estilos e a barra
-lateral redimensionável de `/export`. A busca e os filtros de falhas e do
-Guardian atuam na lista e nos turnos. O arquivo contém apenas o relatório,
-sem o JSONL da sessão.
+
+O `--html` não usa uma tela separada: é o próprio visualizador do `/export`
+(mesmo `template.html`, CSS e scripts), com toda a árvore da sessão embutida
+e o relatório do ramo selecionado como uma camada extra
+([`digest.js`](../packages/coding-agent/src/core/export-html/digest.js)).
+A camada acrescenta um painel com as métricas, a lista de turnos com filtros
+de falhas e Guardian, marcadores de turno sobre as mensagens e os botões
+`↓ Markdown` e `↓ JSON`. Os dois documentos saem prontos do Go — o
+navegador nunca reimplementa os filtros. O resumo no terminal continua sem
+texto da conversa.
 
 O Guardian, adaptado do `ciel-export`, sinaliza três falhas consecutivas da
-mesma ferramenta conhecida. `--excerpts` também compara os argumentos das
-chamadas diretas e sinaliza três repetições seguidas, sem publicar os
-argumentos. O alerta é retrospectivo e não interrompe o agente.
+mesma ferramenta conhecida e três chamadas diretas consecutivas com os
+mesmos argumentos, sem publicar os argumentos. O alerta é retrospectivo e
+não interrompe o agente.
 
-`--excerpts` inclui até 240 caracteres do pedido e 480 da resposta.
-`--markdown` preserva o diálogo filtrado sem esses limites, com referências
-às entradas do ramo. A última edição de contexto substitui ou omite o texto
-original. Para a resposta final, o gerador exige que a última mensagem do
-assistente no turno tenha terminado com `stop`. Usa só o texto público,
-sem raciocínio, resumos de compactação nem resultados das ferramentas.
-Os filtros de credenciais e código são heurísticos. Revise antes de importar.
+O Markdown baixado preserva o diálogo filtrado do ramo, com referências às
+entradas. A última edição de contexto substitui ou omite o texto original.
+Para a resposta final, o gerador exige que a última mensagem do assistente
+no turno tenha terminado com `stop`. Usa só o texto público, sem
+raciocínio, resumos de compactação nem resultados das ferramentas. Os
+filtros de credenciais e código são heurísticos; o HTML embute a conversa
+sem filtros, como o `/export`. Revise antes de compartilhar ou importar.
 
 #### Export Markdown do OpenCode
 

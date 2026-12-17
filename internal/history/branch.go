@@ -15,6 +15,23 @@ import (
 // Walk reads just the selected JSONL entries without storing message text in SQLite.
 // The bytes passed to visit are valid only until it returns.
 func (i *Index) Walk(ctx context.Context, tree Tree, visit func(Entry, []byte) error) error {
+	return i.walk(ctx, tree, nil, visit)
+}
+
+// Source copies the header line and the raw line of every entry in the tree snapshot.
+func (i *Index) Source(ctx context.Context, tree Tree) (json.RawMessage, []json.RawMessage, error) {
+	var header json.RawMessage
+	var entries []json.RawMessage
+	err := i.walk(ctx, tree,
+		func(raw []byte) error { header = bytes.Clone(raw); return nil },
+		func(_ Entry, raw []byte) error { entries = append(entries, bytes.Clone(raw)); return nil })
+	if err != nil {
+		return nil, nil, err
+	}
+	return header, entries, nil
+}
+
+func (i *Index) walk(ctx context.Context, tree Tree, header func([]byte) error, visit func(Entry, []byte) error) error {
 	files, err := os.ReadDir(i.dir)
 	if err != nil {
 		return err
@@ -71,6 +88,11 @@ func (i *Index) Walk(ctx context.Context, tree Tree, visit func(Entry, []byte) e
 			if seq == 0 {
 				if meta.Type != "session" || meta.ID != tree.ID || !i.project.Matches(meta.CWD) {
 					return changed
+				}
+				if header != nil {
+					if err := header(raw); err != nil {
+						return err
+					}
 				}
 			} else {
 				node := nodes[0]

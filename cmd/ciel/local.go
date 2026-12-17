@@ -56,12 +56,9 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 		flags.BoolVar(&rebuild, "rebuild", false, "")
 	} else if args[0] == "digest" {
 		flags.BoolVar(&opts.HTML, "html", false, "")
-		flags.BoolVar(&opts.JSON, "json", false, "")
-		flags.BoolVar(&opts.Markdown, "markdown", false, "")
-		flags.BoolVar(&opts.Excerpts, "excerpts", false, "")
 		flags.StringVar(&opts.Dir, "dir", "", "")
 	}
-	if err := flags.Parse(args[1:]); err != nil || flags.NArg() > 1 || flags.NArg() == 1 && flags.Arg(0) == "" || !opts.Valid() {
+	if err := flags.Parse(args[1:]); err != nil || flags.NArg() > 1 || flags.NArg() == 1 && flags.Arg(0) == "" {
 		return errors.New(usage)
 	}
 	source, err := project.SessionDir(*dir)

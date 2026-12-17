@@ -25,7 +25,7 @@ const usage = `Uso: ciel [--model provedor/id] [--continue | --resume]
      ciel history [--session-dir dir] [--rebuild] [--branch entrada] [sessão]
      ciel metrics [--session-dir dir] [--branch entrada] [sessão]
      ciel memory list | get chave | set chave < nota.txt | delete chave
-     ciel digest [--session-dir dir] [--branch entrada] [--html | --json | --markdown] [--excerpts] [--dir dir] [sessão]
+     ciel digest [--session-dir dir] [--branch entrada] [--html] [--dir dir] [sessão]
      ciel digest <export.md | -> > digest.md
   ciel        Abre o terminal interativo. Use /model e Ctrl+S para salvar o modelo padrão.
   state       Consulta o estado em memória ou retoma com --continue.
@@ -34,7 +34,8 @@ const usage = `Uso: ciel [--model provedor/id] [--continue | --resume]
   metrics     Mostra consumo e eventos da sessão indicada ou da mais recente.
   memory      Gerencia notas locais do projeto. --memory inclui uma nota no primeiro pedido.
   digest      Resume o ramo salvo da sessão indicada ou da mais recente. --dir salva em arquivo.
-              --excerpts inclui trechos privados. --markdown inclui o diálogo filtrado para revisão.
+              --html gera o visualizador do export com a camada digest e botões para baixar
+              o diálogo filtrado em Markdown e o relatório em JSON.
               Também extrai pedidos e respostas de um export Markdown do OpenCode.
   --json      Emite os eventos JSONL ao vivo em vez do texto final.
   --timeout   Prazo por turno. Ctrl+C cancela a execução.`

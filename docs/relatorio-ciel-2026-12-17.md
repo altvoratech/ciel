@@ -1,6 +1,6 @@
 # Ciel — Relatório de implementação de 17/12/2026
 
-**Skills, CodeMode e índice interno do Ciel · CLI e sessão compartilhada**
+**Skills, CodeMode, índice interno, terminal e exportação de sessões**
 
 O Ciel passou a explicar ao modelo quais recursos podem ajudar em cada tarefa e
 como combiná-los. A escolha continua com o modelo. As verificações estáticas, o
@@ -111,6 +111,71 @@ quando há vários arquivos e se aponta evidências incompletas. Uma comparaçã
 de custo e tempo exige repetir a mesma tarefa na mesma revisão, com o mesmo
 modelo e nível de esforço.
 
+## 6. Exportação de sessões
+
+Para obter o diálogo em Markdown no Ciel, use **`/export`**, abra o HTML,
+selecione um ramo na árvore e clique em **↓ Markdown**. O navegador gera o
+arquivo `.md` no momento do clique, sem chamar a CLI Go ou um modelo. O
+botão **↓ JSONL** salva a sessão completa, incluindo os outros ramos.
+
+O Markdown reúne os pedidos e as respostas finais em texto, respeita a
+última edição de contexto de cada mensagem e omite raciocínio, ferramentas,
+anexos e blocos de código delimitados. Os filtros de credenciais, emails e
+caminhos pessoais são heurísticos. O HTML e o JSONL contêm a sessão original.
+
+**Digest do Ciel.** A tela independente em `internal/digest/viewer.html`
+foi substituída pelo visualizador do Pi com um painel de métricas, turnos
+e alertas do Guardian. `/digest` e `ciel digest --html --dir .` ainda usam
+Go para montar esse HTML e preparar os downloads Markdown e JSON do ramo
+selecionado na geração. `ciel digest` no terminal mostra contadores e alertas
+sem a conversa. As opções `--markdown`, `--json` e `--excerpts` foram
+retiradas do digest de sessões. A leitura de um export Markdown do OpenCode
+por arquivo ou stdin continua disponível.
+
+**Plugin do OpenCode.** No repositório independente `~/projetos/ciel-export`,
+`/export-html` ganhou o botão Markdown ao lado de JSON e alertas do Guardian
+que levam à mensagem correspondente quando as ferramentas estão incluídas.
+`/export-digest` baixa o resumo em Markdown ou JSON, respeitando o modo
+sanitizado ou privado. O binário instalado em `~/.local/bin/ciel-export` foi
+atualizado. Esses recursos aparecem nos novos HTMLs gerados pelo plugin.
+
+### Validação da exportação
+
+- **Ciel:** passaram `npm run check`, `npm run build:offline`, `make build`,
+  os 36 testes de exportação HTML, os testes Go de CLI, digest e histórico
+  e `node scripts/ciel-smoke.mjs .artifacts/ciel`. No Chrome, os dois ramos
+  produziram Markdown distintos e o JSONL preservou ambos.
+- **Ciel Export:** passaram `go vet ./...` e `go test -count=1 -p 2 -race -cover ./...`.
+  No Chrome, foram conferidos os downloads da transcrição completa, da
+  transcrição sem ferramentas nem raciocínio e dos dois modos de digest,
+  além do salto pelo alerta do Guardian.
+
+## 7. Retomada no próprio Ciel
+
+O desenvolvimento das próximas fases passa a ser conduzido no Ciel. A base
+do Ciel antes das mudanças de exportação era `fa8d3159f`. As entregas do
+Ciel e do plugin têm commits locais independentes. Os arquivos HTML,
+Markdown e a pasta `sessions/` gerados durante
+o uso local não fazem parte da implementação.
+
+**Pendência de arquitetura:** o Guardian já aparece na transcrição do plugin
+do OpenCode. No Ciel, ainda está no `/digest`. A proposta para a próxima
+fase é integrá-lo ao `/export` e eliminar a montagem duplicada de HTML no Go,
+preservando o resumo local e as métricas. Essa migração ainda não foi feita.
+
+Na revisão do **`/digest` do Ciel**, o Chrome revelou problemas que os
+testes do conteúdo embutido não detectaram:
+
+- Com falhas em apenas um dos dois turnos, **Falhas** e **Guardian** mostraram “1 de 2”,
+  mas os dois turnos continuaram visíveis. Usar um filtro lateral também
+  retirou o destaque do filtro ativo no painel.
+- Ao mudar para um ramo sem ferramentas, o pedido compartilhado continuou
+  mostrando três falhas do ramo original. Os downloads do painel também
+  permanecem vinculados ao ramo usado na geração.
+- O painel decodifica a sessão pela segunda vez e o Go mantém uma cópia
+  da paleta escura. A próxima revisão deve testar o HTML no navegador com
+  dois ramos e resultados de ferramenta em listas de blocos, como no runtime.
+
 ## Referências no código
 
 - Catálogo e busca: [skills.ts](../packages/coding-agent/src/core/skills.ts) e [ciel-skills.ts](../packages/coding-agent/src/core/ciel-skills.ts).
@@ -118,3 +183,5 @@ modelo e nível de esforço.
 - Ferramentas: [ciel-map.ts](../packages/coding-agent/src/core/ciel-map.ts) e [codemode/tool.ts](../packages/coding-agent/src/extensions/codemode/tool.ts).
 - Textos editáveis: [orientações gerais](../packages/coding-agent/docs/ciel/append.md) e [CodeMode](../packages/coding-agent/docs/ciel/codemode.md).
 - Testes: [modos e integração](../packages/coding-agent/test/suite/agent-session-modes.test.ts) e [prompt do sistema](../packages/coding-agent/test/system-prompt.test.ts).
+- Exportação: [visualizador nativo](../packages/coding-agent/src/core/export-html/template.js), [testes de Markdown](../packages/coding-agent/test/export-html-markdown.test.ts) e [contrato do digest](ciel.md#session-digest-export-para-revisão).
+- Digest do Ciel: [painel](../packages/coding-agent/src/core/export-html/digest.js), [geração do HTML](../internal/digest/render.go) e [análise do ramo](../internal/digest/session.go).

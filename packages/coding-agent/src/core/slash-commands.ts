@@ -30,8 +30,7 @@ export const BUILTIN_SLASH_COMMANDS: ReadonlyArray<BuiltinSlashCommand> = [
 	{ name: "export", description: "Export session (HTML default, or specify path: .html/.jsonl)" },
 	{
 		name: "digest",
-		description: "Salvar resumo do ramo atual (HTML offline por padrão)",
-		argumentHint: "[--html | --json | --markdown] [--excerpts]",
+		description: "Salvar o visualizador do ramo atual (export + camada digest, com botões de Markdown e JSON)",
 	},
 	{ name: "import", description: "Import a JSONL session, preserving its ID and working directory" },
 	{ name: "share", description: "Share session via a Radius artifact or a GitHub gist" },

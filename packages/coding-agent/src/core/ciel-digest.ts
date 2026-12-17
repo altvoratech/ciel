@@ -8,13 +8,10 @@ import type { ReadonlySessionManager } from "./session-manager.ts";
 
 export async function exportDigest(session: ReadonlySessionManager, args: string): Promise<string> {
 	const flags = args.trim().split(/\s+/).filter(Boolean);
-	const formats = flags.filter((flag) => flag !== "--excerpts");
-	if (
-		formats.length > 1 ||
-		formats.some((flag) => !["--html", "--json", "--markdown"].includes(flag)) ||
-		(flags.includes("--markdown") && flags.includes("--excerpts"))
-	) {
-		throw new Error("Uso: /digest [--html | --json | --markdown] [--excerpts]");
+	if (flags.length > 0) {
+		throw new Error(
+			"Uso: /digest — o HTML abre o visualizador do export com a camada digest e os botões de Markdown e JSON.",
+		);
 	}
 	const file = session.getSessionFile();
 	const leaf = session.getLeafId();
@@ -24,12 +21,11 @@ export async function exportDigest(session: ReadonlySessionManager, args: string
 	const name = process.platform === "win32" ? `${APP_NAME}.exe` : APP_NAME;
 	const binary = resolve(getPackageDir(), "../../.artifacts", name);
 	if (!existsSync(binary)) throw new Error("Compile a CLI do Ciel com make build para gerar o digest.");
-	if (!formats.length) flags.push("--html");
 	const { stdout } = await promisify(execFile)(
 		binary,
 		[
 			"digest",
-			...flags,
+			"--html",
 			"--dir",
 			".",
 			"--session-dir",

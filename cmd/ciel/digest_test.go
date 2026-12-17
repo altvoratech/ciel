@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -37,6 +38,52 @@ func TestDigestFromPipeAndFile(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "profile")); !os.IsNotExist(err) {
 		t.Fatal("digest criou um perfil")
 	}
+}
+
+// The HTML digest is the standard export viewer: the whole session tree travels
+// in the base64 payload, while the digest report and the downloads carry the
+// filtered dialogue. The terminal summary never prints conversation text.
+type digestPayload struct {
+	Header  struct{ ID string } `json:"header"`
+	Entries []json.RawMessage   `json:"entries"`
+	LeafID  string              `json:"leafId"`
+	Digest  struct {
+		Session                                                                 string
+		Partial                                                                 bool
+		Requests, Steps, Calls, Failures, Signals, Retries, Errors, Compactions int
+		Usage                                                                   struct{ Input, Output int64 }
+		Activity                                                                []struct {
+			Entry          int
+			EntryID        string
+			Prompt, Answer string
+			Outcome        string
+			Signals        []string
+		}
+	} `json:"digest"`
+	Downloads struct{ Markdown, JSON string } `json:"downloads"`
+}
+
+func decodeDigest(t *testing.T, html string) digestPayload {
+	t.Helper()
+	const open = `<script id="session-data" type="application/json">`
+	start := strings.Index(html, open)
+	if start == -1 {
+		t.Fatal("visualizador sem os dados da sessão")
+	}
+	rest := html[start+len(open):]
+	end := strings.Index(rest, "</script>")
+	if end == -1 {
+		t.Fatal("dados da sessão sem fechamento")
+	}
+	decoded, err := base64.StdEncoding.DecodeString(rest[:end])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var payload digestPayload
+	if err := json.Unmarshal(decoded, &payload); err != nil {
+		t.Fatal(err)
+	}
+	return payload
 }
 
 func TestSessionDigest(t *testing.T) {
@@ -93,64 +140,88 @@ func TestSessionDigest(t *testing.T) {
 		}
 		return out.String()
 	}
-	if plain := command(); !strings.Contains(plain, "Usos de ferramentas: 4") || command("private-id") != plain {
+
+	// The terminal summary carries only counters and Guardian signals.
+	plain := command()
+	if !strings.Contains(plain, "Usos de ferramentas: 4") || command("private-id") != plain {
 		t.Fatal(plain)
 	}
-	for _, data := range []string{command(), command("--json"), command("--html")} {
-		for _, private := range []string{"private-", canary, "Outro ramo", "bad()", "Resposta final", "Corrigido", "person"} {
-			if strings.Contains(data, private) {
-				t.Fatalf("texto privado no resumo: %s", private)
-			}
-		}
-		if !strings.Contains(data, "falhas consecutivas") || strings.Contains(data, "mesmos argumentos") {
-			t.Fatal("alerta incorreto")
+	for _, private := range []string{"private-", canary, "Outro ramo", "bad()", "Resposta final", "Corrigido", "person"} {
+		if strings.Contains(plain, private) {
+			t.Fatalf("texto privado no resumo: %s", private)
 		}
 	}
-	private := command("--json", "--excerpts")
-	var report struct {
-		Partial                                                                 bool
-		Requests, Steps, Calls, Failures, Signals, Retries, Errors, Compactions int
-		Usage                                                                   struct{ Input, Output int }
-		Activity                                                                []struct{ Prompt, Answer string }
+	if !strings.Contains(plain, "falhas consecutivas") || !strings.Contains(plain, "mesmos argumentos") {
+		t.Fatal("alerta incorreto")
 	}
-	if err := json.Unmarshal([]byte(private), &report); err != nil {
-		t.Fatal(err)
-	}
-	if !report.Partial || report.Requests != 2 || report.Steps != 7 || report.Calls != 4 || report.Failures != 4 ||
-		report.Signals != 2 || report.Retries != 1 || report.Errors != 5 || report.Compactions != 1 ||
-		report.Usage.Input != 12 || report.Usage.Output != 4 || len(report.Activity) != 2 ||
-		!strings.Contains(report.Activity[0].Answer, "Resposta final") || len([]rune(report.Activity[1].Prompt)) != 241 ||
-		report.Activity[1].Answer != "" {
-		t.Fatal(private)
-	}
-	html := command("--html", "--excerpts")
-	for _, part := range []string{`href="#turno-02"`, `id="turno-02"`, `data-filter="alert"`, "pi-share:v1:sidebar-width", "Corrigido"} {
+
+	html := command("--html")
+	for _, part := range []string{
+		`id="session-data"`, "downloadSessionJson", "digest-panel", "pi-share:v1:sidebar-width",
+		`<title>Session Export</title>`, "Content-Security-Policy",
+	} {
 		if !strings.Contains(html, part) {
 			t.Fatalf("visualizador incompleto: %s", part)
 		}
 	}
-	if strings.Contains(html, `id="session-data"`) || strings.Contains(html, "downloadSessionJson") {
-		t.Fatal("digest incorporou a transcrição do export")
+	// Everything private travels base64-encoded; nothing leaks into the raw HTML.
+	for _, private := range []string{"private-id", canary, "Outro ramo", "<script>bad()"} {
+		if strings.Contains(html, private) {
+			t.Fatalf("texto privado no HTML: %s", private)
+		}
 	}
-	if strings.Contains(html, "<script>bad()") || !strings.Contains(html, "&lt;script&gt;bad()") {
-		t.Fatal("HTML não escapado")
+
+	payload := decodeDigest(t, html)
+	if payload.Header.ID != "private-id" || payload.LeafID != "i" || len(payload.Entries) != 17 {
+		t.Fatalf("transcrição incorreta: %+v", payload.Header)
 	}
-	md := command("--markdown")
-	for _, data := range []string{private, html, md} {
-		if strings.Contains(data, canary) || strings.Contains(data, "Outro ramo") || strings.Contains(data, "person") {
-			t.Fatal("conteúdo excluído no diálogo")
+	// The embedded session is the unfiltered export; the branch "b" is part of the tree.
+	if !strings.Contains(string(payload.Entries[1]), "Outro ramo") {
+		t.Fatal("árvore incompleta no visualizador")
+	}
+	r := payload.Digest
+	if !r.Partial || r.Requests != 2 || r.Steps != 7 || r.Calls != 4 || r.Failures != 4 ||
+		r.Signals != 2 || r.Retries != 1 || r.Errors != 5 || r.Compactions != 1 ||
+		r.Usage.Input != 12 || r.Usage.Output != 4 || len(r.Activity) != 2 {
+		t.Fatalf("relatório incorreto: %+v", r)
+	}
+	if r.Activity[0].EntryID != "a" || !strings.Contains(r.Activity[0].Answer, "Resposta final") ||
+		strings.Contains(r.Activity[0].Answer, canary) {
+		t.Fatalf("turno 1 incorreto: %+v", r.Activity[0])
+	}
+	if r.Activity[1].EntryID != "f" || r.Activity[1].Answer != "" ||
+		r.Activity[1].Prompt != "Corrigido "+strings.Repeat("é", 300) {
+		t.Fatalf("turno 2 incorreto: %+v", r.Activity[1])
+	}
+
+	// The downloads are pre-rendered by Go: the Markdown keeps the filtered
+	// dialogue, and the JSON is the report itself.
+	md := payload.Downloads.Markdown
+	for _, private := range []string{canary, "Outro ramo", "person"} {
+		if strings.Contains(md, private) {
+			t.Fatalf("conteúdo excluído no diálogo: %s", private)
 		}
 	}
 	if !strings.Contains(md, "> ## Título") || !strings.Contains(md, strings.Repeat("é", 300)) || !strings.Contains(md, "Sem resposta final") {
 		t.Fatal(md)
 	}
-	other := command("--markdown", "--branch", "b", "private-id")
-	if !strings.Contains(other, "Outro ramo") || strings.Contains(other, "Resposta final") {
-		t.Fatal(other)
+	var report struct{ Requests int }
+	if err := json.Unmarshal([]byte(payload.Downloads.JSON), &report); err != nil || report.Requests != 2 {
+		t.Fatalf("JSON do relatório inválido: %v", err)
 	}
-	file := strings.TrimSpace(command("--dir", dir, "--markdown"))
+
+	// A branch digest scopes the report and the viewer leaf, not the embedded tree.
+	other := decodeDigest(t, command("--html", "--branch", "b", "private-id"))
+	if other.LeafID != "b" || len(other.Digest.Activity) != 1 || other.Digest.Activity[0].Answer != "Outro ramo" {
+		t.Fatalf("ramo incorreto: %+v", other.Digest)
+	}
+	if !strings.Contains(other.Downloads.Markdown, "Outro ramo") || strings.Contains(other.Downloads.Markdown, "Resposta final") {
+		t.Fatal(other.Downloads.Markdown)
+	}
+
+	file := strings.TrimSpace(command("--dir", dir, "--html"))
 	got, err := os.ReadFile(file)
-	if err != nil || string(got) != md || filepath.Ext(file) != ".md" {
+	if err != nil || string(got) != html || filepath.Ext(file) != ".html" {
 		t.Fatalf("arquivo incorreto: %s, %v", file, err)
 	}
 	if info, err := os.Stat(file); err != nil || runtime.GOOS != "windows" && info.Mode().Perm()&0077 != 0 {

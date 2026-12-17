@@ -46,10 +46,10 @@ versão do pacote interno, não uma versão publicada do fork.
   `ciel digest` extrai pedidos e respostas finais de um export Markdown do
   OpenCode para revisão local, com referências às linhas de origem e sem LLM.
 - `ciel digest` também resume sessões JSONL do Ciel por ramo. `/digest` salva
-  um relatório HTML offline com busca, métricas e alertas do Guardian.
-  `--json` permite automação, `--excerpts` inclui trechos privados e
-  `--markdown` prepara o diálogo filtrado para revisão. `/export` continua
-  gerando a transcrição completa.
+  o visualizador do `/export` com a camada digest: métricas do ramo, turnos
+  com filtros de falhas e Guardian e botões que baixam o diálogo filtrado em
+  Markdown e o relatório em JSON. `/export` continua gerando a transcrição
+  completa.
 - `ask_question` para oferecer opções, receber texto livre ou pular uma
   pergunta sem conceder aprovação. `tasklist` mostra o progresso no terminal
   e `/ciel tarefas` consulta a lista do ramo, inclusive após compactação.
@@ -84,8 +84,9 @@ versão do pacote interno, não uma versão publicada do fork.
 - A TUI mostra o turno, a fase da resposta, o tempo, a estimativa de tokens,
   as ferramentas em andamento e a espera por aprovação. O rodapé avisa
   quando o modelo passa 45 s sem enviar atualizações.
-- O HTML do digest compartilha os estilos e o painel lateral do `/export`,
-  com navegação por turno e filtros de falhas e alertas do Guardian.
+- O HTML do digest é o próprio visualizador do `/export` com a sessão inteira
+  embutida e o relatório do ramo como camada adicional, em vez de uma tela
+  separada.
 
 ### Fixed
 

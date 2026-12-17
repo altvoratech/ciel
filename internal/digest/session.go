@@ -17,7 +17,6 @@ import (
 type report struct {
 	Session     string                `json:"session"`
 	Partial     bool                  `json:"partial"`
-	Excerpts    bool                  `json:"excerpts"`
 	Requests    int                   `json:"requests"`
 	Steps       int                   `json:"steps"`
 	ModelMs     float64               `json:"modelMs"`
@@ -39,6 +38,7 @@ type toolCount struct {
 
 type activity struct {
 	Entry   int      `json:"entry"`
+	EntryID string   `json:"entryId,omitempty"`
 	Prompt  string   `json:"prompt,omitempty"`
 	Answer  string   `json:"answer,omitempty"`
 	Outcome string   `json:"outcome"`
@@ -50,13 +50,11 @@ type activity struct {
 
 // Only the last edit of a message on this path can contribute its text.
 type textTarget struct {
-	text  *string
-	limit int
+	text *string
 }
 
 type collector struct {
 	report
-	options  Options
 	turn     *activity
 	answerID string
 	targets  map[string]textTarget
@@ -64,11 +62,11 @@ type collector struct {
 	inputs   map[string]arguments
 }
 
-func summarize(ctx context.Context, index *history.Index, tree history.Tree, options Options) (report, error) {
+func summarize(ctx context.Context, index *history.Index, tree history.Tree) (report, error) {
 	m := tree.Metrics()
-	c := collector{options: options, targets: make(map[string]textTarget)}
+	c := collector{targets: make(map[string]textTarget)}
 	c.report = report{
-		Session: m.Session, Partial: m.Partial, Excerpts: options.Excerpts,
+		Session: m.Session, Partial: m.Partial,
 		Steps: m.Requests, ModelMs: m.ModelMs, Errors: m.Errors, Retries: m.Retries,
 		Usage: m.Usage, Decisions: m.Decisions, Tools: make(map[string]*toolCount), Activity: []*activity{},
 	}
@@ -93,7 +91,7 @@ func summarize(ctx context.Context, index *history.Index, tree history.Tree, opt
 				if json.Unmarshal(raw, &edit) != nil {
 					return errors.New("edição de contexto inválida")
 				}
-				*target.text = filteredText(edit.Replacement.Content, target.limit)
+				*target.text = filteredText(edit.Replacement.Content)
 			}
 		case "message":
 			return c.message(tree.ID, entry, raw, batch)
@@ -118,11 +116,11 @@ func (c *collector) message(session string, entry history.Entry, raw []byte, eve
 		c.turn, c.runs, c.inputs, c.answerID = nil, streaks{}, nil, ""
 	}
 	if c.turn == nil {
-		c.turn = &activity{Entry: entry.Seq, Outcome: "Sem resposta final"}
+		c.turn = &activity{Entry: entry.Seq, EntryID: entry.ID, Outcome: "Sem resposta final"}
 		c.Activity = append(c.Activity, c.turn)
 	}
 	if len(events) == 0 {
-		return c.collectText(entry.ID, raw, &c.turn.Prompt, 240)
+		return c.collectText(entry.ID, raw, &c.turn.Prompt)
 	}
 	if events[0].Kind == "tool" {
 		for _, e := range events {
@@ -137,29 +135,23 @@ func (c *collector) message(session string, entry history.Entry, raw []byte, eve
 	c.turn.Outcome = outcome(events[0].Status)
 	if events[0].Status == "stop" {
 		c.answerID, c.turn.answerEntry = entry.ID, entry.Seq
-		return c.collectText(entry.ID, raw, &c.turn.Answer, 480)
+		return c.collectText(entry.ID, raw, &c.turn.Answer)
 	}
-	if c.options.Excerpts && events[0].Status == "toolUse" {
+	if events[0].Status == "toolUse" {
 		c.inputs = callInputs(session, raw)
 	}
 	return nil
 }
 
-func (c *collector) collectText(id string, raw []byte, dest *string, limit int) error {
-	if !c.options.Markdown && !c.options.Excerpts {
-		return nil
-	}
+func (c *collector) collectText(id string, raw []byte, dest *string) error {
 	var envelope struct {
 		Message struct{ Content json.RawMessage }
 	}
 	if json.Unmarshal(raw, &envelope) != nil {
 		return errors.New("conteúdo inválido")
 	}
-	if c.options.Markdown {
-		limit = 0
-	}
-	c.targets[id] = textTarget{dest, limit}
-	*dest = filteredText(envelope.Message.Content, limit)
+	c.targets[id] = textTarget{dest}
+	*dest = filteredText(envelope.Message.Content)
 	return nil
 }
 
@@ -178,8 +170,8 @@ func outcome(status string) string {
 	}
 }
 
-// Apply the same privacy filters before shortening text, including multi-line keys.
-func filteredText(content json.RawMessage, limit int) string {
+// Apply the same privacy filters to the text of a message or replacement.
+func filteredText(content json.RawMessage) string {
 	var text string
 	if len(content) > 0 && content[0] == '[' {
 		var parts []struct{ Type, Text string }
@@ -227,16 +219,7 @@ func filteredText(content json.RawMessage, limit int) string {
 	}
 	var out strings.Builder
 	writeFiltered(&out, lines, "")
-	text = strings.TrimSpace(out.String())
-	if limit > 0 {
-		for i := range text {
-			if limit == 0 {
-				return text[:i] + "…"
-			}
-			limit--
-		}
-	}
-	return text
+	return strings.TrimSpace(out.String())
 }
 
 // Tool arguments are arbitrary JSON. Compare decoded values, never stringify them.

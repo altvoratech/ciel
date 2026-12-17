@@ -10,9 +10,10 @@
 - Added `imageModelOverrides` and `classifierModelOverrides` to `models.json` providers: the `modelOverrides` of image and decision models ([#11223](https://github.com/earendil-works/pi/issues/11223))
 - Added `ToolDefinition.directCallError(name, loadout)`: while the tool is active, it gives the error text of the model's direct call of a tool the turn does not have, instead of `Tool <name> not found`
 - Added Ciel's `ask_question` and `tasklist` tools, the branch progress widget and `/ciel tarefas` to review tasks after navigation, compaction or resume
-- Added `/digest` to save an offline HTML, JSON or filtered Markdown report of the active branch through the local Go CLI
+- Added `/digest` to save the export viewer personalized with the active branch's digest report, with download buttons for the filtered Markdown dialogue and the JSON report, through the local Go CLI
 - Added live turn, streaming, tool and approval progress to the terminal, with a warning after 45 seconds of provider silence
 - Added Rust-based Bash summaries with command timings, pipeline stage exit codes and the original script in expanded output and approvals
+- Added a Markdown download next to JSONL in the `/export` HTML viewer for the filtered dialogue of the currently displayed branch
 
 ### Changed
 
@@ -23,7 +24,7 @@
 - pi's `User-Agent`, to providers and in its own requests, ends in `pi-coding-agent`: `pi/<version> (<platform>; <runtime>; <arch>) pi-coding-agent`
 - Ciel shows a skill count at startup and defaults to on-demand discovery when search and a reader are available. Set `CIEL_SKILLS_MODE=index` for descriptions or `native` for descriptions and paths
 - The native `read` adapter can select lines at the source while sharing formatting and truncation with the Node adapter
-- The offline digest shares the `/export` viewer's styles and resizable sidebar, with search and filters for tool failures and Guardian alerts
+- The digest HTML is the `/export` viewer itself, embedding the whole session tree plus the branch report as a digest layer, instead of a separate screen
 
 ### Fixed
 

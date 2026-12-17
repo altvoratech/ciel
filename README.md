@@ -87,6 +87,7 @@ Se também precisar do daemon Rust, use `make build-executor` no lugar de
 | Resumir a última conversa do projeto | `ciel digest` |
 | Salvar o resumo do ramo aberto em HTML | `/digest` |
 | Exportar a conversa completa | `/export` (HTML) ou `/export conversa.jsonl` |
+| Baixar o diálogo filtrado do ramo atual | `/export` → abra o HTML, escolha o ramo e clique em **↓ Markdown** |
 | Listar as notas do projeto | `ciel memory list` |
 | Incluir uma nota no próximo pedido | `ciel prompt --memory <chave> "mensagem"` |
 | Fazer uma consulta sem salvar a conversa | `ciel prompt --no-session "Explique o Makefile"` |
@@ -225,25 +226,24 @@ a nota não apaga mensagens já enviadas. Veja o [contrato das consultas](contra
 ### Digest da sessão
 
 No terminal interativo, `/digest` cria `digest-*.html` no diretório da sessão
-e mostra o caminho. O relatório offline permite buscar turnos, filtrar falhas e
-ver alertas de repetição do Guardian. Use `/digest --excerpts` para incluir
-trechos dos pedidos e respostas ou `/digest --markdown` para revisar o diálogo
-filtrado antes de importar no Recall.
+e mostra o caminho. O arquivo é o mesmo visualizador do `/export` — conversa
+completa, árvore de ramos e busca — com a camada digest: métricas do ramo,
+turnos com resultado, alertas do Guardian e botões que baixam o diálogo
+filtrado em Markdown ou o relatório em JSON.
 
 Na linha de comando:
 
 ```sh
 ciel digest                              # Resumo no terminal
-ciel digest --html --dir .               # Arquivo privado com nome único
-ciel digest --json > resumo.json         # Métricas e atividade por turno
-ciel digest --markdown > revisao.md      # Pedidos e respostas finais filtrados
+ciel digest --html --dir .               # Visualizador completo em arquivo privado
 ciel digest --branch <entrada> <sessão>  # Ramo específico
 ```
 
 Sem ID, a CLI escolhe a sessão mais recente do diretório e segue o ramo da
-última entrada salva. Texto simples, HTML e JSON omitem a conversa por padrão.
-Com `--excerpts` ou `--markdown`, revise o texto antes de compartilhá-lo.
-O [digest](docs/ciel.md#session-digest-export-para-revisão) roda localmente,
+última entrada salva. O resumo no terminal mostra só contadores e alertas;
+o HTML embute a conversa inteira, como o `/export` — revise antes de
+compartilhar o arquivo ou os downloads. O
+[digest](docs/ciel.md#session-digest-export-para-revisão) roda localmente,
 sem chamar um modelo.
 
 ### Aprovações
