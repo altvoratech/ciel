@@ -50,17 +50,19 @@ apenas em `.ciel/settings.json`, passe `--session-dir` explicitamente.
   `other`, use `history --rebuild`.
 - `digest [--branch <entrada>] [sessão]` seleciona apenas o caminho até a
   entrada indicada ou a última gravada. Sem ID, escolhe a sessão mais recente.
-  O texto padrão resume a atividade. `--json` e `--html` detalham os turnos.
-  `requests` conta pedidos do usuário, `steps` corresponde a `metrics.requests`,
-  `calls` a `metrics.tools` e `activity[].entry` ao `seq` inicial do turno.
-  `--excerpts` acrescenta trechos privados. `--markdown` gera o diálogo
-  filtrado para revisão. Sem `--dir`, a saída vai para stdout; com `--dir`,
-  o Go cria um arquivo de nome único e imprime o caminho.
-- `/digest [--html | --json | --markdown] [--excerpts]` usa a entrada ativa
-  de uma sessão salva e escreve no diretório da sessão (HTML por padrão).
-  Emite `ciel_status` com o caminho e retorna `handled`. O RPC web não
-  disponibiliza o comando. A forma `ciel digest export.md` ou `ciel digest -`
-  lê Markdown do OpenCode sem acessar o perfil.
+  O texto padrão resume a atividade, sem a conversa. `--html` gera o
+  visualizador do `/export` com a sessão inteira e o relatório do ramo
+  (`digest.requests`, `steps` = `metrics.requests`, `calls` = `metrics.tools`,
+  `activity[].entry` = `seq` inicial do turno). O HTML oferece **↓ Markdown**
+  (diálogo filtrado do ramo) e **↓ JSON** (o relatório), ambos preparados
+  pelo Go. Sem `--dir`, a saída vai para stdout; com `--dir`, o Go cria um
+  arquivo de nome único e imprime o caminho. `--json`, `--markdown` e
+  `--excerpts` não existem.
+- `/digest` não recebe argumentos: gera o HTML da entrada ativa de uma sessão
+  salva com `--dir .` no diretório do projeto da sessão. Emite `ciel_status`
+  com o caminho e retorna `handled`. O RPC web não disponibiliza o comando.
+  A forma `ciel digest export.md` ou `ciel digest -` lê Markdown do OpenCode
+  sem acessar o perfil.
 - `memory set <chave>` substitui uma nota com texto UTF-8 da entrada padrão
   (até 16 KiB). Chaves de 1 a 64 caracteres ASCII começam com letra ou número
   e aceitam também `.`, `_` e `-`. `list` retorna um array de chaves ordenadas,

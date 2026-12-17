@@ -113,15 +113,15 @@ modelo e nível de esforço.
 
 ## 6. Exportação de sessões
 
-Para obter o diálogo em Markdown no Ciel, use **`/export`**, abra o HTML,
-selecione um ramo na árvore e clique em **↓ Markdown**. O navegador gera o
-arquivo `.md` no momento do clique, sem chamar a CLI Go ou um modelo. O
-botão **↓ JSONL** salva a sessão completa, incluindo os outros ramos.
+Para obter o diálogo em Markdown no Ciel, use **`/digest`**, abra o HTML e
+clique em **↓ Markdown**. O Go prepara o arquivo para o ramo selecionado na
+geração. O `/export` não tem esse botão: salva a transcrição completa e o
+**↓ JSONL**, incluindo os outros ramos.
 
 O Markdown reúne os pedidos e as respostas finais em texto, respeita a
 última edição de contexto de cada mensagem e omite raciocínio, ferramentas,
 anexos e blocos de código delimitados. Os filtros de credenciais, emails e
-caminhos pessoais são heurísticos. O HTML e o JSONL contêm a sessão original.
+caminhos pessoais são heurísticas. O HTML e o JSONL contêm a sessão original.
 
 **Digest do Ciel.** A tela independente em `internal/digest/viewer.html`
 foi substituída pelo visualizador do Pi com um painel de métricas, turnos
@@ -183,5 +183,5 @@ testes do conteúdo embutido não detectaram:
 - Ferramentas: [ciel-map.ts](../packages/coding-agent/src/core/ciel-map.ts) e [codemode/tool.ts](../packages/coding-agent/src/extensions/codemode/tool.ts).
 - Textos editáveis: [orientações gerais](../packages/coding-agent/docs/ciel/append.md) e [CodeMode](../packages/coding-agent/docs/ciel/codemode.md).
 - Testes: [modos e integração](../packages/coding-agent/test/suite/agent-session-modes.test.ts) e [prompt do sistema](../packages/coding-agent/test/system-prompt.test.ts).
-- Exportação: [visualizador nativo](../packages/coding-agent/src/core/export-html/template.js), [testes de Markdown](../packages/coding-agent/test/export-html-markdown.test.ts) e [contrato do digest](ciel.md#session-digest-export-para-revisão).
+- Exportação: [visualizador nativo](../packages/coding-agent/src/core/export-html/template.js), [contrato do digest](ciel.md#session-digest-export-para-revisão).
 - Digest do Ciel: [painel](../packages/coding-agent/src/core/export-html/digest.js), [geração do HTML](../internal/digest/render.go) e [análise do ramo](../internal/digest/session.go).

@@ -1189,95 +1189,18 @@
         for (const entry of entries) {
           lines.push(JSON.stringify(entry));
         }
-        downloadFile(`${header?.id || 'session'}.jsonl`, 'application/x-ndjson', lines.join('\n'));
-      };
+        const jsonlContent = lines.join('\n');
 
-      function downloadFile(name, type, text) {
-        const blob = new Blob([text], { type });
+        // Create download
+        const blob = new Blob([jsonlContent], { type: 'application/x-ndjson' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = name;
+        a.download = `${header?.id || 'session'}.jsonl`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
-      }
-
-      // Only text blocks belong in the dialogue, even when thinking and tools are expanded.
-      function markdownQuote(content) {
-        let text = systemContentText(content).replace(/\r\n?/g, '\n').trimStart();
-        if (text.startsWith('Nota do projeto (contexto): ')) {
-          const end = text.indexOf('\n\n');
-          text = end < 0 ? '' : text.slice(end + 2).trimStart();
-        }
-        if (text.startsWith('<file name="')) {
-          const end = text.lastIndexOf('</file>');
-          text = end < 0 ? '' : text.slice(end + '</file>'.length).trimStart();
-        }
-        text = text.trimEnd();
-        if (text.startsWith('<skill name="')) text = parseSkillBlock(text)?.userMessage || '';
-        if (!text) return '';
-
-        const credential = /\b(?:bearer\s+\S+|(?:sk-|gh[pousr]_|github_pat_|xox[baprs]-)[\w-]{10,}|[a-z]+:\/\/[^/:\s]+:[^/\s]+@|[a-z0-9_/+-]{100,})/i;
-        const assignment = /(?:\b|_)(?:authorization|password|passwd|senha|secret|api[_-]?key|token|accessToken|refreshToken|clientSecret)["'`]?\s*[:=]/i;
-        const lines = [];
-        let fence = '';
-        let privateKey = false;
-        for (const line of text.split('\n')) {
-          if (privateKey) {
-            if (/-----END .*PRIVATE KEY-----/.test(line)) privateKey = false;
-            continue;
-          }
-          const marker = line.trim();
-          if (fence) {
-            if (marker.startsWith(fence) && /^(`+|~+)$/.test(marker)) fence = '';
-            continue;
-          }
-          fence = marker.match(/^(`{3,}|~{3,})/)?.[0] || '';
-          if (fence) {
-            lines.push('> [bloco de código omitido]');
-          } else if (/-----BEGIN .*PRIVATE KEY-----/.test(line)) {
-            privateKey = true;
-            lines.push('> [chave omitida]');
-          } else if (credential.test(line) || assignment.test(line) || /[\x00\x1b]/.test(line)) {
-            lines.push('> [linha omitida]');
-          } else {
-            lines.push('> ' + line.replace(/[\w.+-]{1,64}@[\w.-]+\.[a-z]{2,}/gi, '[email]').replace(/\/(?:home|Users)\/[^/\s]+/g, '~'));
-          }
-        }
-        return lines.join('\n');
-      }
-
-      function branchMarkdown(leafId) {
-        const edits = new Map();
-        const turns = [];
-        for (const entry of getPath(leafId)) {
-          if (entry.type === 'context_edit') edits.set(entry.targetId, entry.replacement);
-          if (entry.type !== 'message') continue;
-          if (entry.message.role === 'user') {
-            turns.push({ prompt: entry });
-          } else if (entry.message.role === 'assistant' && turns.length) {
-            // A failed retry must not resurrect an earlier answer.
-            turns.at(-1).answer = entry.message.stopReason === 'stop' ? entry : undefined;
-          }
-        }
-        function quote(entry) {
-          if (!entry) return '';
-          const edit = edits.get(entry.id);
-          return markdownQuote(edit === undefined ? entry.message.content : edit?.content);
-        }
-        const lines = [`# Sessão \`${header?.id || 'session'}\` · Ramo \`${leafId}\``];
-        for (const [index, { prompt, answer }] of turns.entries()) {
-          lines.push(`## Turno ${index + 1}`, `**Usuário · ${prompt.id}**`, quote(prompt) || '[Sem texto do pedido.]');
-          lines.push(answer ? `**Assistente · ${answer.id}**` : '**Assistente**', quote(answer) || '[Sem resposta final em texto.]');
-        }
-        return lines.join('\n\n') + '\n';
-      }
-
-      function downloadBranchMarkdown() {
-        const name = `${header?.id || 'session'}-${currentLeafId}.md`;
-        downloadFile(name, 'text/markdown;charset=utf-8', branchMarkdown(currentLeafId));
       }
 
       /**
@@ -1619,7 +1542,6 @@
                 <button type="button" class="header-toggle-btn" data-action="toggle-tools" aria-pressed="${toolOutputsExpanded}" title="Toggle tools (O)">Toggle tools</button>
                 <button type="button" class="header-toggle-btn" data-action="toggle-hidden-messages" aria-pressed="${showHiddenMessages}" title="Show custom messages marked as hidden in the terminal (H).">${showHiddenMessages ? 'Hide hidden messages' : 'Show hidden messages'}</button>
                 <button type="button" class="download-json-btn" onclick="downloadSessionJson()" title="Download session as JSONL">↓ JSONL</button>
-                ${data.downloads?.markdown ? '' : '<button type="button" class="header-toggle-btn" data-action="download-markdown" title="Download filtered dialogue from the current branch">↓ Markdown</button>'}
               </div>
             </div>
             <div class="header-info">
@@ -1947,7 +1869,6 @@
       }
 
       const attachHeaderHandlers = () => {
-        document.querySelector('[data-action="download-markdown"]')?.addEventListener('click', downloadBranchMarkdown);
         document.querySelector('[data-action="toggle-thinking"]')?.addEventListener('click', () => {
           setThinkingExpanded(!thinkingExpanded);
         });

@@ -87,7 +87,7 @@ Se também precisar do daemon Rust, use `make build-executor` no lugar de
 | Resumir a última conversa do projeto | `ciel digest` |
 | Salvar o resumo do ramo aberto em HTML | `/digest` |
 | Exportar a conversa completa | `/export` (HTML) ou `/export conversa.jsonl` |
-| Baixar o diálogo filtrado do ramo atual | `/export` → abra o HTML, escolha o ramo e clique em **↓ Markdown** |
+| Baixar o diálogo filtrado do ramo atual | `/digest` → abra o HTML e clique em **↓ Markdown** |
 | Listar as notas do projeto | `ciel memory list` |
 | Incluir uma nota no próximo pedido | `ciel prompt --memory <chave> "mensagem"` |
 | Fazer uma consulta sem salvar a conversa | `ciel prompt --no-session "Explique o Makefile"` |
@@ -225,8 +225,8 @@ a nota não apaga mensagens já enviadas. Veja o [contrato das consultas](contra
 
 ### Digest da sessão
 
-No terminal interativo, `/digest` cria `digest-*.html` no diretório da sessão
-e mostra o caminho. O arquivo é o mesmo visualizador do `/export` — conversa
+No terminal interativo, `/digest` cria `digest-*.html` na raiz do projeto
+(o diretório de trabalho da sessão, não a pasta das sessões) e mostra o caminho. O arquivo é o mesmo visualizador do `/export` — conversa
 completa, árvore de ramos e busca — com a camada digest: métricas do ramo,
 turnos com resultado, alertas do Guardian e botões que baixam o diálogo
 filtrado em Markdown ou o relatório em JSON.

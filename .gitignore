@@ -36,6 +36,9 @@ syntax.jsonl
 out.jsonl
 pi-*.html
 ciel-session-*.html
+digest-*.html
+digest-*.md
+sessions/
 .ciel/settings.json
 out.html
 packages/coding-agent/binaries/

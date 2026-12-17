@@ -168,12 +168,8 @@ entra como contexto da mensagem do usuário, sem alterar o prompt do sistema.
 
 ### Session Digest: export para revisão
 
-O HTML de `/export` oferece dois downloads offline. **↓ JSONL** salva a
-sessão inteira. **↓ Markdown** usa o ramo aberto no momento do clique e
-salva os pedidos e as respostas finais filtrados. A seleção e os filtros
-rodam no navegador, sem consultar a CLI ou o índice.
-
-`/digest` chama o mesmo
+O `/export` gera a transcrição completa em HTML e **↓ JSONL**. O resumo
+para revisão é o `/digest`, que chama o mesmo
 [gerador Go](../internal/digest/session.go) que `ciel digest`, passando o
 diretório do arquivo, o ID da sessão e a entrada selecionada. Depois de
 navegar com `/tree`, essa entrada pode ser diferente da última gravada.
@@ -195,7 +191,8 @@ e o relatório do ramo selecionado como uma camada extra
 A camada acrescenta um painel com as métricas, a lista de turnos com filtros
 de falhas e Guardian, marcadores de turno sobre as mensagens e os botões
 `↓ Markdown` e `↓ JSON`. Os dois documentos saem prontos do Go — o
-navegador nunca reimplementa os filtros. O resumo no terminal continua sem
+navegador nunca reimplementa os filtros, e o `/export` não tem outro gerador
+de Markdown. O resumo no terminal continua sem
 texto da conversa.
 
 O Guardian, adaptado do `ciel-export`, sinaliza três falhas consecutivas da

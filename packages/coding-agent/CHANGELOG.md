@@ -13,7 +13,6 @@
 - Added `/digest` to save the export viewer personalized with the active branch's digest report, with download buttons for the filtered Markdown dialogue and the JSON report, through the local Go CLI
 - Added live turn, streaming, tool and approval progress to the terminal, with a warning after 45 seconds of provider silence
 - Added Rust-based Bash summaries with command timings, pipeline stage exit codes and the original script in expanded output and approvals
-- Added a Markdown download next to JSONL in the `/export` HTML viewer for the filtered dialogue of the currently displayed branch
 
 ### Changed
 
