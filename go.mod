@@ -6,6 +6,7 @@ require (
 	github.com/tidwall/jsonc v0.3.4
 	github.com/tree-sitter/go-tree-sitter v0.25.0
 	github.com/tree-sitter/tree-sitter-python v0.25.0
+	github.com/tree-sitter/tree-sitter-rust v0.23.2
 	github.com/tree-sitter/tree-sitter-typescript v0.23.2
 	modernc.org/sqlite v1.64.0
 	mvdan.cc/sh/v3 v3.15.0

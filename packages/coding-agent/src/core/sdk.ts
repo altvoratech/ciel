@@ -7,6 +7,7 @@ import { resolvePath } from "../utils/paths.ts";
 import { AgentSession, markRuntimeStreamFunction } from "./agent-session.ts";
 import { formatNoModelsAvailableMessage } from "./auth-guidance.ts";
 import { CacheWarmer } from "./cache-warmer.ts";
+import { createDelegate } from "./ciel-delegate.ts";
 import { getClientIdentity } from "./client-identity.ts";
 import { DEFAULT_THINKING_LEVEL } from "./defaults.ts";
 import type { ExtensionRunner, LoadExtensionsResult, SessionStartEvent, ToolDefinition } from "./extensions/index.ts";
@@ -452,14 +453,19 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		sessionManager.appendThinkingLevelChange(thinkingLevel);
 	}
 
-	const session = new AgentSession({
+	const customTools = options.customTools ?? [];
+	const delegate =
+		initialActiveToolNames.includes("ciel_delegate") && !customTools.some((t) => t.name === "ciel_delegate")
+			? createDelegate(() => session, createAgentSession, agentDir)
+			: undefined;
+	const session: AgentSession = new AgentSession({
 		agent,
 		sessionManager,
 		settingsManager,
 		cwd,
 		scopedModels: options.scopedModels,
 		resourceLoader,
-		customTools: options.customTools,
+		customTools: delegate ? [...customTools, delegate] : customTools,
 		modelRuntime,
 		cacheWarmer,
 		initialActiveToolNames,

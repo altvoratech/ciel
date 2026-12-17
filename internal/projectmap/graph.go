@@ -192,6 +192,9 @@ func analyze(files map[string]*file, inputs map[string]facts, configs map[string
 		for _, spec := range data.Go {
 			r.goImport(f, spec)
 		}
+		for _, spec := range data.Rust {
+			r.rust(f, spec, inputs)
+		}
 		// Count literal imports before embed/build heuristics and deduplication.
 		p.Totals.ImportsResolved += p.Totals.Resolved - before
 		p.Totals.ImportsMissing += len(f.Unresolved)

@@ -1,6 +1,17 @@
 {
   "navigation": [
     {
+      "title": "Instruções do Ciel",
+      "items": [
+        { "title": "Instruções gerais", "path": "ciel/append.md" },
+        { "title": "Build", "path": "ciel/build.md" },
+        { "title": "CodeMode", "path": "ciel/codemode.md" },
+        { "title": "Claude", "path": "ciel/claude.md" },
+        { "title": "GPT", "path": "ciel/gpt.md" },
+        { "title": "Raciocínio aberto", "path": "ciel/raciocinio-aberto.md" }
+      ]
+    },
+    {
       "title": "Get Started",
       "items": [
         {

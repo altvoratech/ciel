@@ -14,15 +14,76 @@ Para comparar as buscas, disponibilize `rg` e `fd` (ou `fdfind`) no `PATH`.
 
 ```sh
 npm ci --ignore-scripts
-npm --prefix web ci --ignore-scripts
-npm run build
-make verify
+make ciel
+make verify-cli
+./test.sh
 ```
+
+`./test.sh` requer o nome `fd` no PATH. A web é opcional: em separado, rode
+`npm --prefix web ci --ignore-scripts` e `make test-web`. Com ambos os ambientes
+preparados, `make verify` reúne `verify-cli` e `test-web`.
 
 A primeira instalação, a obtenção dos catálogos e a compilação do daemon podem
 precisar de rede. Após mudar TypeScript, rode `npm run build:offline` para
 atualizar `dist/` com os dados locais. `make build` compila os binários Go e
 o visualizador Bash em Rust. `make build-executor` inclui também o daemon.
+
+### Build local da CLI
+
+Após `npm ci --ignore-scripts`, use `make ciel` na primeira compilação e
+`make ciel-offline` quando já houver catálogos locais. O alvo inclui Go,
+`ciel-bash-view` e o daemon `pi-env`. `npm run build` e `npm run build:offline`
+agora usam as mesmas rotas TypeScript que `build:ciel` e `build:ciel:offline`.
+Os números abaixo são **anteriores à redução do checkout**. Para comparar só a parte TypeScript,
+rode cada comando em um clone separado sem `dist/`, com as mesmas dependências
+e os mesmos catálogos. Meça com `time` e `du -sch packages/*/dist`.
+
+| Build offline, Linux, 17/12/2026 | Tempo | Soma de `dist/` | Bundle da CLI |
+| --- | ---: | ---: | ---: |
+| `npm run build:offline` | 6,01 s | 58 MiB | 9,9 MiB |
+| `npm run build:ciel:offline` | 3,89 s | 37 MiB | 9,9 MiB |
+
+Uma execução por clone, sem contar a instalação nem a compilação nativa.
+No clone da CLI passaram também `make ciel` com catálogos remotos, os testes
+de ponta a ponta
+(`node scripts/ciel-smoke.mjs` e `node scripts/ciel-smoke.mjs .artifacts/ciel`)
+e o ensaio do mapa. Chord, Durable, o cliente TS de Env, Evals, p2, p4 e web
+não foram necessários.
+
+### Base reduzida
+
+Linux, 17/12/2026, Node 24.22.0 e npm 11.19.1. Duas cópias limpas da base
+`228910355` com as mudanças locais, antes e depois do corte. Copiamos os
+arquivos existentes de `git ls-files -co --exclude-standard`, exceto planos e
+exportações pessoais. O inventário do mapa tem [exclusões próprias](contracts/README.md#mapa-do-projeto).
+
+| Medida | Antes | Depois |
+| --- | ---: | ---: |
+| Arquivos copiados, incluindo documentação | 9.476 | 2.390 |
+| Entradas em `package-lock.json` | 590 | 323 |
+| Pacotes instalados por `npm ci` | 455 | 229 |
+| `node_modules` da raiz | 802 MiB | 335 MiB |
+| Instalação com cache npm local | 6,36 s | 3,93 s |
+| `make ciel-offline` | 15,52 s | 16,91 s |
+| `make check` | 13,91 s | 6,71 s |
+| Soma de `dist/` / bundle da CLI | 37 / 9,9 MiB | 37 / 9,9 MiB |
+| Arquivos em `overview` | 9.274 | 2.373 |
+| `overview` frio: tempo / pico de RSS | 5.493 ms / 304 MiB | 1.367 ms / 220 MiB |
+| `overview` quente: tempo / pico de RSS | 696 ms / 230 MiB | 190 ms / 171 MiB |
+| Mensagem inicial de sistema, caracteres | 26.966 | 20.524 |
+
+Usamos `npm ci --ignore-scripts --offline --no-audit --no-fund`, catálogos
+locais, cache do daemon e compilação nova de `ciel-bash-view`. Uma execução
+por árvore, sem `dist/` anterior. Outra cópia reduzida levou 3,23 s, 15,55 s e
+4,56 s para instalar, compilar e verificar. O corte reduziu as dependências
+em 58% e o contexto inicial em 24%. Não observamos ganho no build nativo.
+
+Para medir o mapa isoladamente, inicie duas sessões no mesmo perfil temporário,
+sem extensões, com `--tools read,ciel_map` e um provedor local que pede
+`overview` e encerra. Conte os caracteres de `messages[0].content` e meça do
+primeiro pedido até receber o resultado no provedor. A segunda sessão reutiliza
+o índice. O RSS soma a CLI e os descendentes amostrados a cada 100 ms e nos
+pedidos; pode contar páginas compartilhadas mais de uma vez.
 
 ## Mapa do projeto
 
@@ -32,7 +93,7 @@ movimentações, exclusões e alterações de aliases, manifestos e arquivos ger
 Cobrem também concorrência, rollback, cancelamento e perda do daemon.
 `make test-integration` exercita a ferramenta pelo provedor simulado nos três modos.
 
-Ensaio local Linux no Ciel, sem provedor: com 9.356 arquivos, a primeira
+Referência anterior à redução, Linux, sem provedor: com 9.356 arquivos, a primeira
 consulta `overview` levou 5,75 s com quatro analisadores, contra 20,67 s com
 um. Pico de RSS observado de 144 MiB (máximo individual, não soma dos processos).
 Consultas seguintes sem edição levaram 0,35–0,49 s. A resposta de `overview`
@@ -54,30 +115,107 @@ cria também `doc.go` em um diretório temporário. Com `limit: 1`, a primeira
 página de `files` traz só `doc.go`. A segunda usa `offset: nextOffset` e
 encontra `state.go`. `find`, `grep` e `read` confirmam a definição de `State`.
 
-No checkout real, sem provedor, `files` com índice frio levou 5,42 s para
+Antes do corte, sem provedor, `files` com índice frio levou 5,42 s para
 9.437 arquivos. `symbols` e `impact` levaram 501 e 348 ms. Com o caminho
 conhecido, `find` levou 15 ms e as duas buscas `grep` levaram 12 ms cada.
 Ambos os caminhos localizaram `State` e seus consumidores `internal/rpc/state.go`
 e `internal/server/chats.go`. A leitura direta confirmou os campos `sessionId`
 e `messageCount`. Os tempos são de chamadas individuais, com caches distintos.
 
-Para comparar respostas reais, use a mesma revisão, provedor, modelo, esforço
-e perfil temporário configurado para o teste. Em Build, comece uma sessão
-nova por execução e alterne a ordem dos dois grupos. Exemplo em Bash, com
-`MODELO` definido como `provedor/id` e `CIEL_CODING_AGENT_DIR` no perfil de teste:
+O [ensaio atual](#ensaio-da-fase-7) inclui os dez casos da referência abaixo.
+
+| Referência antes do corte, base `228910355` com mudanças locais | Mapa (ms / chamadas) | Busca direta (ms / chamadas) |
+| --- | ---: | ---: |
+| `State`, índice novo | 10.455 / 3 | 472 / 3 |
+| `State`, índice reaproveitado | 1.592 / 3 | 486 / 3 |
+| `CielPreferences` e consumidores do módulo | 1.625 / 3 | 480 / 3 |
+| SDK → `AgentSession` → modo | 1.067 / 2 | 463 / 3 |
+| Daemon Rust: `main.rs` → `text.rs` | 1.052 / 2 | 489 / 3 |
+
+As dez sessões passaram sem erro de ferramenta nem evidência esperada ausente.
+As duas estratégias encontraram os dois consumidores Go e os seis imports
+de `ciel-mode.ts` em `src` (incluindo o novo `ciel-delegate.ts`). Antes da
+análise Rust, `trace` não encontrava a ligação declarada por `mod text;`.
+O [teste do parser](internal/projectmap/rust_test.go) cobre essa ligação,
+módulos aninhados, `#[path]` e a atualização de índices antigos sem edições fictícias.
+
+Tempos totais da amostra anterior, incluindo inicialização e instrumentação;
+o build e a carga concorrente da máquina afetam a comparação. `modelMs`
+ficou entre 97 e 138 ms. O simulador não informa tokens, cache ou custo
+(zeros no relatório). RSS somado da CLI e descendentes, amostrado a cada
+100 ms e nos pedidos ao provedor: 120–123 MiB antes das ferramentas,
+152–154 MiB de pico na busca, 332 MiB no mapa frio e 254–275 MiB no
+aquecido. Nenhum PID observado continuou presente 100 ms após a saída.
+O RSS pode contar páginas compartilhadas mais de uma vez.
+
+Decisão: usar leitura ou busca dirigida quando há um alvo conhecido.
+O mapa ajuda a seguir relações indiretas e economizou uma chamada em cada
+`trace`. A escolha autônoma e o custo real exigem o ensaio com provedor
+configurado antes de mudar a seleção padrão.
+
+### Ensaio da fase 7
+
+Após `make ciel` ou `make ciel-offline`, rode `npm run investigate` na raiz
+com `ps`, `rg` e `fd` no `PATH`. O [roteiro](scripts/ciel-investigation.mjs)
+inicia 14 sessões Build sem extensões nem shell, em perfil temporário, com
+`CIEL_EXECUTOR=rust`, modelo local `fixture/local` e esforço desligado.
+As chamadas e as respostas finais são prescritas. As leituras, o mapa,
+a delegação e a persistência são reais.
+
+| Árvore reduzida, 17/12/2026 | Tempo total | Chamadas do pai | Caracteres de resultados no pai | Pico de RSS |
+| --- | ---: | ---: | ---: | ---: |
+| “analise o projeto ciel”, roteiro com README | 561 ms | 7 | 5.773 | 156 MiB |
+| Pedido guiado, roteiro com `docs/ciel.md` | 550 ms | 7 | 5.282 | 160 MiB |
+| Escrita da sessão e leitura do histórico, solo | 423 ms | 2 | 1.202 | 155 MiB |
+| Mesmas perguntas, duas tarefas delegadas | 459 ms | 1 | 302 | 179 MiB |
+
+Os dois primeiros roteiros verificaram manifesto, Makefile, SDK, estado Go,
+daemon e gravação do JSONL. A versão guiada leu 491 caracteres a menos.
+Na [sessão real anterior](plan/ciel-base-enxuta-fase-7.md#1-o-que-a-sessão-demonstrou),
+só as duas leituras de documentação somaram 32.800 caracteres. O ensaio
+demonstra que é possível reunir as evidências com leituras menores; não mede
+se um modelo escolheria esses trechos ou produziria a resposta esperada.
+
+Os filhos leram mais 1.202 caracteres ao todo. Ambos concluíram com `ok` e
+o mesmo `parentCall`. Houve uma sessão persistida e a retomada recuperou o
+mesmo ID e número de mensagens. Para detectar dupla contagem, cada pedido
+simulou 10 tokens de entrada e 2 de saída: 40/8 nos filhos, 60/12 no total.
+Cache e custo são zero na simulação. Delegar reduziu o texto recebido pelo
+pai, mas aumentou o trabalho total neste exemplo.
+
+| Pares alternados | `read,ciel_map` (ms / chamadas) | `read,ls,find,grep` (ms / chamadas) |
+| --- | ---: | ---: |
+| `State`, índice frio | 1.872 / 3 | 459 / 3 |
+| `State`, índice quente | 735 / 3 | 468 / 3 |
+| Consumidores de `ciel-mode.ts` | 737 / 3 | 472 / 3 |
+| SDK → sessão → modo | 587 / 2 | 455 / 3 |
+| Rust: `main.rs` → `text.rs` | 582 / 2 | 458 / 3 |
+
+Uma execução por linha. Pico de RSS de 253 MiB no mapa frio, 194–203 MiB
+no quente e 151–157 MiB nas buscas. Nas 14 sessões, `modelMs` variou de 89 a
+225 ms; nenhum processo observado permaneceu após 100 ms. Nenhum erro de
+ferramenta, trecho obrigatório ausente, omissão ou fonte desconhecida pelo
+[avaliador](scripts/ciel-investigation-score.mjs). Ele testa padrões específicos;
+um nome de arquivo encontrado não comprova todas as afirmações sobre ele.
+
+**Comparação autônoma pendente.** Use um perfil novo criado com `mktemp -d`
+sob `$TMPDIR`, sem `projects/`, configurado com credenciais exclusivas de
+avaliação. Defina `PERFIL`, `MODELO` (`provedor/id`), `ESFORCO`, `USD` e
+`SEGUNDOS` (1 a 600 por sessão). O script não herda chaves do ambiente.
 
 ```sh
-pedido='Que estado de sessão os clientes Go recebem, onde é definido e quem o consome? Cite arquivos e linhas.'
-for ferramentas in read,ciel_map read,ls,find,grep; do
-  time CIEL_EXECUTOR=rust ciel --no-extensions --model "$MODELO" --thinking xhigh --tools "$ferramentas" -p "$pedido"
-  ciel metrics
-done
+npm run --silent investigate -- --live --profile "$PERFIL" --model "$MODELO" \
+  --thinking "$ESFORCO" --usd "$USD" --seconds "$SEGUNDOS"
 ```
 
-Registre a resposta, evidências faltantes, tempo total, `modelMs`, `tools`,
-`errors`, `usage.cacheRead`, `usage.cacheWrite` e `usage.cost.total`. Separe
-as execuções com índice frio das demais. Custo ou cache não informado pelo
-provedor pode aparecer como zero. A simulação local não mede escolha do modelo.
+Guarde o JSONL da saída para revisar respostas, fontes, omissões, tarefas,
+tokens, cache e custo (`provider` ou `estimate`). As sessões temporárias
+são apagadas ao final. O limiar em USD é conferido **entre sessões** e pode
+ser ultrapassado durante uma delas. Se o custo não estiver disponível, o
+ensaio para. O caminho `--live` e a parada foram testados com um provedor
+local. Diferencie o índice do mapa do cache do provedor. Em execução real,
+as respostas dos filhos ficam no lote, mas suas leituras não são observáveis
+pelo pai. Atribua evidência só após conferir as fontes.
 
 ## Escolher a suíte
 
@@ -88,15 +226,16 @@ provedor pode aparecer como zero. A simulação local não mede escolha do model
 | `make test-integration` | Conversa, ferramentas, aprovações, seleção de modelo e retomada entre Go e TypeScript. |
 | `make test-web` | Build React, tipos, replay SSE, componentes e integração HTTP/RPC com o terminal. |
 | `make test-rust` | Testes do visualizador Bash e do daemon via `cargo test --locked`. |
-| `make test-contract` | Compilação do daemon, comparação de `read` e quatro suítes de `packages/env`. |
-| `make test` | Go, Rust, contratos e integração. |
+| `make test-contract` | Compilação do daemon, leitura tripla, quatro suítes locais de Env e ponte e mapa Go com `-race`. |
+| `make test` | Go, Rust, contratos, integração e web. |
 | `make check` | Formatação Go, `go vet` e `npm run check`. |
+| `make verify-cli` | `check`, `test-race`, `test-rust`, `test-contract` e `test-integration`. |
 | `make verify` | `check`, `test-race`, `test-rust`, `test-contract`, `test-integration` e `test-web`. |
 | `make coverage` | Cobertura dos testes Go, da CLI e do servidor instrumentados, em relatórios separados. |
 
 `make verify` cobre a migração do Ciel. A suíte mais ampla de `packages/*`
 usa `./test.sh` e precisa de `rg` e `fd` no `PATH`. Consulte as
-[regras de testes](AGENTS.md) para os aplicativos e as suítes herdadas.
+[regras de testes](AGENTS.md) para as suítes herdadas.
 
 ## O que deve acontecer
 
@@ -104,7 +243,7 @@ usa `./test.sh` e precisa de `rg` e `fd` no `PATH`. Consulte as
 
 O [teste de integração](scripts/ciel-smoke.mjs) cria dois perfis temporários,
 com credenciais distintas. O provedor deve receber a chave fictícia do Ciel.
-O teste verifica o canal de atualização e executa a seguinte sequência:
+O teste verifica o isolamento do atualizador e executa a seguinte sequência:
 
 1. A CLI TypeScript escreve e lê `sample.txt`, recebe `smoke-ok` e salva a sessão.
 2. `-p` seleciona Plan, retoma o ramo e recebe do provedor uma tentativa de
@@ -159,6 +298,25 @@ provedor. `/ciel tarefas` mostrou as duas etapas sem nova chamada e `--continue`
 restaurou a etapa em andamento. `ciel metrics` registrou duas ferramentas e
 nenhuma aprovação. Os testes de modos cobrem também Esc (sem resposta),
 cancelamento da execução, RPC sem interface, troca de ramo e compactação.
+
+### Delegação e retomada
+
+`make test-integration` inclui os [testes com provedor simulado](packages/coding-agent/test/suite/agent-session-delegate.test.ts).
+Eles verificam sessões concorrentes, diretórios e links, leitores, modelos
+permitidos, limite de fila, Plan, falha parcial, orçamento, prazo e cancelamento.
+O [teste Go](internal/metrics/events_test.go) confere a correlação e a soma
+única do consumo.
+
+No `tmux`, com perfil temporário, `CIEL_EXECUTOR=rust` e `--tools +ciel_delegate`,
+o provedor local solicitou um `edit`, um `trace` e duas leituras delegadas.
+Em 112 colunas, apareceram o diff, o caminho numerado, o andamento dos filhos
+e a resposta em streaming. **Ctrl+O** exibiu as duas respostas, inclusive em
+62 colunas. No segundo lote, **Esc** interrompeu dois filhos após a leitura e
+impediu o envio do terceiro. Os seis processos adicionais (`ciel-policy`,
+`ciel-executor` e `pi-env` por filho) já tinham saído na verificação após
+350 ms. Após fechar o terminal, nenhum PID observado permaneceu.
+`--continue --tools read` em 82 colunas restaurou os resultados sem novos
+pedidos. `metrics` registrou duas tarefas `ok` e três `cancelled`.
 
 ### Governança e aprovações
 
@@ -269,6 +427,13 @@ reproduz as [17 capturas SSE](web/contract/fixtures) nos três canais.
 
 ### Leitura e executor Rust
 
+Antes do corte, `make test-contract` passou em 86 testes de Env. A nova suíte
+passou em 53 antes da remoção e em 59 após ampliar os casos de conexão,
+arquivos, processos, cancelamento, janela de saída, monitoramento e 1.500
+passos com semente. A [matriz de contratos](contracts/README.md#correspondência-dos-testes-locais-de-env)
+identifica as interfaces retiradas e os testes Go complementares. O suporte
+de protocolo é carregado do fonte e dispensa `packages/env/dist`.
+
 O [teste de leitura](scripts/ciel-read-contract.mjs) compara Node, o adaptador
 de referência e a ponte Go/Rust em 15 casos de texto, incluindo BOM,
 CRLF, UTF-8 inválido, caractere dividido entre blocos e arquivo de 8 MiB.
@@ -293,6 +458,28 @@ O RSS é a soma de uma amostra após o ensaio, sem o daemon de referência.
 Na repetição: Node 126,5, Go 5,5 e Rust 14,0 MiB. Não mede pico ou memória
 exclusiva. O aquecimento passou de 9 para 15 casos. O arquivo de 8 MiB tem
 uma linha longa; o resultado não representa a latência de todos os arquivos.
+
+Para comparar as sete ferramentas Linux, rode
+`CIEL_EXECUTOR=rust node scripts/ciel-executor-bench.mjs` após `make ciel-offline`.
+O script alterna a ordem e compara respostas, diffs e bytes gravados em uma
+pasta temporária. Para Bash compara só o conteúdo, pois a duração varia.
+Medianas em ms, nove repetições após aquecimento, uma ponte persistente:
+
+| Ferramenta | Node / Go-Rust, 1 arquivo de 2.056 B | Node / Go-Rust, 512 arquivos, alvo de 1.048.584 B |
+| --- | ---: | ---: |
+| `read` | 0,58 / 0,90 | 1,76 / 1,20 |
+| `ls` | 0,20 / 0,81 | 13,81 / 12,35 |
+| `find` | 8,22 / 10,52 | 8,05 / 10,20 |
+| `grep` | 8,45 / 10,62 | 10,30 / 13,07 |
+| `bash` | 5,82 / 10,86 | 5,95 / 10,90 |
+| `write` | 0,24 / 0,43 | 1,45 / 64,23 |
+| `edit` | 0,43 / 0,90 | 8,74 / 75,15 |
+
+RSS conjunto de 86,8 MiB no início e 176,3 MiB após a última edição.
+O tempo inclui a ponte e o trabalho da ferramenta; não isola a serialização.
+Node continua padrão nas sete: venceu nos casos pequenos e em cinco grandes.
+Para comparar a leitura e listagem grandes, use `CIEL_EXECUTOR=read,ls`.
+Os dados não justificam manter uma segunda integração nativa via N-API.
 
 Os [testes de sessão](packages/coding-agent/test/suite/agent-session-executor.test.ts)
 comparam buscas, listagens, diffs e bytes gravados, exercitam timeout,
@@ -329,7 +516,29 @@ go tool cover -html=coverage/go.out
 `coverage/cli.*` contém uma execução isolada do binário instrumentado pelo
 teste de integração. As medições se sobrepõem e não devem ser somadas.
 
-Em **17/12/2026**, após as fases 8 e 9 e as melhorias da CLI, passou
+Em **17/12/2026**, na base reduzida, passaram:
+
+- `make ciel` (1.707 modelos com ferramentas), `make ciel-offline`,
+  `npm run build:offline` e `make verify-cli` sem instalar `web/`. Go com
+  `-race`, Rust 4 + 91, Env 59/59, comparação tripla e integração 98/98.
+- `./test.sh`: 618 arquivos Vitest aprovados, 35 ignorados; 15.189 testes
+  aprovados, 9 falhas esperadas e 961 ignorados. TUI aprovada e 34 testes
+  de scripts; após ampliar o avaliador, 35/35 em execução separada.
+- `node scripts/ciel-smoke.mjs`, retomada via RPC, `/digest` comparado com
+  a sessão e `/export` no `tmux` com a resposta conferida no HTML decodificado.
+- Laboratório CodeMode/MCP: seis cenários disponíveis, duas repetições de
+  `github-release` com modelo local corretas. `npm run test:mcp-conformance`
+  não apresentou regressões contra a [referência com falhas conhecidas](packages/coding-agent/test/mcp-conformance/README.md#known-failures).
+- Em separado, `make test-web`: 24 testes do contrato, 50 do React e
+  integração SSE, aprovações, cancelamento e ida e volta ao terminal.
+
+Antes do corte, em **17/12/2026**, no roteiro híbrido, passaram `make check`, Go com
+`-race -count=1` em `internal/...` e `cmd/...`, `make test-contract` (86
+testes e comparação de leitura), `make test-integration` (98 testes e
+conversa local), `node scripts/ciel-smoke.mjs` e 59 testes de terminal e
+rodapé. Os sete casos de delegação passaram com os dois executores.
+
+Na verificação anterior, após as fases 8 e 9 e as melhorias da CLI, passou
 `RUSTUP_TOOLCHAIN=stable make verify` em Linux: Go com `-race`, 90 testes
 Rust, 86 de conformidade do executor, 67 de integração da sessão, 24 do
 contrato web e 50 do cliente React. Os testes do terminal interativo são

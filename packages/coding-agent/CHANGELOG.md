@@ -4,6 +4,8 @@
 
 ### Added
 
+- Added opt-in `ciel_delegate` for bounded, read-only parallel investigations in Build, with per-task progress, usage and replay.
+- Added partial Rust module indexing and numbered import traces to `ciel_map`.
 - Added the `markdown.showLinkUrls` setting ("Show link URLs" in `/settings`) to print link targets next to clickable links
 - Added `ModelRuntime.dispose()`, which stops a model runtime's catalog refreshes and auth resolution and resolves when its credential writes in progress have finished. `AgentSessionRuntime` calls it on a model runtime that a session replacement retires; a factory that gives every session the same model runtime keeps it usable, and must not return a retired one again ([#11692](https://github.com/earendil-works/pi/issues/11692))
 - Added decision and image models to `models.json`: entries declare them with `"type": "classifier"` or `"type": "image"` and their own `api`, on any provider. Every built-in decision and image API serves providers without an implementation of their own, as the chat APIs do; a provider's own implementation still wins. An entry on a built-in API of another model type is rejected instead of becoming a broken model. Older pi versions ignore `type` and add such an entry as a chat model ([#12140](https://github.com/earendil-works/pi/issues/12140))
@@ -41,6 +43,7 @@
 - Fixed a `models.json` or extension chat model on llama.cpp's API going to pi's generic client, without llama.cpp's own request handling, until llama.cpp had listed its first model; and requests on an API switching clients when a catalog refresh removed the provider's last model on it. Providers now list the APIs they implement (`Provider.chatApis`, `classifierApis`, `imageApis`), and pi routes by that list as well as by the provider's models
 - Fixed a decision model with an API its provider does not implement being sent to the provider's classifier anyway (on llama.cpp, a misspelled API ran `llama-cpp-classify`): it now fails with "has no classifier implementation"
 - Fixed `Ctrl+G` in fullscreen mode leaving only the first line of the conversation visible while the external editor is open. It now clears terminal scrollback and prints the full transcript
+- Fixed catalog negotiation with Ciel's User-Agent by passing the compatible Pi version explicitly.
 
 ## [1.10.0] - 2026-12-11
 

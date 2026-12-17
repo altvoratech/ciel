@@ -6,11 +6,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createReadToolDefinition } from "../packages/coding-agent/dist/core/tools/read.js";
 import { DEFAULT_MAX_BYTES } from "../packages/coding-agent/dist/core/tools/truncate.js";
-import { Connection, localDaemon } from "../packages/env/dist/index.js";
+import { Connection } from "../packages/env/src/connection.ts";
+import { daemon } from "../packages/env/test/daemon.ts";
 import { Executor } from "../packages/coding-agent/dist/core/executor.js";
 
 const cwd = mkdtempSync(join(tmpdir(), "ciel-read-"));
-const connection = new Connection({ command: [localDaemon()] });
+const connection = new Connection({ command: [daemon] });
 const local = createReadToolDefinition(cwd);
 const executor = new Executor();
 const nativeOptions = executor.tools(true).read;

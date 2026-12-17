@@ -1,7 +1,8 @@
 # pi-env wire protocol
 
-Version 1. The client starts `pi-env serve --token <hex>` (over `ssh`, or directly in tests) and talks to it over the
-process's stdin and stdout. stderr is diagnostic text for logs only.
+Version 1. Ciel's [Go client](../../../internal/executor/client.go) starts `pi-env serve --token <hex>` locally and
+talks to it over the process's stdin and stdout. stderr is diagnostic text for logs only. See the
+[local semantics](semantics.md). The following two modes belong to the upstream daemon; Ciel uses neither.
 
 `pi-env agent` serves the same byte stream over a Radius env channel instead of stdio ([agent.md](agent.md)): the
 client's text head `{"type":"pi-env","token":"<hex>"}` takes the place of `--token`, the client's binary messages are
@@ -173,7 +174,7 @@ replaced by `skipped { bytes, newlines, endsWithNewline }` on the next event, wh
 (`ShellOutputInfo.skipped`). The result is `{ exitCode, spillPath? }`; failures are errors with codes `timeout` or
 `aborted` (carrying `spillPath`), `shell_unavailable`, `spawn_error`, or `unknown` (spill failure).
 
-`watch { targets, mode?, pollIntervalMs?, maxDirectories? }` runs Durable's `NodeFileWatcher` in the daemon. `targets`
+`watch { targets, mode?, pollIntervalMs?, maxDirectories? }` monitors the filesystem in the Rust daemon. `targets`
 are `{ path, recursive, exclude: { hidden, names } }`. Once coverage is established, an event `{ kind: "ready", mode }`
 follows; then `{ kind: "change", paths }` or `{ kind: "change", overflow: true, mode: "polling" }` (native watching
 failed), or `{ kind: "error", code, message }`, after which nothing follows. The request lasts until cancelled.

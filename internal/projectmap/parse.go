@@ -9,11 +9,13 @@ import (
 	"go/token"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/tree-sitter/go-tree-sitter"
 	"github.com/tree-sitter/tree-sitter-python/bindings/go"
+	"github.com/tree-sitter/tree-sitter-rust/bindings/go"
 	"github.com/tree-sitter/tree-sitter-typescript/bindings/go"
 )
 
@@ -23,6 +25,8 @@ type facts struct {
 	Path                                     string `json:"-"`
 	JS, Go, Embed, Exports, Outputs, Signals []string
 	Python                                   [][2]string
+	Rust                                     []string `json:",omitempty"`
+	RustParsed                               bool     `json:",omitempty"`
 	Build                                    []buildEdge
 	Lines                                    int
 }
@@ -53,6 +57,11 @@ const pyQuery = `
 (module (function_definition name: (identifier) @symbol))
 (module (class_definition name: (identifier) @symbol))
 `
+const rustQuery = `
+(source_file (mod_item !body) @rust_module)
+(source_file (use_declaration argument: (_) @rust_use))
+(source_file (_ (visibility_modifier) name: (_) @rust_symbol))
+`
 
 func newParsers() (parsers, error) {
 	p := parsers{}
@@ -60,6 +69,7 @@ func newParsers() (parsers, error) {
 		"ts":  tree_sitter.NewLanguage(tree_sitter_typescript.LanguageTypescript()),
 		"tsx": tree_sitter.NewLanguage(tree_sitter_typescript.LanguageTSX()),
 		"py":  tree_sitter.NewLanguage(tree_sitter_python.Language()),
+		"rs":  tree_sitter.NewLanguage(tree_sitter_rust.Language()),
 	} {
 		parser := tree_sitter.NewParser()
 		if err := parser.SetLanguage(lang); err != nil {
@@ -70,6 +80,8 @@ func newParsers() (parsers, error) {
 		source := jsQuery
 		if name == "py" {
 			source = pyQuery
+		} else if name == "rs" {
+			source = rustQuery
 		}
 		query, err := tree_sitter.NewQuery(lang, source)
 		if err != nil {
@@ -103,6 +115,8 @@ func (p parsers) analyze(f *facts, b []byte) {
 		p["py"].parse(f, b)
 	case ".go":
 		f.parseGo(b)
+	case ".rs":
+		p["rs"].parse(f, b)
 	case ".astro":
 		if head := frontmatter.FindSubmatch(b); head != nil {
 			p["ts"].parse(f, head[1])
@@ -132,6 +146,17 @@ func (g grammar) parse(f *facts, b []byte) {
 		for _, c := range m.Captures {
 			n := &c.Node
 			switch names[c.Index] {
+			case "rust_module":
+				f.rustModule(n, b)
+			case "rust_use":
+				if spec, ok := strings.CutPrefix(n.Utf8Text(b), "crate::"); ok {
+					module, _, _ := strings.Cut(spec, "::")
+					if !strings.ContainsAny(module, "{ \n") {
+						f.Rust = append(f.Rust, "crate::"+module)
+					}
+				}
+			case "rust_symbol":
+				f.Exports = append(f.Exports, n.Utf8Text(b))
 			case "io":
 				f.buildCall(b, n)
 			case "source", "require":
@@ -197,6 +222,51 @@ func (g grammar) parse(f *facts, b []byte) {
 			}
 		}
 	}
+}
+
+func (f *facts) rustModule(n *tree_sitter.Node, b []byte) {
+	// Custom paths and conditional path overrides cannot be inferred from the module name.
+	for prev := n.PrevNamedSibling(); prev != nil; prev = prev.PrevNamedSibling() {
+		switch prev.Kind() {
+		case "line_comment", "block_comment":
+			continue
+		case "attribute_item":
+			if strings.Contains(prev.Utf8Text(b), "path") {
+				f.Signals = append(f.Signals, "Rust #[path]")
+				return
+			}
+		default:
+			goto done
+		}
+	}
+done:
+	if name := n.ChildByFieldName("name"); name != nil {
+		f.Rust = append(f.Rust, strings.TrimPrefix(name.Utf8Text(b), "r#"))
+	}
+}
+
+func (r *resolver) rust(f *file, spec string, inputs map[string]facts) {
+	dir := path.Dir(f.Path)
+	module, fromRoot := strings.CutPrefix(spec, "crate::")
+	if fromRoot {
+		// A crate-root symbol may be an item rather than a module. Only link
+		// an explicit declaration in a conventional root in this source tree.
+		for path.Base(dir) != "src" && dir != "." {
+			dir = path.Dir(dir)
+		}
+		if !slices.Contains(inputs[path.Join(dir, "lib.rs")].Rust, module) &&
+			!slices.Contains(inputs[path.Join(dir, "main.rs")].Rust, module) {
+			return
+		}
+	} else {
+		switch path.Base(f.Path) {
+		case "lib.rs", "main.rs", "mod.rs":
+		default:
+			dir = strings.TrimSuffix(f.Path, ".rs")
+		}
+	}
+	base := path.Join(dir, module)
+	r.connect(f, spec, []string{base + ".rs", path.Join(base, "mod.rs")})
 }
 
 func (r *resolver) python(f *file, mod, symbol string) {

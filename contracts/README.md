@@ -45,7 +45,7 @@ apenas em `.ciel/settings.json`, passe `--session-dir` explicitamente.
   `parentCall` correlacionam os eventos. `modelMs` soma durações informadas.
   `usage` agrega respostas, ferramentas, resumos, compactações e entradas
   `usage`, sem somar novamente tokens de raciocínio ou uso das chamadas filhas.
-  `ciel_map`, `ask_question` e `tasklist` são identificados pelo nome, sem
+  `ciel_map`, `ciel_delegate`, `ask_question` e `tasklist` são identificados pelo nome, sem
   argumentos ou respostas. Para reclassificar entradas antigas marcadas como
   `other`, use `history --rebuild`.
 - `digest [--branch <entrada>] [sessão]` seleciona apenas o caminho até a
@@ -94,7 +94,7 @@ Consultas de estado e `abort` podem ocorrer durante o turno.
 ## Atividade no terminal
 
 `read`, `write`, `edit`, `bash`, `powershell`, `ls`, `find`, `grep`, `ciel_map`,
-`ask_question` e `tasklist`
+`ciel_delegate`, `ask_question` e `tasklist`
 aceitam `i`, texto opcional com a finalidade da chamada. O campo faz parte dos
 argumentos salvos. A política avalia a operação e o alvo, sem usar `i` para
 decidir. O terminal determina sucesso ou erro pelo resultado e usa `durationMs`
@@ -123,6 +123,36 @@ aplicam. Sem interface, só `tasklist` pode ser selecionada explicitamente.
   válido da ferramenta no ramo, seguindo os pais inclusive antes da compactação.
   O resultado contém `details.tasks`. `/ciel tarefas` emite `ciel_status`
   e retorna `handled` sem chamada ao modelo.
+
+## Delegação
+
+`ciel_delegate` exige seleção explícita em Build (`--tools +ciel_delegate`).
+Só o modelo pode chamá-la. Recebe `tasks` com 1 a 6 objetos. Um lote maior é
+rejeitado inteiro. Até duas tarefas rodam simultaneamente. Cada tarefa aceita:
+
+| Campo | Contrato |
+| --- | --- |
+| `prompt` | Obrigatório, 1 a 4.000 caracteres. Não interpreta comandos de sessão. |
+| `cwd` | Diretório da sessão ou subdiretório, conferido após resolver links. |
+| `model` | `provedor/id` atual ou do conjunto selecionado pelo pai (`--models`). Por padrão herda o atual. |
+| `tools` | Subconjunto dos leitores nativos ativos `read`, `ls`, `find`, `grep`, `ciel_map`. Omitir usa todos os disponíveis; `[]` desativa todos. |
+| `maxTurns` | 1 a 8 respostas do modelo, padrão 4. Até 16 chamadas de leitores por tarefa. |
+| `maxOutputTokens` | 1 a 16.384, padrão 4.096. Envia o saldo a cada pedido e desconta a saída informada pelo provedor. |
+| `timeoutSeconds` | 1 a 180 s, padrão 60, contados ao sair da fila. |
+
+O filho usa Análise, verifica o caminho real de leitura dentro de `cwd` e
+consulta o mapa desse diretório. Não recebe a conversa do pai, shell, escrita
+ou delegação recursiva. Abortar o pai interrompe os filhos e cancela a fila.
+Uma falha individual preserva os outros resultados.
+
+O texto do resultado é um array JSON na ordem de entrada, com `status`,
+`turns`, `calls`, `tokens`, `durationMs` e `answer` (corte sinalizado após
+6.000 unidades UTF-16). `details.tasks` contém os contadores e o estado:
+`queued` e `running` durante o progresso; `ok`, `error`, `budget`, `timeout`
+ou `cancelled` ao terminar. O lote indica erro quando nenhum filho termina
+com `ok`. `metrics` registra eventos `subagent` com `parentCall`, número
+`task` a partir de 1, estado, duração e tokens quando disponíveis. O consumo
+agregado entra uma vez, por `toolResult.usage` do lote.
 
 ## Modos e instruções
 
@@ -177,11 +207,30 @@ Cada consulta atualiza o inventário. Uma lista truncada falha antes de atualiza
 `map.sqlite` no diretório de dados do projeto. Apagar esse índice com as sessões
 fechadas descarta o histórico de varreduras e permite reconstruir o mapa atual.
 
+Na primeira consulta a sessão inicia `ciel-map`, que mantém seu próprio
+`pi-env`. A ponte usa os mesmos frames do executor. A sessão enfileira as
+consultas; o Go limita cada uma a dois minutos e o inventário a 30 s,
+150.000 entradas e 12 MiB. Cancelar envia o ID do pedido. Sem resposta em
+dois segundos, a sessão fecha a conexão; uma nova consulta abre outra.
+
 O daemon respeita exclusões Git e não segue links. O mapa exclui também o perfil,
 `.env*`, `.ciel`, `.pi`, dependências e saídas de build comuns. Binários e arquivos
 acima de 4 MiB entram apenas no inventário. Há análise de TS/JS, Python e Go,
-com suporte parcial a Astro e MDX. Rust entra no inventário sem resolução de imports.
-Vínculos de build são inferências; imports calculados podem faltar.
+com suporte parcial a Astro, MDX e Rust. Em Rust, o mapa extrai nomes com
+visibilidade explícita, liga `mod x;` a `x.rs` ou `x/mod.rs` e considera o
+primeiro módulo de `use crate::x::…` quando declarado em `lib.rs` ou `main.rs`.
+Confirme grupos, macros, `#[path]` e configurações condicionais no código.
+Reanalisar o cache antigo não conta como edição. Vínculos de build são
+inferências; imports calculados podem faltar.
+
+## Visualização do Bash
+
+O runtime envia o script pela entrada padrão de `ciel-bash-view` e lê um
+array JSON de pipelines. O auxiliar dura uma análise, com prazo de 1 s,
+buffer de 512 KiB e até 128 pipelines de até 128 etapas. Falha ou ausência
+do auxiliar mantém a exibição do comando original. A política e a execução
+recebem o Bash original com o prefixo configurado. A visualização não
+reexecuta etapas e fica salva em `details.rows` quando disponível.
 
 ## Governança e aprovações
 
@@ -265,6 +314,24 @@ manteriam os canais abertos no Node. O Bash do modelo usa `timeout` explícito
 ou `CIEL_BASH_TIMEOUT_SECONDS` (padrão 600). Após timeout confirmado, a saída
 parcial acompanha o erro e o daemon aceita outro comando. O Bash direto da
 sessão continua com cancelamento manual.
+
+### Correspondência dos testes locais de Env
+
+| Comportamento anterior | Exercitado por `make test-contract` |
+| --- | --- |
+| `conformance`: arquivos, links, identificadores, paginação, nomes inválidos, inventário, limites, watch nativo e polling, Bash | [local.test.ts](../packages/env/test/local.test.ts), leitura tripla e cliente Go |
+| `differential`: sequências com semente | `local.test.ts`: 60 sequências de 25 passos, comparando bytes com Node após escrita, append, truncamento e renomeação |
+| Processo, argumentos literais, streams, saída parcial, bytes e linhas omitidos por janela, timeout e cancelamento | [process.test.ts](../packages/env/test/process.test.ts), `local.test.ts` e [ponte Go](../internal/executor/client_test.go) |
+| Cancelamento antes e depois de `hello`, fechamento, silêncio e perda da conexão | [remote-abort.test.ts](../packages/env/test/remote-abort.test.ts), [connection.test.ts](../packages/env/test/connection.test.ts) e testes Go com `-race` |
+
+Os 86 testes anteriores incluíam comparações pela interface de Durable e pelo
+adaptador remoto. Os 59 testes locais incluem conexão direta, `scanLines`,
+substituição de arquivos e monitoramento após renomeação e remoção.
+Não há equivalência caso a caso: saem os contratos de `RemoteExecutionEnv`,
+contexto Chord, transporte SSH e a comparação com o ambiente de Durable.
+A [leitura tripla](../scripts/ciel-read-contract.mjs) usa os bytes do daemon
+sem passar pelo adaptador Go de produção. `make test-integration` verifica as
+ferramentas da sessão, incluindo a reconexão depois de uma falha.
 
 ## Inventário Git
 

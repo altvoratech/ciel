@@ -22,8 +22,11 @@ O comando deve aparecer no início ou no fim da resposta do mantenedor.
    do fork e limite a mudança ao problema descrito.
 2. Escreva um teste que reproduza a falha ou demonstre o comportamento novo.
    Use perfis temporários e provedores simulados nos testes do Ciel.
-3. Rode `make verify` e `./test.sh` antes do PR. Veja os pré-requisitos e os
-   comandos por componente em [TESTING.md](TESTING.md).
+3. Na raiz, `npm ci --ignore-scripts` e `make ciel` preparam a CLI e os
+   catálogos; `make ciel-offline` reutiliza os dados locais. Rode `make verify-cli`
+   e `./test.sh` com `rg` e `fd` no PATH. Para a web, instale separadamente com
+   `npm --prefix web ci --ignore-scripts` e rode `make test-web`.
+   Veja [TESTING.md](TESTING.md) para os pré-requisitos.
 4. Descreva o impacto, os testes executados e como conferir o resultado.
    Revise todo o código enviado, inclusive o que foi gerado por agentes.
 

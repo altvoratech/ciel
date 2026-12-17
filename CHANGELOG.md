@@ -55,13 +55,20 @@ versão do pacote interno, não uma versão publicada do fork.
   e `/ciel tarefas` consulta a lista do ramo, inclusive após compactação.
 - Visualização do Bash em Rust com duração, códigos de saída por etapa e
   acesso ao comando original com **Ctrl+O**. `make build` requer Cargo.
+- `ciel_delegate` opcional em Build para investigar em até duas sessões de
+  leitura simultâneas. O pai registra o lote, as respostas e o consumo.
+- `ciel_map` reconhece declarações de módulos Rust como `mod text;` e mostra
+  os arquivos na ordem do caminho encontrado por `trace`.
+- `make verify-cli` verifica a CLI sem instalar a web. `npm run investigate`
+  compara leituras, mapa e delegação em [14 sessões offline](TESTING.md#ensaio-da-fase-7).
+  O modo `--live` exige perfil temporário, modelo, esforço, prazo e limite de custo entre sessões.
 
 ### Changed
 
 - `make build` gera a entrada principal em `.artifacts/ciel`. Sem argumentos,
   ela abre a interface TypeScript. `--model`, `--continue` e `--resume` chegam
   ao terminal pelo mesmo executável.
-- O Ciel usa um canal de atualização próprio e opcional. A integração Google AI
+- O Ciel não fornece um canal de atualização. A integração Google AI
   Ultra requer um cliente OAuth registrado para o fork.
 - Os lançadores de desenvolvimento `pi-test.*` passaram para `scripts/ciel-dev.*`.
   O laboratório de avaliações também pode usar um checkout externo do Pi.
@@ -87,6 +94,9 @@ versão do pacote interno, não uma versão publicada do fork.
 - O HTML do digest é o próprio visualizador do `/export` com a sessão inteira
   embutida e o relatório do ramo como camada adicional, em vez de uma tela
   separada.
+- O build npm usa os oito pacotes da CLI. Env passou a ser privado, com o daemon
+  Rust e suporte de protocolo para testes. O [laboratório CodeMode/MCP](packages/coding-agent/lab/)
+  mantém seis cenários no `coding-agent`.
 
 ### Fixed
 
@@ -95,3 +105,12 @@ versão do pacote interno, não uma versão publicada do fork.
   `find -exec`, `rsync --delete` e extração de arquivos.
 - A política protege o perfil padrão `~/.ciel/agent/` mesmo quando a sessão
   usa outro perfil via `--agent-dir` ou `CIEL_CODING_AGENT_DIR`.
+- `make test-contract` funciona após o build da CLI sem `packages/env/dist`.
+- A consulta do catálogo informa `pi-version` explicitamente, preservando a
+  identificação do Ciel e a seleção de modelos compatíveis.
+
+### Removed
+
+- Aplicativos p2, p2-mac, p4, p4-mac e p4-windows; Chord, Durable, Evals,
+  cliente remoto de Env, reservas Go `agent`, `provider`, `subagent` e `tui`
+  e automações de distribuição, publicação e releases herdadas.

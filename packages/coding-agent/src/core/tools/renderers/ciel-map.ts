@@ -24,7 +24,7 @@ function previewItem(item: unknown): string {
 		.join(" · ");
 }
 
-function formatMapResult(action: unknown, output: string, expanded: boolean): string {
+function formatMapResult(action: unknown, offset: number, output: string, expanded: boolean): string {
 	// The JSONL can contain old results, errors or another tool with the same name.
 	let data: unknown;
 	try {
@@ -62,9 +62,11 @@ function formatMapResult(action: unknown, output: string, expanded: boolean): st
 		}
 	}
 	const count = `${numbers.format(data.count)} ${data.count === 1 ? "resultado" : "resultados"}`;
-	const preview = data.items.slice(0, 3).map((item: unknown) => {
-		return truncateToWidth(previewItem(item).replace(/[\p{Cc}\p{Cf}]/gu, " "), 90, "…");
+	const preview = data.items.slice(0, 3).map((item: unknown, index: number) => {
+		const prefix = action === "trace" ? `${offset + index + 1}. ` : "";
+		return truncateToWidth(prefix + previewItem(item).replace(/[\p{Cc}\p{Cf}]/gu, " "), 90, "…");
 	});
+	if (data.items.length > preview.length) preview.push(`… mais ${data.items.length - preview.length} nesta página`);
 	return [`${count}${page}${next}`, ...preview].join("\n");
 }
 
@@ -82,8 +84,13 @@ export const mapRenderers: ToolRenderers = {
 		if (context.isError || options.isPartial) {
 			return new Text(theme.fg(context.isError ? "error" : "toolOutput", output), 0, 0);
 		}
-		const args = context.args as { action?: unknown } | undefined;
-		const summary = formatMapResult(args?.action, output, options.expanded);
+		const args = context.args as { action?: unknown; offset?: unknown } | undefined;
+		const summary = formatMapResult(
+			args?.action,
+			typeof args?.offset === "number" ? args.offset : 0,
+			output,
+			options.expanded,
+		);
 		const hint =
 			options.expanded || summary === output
 				? ""

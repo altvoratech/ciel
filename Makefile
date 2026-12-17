@@ -1,10 +1,16 @@
-.PHONY: build build-executor build-web check test test-go test-rust test-race test-contract test-integration test-web coverage verify
+.PHONY: build ciel ciel-offline build-executor build-web check test test-go test-rust test-race test-contract test-integration test-web coverage verify-cli verify
 
 BASH_VIEW = --locked --manifest-path cmd/ciel-bash-view/Cargo.toml --target-dir .artifacts/bash-view
 
 build:
 	go build -o .artifacts/ ./cmd/...
 	cargo build $(BASH_VIEW) --release
+
+ciel: build-executor
+	npm run build:ciel
+
+ciel-offline: build-executor
+	npm run build:ciel:offline
 
 check:
 	@files="$$(gofmt -l cmd internal)" && { test -z "$$files" || { echo "$$files"; exit 1; }; }
@@ -36,11 +42,12 @@ build-executor: build
 
 test-contract: build-executor
 	CIEL_EXECUTOR=rust node scripts/ciel-read-contract.mjs
-	cd packages/env && node ../../node_modules/vitest/dist/cli.js --run test/conformance.test.ts test/differential.test.ts test/process.test.ts test/remote-abort.test.ts
+	cd packages/env && node ../../node_modules/vitest/dist/cli.js --run test/local.test.ts test/connection.test.ts test/process.test.ts test/remote-abort.test.ts
+	go test -race -count=1 ./internal/executor ./cmd/ciel-executor ./internal/projectmap ./cmd/ciel-map
 
 test-integration: build-executor
 	CIEL_EXECUTOR=rust node scripts/ciel-smoke.mjs .artifacts/ciel
-	cd packages/coding-agent && CIEL_EXECUTOR=rust node ../../node_modules/vitest/dist/cli.js --run test/bash-view.test.ts test/suite/agent-session-governance.test.ts test/suite/agent-session-executor.test.ts test/suite/agent-session-bash-persistence.test.ts test/suite/agent-session-modes.test.ts test/qwen-levels.test.ts test/system-prompt-updates.test.ts
+	cd packages/coding-agent && CIEL_EXECUTOR=rust node ../../node_modules/vitest/dist/cli.js --run test/bash-view.test.ts test/suite/agent-session-governance.test.ts test/suite/agent-session-executor.test.ts test/suite/agent-session-bash-persistence.test.ts test/suite/agent-session-modes.test.ts test/suite/agent-session-delegate.test.ts test/qwen-levels.test.ts test/system-prompt-updates.test.ts
 
 coverage: build-web
 	mkdir -p coverage
@@ -55,4 +62,6 @@ coverage: build-web
 		GOCOVERDIR="$$dir" node web/smoke.mjs .artifacts/ciel-server-cover && \
 		go tool covdata percent -i="$$dir"
 
-verify: check test-race test-rust test-contract test-integration test-web
+verify-cli: check test-race test-rust test-contract test-integration
+
+verify: verify-cli test-web

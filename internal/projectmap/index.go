@@ -120,7 +120,7 @@ func (i *Index) read(name string, info os.FileInfo) ([]byte, string, error) {
 }
 
 func parse(name string, b []byte, pool *parsers) (facts, error) {
-	data := facts{Path: name}
+	data := facts{Path: name, RustParsed: path.Ext(name) == ".rs"}
 	if b == nil {
 		data.Signals = []string{"above 4 MiB"}
 		return data, nil
@@ -204,7 +204,8 @@ func (i *Index) sources(ctx context.Context, infos map[string]os.FileInfo, diges
 					if config {
 						s.config = b
 					}
-					if s.err == nil && (s.digest != digests[name] || json.Unmarshal(cache[name], &s.data) != nil) {
+					// Reparse pre-Rust cache entries without changing the content history.
+					if s.err == nil && (s.digest != digests[name] || json.Unmarshal(cache[name], &s.data) != nil || (path.Ext(name) == ".rs" && !s.data.RustParsed)) {
 						s.changed = true
 						s.data, s.err = parse(name, b, &pool)
 					}
@@ -286,7 +287,9 @@ func (i *Index) refresh(ctx context.Context, tx *sql.Tx) (*project, error) {
 			if digests[name] == "" {
 				kind = "added"
 			}
-			changes = append(changes, change{name, kind})
+			if s.digest != digests[name] {
+				changes = append(changes, change{name, kind})
+			}
 		}
 		inputs[name] = s.data
 	}

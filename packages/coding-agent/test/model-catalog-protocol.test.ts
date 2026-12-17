@@ -119,7 +119,7 @@ describe("model catalog protocol with the current client", () => {
 		const refresh = await runtime.refresh({ allowNetwork: true, force: true, providers: ["openrouter"] });
 		expect([...refresh.errors]).toEqual([]);
 
-		const catalogUrl = "/api/models/providers/openrouter?types=chat%2Cimage%2Cclassifier";
+		const catalogUrl = `/api/models/providers/openrouter?types=chat%2Cimage%2Cclassifier&pi-version=${VERSION}`;
 		expect(requests).toEqual([catalogUrl]);
 		expect(catalogRequestPiVersions).toEqual([VERSION]);
 

@@ -18,6 +18,7 @@ type Input struct {
 		IsError                                          bool
 		DurationMs                                       float64
 		Usage                                            Usage
+		Details                                          json.RawMessage
 		NestedCalls                                      struct {
 			Calls []struct {
 				ID, Name, Status string
@@ -47,6 +48,8 @@ type Event struct {
 	Tool       string  `json:"tool,omitempty"`
 	Call       string  `json:"call,omitempty"`
 	ParentCall string  `json:"parentCall,omitempty"`
+	Task       int     `json:"task,omitempty"`
+	Tokens     int64   `json:"tokens,omitempty"`
 	Status     string  `json:"status,omitempty"`
 	DurationMs float64 `json:"durationMs,omitempty"`
 	Usage      *Usage  `json:"usage,omitempty"`
@@ -75,7 +78,7 @@ func known(value string, names ...string) string {
 
 func toolName(name string) string {
 	return known(name, "read", "write", "edit", "grep", "ls", "find", "bash", "powershell",
-		"secure_sudo", "codemode", "ciel_consulta", "ciel_skill_search", "ciel_map", "ask_question", "tasklist")
+		"secure_sudo", "codemode", "ciel_consulta", "ciel_skill_search", "ciel_map", "ciel_delegate", "ask_question", "tasklist")
 }
 
 // CallID correlates a raw tool call with its session-scoped, opaque metric ID.
@@ -118,6 +121,25 @@ func (s State) Project(session string, seq int, in *Input) (State, []Event) {
 				e.Usage = &m.Usage
 			}
 			events := []Event{e}
+			if e.Tool == "ciel_delegate" {
+				var batch struct {
+					Tasks []struct {
+						Status     string
+						DurationMs float64
+						Tokens     int64
+					}
+				}
+				// Only the enclosing tool carries usage. Child answers stay in the JSONL.
+				if json.Unmarshal(m.Details, &batch) == nil {
+					for index, task := range batch.Tasks {
+						events = append(events, Event{
+							Entry: seq, Turn: s.turn, Request: s.request, Kind: "subagent", ParentCall: e.Call,
+							Task: index + 1, Tokens: task.Tokens,
+							Status: known(task.Status, "ok", "error", "timeout", "cancelled", "budget"), DurationMs: task.DurationMs,
+						})
+					}
+				}
+			}
 			for _, child := range m.NestedCalls.Calls {
 				events = append(events, Event{
 					Entry: seq, Turn: s.turn, Request: s.request, Kind: "tool", Tool: toolName(child.Name),

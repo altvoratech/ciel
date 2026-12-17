@@ -2,7 +2,7 @@
 # The full suite needs rg (ripgrep) and fd on PATH. The isolated home has no tools and coding-agent tests run offline.
 set -euo pipefail
 
-# A command supplied instead of the full suite (e.g. CI's Chord tests) has its own prerequisites.
+# A command supplied instead of the full suite has its own prerequisites.
 if [[ $# -eq 0 ]] && ! (type -P rg && type -P fd) >/dev/null; then
 	echo "./test.sh needs rg (ripgrep) and fd on PATH. Install both or add their directory to PATH." >&2
 	exit 1
@@ -101,7 +101,7 @@ for name in CI GITHUB_ACTIONS; do
 	[[ -z "$value" ]] || test_env+=("$name=$value")
 done
 
-# Arguments replace the command run in the isolated environment (CI runs one suite: scripts/test-suite.sh <suite>).
+# Arguments replace the command run in the isolated environment.
 [[ $# -gt 0 ]] || set -- npm test
 echo "Running tests without API keys in isolated home: $test_root/home"
 env -i "${test_env[@]}" "$@"

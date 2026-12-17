@@ -1,5 +1,9 @@
 # pi-env http
 
+> Upstream protocol reference. Ciel keeps the Rust mode and its unit tests.
+> The p4 example, TypeScript client and TypeScript tests below are upstream
+> only. The [local executor](../../../contracts/README.md#executor-privado) uses stdio.
+
 `pi-env http` makes HTTP requests from the machine it runs on, for a client on another machine. A client (p4) reaches
 a machine through a pi-env connection, but some servers are reachable only from that machine: a server on its
 `localhost`, or one inside a VPN the machine is on. Through `pi-env http`, the client's requests leave from the machine
@@ -123,7 +127,7 @@ needs one.
   `connections.rs` (connecting, TLS, the idle connections), `credit.rs` (the body window), `cancel.rs` (cancel and
   the deadline), `proxy.rs`, `url.rs`. It shares the HTTP/1.1 head and body
   readers (`daemon/src/http1.rs`) and TCP and TLS connect (`daemon/src/net.rs`) with the agent.
-- TypeScript: `src/http.ts`, exported from the package.
+- TypeScript (upstream only): `src/http.ts`.
   - `connectionFetch(connection, options)` is what a client normally uses: a `ConnectionFetch` with a standard
     `fetch(input, init)` whose requests leave from the connection's machine, and `close()`. It starts `pi-env http` at
     the first request, and starts it again for the next request after the program ended or a request failed as lost
@@ -156,7 +160,7 @@ needs one.
   one; the mode's `hello` and its refusal of other operations. Unit tests for URLs, proxy settings (errors that do not
   echo credentials) and the bounds of chunked framing sit in their files; the test certificates are in
   `daemon/src/http/testdata/`.
-- TypeScript (`test/http.test.ts`, against the debug daemon and local servers): `hello` reporting `exe`, a `POST` and a
+- TypeScript (upstream only, `test/http.test.ts`, against the debug daemon and local servers): `hello` reporting `exe`, a `POST` and a
   streamed SSE response, redirects, aborts before and during the body (also one framed by the connection's end, and
   while the request body is read), an unread response staying within its window, a response dropped unread being
   collected and its request cancelled (Node 22 and 24 catch a leak there that Node 26 hides: their V8 keeps a settled

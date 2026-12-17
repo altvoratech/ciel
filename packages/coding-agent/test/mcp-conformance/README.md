@@ -6,7 +6,7 @@ Runs the official [MCP conformance suite](https://github.com/modelcontextprotoco
 npm run test:mcp-conformance
 ```
 
-CI runs it in the `mcp-conformance` job of `.github/workflows/ci.yml`. Requires network access the first time, to fetch the pinned suite (`@modelcontextprotocol/conformance@0.2.0-alpha.11`) with `npx`. Install scripts are disabled. Needs a POSIX shell.
+CI runs it in the `linux` job of `.github/workflows/ci.yml`. Requires network access the first time, to fetch the pinned suite (`@modelcontextprotocol/conformance@0.2.0-alpha.11`) with `npx`. Install scripts are disabled. Needs a POSIX shell.
 
 ## How it works
 
@@ -39,7 +39,7 @@ node packages/coding-agent/test/mcp-conformance/run.ts --update-baseline
 ## Known failures
 
 - `elicitation-sep1034-client-defaults`: pi does not support elicitation.
-- `auth/basic-cimd`: pi uses its Client ID Metadata Document on pi.dev, not the suite's `https://conformance-test.local/client-metadata.json`.
+- `auth/basic-cimd`: Ciel defaults to dynamic client registration. The suite expects a URL-based client ID when the server supports it.
 - `auth/scope-retry-limit`: `pi-client` fails by design; the server never accepts the granted scope.
 - `request-metadata` and `http-standard-headers` (2026-07-28): pi sends `initialize` first and stays on the earlier revision with servers that answer it, so these servers, which speak both, get no stateless requests (`request-metadata`), and the `initialize` request has no `Mcp-Method` header (`http-standard-headers`).
 - `sep-2322-client-request-state` (2026-07-28): the scenario asks for input with `elicitation/create`, which pi does not support, so the checks of retried requests fail. pi-mcp's tests cover the retries with `roots/list`.

@@ -53,5 +53,5 @@ plans/
 collect.sh
 packages/agent/docs/extensions/pi-server-artifact/index.md
 
-# The p4 test runner's recorded timings: each checkout's own (apps/p4/scripts/test.ts --record).
-apps/p4/test/timings.json
+# Personal session exports alongside local plans.
+/plan/ses_*.md

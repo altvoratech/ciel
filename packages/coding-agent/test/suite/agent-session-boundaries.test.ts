@@ -161,7 +161,12 @@ describe("AgentSession actionable boundaries", () => {
 			],
 		});
 		harnesses.push(harness);
-		harness.sessionManager.appendMessage({ role: "user", content: "older input", timestamp: Date.now() - 2 });
+		// The replacement plus the old turn must cross the threshold even with a short system prompt.
+		harness.sessionManager.appendMessage({
+			role: "user",
+			content: "older input ".repeat(500),
+			timestamp: Date.now() - 2,
+		});
 		harness.sessionManager.appendMessage(fauxAssistantMessage("older answer", { timestamp: Date.now() - 1 }));
 		harness.session.refreshContext();
 		harness.setResponses([
@@ -176,7 +181,7 @@ describe("AgentSession actionable boundaries", () => {
 
 		expect(harness.eventsOfType("compaction_start").length).toBeGreaterThan(0);
 		expect(requests).toHaveLength(1);
-		expect(requests[0]).toContain("EXACT-REPLACEMENT-INSTRUCTION");
+		expect(requests[0]).toContain(instruction);
 	});
 
 	it("keeps boundary input verbatim through threshold compaction when metadata follows it", async () => {

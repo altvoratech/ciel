@@ -234,6 +234,14 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 		: undefined;
 	const resourceLoader =
 		options.resourceLoader ?? createTestResourceLoader(extensionsResult ? { extensionsResult } : undefined);
+	// Keep synthetic compaction windows independent of the size of Ciel's instructions.
+	if (
+		!options.resourceLoader &&
+		options.settings?.compaction &&
+		options.models?.some((m) => m.contextWindow !== undefined)
+	) {
+		resourceLoader.getSystemPrompt = () => "You are a coding assistant.";
+	}
 
 	const session = new AgentSession({
 		agent,

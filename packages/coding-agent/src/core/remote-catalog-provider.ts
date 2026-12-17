@@ -73,13 +73,7 @@ function remoteModels(entry: ModelsStoreEntry | undefined, localGeneratedAt: num
 	return entry && isNewer(entry.lastModified, localGeneratedAt) ? entry.models : [];
 }
 
-/**
- * Request one provider's catalog from pi.dev. The User-Agent carries this pi's version, and pi.dev
- * serves the newest catalog published for a minimum version at or below it (see
- * `scripts/model-catalog-minimum-version.mjs` and `selectModelCatalog()` in
- * `scripts/model-catalog-protocol.ts`). So a client receives catalogs published after its release,
- * and those catalogs must work with this client's code.
- */
+/** Request the compatible catalog explicitly: pi.dev cannot infer the Pi version from Ciel's User-Agent. */
 function requestCatalog(
 	providerId: string,
 	catalogBaseUrl: string,
@@ -88,6 +82,7 @@ function requestCatalog(
 ): Promise<Response> {
 	const url = new URL(`/api/models/providers/${encodeURIComponent(providerId)}`, catalogBaseUrl);
 	url.searchParams.set("types", REMOTE_CATALOG_MODEL_TYPES.join(","));
+	url.searchParams.set("pi-version", VERSION);
 	return fetchWithRetry(
 		url,
 		{

@@ -51,3 +51,18 @@ func TestReportPrivacy(t *testing.T) {
 		t.Fatalf("correlação: %s", raw)
 	}
 }
+
+func TestDelegatedUsage(t *testing.T) {
+	var entry Input
+	err := json.Unmarshal([]byte(`{"type":"message","message":{"role":"toolResult","toolName":"ciel_delegate","toolCallId":"parent","usage":{"output":42},"details":{"tasks":[{"status":"ok","durationMs":12,"tokens":42},{"status":"timeout"},{"status":"secret"}]}}}`), &entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, events := (State{}).Project("id", 1, &entry)
+	report := Summarize("id", false, events)
+	if report.Tools != 1 || report.Usage.Output != 42 || len(events) != 4 || events[0].Tool != "ciel_delegate" ||
+		events[1].Kind != "subagent" || events[1].ParentCall != events[0].Call || events[1].DurationMs != 12 ||
+		events[1].Tokens != 42 || events[2].Task != 2 || events[2].Status != "timeout" || events[3].Status != "other" {
+		t.Fatal(report)
+	}
+}

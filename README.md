@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong>Agente de programação para o terminal e o navegador</strong><br>
+  <strong>Agente de programação para o terminal Linux</strong><br>
   Explore o código, edite arquivos e rode comandos na mesma conversa.
 </p>
 
@@ -16,7 +16,8 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-O **Ciel** é um fork independente do [Pi](https://github.com/earendil-works/pi).
+O **Ciel** é um fork aberto do [Pi](https://github.com/earendil-works/pi)
+para uso pessoal no Linux. A CLI roda diretamente do checkout compilado.
 Você pode começar uma conversa no terminal, retomá-la em um script e acompanhar
 os eventos em tempo real. A CLI funciona sem servidor HTTP e sem instalar o Pi.
 
@@ -30,13 +31,27 @@ O primeiro build baixa os catálogos de modelos.
 git clone https://github.com/altvoratech/ciel.git
 cd ciel
 npm ci --ignore-scripts
-npm run build
-make build
+make ciel
 export PATH="$PWD/.artifacts:$PATH"
 ciel
 ```
 
 O `export` vale para o terminal atual. Para abrir direto da raiz, use `./.artifacts/ciel`.
+
+```text
+ciel (Go) → terminal, impressão ou RPC → AgentSession (TypeScript) → sessão JSONL
+                                      → política, mapa e executor (Go) → pi-env (Rust, mapa e executor)
+ciel history, metrics e digest → leitura do histórico (Go)
+```
+
+O [SDK](packages/coding-agent/src/core/sdk.ts) monta a sessão. Só a
+[AgentSession](packages/coding-agent/src/core/agent-session.ts) coordena a escrita
+da árvore; [State](internal/session/state.go) é uma projeção de leitura. Política,
+mapa e executor podem ficar ativos entre chamadas. Já
+[ciel-bash-view](cmd/ciel-bash-view/src/main.rs) termina após analisar o script.
+O [Makefile](Makefile) compila os binários, incluindo o [daemon local](packages/env/daemon/);
+o [manifesto](package.json) define os oito pacotes TypeScript do build.
+O webchat está pausado e é opcional. [Prioridade atual](TODO.md).
 
 1. Digite `/login` para conectar seu provedor.
 2. Abra `/model` e escolha um modelo disponível para sua conta.
@@ -67,11 +82,12 @@ Se o segundo comando mostrar o caminho deste checkout seguido de
 `/.artifacts/ciel`, basta recompilar e reabrir `ciel`. O link continua válido.
 Para retomar a conversa, use `ciel --continue` no diretório do projeto.
 
-Após mudanças locais, rode `npm run build:offline` e `make build` na raiz
-do Ciel. O primeiro atualiza a interface e a sessão com os catálogos locais;
-o segundo compila a CLI Go, a política e o visualizador Bash em Rust.
-Se também precisar do daemon Rust, use `make build-executor` no lugar de
-`make build`.
+Após mudanças locais, rode `make ciel-offline` para reutilizar os catálogos.
+Para recompilar só o TypeScript da CLI, use `npm run build:ciel:offline`.
+`make build` compila a CLI Go, a política e o visualizador Bash em Rust.
+`make build-executor` inclui também o daemon Rust necessário para `ciel_map`,
+`/ciel mudancas` e as ferramentas selecionadas por `CIEL_EXECUTOR`. Tanto
+`make ciel` quanto `make ciel-offline` já incluem o daemon.
 
 ## Comandos
 
@@ -163,7 +179,8 @@ O shell, inclusive `!`, fica bloqueado.
 
 ### Mapa do projeto
 
-Com Rust e Cargo instalados, rode `make build-executor` no checkout do Ciel.
+O `make ciel` dos primeiros passos já prepara o mapa. Se mudar o daemon Rust,
+rode `make build-executor` no checkout do Ciel.
 Abra o Ciel na raiz do projeto e pergunte, por exemplo: “Quem depende de
 `src/parser.ts`? Mostre o caminho até os testes.” Em Análise, Plan e Build,
 o agente pode consultar `ciel_map` para localizar símbolos, seguir imports e
@@ -174,8 +191,26 @@ relatórios em `project-map/out/`, use o gerador do próprio projeto. O arquivo
 `map.sqlite` do perfil guarda também o histórico das últimas dez varreduras
 com mudanças. Recriar o índice não recupera esse histórico.
 
-O mapa é estático. Confirme as relações no código antes de remover um arquivo
+Se você já sabe o caminho, peça uma leitura ou busca direta. Para descobrir
+consumidores ou seguir uma cadeia de imports, peça `impact` ou `trace`.
+O mapa é estático: confirme as relações no código antes de remover um arquivo
 sem consumidores conhecidos. Veja as [consultas e os limites](contracts/README.md#mapa-do-projeto).
+
+### Investigações em paralelo
+
+Em Build, abra `ciel --tools +ciel_delegate,+grep,+find,+ls` e peça, por
+exemplo: “Delegue duas investigações: quem grava a sessão e quem lê o histórico?
+Traga os arquivos que confirmam cada resposta.”
+
+O Ciel executa até duas tarefas por vez, em lotes de até seis. Cada uma recebe
+um pedido próprio e só pode usar leitores ativos da sessão. Por padrão usa o
+modelo atual, até quatro turnos, 4.096 tokens de saída e 60 segundos.
+**Esc** cancela o lote. **Ctrl+O** mostra as respostas na ordem dos pedidos,
+inclusive após `--continue`. Veja os [limites e as métricas](contracts/README.md#delegação).
+
+Para confirmar se o modelo delegou, rode `ciel metrics` após o turno. Procure
+o evento `ciel_delegate` e os eventos `subagent` ligados pelo mesmo `parentCall`.
+O total da sessão já inclui o consumo dos filhos.
 
 ### Uma conversa em vários comandos
 
@@ -304,6 +339,9 @@ sessão que usa o executor nativo.
 
 ## Webchat local
 
+O desenvolvimento da interface web está pausado. A autenticação do cliente
+local continua pendente. Veja os [limites atuais](SECURITY.md#servidor-local).
+
 Depois dos primeiros passos, na raiz do checkout:
 
 ```sh
@@ -320,13 +358,18 @@ do projeto. Finalize o turno antes de alternar de interface.
 ## Desenvolvimento
 
 ```sh
-npm run build:offline    # Recompila o TypeScript com os catálogos locais
+make ciel-offline        # Recompila a CLI com os catálogos locais
+npm run investigate      # Compara investigações offline com a CLI compilada
 make test-integration    # Compila Go e Rust e simula uma conversa com ferramentas
-make verify              # Verifica Go, TypeScript e Rust
+make verify-cli          # Verificações da CLI, sem dependências da web
+make verify              # Inclui a web após npm --prefix web ci --ignore-scripts
 make coverage            # Mede testes Go e execução da CLI separadamente
 ```
 
-O teste de integração usa um provedor local e um perfil temporário.
+O teste de integração e o [ensaio de investigação](TESTING.md#ensaio-da-fase-7)
+usam um provedor local e perfis temporários. O ensaio compara leituras, mapa e
+delegação em 14 sessões com chamadas e respostas prescritas. Veja também as
+[medições do checkout antes e depois da redução](TESTING.md#base-reduzida).
 Para preparar o ambiente Rust, reproduzir falhas ou ler os relatórios,
 consulte o [guia de testes](TESTING.md).
 

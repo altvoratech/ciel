@@ -1,0 +1,252 @@
+// One bounded batch per parent tool call. Child transcripts only exist in memory.
+import { realpathSync, statSync } from "node:fs";
+import { resolve } from "node:path";
+import type { Usage } from "@earendil-works/pi-ai";
+import { type Static, Type } from "typebox";
+import { isPathWithin } from "../utils/paths.ts";
+import type { AgentSession } from "./agent-session.ts";
+import { modeEntry } from "./ciel-mode.ts";
+import type { ToolDefinition } from "./extensions/types.ts";
+import { DefaultResourceLoader } from "./resource-loader.ts";
+import type { createAgentSession } from "./sdk.ts";
+import { SessionManager } from "./session-manager.ts";
+import { SettingsManager } from "./settings-manager.ts";
+import { resolveReadPath } from "./tools/path-utils.ts";
+import { delegateRenderers } from "./tools/renderers/ciel-delegate.ts";
+import { toolIntent } from "./tools/tool-definition-wrapper.ts";
+import { combineUsage } from "./usage-totals.ts";
+
+const readers = ["read", "ls", "find", "grep", "ciel_map"];
+const taskSchema = Type.Object(
+	{
+		prompt: Type.String({ minLength: 1, maxLength: 4000 }),
+		cwd: Type.Optional(Type.String({ maxLength: 4096, description: "Subdirectory of the current project." })),
+		model: Type.Optional(
+			Type.String({
+				minLength: 1,
+				maxLength: 512,
+				description: "Exact provider/id from the parent's scoped models. Omit to use the current model.",
+			}),
+		),
+		tools: Type.Optional(
+			Type.Array(Type.Union(readers.map((name) => Type.Literal(name))), {
+				uniqueItems: true,
+				maxItems: readers.length,
+			}),
+		),
+		maxTurns: Type.Optional(Type.Integer({ minimum: 1, maximum: 8 })),
+		maxOutputTokens: Type.Optional(Type.Integer({ minimum: 1, maximum: 16384 })),
+		timeoutSeconds: Type.Optional(Type.Integer({ minimum: 1, maximum: 180 })),
+	},
+	{ additionalProperties: false },
+);
+const schema = Type.Object(
+	{
+		i: toolIntent,
+		tasks: Type.Array(taskSchema, { minItems: 1, maxItems: 6 }),
+	},
+	{ additionalProperties: false },
+);
+
+type Task = Static<typeof taskSchema>;
+type Status = "queued" | "running" | "ok" | "error" | "timeout" | "cancelled" | "budget";
+interface Progress {
+	status: Status;
+	turns: number;
+	calls: number;
+	tokens: number;
+	durationMs: number;
+}
+
+/** Only the explicitly selected Build tool can start a batch; children cannot delegate. */
+export function createDelegate(parent: () => AgentSession, create: typeof createAgentSession, agentDir: string) {
+	return {
+		name: "ciel_delegate",
+		label: "Investigações",
+		description:
+			"Run up to six independent read-only investigations, two at a time. Each starts with only its prompt and a subset of active built-in readers. Defaults per task: current model, 4 model turns, 4096 output tokens, 60 seconds. Request evidence with paths. Results follow input order.",
+		promptSnippet: "Delegate independent read-only investigations.",
+		parameters: schema,
+		exposure: "model-only",
+		executionMode: "sequential",
+		defaultActive: false,
+		...delegateRenderers,
+		async execute(_id, { tasks }, signal, update, ctx) {
+			const session = parent();
+			const active = new Set(session.getActiveToolNames());
+			const available = session
+				.getAllTools()
+				.filter(
+					(tool) => tool.sourceInfo.source === "builtin" && active.has(tool.name) && readers.includes(tool.name),
+				)
+				.map((tool) => tool.name);
+			const root = realpathSync(ctx.cwd);
+			const progress: Progress[] = tasks.map(() => ({
+				status: "queued",
+				turns: 0,
+				calls: 0,
+				tokens: 0,
+				durationMs: 0,
+			}));
+			const answers: string[] = [];
+			const notify = () => update?.({ content: [], details: { tasks: progress.map((p) => ({ ...p })) } });
+			let usage: Usage | undefined;
+			let next = 0;
+			const worker = async () => {
+				while (next < tasks.length) {
+					const index = next++;
+					const task = tasks[index];
+					const p = progress[index];
+					if (signal?.aborted) {
+						p.status = "cancelled";
+						continue;
+					}
+					p.status = "running";
+					notify();
+					const start = performance.now();
+					const deadline = AbortSignal.timeout((task.timeoutSeconds ?? 60) * 1000);
+					const stop = signal ? AbortSignal.any([signal, deadline]) : deadline;
+					try {
+						const cwd = realpathSync(resolve(root, task.cwd ?? "."));
+						if (!isPathWithin(root, cwd) || !statSync(cwd).isDirectory())
+							throw new Error("Invalid task directory");
+						const tools = task.tools ?? available;
+						if (tools.some((name) => !available.includes(name))) throw new Error("Reader unavailable in parent");
+						answers[index] = await investigate(task, {
+							session,
+							create,
+							cwd,
+							agentDir,
+							tools,
+							stop,
+							p,
+							notify,
+							record: (u) => {
+								usage = usage ? combineUsage(usage, u) : u;
+							},
+						});
+					} catch (error) {
+						p.status = "error";
+						answers[index] = error instanceof Error ? error.message : "Investigation failed";
+					} finally {
+						if (stop.aborted) p.status = signal?.aborted ? "cancelled" : "timeout";
+						p.durationMs = Math.round(performance.now() - start);
+						notify();
+					}
+				}
+			};
+			await Promise.all([worker(), worker()]);
+			const results = progress.map((p, index) => {
+				const answer = answers[index] ?? "";
+				return { ...p, answer: answer.length > 6000 ? `${answer.slice(0, 6000)}… [truncated]` : answer };
+			});
+			return {
+				content: [{ type: "text", text: JSON.stringify(results) }],
+				details: { tasks: progress },
+				isError: progress.every((p) => p.status !== "ok"),
+				usage,
+			};
+		},
+	} satisfies ToolDefinition<typeof schema, { tasks: Progress[] }>;
+}
+
+interface Investigation {
+	session: AgentSession;
+	create: typeof createAgentSession;
+	cwd: string;
+	agentDir: string;
+	tools: string[];
+	stop: AbortSignal;
+	p: Progress;
+	notify: () => void;
+	record: (usage: Usage) => void;
+}
+
+async function investigate(
+	task: Task,
+	{ session, create, cwd, agentDir, tools, stop, p, notify, record }: Investigation,
+) {
+	const current = session.model;
+	if (!current) throw new Error("No model selected");
+	const selection =
+		task.model && task.model !== `${current.provider}/${current.id}`
+			? session.scopedModels.find(({ model }) => `${model.provider}/${model.id}` === task.model)
+			: { model: current, thinkingLevel: session.thinkingLevel };
+	if (!selection) throw new Error("Model outside parent scope");
+	const sessionManager = SessionManager.inMemory(cwd);
+	sessionManager.appendCustomEntry(modeEntry, { mode: "ask" });
+	const settingsManager = SettingsManager.inMemory({
+		compaction: { enabled: false },
+		retry: { enabled: false, provider: { maxRetries: 0 } },
+		cacheWarming: "off",
+		images: { blockImages: true },
+	});
+	// A fresh, unloaded loader has no project extensions, templates, skills or context files.
+	const resourceLoader = new DefaultResourceLoader({ cwd, agentDir, settingsManager });
+	const { session: child } = await create({
+		cwd,
+		agentDir,
+		model: selection.model,
+		thinkingLevel: selection.thinkingLevel ?? session.thinkingLevel,
+		modelRuntime: session.modelRuntime,
+		tools,
+		sessionManager,
+		settingsManager,
+		resourceLoader,
+	});
+	const abort = () => {
+		void child.abort();
+	};
+	stop.addEventListener("abort", abort, { once: true });
+	try {
+		stop.throwIfAborted();
+		let remaining = task.maxOutputTokens ?? 4096;
+		const stream = child.agent.streamFunction;
+		child.agent.streamFunction = (model, context, options) =>
+			stream(model, context, {
+				...options,
+				maxTokens: Math.min(model.maxTokens || remaining, remaining),
+				signal: options?.signal ? AbortSignal.any([options.signal, stop]) : stop,
+			});
+		const check = child.agent.beforeToolCall;
+		child.agent.beforeToolCall = async (call, signal) => {
+			if (stop.aborted || p.calls >= 16) return { block: true, reason: "Task stopped or call limit reached" };
+			p.calls++;
+			const decision = await check?.(call, signal);
+			if (decision?.block) return decision;
+			const { args, toolCall } = call;
+			if (!session.getActiveToolNames().includes(toolCall.name)) return { block: true, reason: "Reader disabled" };
+			if (toolCall.name !== "ciel_map") {
+				const path =
+					args && typeof args === "object" && "path" in args && typeof args.path === "string" ? args.path : ".";
+				const target = realpathSync(resolveReadPath(path || ".", cwd));
+				if (!isPathWithin(cwd, target)) return { block: true, reason: "Outside task directory" };
+				const info = statSync(target);
+				if (!info.isDirectory() && !info.isFile()) return { block: true, reason: "Unsupported file type" };
+				return session.agent.beforeToolCall?.({ ...call, args: { ...toolCall.arguments, path: target } }, signal);
+			}
+			return session.agent.beforeToolCall?.(call, signal);
+		};
+		const finish = child.agent.finishTurn;
+		child.agent.finishTurn = async (turn, signal) => {
+			const decision = await finish?.(turn, signal);
+			const { usage } = turn.message;
+			record(usage);
+			p.turns++;
+			p.tokens += usage.totalTokens;
+			remaining -= usage.output;
+			notify();
+			if (stop.aborted || p.turns >= (task.maxTurns ?? 4) || remaining <= 0 || p.calls >= 16)
+				return { action: "end" };
+			return decision ?? undefined;
+		};
+		await child.prompt(task.prompt, { expandPromptTemplates: false });
+		const last = child.messages.findLast((m) => m.role === "assistant");
+		if (!last || last.stopReason === "error" || last.stopReason === "aborted") throw new Error("Child model failed");
+		p.status = last.stopReason === "stop" && !last.content.some((c) => c.type === "toolCall") ? "ok" : "budget";
+		return child.getLastAssistantText() ?? "";
+	} finally {
+		stop.removeEventListener("abort", abort);
+		child.dispose();
+	}
+}

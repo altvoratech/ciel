@@ -1,54 +1,73 @@
-# Ciel — plano de migração
+# Ciel — plano de evolução
 
-**Go é a linguagem principal.** Usar Rust para o executor existente e para
-operações que precisem de controle de baixo nível ou tenham um gargalo medido.
-Conservar o runtime TypeScript até demonstrar paridade em cada substituição.
+**Fase 7: medir como o modelo investiga o projeto.** A base reduzida passou
+na [verificação em cópia limpa](TESTING.md#base-reduzida). As 14 sessões
+de `npm run investigate` passaram com ferramentas reais e modelo simulado.
 
-**Prioridade atual: investigação e resultados na CLI.** Antes da fase 10,
-validar se o agente encontra os arquivos relevantes, confirma as conclusões e
-mostra as evidências no terminal. O desenvolvimento do webchat está pausado.
-O executor Go/Rust continua opcional pelos critérios da fase 5.
+Próximo passo: repetir os pedidos aberto e guiado com `--live`, modelo real,
+esforço fixo, orçamento e perfil temporário. Conferir as fontes das respostas
+e os eventos de delegação antes de mudar a seleção padrão de ferramentas.
+[Plano](plan/ciel-base-enxuta-fase-7.md) · [Procedimento e resultados](TESTING.md#ensaio-da-fase-7).
+Webchat pausado; executor Go/Rust e delegação em Build são opcionais.
 
-## Responsabilidades
+**Decisão de arquitetura · 17/12/2026.** O Pi é a base tecnológica do Ciel.
+Reutilizar o que funciona, estender o que falta e substituir o que tiver uma
+implementação melhor, considerando desempenho, controle e custo de manutenção.
+
+**Escopo:** código aberto para uso pessoal no Linux, executado do checkout.
+Manter a TUI, o ciclo do agente e os provedores do Pi em TypeScript sobre
+Node.js. Go fornece serviços locais e Rust executa operações nativas.
+Python não é dependência da infraestrutura. Avaliar Bun só se houver um
+benefício concreto. Não há plano de distribuição.
+
+## Responsabilidades atuais
 
 | Linguagem | Responsabilidade | Local |
 | --- | --- | --- |
-| Go | CLI, configuração, terminal e servidor HTTP/SSE opcional | `cmd/ciel`, `cmd/ciel-server`, `internal/{config,tui,server}` |
-| Go | Ciclo do agente, sessões, filas, subagentes e provedores migrados | `internal/{agent,session,subagent,provider,rpc}` |
-| Go | Modos, regras, aprovações e encaminhamento de operações autorizadas | `internal/{policy,approval,executor}` |
-| Go | JSONL, índices SQLite, memória, métricas e mapa do projeto | `internal/{history,storage,memory,metrics,projectmap}` |
-| Rust | Arquivos, processos, terminais, monitoramento, busca e limites de saída | `packages/env/daemon` |
-| TS/JS | Sessão e CLI atuais, SDK, catálogo, OAuth, provedores, MCP, CodeMode e extensões Pi | `packages/{coding-agent,agent,tui,ai,mcp,codemode}` |
+| TS/JS | Terminal interativo, ciclo do agente, filas, modos, sessões e escrita JSONL | `packages/{coding-agent,agent,tui}` |
+| TS/JS | SDK, catálogo, OAuth, provedores, MCP, CodeMode e extensões Pi | `packages/{coding-agent,ai,mcp,codemode}` |
+| Go | Entrada da CLI, comandos locais, cliente RPC e servidor HTTP/SSE opcional | `cmd/{ciel,ciel-server}`, `internal/{config,rpc,server}` |
+| Go | Política por modo, aprovações e cliente do executor Rust | `internal/{policy,approval,executor}` |
+| Go | Leitura do JSONL, índices SQLite, memória, métricas, digest e mapa do projeto | `internal/{history,storage,memory,metrics,digest,projectmap}` |
+| Rust | Arquivos, processos, monitoramento, busca, limites de saída e análise de Bash | `packages/env/daemon`, `cmd/ciel-bash-view` |
 | React + TS | Cliente web, histórico, modelos, aprovações e painel de execução | `web/` |
 
-## Regras de migração
+`internal/session` descreve o estado que o cliente Go consulta. A TUI, os
+provedores e a coordenação dos filhos permanecem em TypeScript.
+
+## Critérios de evolução
 
 - A CLI local funciona sem HTTP. Os clientes compartilham o mesmo núcleo de
   sessão. A interface coleta a decisão do usuário; não implementa políticas.
-- Um único runtime escreve a [árvore JSONL](packages/coding-agent/docs/session-format.md):
-  hoje TS, futuramente Go. Índices derivados podem ser reconstruídos.
+  Uma recusa bloqueia a operação e informa o motivo ao agente, sem encerrar o
+  turno nem exigir nova confirmação para prosseguir com trabalho independente.
+- A sessão TypeScript é a única escritora da [árvore JSONL](packages/coding-agent/docs/session-format.md).
+  Índices derivados podem ser reconstruídos.
 - Usar o [RPC JSONL](packages/coding-agent/docs/rpc.md) para o runtime TS e o
   [protocolo binário](packages/env/docs/protocol.md) para Rust. Não abrir um
   processo por ferramenta. Uma escrita sem confirmação não é repetida.
 - Antes de trocar o padrão, executar os mesmos cenários nas duas implementações.
   Comparar eventos, resultados, erros e efeitos em disco. Documentar divergências
   intencionais nos [contratos](contracts/README.md) e reproduzir falhas em testes.
+- Comparar o custo de adaptar e [sincronizar o Pi](docs/ciel.md#sincronizar-com-o-pi)
+  com o de manter a alternativa para os fluxos que o Ciel usa. Registrar o ganho observado e
+  as dependências restantes antes de adotar uma substituição.
 - Trad, Project Map, Ciel Export, `ciel-pi` e `ciel-omp` são referências externas.
   O checkout deve compilar e testar sem eles. Manter Durable, Chord, p2 e p4
   fora do caminho crítico da CLI.
 
-## Entregas
+## Histórico de entregas
 
 ### 1. Fundação do fork — TS
 
-- [x] Publicar a CLI `ciel`, perfil `.ciel`, identidade própria, OAuth opcional
+- [x] Criar a CLI `ciel`, perfil `.ciel`, identidade própria, OAuth opcional
   e isolamento do atualizador. Validar ferramentas, CLI e RPC com modelo local.
   Commit `3d0a68f3d`.
 
 ### 2. Fundação de testes e contratos — Go + TS + Rust
 
 - [x] Criar o módulo Go, os dois comandos e a estrutura de pacotes internos.
-  Arquivos `doc.go` reservam responsabilidades futuras.
+  As quatro reservas `doc.go` sem implementação saíram na redução da base.
 - [x] Unificar verificações, testes com detector de corridas, contratos,
   integração e cobertura no [Makefile](Makefile). Documentar em [TESTING.md](TESTING.md).
 - [x] Testar o estado RPC com eventos intercalados, erros, cancelamento,
@@ -58,7 +77,7 @@ O executor Go/Rust continua opcional pelos critérios da fase 5.
   incluindo BOM, UTF-8 inválido e truncamento. Executar testes Rust e as
   suítes de conformidade, operações aleatórias, processos e cancelamento.
 
-### 3. Núcleo Go e cliente RPC — Go + TS
+### 3. CLI Go e cliente RPC do runtime TypeScript
 
 - [x] Localizar o runtime pelo manifesto do checkout. Implementar `state` em
   memória e `state --continue` por `get_state`, sem chamar o provedor.
@@ -98,13 +117,14 @@ O executor Go/Rust continua opcional pelos critérios da fase 5.
   Go e Rust e reduzir a latência no [ensaio de 8 MiB](TESTING.md#leitura-e-executor-rust).
 - [x] Validar autenticação real com `SUDO_ASKPASS` em
   [contêiner descartável](scripts/ciel-askpass.sh).
-- [ ] Antes da ativação por padrão, comparar o PowerShell real no Windows
-  com os dois executores. Node continua sendo o padrão.
+- O PowerShell real depende de validação no Windows. Essa pendência não
+  bloqueia decisões por ferramenta no Linux.
 
 ### 6. Modos, instruções e skills — Go + TS
 
-- [x] Aplicar Análise, Plan e Build no núcleo Go. Restaurar o modo do ramo,
-  ajustar o prompt e testar `/ciel modo`, troca de ramo e retomada.
+- [x] Restaurar Análise, Plan e Build por ramo e ajustar o prompt na sessão TS.
+  Aplicar as restrições do modo na política Go. Testar `/ciel modo`, troca de
+  ramo e retomada.
 - [x] Integrar `ciel_consulta`, `ciel_skill_search` e `/ciel instrucoes`.
   Comparar as correções de Qwen com `packages/ai` e portar apenas as diferenças.
   [Testes de modos e modelos](TESTING.md#modos-e-modelos).
@@ -141,7 +161,7 @@ O executor Go/Rust continua opcional pelos critérios da fase 5.
 - [ ] Ao retomar a web, autenticar o cliente local e testar acesso às conversas
   e decisões por outro processo. Ver [limites atuais](SECURITY.md#servidor-local).
 
-### Prioridade antes da fase 10 — CLI e qualidade da investigação
+### CLI e qualidade da investigação
 
 - [x] Mostrar finalidade, operação, estado, duração e resultados expansíveis.
   Resumir o último pedido por ramo e preservar a leitura após `--continue`.
@@ -151,37 +171,36 @@ O executor Go/Rust continua opcional pelos critérios da fase 5.
   direta. [Resultados e comparação em Build](TESTING.md#investigação-em-build).
 - [x] Oferecer `ask_question` com escolhas, resposta livre e cancelamento, e
   `tasklist` com progresso no terminal e `/ciel tarefas` por ramo.
-- [ ] Comparar o uso de `ciel_map` e das buscas nativas em Build com a mesma
-  tarefa, revisão, modelo e esforço. Registrar acertos, falhas, tempo, consumo
-  de cache e custo antes de mudar as ferramentas padrão.
+- [x] Comparar as evidências de `ciel_map` e das buscas nativas em Build
+  com o provedor local e roteiros fixos.
+- [ ] Comparar a escolha autônoma, respostas, cache e custo com o mesmo modelo
+  real e esforço em perfil temporário antes de mudar as ferramentas padrão.
 - [x] Converter os 20 casos da análise estática de Bash em testes de
   [policy.Evaluate](internal/policy/policy_test.go), sem executar os comandos avaliados.
 
-### 10. Subagentes — Go
+## Roteiro híbrido
 
-- [ ] Adaptar o padrão de fila limitada e cancelamento do Trad. Isolar contexto,
-  diretório, modelo, prazo e orçamento por agente.
-- [ ] Testar cancelamento em cadeia, falha parcial, fila cheia e liberação de
-  processos, inclusive sob `go test -race`.
+As avaliações de TUI e motor em Go (antigas fases 11 e 12) foram encerradas
+em favor da base TypeScript. A antiga fase 13 de distribuição saiu do escopo.
 
-### 11. Terminal nativo — Go
+- [x] 0. Definir responsabilidades e escopo local.
+- [x] 1. [Build local](TESTING.md#build-local-da-cli) com oito pacotes e os
+  componentes nativos: `make ciel` e `make ciel-offline`.
+- [x] 2. Validar [contratos](contracts/README.md), cancelamento, retomada,
+  consumo de memória e encerramento dos processos.
+- [x] 3. [Dez investigações simuladas](TESTING.md#investigação-em-build):
+  preferir busca dirigida em caminhos conhecidos e `trace` para relações indiretas.
+- [x] 4. [Comparar sete ferramentas Linux](TESTING.md#leitura-e-executor-rust).
+  Manter Node por padrão e `CIEL_EXECUTOR` para seleção explícita.
+- [x] 5. Numerar caminhos e respostas na TUI. Conferir streaming, expansão,
+  cancelamento e retomada no terminal em três larguras.
+- [x] 6. [Delegar investigações pelo SDK](TESTING.md#delegação-e-retomada)
+  com fila limitada, isolamento, falha parcial, orçamento e cancelamento em cadeia.
+- [x] 7. Primeira melhoria: ligar `main.rs` a `text.rs` no mapa e verificar
+  a cadeia com `trace` e a declaração `mod text;` no código.
+- [x] 7. Reduzir o grafo do checkout, migrar os contratos locais de Env
+  e comparar investigações dirigidas, inclusive com duas tarefas delegadas.
+- [ ] 7. Medir escolhas autônomas e revisar as respostas do modelo real.
 
-- [ ] Implementar conversa, editor, diffs, aprovações, rodapé e status.
-  Validar em pseudoterminal e mapear [componentes exclusivos da TUI atual](packages/coding-agent/docs/rpc-extension-ui.md)
-  antes de substituir `packages/tui`.
-
-### 12. Runtime próprio e provedores — Go + compatibilidade TS/JS
-
-- [ ] Portar o ciclo do agente, filas, tentativas e compactação. Comparar
-  eventos e resultados com o runtime TS usando respostas simuladas.
-- [ ] Transferir a escrita JSONL após validar retomada nos dois sentidos.
-  Migrar provedores um a um com testes de autenticação, streaming e falhas.
-- [ ] Manter JS para integrações ainda dependentes dele, incluindo extensões
-  Pi e CodeMode. Preservar o manifesto `pi` e os contratos do SDK.
-
-### 13. Distribuição — Go + Rust + JS opcional
-
-- [ ] Definir nome público, versão, artefatos e canal de atualização próprios.
-  Empacotar CLI Go, executor Rust, servidor opcional e camada JS de compatibilidade.
-- [ ] Validar instalação, atualização e execução em máquina limpa, sem Pi global
-  ou referências externas. Confirmar quais fluxos funcionam sem Node.js.
+A fase 7 continua conforme o uso. Registrar o problema, um exemplo e o ganho
+verificado para cada melhoria de mapa, memória, digest, governança ou perfis.

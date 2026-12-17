@@ -1,8 +1,36 @@
 # Arquitetura e evolução do Ciel
 
 O Ciel parte do Pi 1.10.0, revisão `026b82d03`. O número apresentado pela CLI
-ainda acompanha a versão dos pacotes internos. A distribuição atual é o
-checkout compilado. Os instaladores e pacotes publicados pelo Pi instalam o Pi.
+ainda acompanha a versão dos pacotes internos. O projeto é aberto, para uso
+pessoal no Linux a partir do checkout compilado. Os instaladores e pacotes
+publicados pelo Pi instalam o Pi.
+
+```sh
+npm ci --ignore-scripts
+make ciel
+.artifacts/ciel
+```
+
+```text
+Go → terminal/print ou RPC → AgentSession → JSONL → histórico e métricas Go
+                              ├─ política Go
+                              ├─ mapa ou executor Go → pi-env Rust
+                              └─ análise breve do Bash → ciel-bash-view Rust
+```
+
+O [manifesto](../package.json) lista os oito pacotes do runtime: `coding-agent`,
+`agent`, `ai`, `tui`, `schema`, `telemetry`, `mcp` e `codemode`. O [Makefile](../Makefile)
+também prepara o [daemon de Env](../packages/env/daemon/), que fornece inventário,
+monitoramento e operações nativas. Env é privado; o suporte TypeScript testa o protocolo.
+Os exemplos `with-deps` e `custom-provider-anthropic` participam da verificação de tipos;
+`gondolin` fica fora dela e requer instalação separada.
+
+O [SDK](../packages/coding-agent/src/core/sdk.ts) monta a sessão. Só a
+[AgentSession](../packages/coding-agent/src/core/agent-session.ts) coordena a gravação
+do JSONL via `SessionManager`. [State](../internal/session/state.go) é a visão pública
+para clientes Go. Política, mapa e executor iniciam sob demanda e podem sobreviver
+à chamada. [ciel-bash-view](../packages/coding-agent/src/core/bash-view.ts) termina
+após analisar o script. [Testes e medições](../TESTING.md) · [Próxima tarefa](../TODO.md).
 
 ## Caminho de execução
 
@@ -22,39 +50,39 @@ localmente. Os nomes `@earendil-works/*` evitam alterar o grafo de imports
 durante a migração. O nome npm interno também é o de um pacote publicado pelo
 Pi. Por isso, o Ciel bloqueia a atualização automática via npm desse pacote.
 
-O canal de versões é opcional. `CIEL_VERSION_URL` aponta para um manifesto
-confiável com `version` e, opcionalmente, `packageName` e `note`.
-`CIEL_SKIP_VERSION_CHECK=1` desativa consultas automáticas. Para executar uma
-atualização personalizada, configure também `CIEL_SELF_UPDATE_COMMAND` ou
-`selfUpdateCommand` no perfil global. O catálogo remoto de modelos e o
-visualizador de `/share` ainda usam serviços do Pi por padrão; são distintos
-do canal de distribuição do executável.
+Para preparar a CLI, `make ciel` compila Go, `ciel-bash-view` e `pi-env`,
+obtém os catálogos e monta os oito pacotes TypeScript necessários, incluindo
+os recursos do visualizador HTML usado pelo digest. `make ciel-offline`
+reutiliza catálogos locais. Não há canal de distribuição do Ciel. O catálogo
+remoto de modelos e o visualizador de `/share` ainda usam serviços do Pi por
+padrão. Ao consultar o catálogo, o Ciel mantém sua identificação no
+`User-Agent` e informa a versão compatível do Pi em `pi-version`. Veja a
+[comparação dos builds e do tamanho do checkout](../TESTING.md#base-reduzida).
 
-## Migração nativa
+Para quem já configurou um manifesto próprio, `CIEL_VERSION_URL` aceita
+`version` e, opcionalmente, `packageName` e `note`. `CIEL_SKIP_VERSION_CHECK=1`
+desliga as consultas automáticas. A execução de uma atualização personalizada
+depende de `CIEL_SELF_UPDATE_COMMAND` ou `selfUpdateCommand` no perfil global.
 
-Go é o destino da CLI, do ciclo do agente, das políticas e do gerenciamento de
-sessões. Rust executa operações de arquivos e processos. Hoje a CLI Go
-consulta o estado e conduz turnos no runtime TS. O servidor Go usa esse mesmo
-runtime para o [webchat](../web/README.md).
-O [TODO](../TODO.md) registra o progresso e os critérios de cada fase.
+## Evolução por componente
+
+O Ciel estende a TUI, o ciclo do agente e os provedores do Pi em TypeScript
+sobre Node.js. A sessão coordena também a delegação de tarefas. Go oferece
+serviços locais e Rust executa operações nativas. A linguagem de um componente
+só muda para resolver uma limitação demonstrada. O [TODO](../TODO.md)
+registra as responsabilidades e os critérios de evolução.
 
 ```text
 Hoje:
   ciel (Go) [--model …] ──> terminal TS ──> sessão TS ──> histórico JSONL
   ciel (Go) state/prompt ── RPC JSONL ──> sessão TS ──> histórico JSONL
                                           ├── JSONL ──> ciel-policy (Go)
+                                          ├── stdin/JSON ──> ciel-bash-view (Rust)
                                           ├── binário ──> ciel-map (Go) ──> pi-env (Rust)
                                           └── binário ──> ciel-executor (Go) ──> pi-env (Rust)
   ciel (Go) history/metrics/digest ──> índice SQLite derivado do histórico JSONL
   ciel (Go) memory ──> notas SQLite por perfil e diretório
   React ── HTTP/SSE ──> ciel-server (Go) ── RPC JSONL ──> sessão TS
-
-Destino:
-  CLI/TUI Go ────────────────┐
-  React ── HTTP/SSE ──> Go ──┴─> núcleo Go ──> políticas e aprovações
-                                    ├──> executor Rust (protocolo binário)
-                                    ├──> histórico JSONL e índices SQLite
-                                    └──> provedores e integrações JS opcionais
 ```
 
 O servidor HTTP é opcional. O [cliente Go](../internal/rpc/client.go) inicia
@@ -143,6 +171,27 @@ após combinar os catálogos e antes dos ajustes do usuário. O Qwen 3.8 recebe
 esforço sem orçamento adicional. GLM 5.2 e DeepSeek V4 Pro e Flash 0731
 aceitam orçamento; GLM 5.3 e 5.4 exigem raciocínio ligado. `CIEL_QWEN=0`
 desliga os ajustes do fork.
+
+### Delegação
+
+Em Build, a seleção explícita de `ciel_delegate` registra a
+[ferramenta](../packages/coding-agent/src/core/ciel-delegate.ts) no SDK.
+Cada tarefa abre outra `AgentSession` em Análise com histórico em memória.
+Ela compartilha o registro de provedores do pai, mas tem ID, modelo,
+diretório, ferramentas e limites próprios. O carregador começa vazio para
+não executar extensões do projeto ou copiar o contexto do pai.
+
+Dois trabalhadores consomem um lote de até seis tarefas. Cada filho aplica
+a política Go e passa as leituras pelos controles do pai. Ao terminar,
+libera suas conexões. Só o pai grava o lote no JSONL; a TUI recupera o
+progresso final e as respostas desse registro, mesmo com a ferramenta
+desativada na retomada. [Contrato e limites](../contracts/README.md#delegação).
+
+No [ensaio local](../TESTING.md#ensaio-da-fase-7), as duas tarefas leram
+1.202 caracteres e o pai recebeu 302. O pedido solo leu os mesmos 1.202
+caracteres diretamente e terminou antes. Para avaliar a delegação, compare
+o trabalho do conjunto e confira os eventos `subagent` em `ciel metrics`.
+Habilitar a ferramenta não garante que o modelo a usará.
 
 ### Histórico e memória
 
@@ -274,6 +323,12 @@ de novo sobre o inventário atual. No Linux, com monitoramento ativo, compara
 identidade, tamanho, mtime e ctime antes de reutilizar dados. Sem monitoramento
 confiável, volta a conferir o conteúdo. A sessão recebe só a página solicitada.
 
+Para um caminho conhecido, prefira `read` ou `grep`. Na
+[comparação local](../TESTING.md#investigação-em-build), `trace` economizou
+uma chamada ao seguir imports, mas não reduziu o tempo total. Antes, o mapa
+listava `packages/env/daemon/src/text.rs` sem ligá-lo a `main.rs`. Agora o
+parser Rust reconhece `mod text;` e o terminal numera os passos de `trace`.
+
 ### Visualização do Bash
 
 `make build` compila o [analisador Rust](../cmd/ciel-bash-view/src/main.rs).
@@ -312,7 +367,8 @@ mantém formatação, diffs, filas por arquivo e truncamento comuns aos dois
 caminhos. Para texto, `readText` conta linhas e bytes no daemon e envia só os
 primeiros 50 KiB mais dois bytes para decidir o truncamento. A ponte foi mais
 rápida na [comparação de 8 MiB](../scripts/ciel-read-contract.mjs) em Linux.
-Node continua sendo o padrão até validar o PowerShell no Windows. Consulte os
+Node é o padrão. O ganho e a equivalência são avaliados por ferramenta no
+Linux, independentemente da validação do PowerShell no Windows. Consulte os
 [contratos](../contracts/README.md) e as [medições](../TESTING.md).
 
 Trad, Project Map e Ciel Export servem de referência para testes, filas,
@@ -321,19 +377,33 @@ externos e não participam do build ou da execução.
 
 ## Sincronizar com o Pi
 
-`origin` aponta para `altvoratech/ciel`. Em um clone novo, configure uma vez
+`origin` aponta para `altvoratech/ciel`. A `main` local acompanha `origin/main`,
+então `git pull` nela busca mudanças do Ciel. O Pi é a fonte de consulta
+`upstream`. Em um clone novo, configure uma vez
 `git remote add upstream https://github.com/earendil-works/pi.git`.
-Com o trabalho local já salvo, integre em um branch dedicado:
+
+Para consultar o que mudou no Pi sem alterar a `main` nem os arquivos locais:
 
 ```sh
-git fetch upstream
-git switch -c sync/pi
-git log --oneline HEAD..upstream/main
-git merge --no-commit upstream/main
+git fetch upstream main
+git log --oneline main..upstream/main
+git diff --stat main...upstream/main
 ```
 
-Revise mudanças em `piConfig`, `bin`, perfis, OAuth, atualizações e ordem dos
-eventos. Confira os dois lockfiles após mudanças no manifesto. Execute
-`npm ci --ignore-scripts`, `npm run build`, `make build`, `npm run check`,
+Selecione correções relevantes para a CLI. Parta da `main` do Ciel atualizada,
+com o trabalho local salvo e a árvore limpa:
+
+```sh
+git switch -c sync/pi main
+git show --stat <commit>
+git cherry-pick -x <commit>   # somente quando todo o commit se aplica
+```
+
+Para commits mistos, adapte apenas os trechos necessários e registre a origem.
+Evite o merge integral: confira se o diff e o grafo de dependências não reintroduzem
+`apps/`, Chord, Durable, Evals, Env remoto ou distribuição. Revise `piConfig`,
+`bin`, perfis, OAuth, atualizações e ordem dos eventos. Confira os dois lockfiles
+após mudanças no manifesto. Execute `npm ci --ignore-scripts`, `make ciel`, `make verify-cli`,
 `node scripts/ciel-smoke.mjs` e os testes das áreas afetadas. Integre o
-resultado revisado em `origin/main` mantendo o histórico do Pi.
+resultado revisado em `origin/main` mantendo o histórico do Pi. Recompile o
+checkout usado pela CLI após atualizar a `main` do Ciel.

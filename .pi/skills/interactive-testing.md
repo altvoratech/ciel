@@ -1,9 +1,9 @@
 ---
 name: interactive-testing
-description: Test and debug pi's interactive mode in a controlled tmux terminal. Use for TUI behavior checks and interactive release smoke tests.
+description: Test and debug Ciel's interactive mode in a controlled tmux terminal.
 ---
 
-# Testing pi Interactive Mode with tmux
+# Testing Ciel Interactive Mode with tmux
 
 Run the TUI in a controlled terminal (from the repo root, two directories above this skill):
 
@@ -16,4 +16,8 @@ tmux send-keys -t pi-test Escape               # special keys (also C-o for ctrl
 tmux kill-session -t pi-test
 ```
 
-For release smoke tests, start the tmux session with `-c /tmp` and use absolute paths to `test.sh` and the release binary in place of the relative paths above. Test both Node and Bun binaries separately, submit a prompt to a local fixture, and wait for the model reply; startup alone is not a passing smoke test.
+For a full smoke test, run `make ciel` first. Start tmux in a temporary project
+and launch the checkout's `.artifacts/ciel --offline --no-extensions --model fixture/local`
+with a temporary `HOME` and `CIEL_CODING_AGENT_DIR` configured for a loopback model
+like the one in `scripts/ciel-smoke.mjs`. Submit a prompt and check the reply,
+then reopen with `--continue` using the same profile. Startup alone is insufficient.
