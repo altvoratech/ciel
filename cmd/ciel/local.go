@@ -9,12 +9,27 @@ import (
 	"os"
 
 	"github.com/altvoratech/ciel/internal/config"
+	"github.com/altvoratech/ciel/internal/digest"
 	"github.com/altvoratech/ciel/internal/history"
 	"github.com/altvoratech/ciel/internal/memory"
 )
 
 // Local queries never start Node, load credentials or contact a model.
 func local(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
+	if args[0] == "digest" {
+		if len(args) != 2 || args[1] == "" {
+			return errors.New(usage)
+		}
+		if args[1] != "-" {
+			f, err := os.Open(args[1])
+			if err != nil {
+				return err
+			}
+			defer f.Close()
+			in = f
+		}
+		return digest.Markdown(ctx, in, out)
+	}
 	project, err := config.CurrentProject()
 	if err != nil {
 		return err

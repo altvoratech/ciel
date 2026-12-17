@@ -135,6 +135,53 @@ o mesmo nome de pasta de sessões. O Go confere também o `cwd` do cabeçalho
 ao indexar e ao anexar uma nota a uma conversa retomada. A nota selecionada
 entra como contexto da mensagem do usuário, sem alterar o prompt do sistema.
 
+### Session Digest: export para revisão
+
+```sh
+.artifacts/ciel digest export.md > digest.md
+```
+
+O [extrator Go](../internal/digest/markdown.go) lê o Markdown exportado pelo
+OpenCode (`-` para entrada padrão). Funciona localmente, sem modelo, perfil ou
+conexão com o Recall. Cada pedido abre uma seção com o número do turno e a
+linha original. A última resposta antes do pedido seguinte aparece como
+citação. Assim, títulos dentro da conversa não dividem o turno em novas
+seções no Recall.
+
+O extrator descarta mensagens intermediárias, chamadas e saídas de ferramentas
+e blocos de código delimitados. O formato não marca explicitamente o fim de
+`_Thinking:_`; quando não reconhece a separação, o extrator indica a linha
+da resposta omitida. Também filtra padrões comuns de credenciais, emails e
+caminhos pessoais. Revise o texto livre e as omissões antes de importar.
+
+Para manter a procedência, use o ID da sessão como nome estável do documento
+no Recall (por exemplo, `ses_abc.md`). Duas exportações da mesma conversa
+são revisões da mesma fonte. O documento registra quem disse o quê: uma
+proposta do assistente não equivale a uma decisão do projeto.
+
+#### Ensaio com o Recall em 17/12/2026
+
+Em uma conversa de 61 turnos, o extrator reduziu 10.036.541 bytes para
+123.011 (98,77% de redução). Preservou os 61 pedidos e 59 respostas finais;
+marcou duas respostas ambíguas para revisão. O Recall dividiu o documento
+em 115 trechos. Esses números descrevem uma amostra e medem volume, não a
+completude do conhecimento recuperado.
+
+Três casos ajudam a avaliar a próxima versão:
+
+- **Recuperação:** a busca global por `export-html` não trouxe a sessão nos
+  20 primeiros resultados. Na coleção da sessão, a comparação entre Ciel e
+  OMP apareceu em primeiro lugar.
+- **Perda na extração:** o turno 44 anunciava os consumidores de `ciel-mode.ts`,
+  mas a lista de quatro arquivos estava em um bloco `text` descartado. Refinar
+  a consulta não recupera o que ficou fora do documento.
+- **Atualidade:** o checkout já tinha um quinto consumidor, `footer.ts`.
+  Para responder sobre o estado atual, confira o mapa e os imports do código.
+
+O próximo experimento será no Trad: preservar evidências técnicas como listas
+de arquivos sem reintroduzir saídas brutas de ferramentas. O comando no Ciel
+serve de referência para comparar os resultados.
+
 ### Mapa do projeto
 
 O [cliente da sessão](../packages/coding-agent/src/core/ciel-map.ts) enfileira

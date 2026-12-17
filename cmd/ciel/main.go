@@ -25,12 +25,14 @@ const usage = `Uso: ciel [--model provedor/id] [--continue | --resume]
      ciel history [--session-dir dir] [--rebuild] [--branch entrada] [sessão]
      ciel metrics [--session-dir dir] [--branch entrada] [sessão]
      ciel memory list | get chave | set chave < nota.txt | delete chave
+     ciel digest <export.md | -> > digest.md
   ciel        Abre o terminal interativo. Use /model e Ctrl+S para salvar o modelo padrão.
   state       Consulta o estado em memória ou retoma com --continue.
   prompt      Envia cada argumento como um turno na mesma sessão.
   history     Lista as sessões do projeto ou mostra a árvore da sessão indicada.
   metrics     Mostra consumo e eventos da sessão indicada ou da mais recente.
   memory      Gerencia notas locais do projeto. --memory inclui uma nota no primeiro pedido.
+  digest      Extrai pedidos e respostas de um export Markdown do OpenCode para revisão local.
   --json      Emite os eventos JSONL ao vivo em vez do texto final.
   --timeout   Prazo por turno. Ctrl+C cancela a execução.`
 
@@ -57,7 +59,7 @@ func run(args []string) (err error) {
 	terminal := len(args) == 0 || strings.HasPrefix(args[0], "-") && args[0] != "--version"
 	switch {
 	case terminal, slices.Equal(args, []string{"--version"}):
-	case args[0] == "history", args[0] == "metrics", args[0] == "memory":
+	case args[0] == "history", args[0] == "metrics", args[0] == "memory", args[0] == "digest":
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		return local(ctx, args, os.Stdin, os.Stdout)

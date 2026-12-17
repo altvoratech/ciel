@@ -42,6 +42,9 @@ versão do pacote interno, não uma versão publicada do fork.
 - Terminal interativo com finalidade opcional por chamada, estado, duração,
   prévias do mapa e contagem de linhas lidas. O rodapé resume as ferramentas,
   erros e custo estimado do último pedido no ramo ativo.
+- [Session Digest](docs/ciel.md#session-digest-export-para-revisão) experimental:
+  `ciel digest` extrai pedidos e respostas finais de um export Markdown do
+  OpenCode para revisão local, com referências às linhas de origem e sem LLM.
 
 ### Changed
 
