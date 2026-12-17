@@ -31,6 +31,10 @@ versão do pacote interno, não uma versão publicada do fork.
   para controlar perfis por família de modelo. As escolhas acompanham o ramo.
 - `ciel_consulta` para combinar leituras em JavaScript e `ciel_skill_search`
   para localizar skills sem enviar o catálogo inteiro a cada pedido.
+- `ciel history` e `ciel metrics` para consultar a árvore e o consumo por
+  ramo em um índice SQLite reconstruível a partir das conversas.
+- `ciel memory` para guardar notas locais por projeto e `ciel prompt --memory`
+  para incluir uma nota selecionada na conversa.
 
 ### Changed
 

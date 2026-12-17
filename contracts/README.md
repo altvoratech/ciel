@@ -14,6 +14,44 @@ um objeto JSON com `sessionId`, `messageCount` e, quando disponíveis,
 `sessionFile` e `model.{provider,id}`. Erros vão para stderr com saída não zero.
 Veja o [fluxo de teste](../testdata/rpc/state.jsonl).
 
+## Histórico local
+
+`history`, `metrics` e `memory` rodam diretamente em Go. O perfil vem de
+`CIEL_CODING_AGENT_DIR` ou `~/.ciel/agent`. A origem das conversas segue,
+em ordem, `--session-dir`, `CIEL_CODING_AGENT_SESSION_DIR`, `sessionDir`
+do perfil e a pasta padrão do diretório atual. Para uma pasta configurada
+apenas em `.ciel/settings.json`, passe `--session-dir` explicitamente.
+
+- `history [--rebuild]` lista sessões por última modificação, com `sessionId`,
+  `timestamp`, `leafId`, `entries` e `partial`. `history <sessão>` retorna a
+  árvore com `nodes` em ordem de gravação. `seq` começa em 1. `leafId` aponta
+  para a última entrada gravada. `--branch <entrada>` restringe a consulta
+  à entrada e aos ancestrais, inclusive antes de compactações. IDs são exatos.
+- O índice aceita JSONL v2/v3, arquivos regulares e linhas de até 64 MiB.
+  Preserva `id`, `parentId`, `firstKeptEntryId`, `tokensBefore`, `fromId` e
+  `targetId`. Uma última linha válida sem LF entra normalmente. Uma última
+  linha truncada sem LF fica de fora e marca `partial` após o cabeçalho.
+  Linhas inválidas completas, IDs duplicados, pais ausentes ou falha de disco
+  cancelam a atualização. Corrija a origem ou libere espaço e repita a consulta.
+  Para recriar um banco ilegível, com as consultas fechadas, mova apenas o
+  `history-*.sqlite` afetado e seus arquivos auxiliares e rode `history --rebuild`.
+- `metrics [--branch <entrada>] [sessão]` usa a sessão mais recente se o ID
+  for omitido. Conta cada entrada uma vez no recorte escolhido. `turn` e
+  `request` referem-se aos números `seq` da mensagem de usuário e resposta do
+  modelo no ramo. `retryOf` liga uma resposta à tentativa anterior com erro
+  no mesmo turno. Não identifica tentativas internas do provedor. `tools`
+  conta resultados e chamadas filhas registradas; `decisions` conta os
+  registros do avaliador, inclusive recusas e reaberturas. `call` e
+  `parentCall` correlacionam os eventos. `modelMs` soma durações informadas.
+  `usage` agrega respostas, ferramentas, resumos, compactações e entradas
+  `usage`, sem somar novamente tokens de raciocínio ou uso das chamadas filhas.
+- `memory set <chave>` substitui uma nota com texto UTF-8 da entrada padrão
+  (até 16 KiB). Chaves de 1 a 64 caracteres ASCII começam com letra ou número
+  e aceitam também `.`, `_` e `-`. `list` retorna um array de chaves ordenadas,
+  `get <chave>` uma string JSON e `delete <chave>` é idempotente. Não há
+  extração automática. `prompt --memory <chave>` exige a nota antes de enviar
+  o primeiro turno e rejeita comandos locais como primeira mensagem.
+
 ## Turnos em uma sessão RPC
 
 `ciel prompt` inicia um único processo com `--no-extensions` para todas as

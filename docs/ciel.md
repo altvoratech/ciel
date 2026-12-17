@@ -43,6 +43,8 @@ Hoje:
   ciel (Go) state/prompt ── RPC JSONL ──> sessão TS ──> histórico JSONL
                                           ├── JSONL ──> ciel-policy (Go)
                                           └── binário ──> ciel-executor (Go) ──> pi-env (Rust)
+  ciel (Go) history/metrics ──> índice SQLite derivado do histórico JSONL
+  ciel (Go) memory ──> notas SQLite por perfil e diretório
   ciel-server (Go) ──> GET /healthz
 
 Destino:
@@ -93,6 +95,28 @@ após combinar os catálogos e antes dos ajustes do usuário. O Qwen 3.8 recebe
 esforço sem orçamento adicional. GLM 5.2 e DeepSeek V4 Pro e Flash 0731
 aceitam orçamento; GLM 5.3 e 5.4 exigem raciocínio ligado. `CIEL_QWEN=0`
 desliga os ajustes do fork.
+
+### Histórico e memória
+
+O [índice Go](../internal/history/) é atualizado sob demanda. Uma consulta
+compara tamanho e data dos arquivos, remove entradas obsoletas e relê só as
+sessões novas ou alteradas. `--rebuild` força a releitura. A transação começa
+antes de listar os arquivos, para que duas atualizações simultâneas não
+publiquem versões em ordem inversa. O leitor usa o tamanho observado no
+início; novas linhas entram na próxima consulta. O SQLite é compilado em Go.
+
+Cada entrada herda do pai o turno e a última tentativa de modelo. Se duas
+respostas partem da mesma pergunta, uma falha no primeiro ramo não conta
+como nova tentativa no segundo. A [projeção de métricas](../internal/metrics/)
+guarda contadores e eventos junto às entradas, sem copiar as mensagens.
+O [contrato](../contracts/README.md#histórico-local) define o que pode
+ser inferido de uma sessão salva.
+
+A [memória](../internal/memory/) é independente do índice. O caminho real do
+diretório determina o projeto. Isso distingue `a/b` de `a-b`, que produzem
+o mesmo nome de pasta de sessões. O Go confere também o `cwd` do cabeçalho
+ao indexar e ao anexar uma nota a uma conversa retomada. A nota selecionada
+entra como contexto da mensagem do usuário, sem alterar o prompt do sistema.
 
 ### Executor nativo
 

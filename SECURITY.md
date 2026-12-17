@@ -29,6 +29,20 @@ acesso apenas ao projeto necessário e sem credenciais do hospedeiro.
 Os registros de decisão guardam regras e identificadores. O histórico normal
 da conversa ainda pode conter comandos, argumentos e resultados sensíveis.
 
+## Índice e notas locais
+
+O índice guarda IDs da árvore e datas. As métricas usam hashes para sessão,
+modelo e chamadas, nomes conhecidos de ferramentas e categorias fixas.
+Mensagens, raciocínio, credenciais, argumentos, saídas e textos de erro não
+são copiados para as métricas. Os hashes permitem correlação e não oferecem
+anonimato contra quem já conhece os identificadores.
+
+As notas ficam em `memory.sqlite`, em texto sem criptografia. Em Unix o Ciel
+cria a pasta do projeto com modo `0700` e os bancos com `0600`. Os comandos
+locais não enviam notas à rede. `prompt --memory` inclui a nota selecionada
+na conversa. A separação por projeto organiza os dados; processos com acesso
+ao perfil podem ler os bancos.
+
 ## Operações privilegiadas
 
 `secure_sudo` exige seleção explícita, projeto confiável, terminal interativo

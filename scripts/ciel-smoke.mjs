@@ -214,11 +214,12 @@ try {
 	if (goCli) {
 		const goEnv = { ...env, PATH: dirname(process.execPath) };
 		if (process.env.GOCOVERDIR) goEnv.GOCOVERDIR = process.env.GOCOVERDIR;
-		const query = async (...args) => {
+		const go = async (args, input) => {
 			const result = promisify(execFile)(goCli, args, { cwd, env: goEnv, timeout: 35000 });
-			result.child.stdin.end();
+			result.child.stdin.end(input);
 			return (await result).stdout.trim();
 		};
+		const query = (...args) => go(args);
 		assert.equal(await query("--version"), manifest.version);
 		const calls = requests.length;
 		const resumed = JSON.parse(await query("state", "--continue"));
@@ -234,6 +235,23 @@ try {
 		assert.equal(await query("prompt", "--continue", "/ciel modo status", "/ciel modo build"), "Modo Ciel: Plan\nModo Ciel: Build");
 		assert.equal(requests.length, calls);
 		console.log("Ciel Go: RPC state and resume matched the TypeScript runtime without model calls.");
+		const saved = readFileSync(resumed.sessionFile, "utf8");
+		const entries = saved.trim().split("\n").slice(1).map(line => JSON.parse(line));
+		const [summary] = JSON.parse(await query("history"));
+		assert.equal(summary.sessionId, resumed.sessionId);
+		assert.equal(summary.entries, entries.length);
+		const tree = JSON.parse(await query("history", "--rebuild", summary.sessionId));
+		assert.deepEqual(tree.nodes.map(({ id, parentId }) => [id, parentId]), entries.map(({ id, parentId }) => [id, parentId]));
+		const report = JSON.parse(await query("metrics", "--branch", summary.leafId, summary.sessionId));
+		assert.equal(report.requests, entries.filter(e => e.message?.role === "assistant").length);
+		assert.equal(report.tools, entries.filter(e => e.message?.role === "toolResult").length);
+		assert.equal(report.decisions.deny, 1);
+		assert.doesNotMatch(JSON.stringify(report), /ciel-only|smoke-ok|sample.txt|Generate manually/);
+		assert.equal(readFileSync(resumed.sessionFile, "utf8"), saved);
+		await go(["memory", "set", "build"], "project-note-123");
+		assert.deepEqual(JSON.parse(await query("memory", "list")), ["build"]);
+		assert.equal(requests.length, calls);
+		console.log("Ciel Go: SQLite and the runtime agree on ancestry, model requests, tools and policy.");
 		if (env.CIEL_EXECUTOR === "rust") {
 			const flags = ["--no-session", "--model", "fixture/local", "/ciel mudancas"];
 			const report = await run(["--no-extensions", "-p", ...flags], { overrides: { PATH: process.env.PATH } });
@@ -249,6 +267,7 @@ try {
 		assert.equal(requests.length, calls + 2);
 		assert.ok(requests.at(-1).messages.map(messageText).includes("First Go turn"));
 		assert.equal(messageText(requests.at(-1).messages.at(-1)), "Second Go turn");
+		assert.ok(!JSON.stringify(requests.at(-1).messages).includes("project-note-123"));
 		const events = (await query("prompt", "--json", "--no-session", "--model", "fixture/local", "Stream"))
 			.split("\n")
 			.map((line) => JSON.parse(line));
@@ -271,6 +290,16 @@ try {
 		assert.equal(after.sessionId, resumed.sessionId);
 		assert.equal(after.sessionFile, resumed.sessionFile);
 		assert.ok(after.messageCount >= resumed.messageCount + 4);
+		assert.ok(JSON.parse(await query("metrics")).requests >= report.requests + 2);
+		await query("history", "--rebuild");
+		assert.equal(JSON.parse(await query("memory", "get", "build")), "project-note-123");
+		await query("prompt", "--no-session", "--model", "fixture/local", "--memory", "build", "Use my note");
+		assert.match(messageText(requests.at(-1).messages.at(-1)), /project-note-123.*Use my note/s);
+		await query("memory", "delete", "build");
+		await assert.rejects(query("prompt", "--memory", "build", "Missing note"), { code: 1, stderr: /nota não encontrada/ });
+		assert.deepEqual(JSON.parse(await query("memory", "list")), []);
+		assert.equal(JSON.parse(await query("history")).length, 1);
+		console.log("Ciel Go: only an explicitly selected project note reached the model.");
 		console.log("Ciel Go: consecutive turns, JSONL events and session recovery passed.");
 		provider.models.push({ id: "alternate" });
 		writeFileSync(join(profile, "models.json"), JSON.stringify({ providers: { fixture: provider } }));

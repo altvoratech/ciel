@@ -26,7 +26,7 @@ atualizar `dist/` com os dados locais. `make build` recompila apenas Go.
 
 | Comando | Quando usar |
 | --- | --- |
-| `make test-go` | CLI, configuração, governança, aprovações, RPC, executor e servidor local. |
+| `make test-go` | CLI, configuração, histórico, memória, métricas, governança, aprovações, RPC, executor e servidor local. |
 | `make test-race` | Mudanças em concorrência, cancelamento ou encerramento de processos Go. |
 | `make test-integration` | Conversa, ferramentas, aprovações, seleção de modelo e retomada entre Go e TypeScript. |
 | `make test-rust` | Testes do daemon via `cargo test --locked`. |
@@ -107,6 +107,31 @@ parâmetros em `onPayload` e interrompe o envio antes da rede. Verifica os
 quatro provedores, a sobreposição do catálogo local e `CIEL_QWEN=0`. Isso
 valida o pedido produzido pelo runtime, não a resposta do serviço remoto.
 
+### Histórico, memória e métricas
+
+```sh
+go test -race -cover ./internal/{history,metrics,memory,storage} ./cmd/ciel
+```
+
+Os [testes do índice](internal/history/index_test.go) apagam o banco temporário
+e comparam a reconstrução com a árvore original, incluindo ramos, edição de
+contexto e compactação. Também interrompem uma linha maior que 64 KiB e
+disputam a atualização em conexões independentes. Para provocar `SQLITE_FULL`,
+o teste limita `max_page_count` ao tamanho atual do banco. O índice anterior
+precisa permanecer legível e a consulta deve recuperar as 500 entradas depois
+de levantar o limite.
+
+Os [testes de métricas](internal/metrics/events_test.go) usam marcadores em
+mensagens, nomes de extensões, erros, identificadores e argumentos. Conferimos
+a ausência desses dados no relatório e no arquivo SQLite de histórico. Os
+[testes de memória](internal/memory/memory_test.go) verificam isolamento entre
+perfis e caminhos com a mesma codificação de pasta, persistência, permissões
+e escritas concorrentes.
+
+A integração compara IDs, pais, chamadas e resultados do índice com o JSONL
+gravado pelo runtime. O provedor local recebe a nota somente com `--memory`.
+A nota sobrevive à reconstrução e uma nota ausente impede o envio.
+
 ### Concorrência e falhas
 
 Os [testes do executor](internal/executor/client_test.go) intercalam chamadas,
@@ -168,7 +193,7 @@ go tool cover -html=coverage/go.out
 `coverage/cli.*` contém uma execução isolada do binário instrumentado pelo
 teste de integração. As medições se sobrepõem e não devem ser somadas.
 
-Referência local de **16/12/2026**, em Linux, após as fases 1 a 6:
+Referência local de **16/12/2026**, em Linux, após as fases 1 a 7:
 
 | Verificação | Resultado |
 | --- | ---: |
@@ -178,12 +203,16 @@ Referência local de **16/12/2026**, em Linux, após as fases 1 a 6:
 | Sessão com executor nativo, governança, modos, prompts e Qwen | 63/63 |
 | Catálogo e pedidos Qwen de `packages/ai` (suíte separada) | 133/133 |
 | Casos de leitura de texto comparados | 9/9 |
-| Cobertura dos testes Go, total | 77,9% |
+| Cobertura dos testes Go, total | 78,8% |
+| Cobertura de `internal/history` | 81,5% |
+| Cobertura de `internal/memory` | 89,7% |
+| Cobertura de `internal/metrics` | 90,1% |
+| Cobertura de `internal/storage` | 81,8% |
 | Cobertura de `internal/executor` | 91,9% |
 | Cobertura de `internal/policy` | 84,6% |
 | Cobertura de `internal/approval` | 100% |
 | Cobertura de `internal/rpc` nos testes Go | 78,3% |
-| Cobertura de `cmd/ciel` na integração | 73,7% |
+| Cobertura de `cmd/ciel` na integração | 74,0% |
 
 Antes de substituir uma implementação, reproduza sucesso, falha e cancelamento
 nas duas versões. Compare os eventos, os efeitos no disco, a sessão e as

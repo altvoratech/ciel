@@ -4,7 +4,7 @@
 operações que precisem de controle de baixo nível ou tenham um gargalo medido.
 Conservar o runtime TypeScript até demonstrar paridade em cada substituição.
 
-**Próxima entrega: fase 7.** O executor Go/Rust já pode ser selecionado por
+**Próxima entrega: fase 8.** O executor Go/Rust já pode ser selecionado por
 ferramenta. A ativação por padrão depende das medições e da validação por
 plataforma descritas na fase 5.
 
@@ -15,7 +15,7 @@ plataforma descritas na fase 5.
 | Go | CLI, configuração, terminal e servidor HTTP/SSE opcional | `cmd/ciel`, `cmd/ciel-server`, `internal/{config,tui,server}` |
 | Go | Ciclo do agente, sessões, filas, subagentes e provedores migrados | `internal/{agent,session,subagent,provider,rpc}` |
 | Go | Modos, regras, aprovações e encaminhamento de operações autorizadas | `internal/{policy,approval,executor}` |
-| Go | JSONL, índices SQLite, memória, métricas e mapa do projeto | `internal/{history,metrics,projectmap}` |
+| Go | JSONL, índices SQLite, memória, métricas e mapa do projeto | `internal/{history,storage,memory,metrics,projectmap}` |
 | Rust | Arquivos, processos, terminais, monitoramento, busca e limites de saída | `packages/env/daemon` |
 | TS/JS | Sessão e CLI atuais, SDK, catálogo, OAuth, provedores, MCP, CodeMode e extensões Pi | `packages/{coding-agent,agent,tui,ai,mcp,codemode}` |
 | React + TS | Cliente web, histórico, modelos, aprovações e painel de execução | `web/` |
@@ -108,11 +108,13 @@ plataforma descritas na fase 5.
 
 ### 7. Histórico, memória e observabilidade — Go
 
-- [ ] Indexar sessões em SQLite. Testar reconstrução pelo JSONL preservando
+- [x] Indexar sessões em SQLite. Testar reconstrução pelo JSONL preservando
   ramos e compactações, última linha incompleta, disco cheio e recuperação.
-- [ ] Definir persistência e escopo da memória por projeto. Correlacionar eventos
+- [x] Definir persistência e escopo da memória por projeto. Correlacionar eventos
   de modelo, consumo, tentativas, ferramentas e aprovações sem expor segredos.
   Usar os testes de privacidade do Ciel Export como referência.
+  [Contrato local](contracts/README.md#histórico-local) e
+  [testes de recuperação e privacidade](TESTING.md#histórico-memória-e-métricas).
 
 ### 8. Mapa do projeto — Go + Rust
 

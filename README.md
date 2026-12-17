@@ -53,6 +53,11 @@ o modelo dela. Use `--continue --model provedor/id` para escolher outro.
 | Escolher uma conversa anterior | `ciel --resume` |
 | Retomar a última conversa do projeto | `ciel --continue` |
 | Consultar a sessão salva sem chamar o modelo | `ciel state --continue` |
+| Listar sessões do projeto e seus IDs | `ciel history` |
+| Ver a árvore de uma conversa | `ciel history <id-da-sessão>` |
+| Consultar consumo e decisões da última conversa | `ciel metrics` |
+| Listar as notas do projeto | `ciel memory list` |
+| Incluir uma nota no próximo pedido | `ciel prompt --memory <chave> "mensagem"` |
 | Fazer uma consulta sem salvar a conversa | `ciel prompt --no-session "Explique o Makefile"` |
 | Acompanhar eventos em JSONL | `ciel prompt --continue --json "Mostre os testes relevantes"` |
 | Consultar o modo do ramo | `/ciel modo status` |
@@ -95,6 +100,36 @@ Passe as opções antes das mensagens. O prazo padrão é de cinco minutos por
 turno. Ajuste com `--timeout 10m` ou pressione **Ctrl+C** para cancelar a
 execução e descartar os turnos restantes.
 
+### Histórico e memória do projeto
+
+`ciel history` e `ciel metrics` consultam as conversas salvas no diretório
+atual e retornam JSON sem chamar o modelo. O SQLite já vem no binário Go.
+
+1. Rode `ciel history` e copie o `sessionId` da conversa.
+2. Use `ciel history <sessionId>` para ver a árvore. Cada nó tem um `id` e
+   um `parentId` que aponta para a entrada anterior no ramo.
+3. Compare `ciel metrics <sessionId>` (todos os ramos) com
+   `ciel metrics --branch <id> <sessionId>` (apenas o caminho até esse nó).
+
+O índice é atualizado a cada consulta. Se `partial` for `true`, a última
+linha do JSONL estava incompleta. Repita a consulta após a gravação terminar.
+`ciel history --rebuild` relê todos os JSONL do projeto e preserva as notas.
+
+Cada diretório tem suas próprias notas, compartilhadas entre as conversas
+desse diretório. Para guardar uma decisão e usá-la em um pedido:
+
+```sh
+printf '%s' 'Validar mudanças com make verify.' | ciel memory set testes
+ciel memory list
+ciel memory get testes
+ciel prompt --memory testes "Qual verificação devo executar?"
+ciel memory delete testes
+```
+
+`--memory` inclui a nota na primeira mensagem enviada ao provedor. Para usar
+a nota sem salvar a conversa, combine `--memory` com `--no-session`. Excluir
+a nota não apaga mensagens já enviadas. Veja o [contrato das consultas](contracts/README.md#histórico-local).
+
 ### Aprovações
 
 Ao apagar um arquivo versionado, por exemplo, o Ciel mostra o comando e o
@@ -136,6 +171,7 @@ Para habilitar a ferramenta privilegiada no terminal local, configure
 | Credenciais | `~/.ciel/agent/auth.json` |
 | Preferências e modelos | `~/.ciel/agent/settings.json` e `models.json` |
 | Conversas por projeto | `~/.ciel/agent/sessions/` |
+| Índices e notas por projeto | `~/.ciel/agent/projects/<hash>/` |
 | Preferências do projeto | `.ciel/settings.json` |
 
 O perfil é próprio. O Ciel não importa automaticamente as credenciais do Pi.
@@ -145,6 +181,7 @@ Veja [configuração e provedores](packages/coding-agent/README.md) e
 ## Como funciona hoje
 
 **Go** inicia o terminal, avalia as operações e controla `state` e `prompt` pelo protocolo RPC.
+Também executa `history`, `metrics` e `memory` diretamente no computador.
 **TypeScript** fornece a interface interativa, os provedores, as ferramentas
 e a gravação das conversas. O cliente **Go** mantém um processo **Rust** por
 sessão que usa o executor nativo.
