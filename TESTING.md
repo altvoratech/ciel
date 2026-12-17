@@ -8,12 +8,13 @@ temporário. O teste cria suas próprias credenciais e não consome tokens.
 ## Preparar o checkout
 
 Execute os comandos na raiz. Use Go 1.27.5+, Node.js 22.19+, Git, npm, GNU Make e
-um shell POSIX. Para `-race`, use uma plataforma compatível, CGO e um compilador C.
+um shell POSIX. As gramáticas do mapa exigem CGO e compilador C.
 Para o executor, instale Cargo e a [versão de Rust fixada no projeto](packages/env/daemon/rust-toolchain.toml).
 Para comparar as buscas, disponibilize `rg` e `fd` (ou `fdfind`) no `PATH`.
 
 ```sh
 npm ci --ignore-scripts
+npm --prefix web ci --ignore-scripts
 npm run build
 make verify
 ```
@@ -22,6 +23,28 @@ A primeira instalação, a obtenção dos catálogos e a compilação do daemon 
 precisar de rede. Após mudar TypeScript, rode `npm run build:offline` para
 atualizar `dist/` com os dados locais. `make build` recompila apenas Go.
 
+## Mapa do projeto
+
+Após `make build-executor`, rode `go test -race -cover ./internal/projectmap ./cmd/ciel-map`.
+Os testes comparam o grafo incremental com uma varredura limpa após edições,
+movimentações, exclusões e alterações de aliases, manifestos e arquivos gerados.
+Cobrem também concorrência, rollback, cancelamento e perda do daemon.
+`make test-integration` exercita a ferramenta pelo provedor simulado nos três modos.
+
+Ensaio local Linux no Ciel, sem provedor: com 9.356 arquivos, a primeira
+consulta `overview` levou 5,75 s com quatro analisadores, contra 20,67 s com
+um. Pico de RSS observado de 144 MiB (máximo individual, não soma dos processos).
+Consultas seguintes sem edição levaram 0,35–0,49 s. A resposta de `overview`
+ocupou 286 bytes antes de adicionar os dois contadores de imports.
+
+Ao reabrir com sete mudanças e 9.358 arquivos, `overview` levou 0,70 s e
+331 bytes. Foram resolvidas 37.079 de 37.346 referências classificadas como
+locais (99,3%, sem contar externas ou inferências de build). Essa fração não
+mede imports que o parser deixou de detectar. Após deduplicação, sobraram 265
+pendências, mesma contagem do Project Map de referência. O `scan --no-history`
+externo levou 15,79 s e 106 MiB, incluindo geração de HTML e JSON e mais 20
+arquivos em `.pi` e `build`. Os trabalhos não são idênticos.
+
 ## Escolher a suíte
 
 | Comando | Quando usar |
@@ -29,12 +52,13 @@ atualizar `dist/` com os dados locais. `make build` recompila apenas Go.
 | `make test-go` | CLI, configuração, histórico, memória, métricas, governança, aprovações, RPC, executor e servidor local. |
 | `make test-race` | Mudanças em concorrência, cancelamento ou encerramento de processos Go. |
 | `make test-integration` | Conversa, ferramentas, aprovações, seleção de modelo e retomada entre Go e TypeScript. |
+| `make test-web` | Build React, tipos, replay SSE, componentes e integração HTTP/RPC com o terminal. |
 | `make test-rust` | Testes do daemon via `cargo test --locked`. |
 | `make test-contract` | Compilação do daemon, comparação de `read` e quatro suítes de `packages/env`. |
 | `make test` | Go, Rust, contratos e integração. |
 | `make check` | Formatação Go, `go vet` e `npm run check`. |
-| `make verify` | `check`, `test-race`, `test-rust`, `test-contract` e `test-integration`. |
-| `make coverage` | Cobertura dos testes Go e da CLI instrumentada, em relatórios separados. |
+| `make verify` | `check`, `test-race`, `test-rust`, `test-contract`, `test-integration` e `test-web`. |
+| `make coverage` | Cobertura dos testes Go, da CLI e do servidor instrumentados, em relatórios separados. |
 
 `make verify` cobre a migração do Ciel. A suíte mais ampla de `packages/*`
 usa `./test.sh` e precisa de `rg` e `fd` no `PATH`. Consulte as
@@ -69,6 +93,26 @@ Para testar o lançador direto do código-fonte em um perfil temporário:
 ```sh
 ./test.sh ./scripts/ciel-dev.sh --offline --no-extensions --version
 ```
+
+### Terminal interativo
+
+Para verificar a apresentação sem chamar um provedor, a partir da raiz:
+
+```sh
+cd packages/coding-agent
+../../test.sh node ../../node_modules/vitest/dist/cli.js --run \
+  test/tool-execution-component.test.ts test/footer-width.test.ts
+```
+
+Os testes simulam argumentos parciais, erro de comando, leitura limitada,
+paginação do mapa e retomada sem o processo do mapa. O rodapé deve separar
+o custo acumulado da sessão do pedido atual, inclusive ao trocar de ramo.
+
+Validação manual em Linux com `tmux`, perfil temporário e provedor local:
+`overview`, `impact` de `lib.ts`, leitura parcial de `main.ts`, um comando
+Bash e leitura de um arquivo ausente. `impact` encontrou `main.ts`. O rodapé
+mostrou cinco chamadas e um erro. **Ctrl+O** revelou os detalhes e
+`ciel --continue` restaurou os resultados e as durações sem repetir as chamadas.
 
 ### Governança e aprovações
 
@@ -160,6 +204,15 @@ O [servidor](internal/server/http_test.go) é testado com `httptest`. O
 [teste do comando](cmd/ciel-server/main_test.go) abre uma porta temporária,
 faz uma requisição local e solicita o encerramento pelo contexto Go.
 
+O [smoke web](web/smoke.mjs) usa um perfil temporário e um provedor local.
+Exercita web → terminal → web, descoberta de uma sessão criada no terminal,
+modelo por conversa, troca de modo, projetos, perda do JSONL, HTTP 401 e
+recuperação após 503. Confere efeitos no disco, ordem das aprovações,
+replay de decisão, observador, desconexão e shutdown com um pedido aberto.
+Os [testes Go](internal/server/web_test.go) isolam expiração, disputa de
+32 decisões, falta de interface e normalização da compactação. O cliente
+reproduz as [17 capturas SSE](web/contract/fixtures) nos três canais.
+
 ### Leitura e executor Rust
 
 O [teste de leitura](scripts/ciel-read-contract.mjs) compara Node, o adaptador
@@ -195,6 +248,12 @@ go tool cover -html=coverage/go.out
 `coverage/go.out` mede as instruções executadas pelos testes Go. Cada diretório
 `coverage/cli.*` contém uma execução isolada do binário instrumentado pelo
 teste de integração. As medições se sobrepõem e não devem ser somadas.
+
+Em **17/12/2026**, após as fases 8 e 9 e as melhorias da CLI, passou
+`RUSTUP_TOOLCHAIN=stable make verify` em Linux: Go com `-race`, 90 testes
+Rust, 86 de conformidade do executor, 67 de integração da sessão, 24 do
+contrato web e 50 do cliente React. Os testes do terminal interativo são
+executados separadamente pelo comando acima.
 
 Referência local de **16/12/2026**, em Linux, após as fases 1 a 7:
 

@@ -22,9 +22,13 @@ type Options struct {
 }
 
 type command struct {
-	ID      string `json:"id"`
-	Type    string `json:"type"`
-	Message string `json:"message,omitempty"`
+	ID        string `json:"id"`
+	Type      string `json:"type"`
+	Message   string `json:"message,omitempty"`
+	Provider  string `json:"provider,omitempty"`
+	ModelID   string `json:"modelId,omitempty"`
+	Value     string `json:"value,omitempty"`
+	Cancelled bool   `json:"cancelled,omitempty"`
 }
 
 type record struct {
@@ -245,14 +249,18 @@ func (r record) check(name string) error {
 }
 
 func (c *Client) call(ctx context.Context, name string) (json.RawMessage, error) {
-	req, release, err := c.send(ctx, command{Type: name})
+	return c.invoke(ctx, command{Type: name})
+}
+
+func (c *Client) invoke(ctx context.Context, cmd command) (json.RawMessage, error) {
+	req, release, err := c.send(ctx, cmd)
 	if err != nil {
 		return nil, err
 	}
 	defer release()
 	select {
 	case reply := <-req.records:
-		return reply.Data, reply.check(name)
+		return reply.Data, reply.check(cmd.Type)
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	case <-c.stopped:

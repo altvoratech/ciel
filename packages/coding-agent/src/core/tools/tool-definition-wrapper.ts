@@ -1,6 +1,11 @@
 import type { AgentTool, AgentToolResult, AgentToolUpdateCallback } from "@earendil-works/pi-agent-core";
-import type { Static, TSchema } from "typebox";
+import { type Static, type TSchema, Type } from "typebox";
 import type { ExtensionToolContext, ToolDefinition } from "../extensions/types.ts";
+
+/** Display metadata only. Keep it first so the terminal can show it while arguments stream. */
+export const toolIntent = Type.Optional(
+	Type.String({ description: "Short purpose of this call in the user's language (2–6 words)." }),
+);
 
 /**
  * An `AgentTool` with a TypeBox parameter schema whose `execute` and `prepareArguments` are typed by TypeBox's

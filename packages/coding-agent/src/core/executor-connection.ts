@@ -1,7 +1,7 @@
 // One generation of the private Go bridge. A handle never crosses generations.
 import { spawn } from "node:child_process";
 import { resolve } from "node:path";
-import { getPackageDir } from "../config.ts";
+import { ENV_AGENT_DIR, getAgentDir, getPackageDir } from "../config.ts";
 
 const maxFrame = 16 << 20;
 const lost = "Ciel executor lost. Operation outcome unknown; check state before retrying.";
@@ -41,9 +41,12 @@ export class ExecutorConnection {
 		return this.pending.size >= 128 || this.child.stdin.writableLength >= maxFrame;
 	}
 
-	constructor() {
-		const name = process.platform === "win32" ? "ciel-executor.exe" : "ciel-executor";
+	constructor(map?: { cwd: string }) {
+		const binary = map ? "ciel-map" : "ciel-executor";
+		const name = process.platform === "win32" ? `${binary}.exe` : binary;
 		const child = spawn(resolve(getPackageDir(), "../../.artifacts", name), [], {
+			cwd: map?.cwd,
+			env: map ? { ...process.env, [ENV_AGENT_DIR]: resolve(getAgentDir()) } : process.env,
 			stdio: ["pipe", "pipe", "ignore"],
 			windowsHide: true,
 		});

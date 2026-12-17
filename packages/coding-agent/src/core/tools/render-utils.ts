@@ -1,6 +1,6 @@
 import { pathToFileURL } from "node:url";
 import type { ImageContent, TextContent } from "@earendil-works/pi-ai";
-import { getCapabilities, getImageDimensions, hyperlink, imageFallback } from "@earendil-works/pi-tui";
+import { getCapabilities, getImageDimensions, hyperlink, imageFallback, truncateToWidth } from "@earendil-works/pi-tui";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
 import { stripAnsi } from "../../utils/ansi.ts";
 import { resolvePath, shortenHomePath } from "../../utils/paths.ts";
@@ -120,6 +120,31 @@ export function formatToolDuration(ms: number): string {
 	if (minutes < 60) return `${minutes}m ${remainder}s`;
 
 	return `${Math.floor(minutes / 60)}h ${minutes % 60}m ${remainder}s`;
+}
+
+/** The model supplies the purpose, but only a final tool result can supply the outcome. */
+export function toolActivity(context: ToolRenderContext<unknown, unknown>, theme: Theme): string {
+	// Streamed arguments reach the renderer before schema validation.
+	const args = context.args;
+	const raw = args && typeof args === "object" && "i" in args ? str(args.i) : undefined;
+	const intent = raw
+		? truncateToWidth(
+				stripAnsi(raw)
+					.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ")
+					.trim(),
+				76,
+				"…",
+			)
+		: "";
+	const state = context.isPartial
+		? theme.fg("warning", context.executionStarted ? "Em andamento" : "Preparando")
+		: context.isError
+			? theme.fg("error", "Erro")
+			: theme.fg("success", "OK");
+	const ms = context.durationMs;
+	const time =
+		ms === undefined ? "" : theme.fg("dim", ` ${ms < 1000 ? `${Math.round(ms)} ms` : formatToolDuration(ms)}`);
+	return `${state}${time}  ${intent ? `${theme.bold(intent)}\n` : ""}`;
 }
 
 /** Renderer state of {@link startToolTimer} and {@link toolTimerText}, kept in `ToolRenderContext.state`. */

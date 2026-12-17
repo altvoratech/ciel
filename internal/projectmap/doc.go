@@ -1,3 +1,2 @@
-// Package projectmap produzirá o mapa de arquivos e dependências do projeto.
-// A atualização incremental deve convergir para o resultado da varredura completa.
+// Package projectmap answers bounded static queries without executing project code.
 package projectmap

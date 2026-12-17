@@ -1,7 +1,9 @@
+import { fauxAssistantMessage } from "@earendil-works/pi-ai";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { AgentSession } from "../src/core/agent-session.ts";
 import type { ReadonlyFooterDataProvider } from "../src/core/footer-data-provider.ts";
+import { SessionManager } from "../src/core/session-manager.ts";
 import { FooterComponent, formatCwdForFooter } from "../src/modes/interactive/components/footer.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 import { stripAnsi } from "../src/utils/ansi.ts";
@@ -120,6 +122,47 @@ describe("formatCwdForFooter", () => {
 describe("FooterComponent width handling", () => {
 	beforeAll(() => {
 		initTheme(undefined, false);
+	});
+
+	it("counts completed tools and costs only since the active branch's last request", () => {
+		const manager = SessionManager.inMemory("/tmp/project");
+		const session = Object.assign(createSession({ sessionName: "" }), { sessionManager: manager, isIdle: true });
+		const provider = createFooterData(1);
+		provider.getExtensionStatuses = () =>
+			new Map([
+				["ciel-modo", "modo: Plan"],
+				["other", "connected"],
+			]);
+		const footer = new FooterComponent(session, provider);
+		const user = { role: "user", content: "go", timestamp: Date.now() } as const;
+		const result = {
+			role: "toolResult" as const,
+			toolName: "read",
+			content: [],
+			isError: false,
+			timestamp: Date.now(),
+		};
+		const reply = fauxAssistantMessage("done");
+		reply.usage = { ...reply.usage, cost: { ...reply.usage.cost, total: 0.123 } };
+		manager.appendMessage(user);
+		manager.appendMessage(reply);
+		const root = manager.appendMessage(user);
+		manager.appendMessage({ ...result, toolCallId: "a", toolName: "bash" });
+		const sibling = manager.appendMessage(reply);
+		manager.branch(root);
+		manager.appendMessage({ ...result, toolCallId: "b" });
+		manager.appendMessage({ ...result, toolCallId: "c", isError: true });
+		manager.appendMessage(reply);
+		const lines = footer.render(120).map((line) => stripAnsi(line));
+		expect(lines[0]).toContain("modo: Plan");
+		expect(lines[1]).toContain("$0.369");
+		expect(lines[2]).toMatch(/Pedido: 2 chamadas · 1 erro .*~\$0.123 · read ×2/);
+		expect(lines[3]).toBe("connected");
+		for (const line of footer.render(26)) expect(visibleWidth(line)).toBeLessThanOrEqual(26);
+		manager.branch(sibling);
+		expect(stripAnsi(footer.render(120)[2])).toMatch(/Pedido: 1 chamada .*bash/);
+		manager.appendMessage(user);
+		expect(footer.render(120).join("\n")).not.toContain("Pedido:");
 	});
 
 	it("keeps all lines within width for wide session names", () => {

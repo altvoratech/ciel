@@ -1,0 +1,38 @@
+: {"scenario":"01-turno-streaming","faux":"thinking + texto em blocos","action":"enviar"}
+
+event: ready
+data: {"chatId":"00000000-0000-4000-8000-000000000001","resumed":false,"lost":false,"sessionId":"00000000-0000-4000-8000-000000000002"}
+
+event: turn_start
+data: {"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Olá!","model":"faux/faux-1"}
+
+event: system_prompt
+data: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+
+event: thinking_delta
+data: {"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"thinking_delta","delta":"simulaçã"}
+
+event: thinking_delta
+data: {"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"thinking_delta","delta":"o"}
+
+event: text_delta
+data: {"ts":"2000-01-01T00:00:00.005Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":5,"type":"text_delta","delta":"Uma resp"}
+
+event: text_delta
+data: {"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"text_delta","delta":"osta em "}
+
+event: text_delta
+data: {"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":7,"type":"text_delta","delta":"vários b"}
+
+event: text_delta
+data: {"ts":"2000-01-01T00:00:00.008Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":8,"type":"text_delta","delta":"locos."}
+
+event: usage
+data: {"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":9,"type":"usage","input":84,"output":10,"cacheRead":0,"cacheWrite":0,"totalTokens":94,"costTotal":0}
+
+event: assistant_text
+data: {"ts":"2000-01-01T00:00:00.010Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":10,"type":"assistant_text","text":"Uma resposta em vários blocos.","model":"faux/faux-1","stopReason":"stop"}
+
+event: turn_end
+data: {"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":11,"type":"turn_end","outcome":"ok","ms":0}
+

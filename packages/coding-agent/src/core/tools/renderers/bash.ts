@@ -12,7 +12,7 @@ import { VisualLinePreview } from "../../../modes/interactive/components/visual-
 import { theme } from "../../../modes/interactive/theme/theme.ts";
 import type { ToolDefinition, ToolRenderResultOptions } from "../../extensions/types.ts";
 import type { BashToolDetails } from "../bash.ts";
-import { getTextOutput, invalidArgText, startToolTimer, str, toolTimerText } from "../render-utils.ts";
+import { getTextOutput, invalidArgText, startToolTimer, str, toolActivity, toolTimerText } from "../render-utils.ts";
 import { DEFAULT_MAX_BYTES, formatSize } from "../truncate.ts";
 
 const BASH_PREVIEW_LINES = 5;
@@ -100,13 +100,16 @@ export function createShellRenderers(prompt: string): Pick<ToolDefinition<any, a
 		renderCall(args, _theme, context) {
 			startToolTimer(context);
 			const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
-			text.setText(formatShellCall(args as { command?: string; timeout?: number } | undefined, prompt));
+			const command = formatShellCall(args as Parameters<typeof formatShellCall>[0], prompt);
+			text.setText(toolActivity(context, theme) + command);
 			return text;
 		},
 		renderResult(result, options, _theme, context) {
-			const timerText = toolTimerText(context, options.isPartial);
+			// Always settle the live timer. A recorded duration already appears in the header.
+			const timer = toolTimerText(context, options.isPartial);
+			const timerText = context.durationMs === undefined ? timer : undefined;
 			const component = (context.lastComponent as Container | undefined) ?? new Container();
-			rebuildBashResultRenderComponent(component, result as any, options, context.showImages, timerText);
+			rebuildBashResultRenderComponent(component, result, options, context.showImages, timerText);
 			component.invalidate();
 			return component;
 		},

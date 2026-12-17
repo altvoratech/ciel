@@ -1,0 +1,764 @@
+exports[`cliente: replay de 01-turno-streaming.sse nos três canais 1`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: {"chatId":"00000000-0000-4000-8000-000000000001","resumed":false,"lost":false,"sessionId":"00000000-0000-4000-8000-000000000002"}
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Olá!"},{"role":"assistant","text":"Uma resposta em vários blocos.","turnId":"000000000003-t1","thinking":"simulação","final":true}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"ok"}
+tools: []
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Olá!","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":11,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":9,"type":"usage","input":84,"output":10,"cacheRead":0,"cacheWrite":0,"totalTokens":94,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 01-turno-streaming.sse nos três canais 2`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Olá!"},{"role":"assistant","text":"Uma resposta em vários blocos.","turnId":"000000000003-t1","final":true}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"ok"}
+tools: []
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Olá!","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":11,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":9,"type":"usage","input":84,"output":10,"cacheRead":0,"cacheWrite":0,"totalTokens":94,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 01-turno-streaming.sse nos três canais 3`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Olá!"}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"ok"}
+tools: []
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Olá!","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":11,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: null
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 02-read.sse nos três canais 1`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: {"chatId":"00000000-0000-4000-8000-000000000001","resumed":false,"lost":false,"sessionId":"00000000-0000-4000-8000-000000000002"}
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Leia entrada.txt."},{"role":"assistant","text":"Li.","turnId":"000000000003-t1","final":true}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"ok"}
+tools: [{"id":"call-read","name":"read","turnId":"000000000003-t1","input":{"path":"entrada.txt"},"ms":0,"isError":false}]
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Leia entrada.txt.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"tool_start","toolCallId":"call-read","name":"read","input":{"path":"entrada.txt"}},{"ts":"2000-01-01T00:00:00.005Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":5,"type":"tool_end","toolCallId":"call-read","name":"read","isError":false,"ms":0},{"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":9,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":7,"type":"usage","input":98,"output":1,"cacheRead":0,"cacheWrite":0,"totalTokens":99,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 02-read.sse nos três canais 2`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Leia entrada.txt."},{"role":"assistant","text":"Li.","turnId":"000000000003-t1","final":true}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"ok"}
+tools: [{"id":"call-read","name":"read","turnId":"000000000003-t1","input":{"path":"entrada.txt"},"ms":0,"isError":false}]
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Leia entrada.txt.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"tool_start","toolCallId":"call-read","name":"read","input":{"path":"entrada.txt"}},{"ts":"2000-01-01T00:00:00.005Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":5,"type":"tool_end","toolCallId":"call-read","name":"read","isError":false,"ms":0},{"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":9,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":7,"type":"usage","input":98,"output":1,"cacheRead":0,"cacheWrite":0,"totalTokens":99,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 02-read.sse nos três canais 3`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Leia entrada.txt."}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"ok"}
+tools: [{"id":"call-read","name":"read","turnId":"000000000003-t1","input":{"path":"entrada.txt"},"ms":0,"isError":false}]
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Leia entrada.txt.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"tool_start","toolCallId":"call-read","name":"read","input":{"path":"entrada.txt"}},{"ts":"2000-01-01T00:00:00.005Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":5,"type":"tool_end","toolCallId":"call-read","name":"read","isError":false,"ms":0},{"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":9,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: null
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 03-write-permitir.sse nos três canais 1`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: {"chatId":"00000000-0000-4000-8000-000000000001","resumed":false,"lost":false,"sessionId":"00000000-0000-4000-8000-000000000002"}
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Escreva o arquivo."},{"role":"assistant","text":"Fim.","turnId":"000000000003-t1","final":true}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"ok"}
+tools: [{"id":"call-write","name":"write","turnId":"000000000003-t1","input":{"path":"saida.txt","content":"permitido"},"approvalId":"00000000-0000-4000-8000-000000000004","ms":0,"isError":false}]
+approvals: [{"id":"00000000-0000-4000-8000-000000000004","request":{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},"decision":{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":true,"outcome":"allow","by":"user","waitedMs":0}}]
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Escreva o arquivo.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":true,"outcome":"allow","by":"user","waitedMs":0},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"tool_start","toolCallId":"call-write","name":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":7,"type":"tool_end","toolCallId":"call-write","name":"write","isError":false,"ms":0},{"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":11,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":9,"type":"usage","input":110,"output":1,"cacheRead":0,"cacheWrite":0,"totalTokens":111,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 03-write-permitir.sse nos três canais 2`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Escreva o arquivo."},{"role":"assistant","text":"Fim.","turnId":"000000000003-t1","final":true}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"ok"}
+tools: [{"id":"call-write","name":"write","turnId":"000000000003-t1","input":{"path":"saida.txt","content":"permitido"},"approvalId":"00000000-0000-4000-8000-000000000004","ms":0,"isError":false}]
+approvals: [{"id":"00000000-0000-4000-8000-000000000004","request":{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},"decision":{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":true,"outcome":"allow","by":"user","waitedMs":0}}]
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Escreva o arquivo.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":true,"outcome":"allow","by":"user","waitedMs":0},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"tool_start","toolCallId":"call-write","name":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":7,"type":"tool_end","toolCallId":"call-write","name":"write","isError":false,"ms":0},{"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":11,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":9,"type":"usage","input":110,"output":1,"cacheRead":0,"cacheWrite":0,"totalTokens":111,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 03-write-permitir.sse nos três canais 3`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Escreva o arquivo."}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"ok"}
+tools: [{"id":"call-write","name":"write","turnId":"000000000003-t1","input":{"path":"saida.txt","content":"permitido"},"approvalId":"00000000-0000-4000-8000-000000000004","ms":0,"isError":false}]
+approvals: [{"id":"00000000-0000-4000-8000-000000000004","request":{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},"decision":{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":true,"outcome":"allow","by":"user","waitedMs":0}}]
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Escreva o arquivo.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":true,"outcome":"allow","by":"user","waitedMs":0},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"tool_start","toolCallId":"call-write","name":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":7,"type":"tool_end","toolCallId":"call-write","name":"write","isError":false,"ms":0},{"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":11,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: null
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 04-write-negar.sse nos três canais 1`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: {"chatId":"00000000-0000-4000-8000-000000000001","resumed":false,"lost":false,"sessionId":"00000000-0000-4000-8000-000000000002"}
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Escreva o arquivo."},{"role":"assistant","text":"Fim.","turnId":"000000000003-t1","final":true}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"ok"}
+tools: [{"id":"call-write","name":"write","turnId":"000000000003-t1","input":{"path":"saida.txt","content":"permitido"},"approvalId":"00000000-0000-4000-8000-000000000004","ms":0,"isError":true,"detail":"Ação 'write' bloqueada: negada pelo usuário"}]
+approvals: [{"id":"00000000-0000-4000-8000-000000000004","request":{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},"decision":{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"deny","by":"user","waitedMs":0}}]
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Escreva o arquivo.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"deny","by":"user","waitedMs":0},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"tool_start","toolCallId":"call-write","name":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":7,"type":"tool_end","toolCallId":"call-write","name":"write","isError":true,"detail":"Ação 'write' bloqueada: negada pelo usuário","ms":0},{"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":11,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":9,"type":"usage","input":111,"output":1,"cacheRead":0,"cacheWrite":0,"totalTokens":112,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 04-write-negar.sse nos três canais 2`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Escreva o arquivo."},{"role":"assistant","text":"Fim.","turnId":"000000000003-t1","final":true}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"ok"}
+tools: [{"id":"call-write","name":"write","turnId":"000000000003-t1","input":{"path":"saida.txt","content":"permitido"},"approvalId":"00000000-0000-4000-8000-000000000004","ms":0,"isError":true,"detail":"Ação 'write' bloqueada: negada pelo usuário"}]
+approvals: [{"id":"00000000-0000-4000-8000-000000000004","request":{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},"decision":{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"deny","by":"user","waitedMs":0}}]
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Escreva o arquivo.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"deny","by":"user","waitedMs":0},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"tool_start","toolCallId":"call-write","name":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":7,"type":"tool_end","toolCallId":"call-write","name":"write","isError":true,"detail":"Ação 'write' bloqueada: negada pelo usuário","ms":0},{"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":11,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":9,"type":"usage","input":111,"output":1,"cacheRead":0,"cacheWrite":0,"totalTokens":112,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 04-write-negar.sse nos três canais 3`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Escreva o arquivo."}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"ok"}
+tools: [{"id":"call-write","name":"write","turnId":"000000000003-t1","input":{"path":"saida.txt","content":"permitido"},"approvalId":"00000000-0000-4000-8000-000000000004","ms":0,"isError":true,"detail":"Ação 'write' bloqueada: negada pelo usuário"}]
+approvals: [{"id":"00000000-0000-4000-8000-000000000004","request":{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},"decision":{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"deny","by":"user","waitedMs":0}}]
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Escreva o arquivo.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"deny","by":"user","waitedMs":0},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"tool_start","toolCallId":"call-write","name":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":7,"type":"tool_end","toolCallId":"call-write","name":"write","isError":true,"detail":"Ação 'write' bloqueada: negada pelo usuário","ms":0},{"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":11,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: null
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 05-desconectar.sse nos três canais 1`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: {"chatId":"00000000-0000-4000-8000-000000000001","resumed":false,"lost":false,"sessionId":"00000000-0000-4000-8000-000000000002"}
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Escreva o arquivo."}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"sem_desfecho"}
+tools: [{"id":"00000000-0000-4000-8000-000000000004","name":"write","turnId":"000000000003-t1","input":{"path":"saida.txt","content":"permitido"},"approvalId":"00000000-0000-4000-8000-000000000004","placeholder":true}]
+approvals: [{"id":"00000000-0000-4000-8000-000000000004","request":{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}}}]
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Escreva o arquivo.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: null
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 05-desconectar.sse nos três canais 2`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Escreva o arquivo."}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"aborted"}
+tools: [{"id":"call-write","name":"write","turnId":"000000000003-t1","input":{"path":"saida.txt","content":"permitido"},"approvalId":"00000000-0000-4000-8000-000000000004","ms":0,"isError":true,"detail":"Tool was not executed because the run was aborted: Request was aborted."}]
+approvals: [{"id":"00000000-0000-4000-8000-000000000004","request":{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},"decision":{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"cancel","by":"disconnect","reason":"interface desconectada","waitedMs":0}}]
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Escreva o arquivo.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"cancel","by":"disconnect","reason":"interface desconectada","waitedMs":0},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"tool_start","toolCallId":"call-write","name":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":7,"type":"tool_end","toolCallId":"call-write","name":"write","isError":true,"detail":"Tool was not executed because the run was aborted: Request was aborted.","ms":0},{"ts":"2000-01-01T00:00:00.008Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":8,"type":"turn_end","outcome":"aborted","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.005Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":5,"type":"usage","input":88,"output":12,"cacheRead":0,"cacheWrite":0,"totalTokens":100,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 05-desconectar.sse nos três canais 3`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Escreva o arquivo."}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"aborted"}
+tools: [{"id":"call-write","name":"write","turnId":"000000000003-t1","input":{"path":"saida.txt","content":"permitido"},"approvalId":"00000000-0000-4000-8000-000000000004","ms":0,"isError":true,"detail":"Tool was not executed because the run was aborted: Request was aborted."}]
+approvals: [{"id":"00000000-0000-4000-8000-000000000004","request":{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},"decision":{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"cancel","by":"disconnect","reason":"interface desconectada","waitedMs":0}}]
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Escreva o arquivo.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"cancel","by":"disconnect","reason":"interface desconectada","waitedMs":0},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"tool_start","toolCallId":"call-write","name":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":7,"type":"tool_end","toolCallId":"call-write","name":"write","isError":true,"detail":"Tool was not executed because the run was aborted: Request was aborted.","ms":0},{"ts":"2000-01-01T00:00:00.008Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":8,"type":"turn_end","outcome":"aborted","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: null
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 06-shutdown.sse nos três canais 1`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: {"chatId":"00000000-0000-4000-8000-000000000001","resumed":false,"lost":false,"sessionId":"00000000-0000-4000-8000-000000000002"}
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Escreva o arquivo."}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"aborted"}
+tools: [{"id":"call-write","name":"write","turnId":"000000000003-t1","input":{"path":"saida.txt","content":"permitido"},"approvalId":"00000000-0000-4000-8000-000000000004","ms":0,"isError":true,"detail":"Tool was not executed because the run was aborted: Request was aborted."}]
+approvals: [{"id":"00000000-0000-4000-8000-000000000004","request":{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},"decision":{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"cancel","by":"shutdown","reason":"servidor encerrando","waitedMs":0}}]
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Escreva o arquivo.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"cancel","by":"shutdown","reason":"servidor encerrando","waitedMs":0},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"tool_start","toolCallId":"call-write","name":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":7,"type":"tool_end","toolCallId":"call-write","name":"write","isError":true,"detail":"Tool was not executed because the run was aborted: Request was aborted.","ms":0},{"ts":"2000-01-01T00:00:00.008Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":8,"type":"turn_end","outcome":"aborted","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.005Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":5,"type":"usage","input":88,"output":12,"cacheRead":0,"cacheWrite":0,"totalTokens":100,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 06-shutdown.sse nos três canais 2`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Escreva o arquivo."}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"aborted"}
+tools: [{"id":"call-write","name":"write","turnId":"000000000003-t1","input":{"path":"saida.txt","content":"permitido"},"approvalId":"00000000-0000-4000-8000-000000000004","ms":0,"isError":true,"detail":"Tool was not executed because the run was aborted: Request was aborted."}]
+approvals: [{"id":"00000000-0000-4000-8000-000000000004","request":{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},"decision":{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"cancel","by":"shutdown","reason":"servidor encerrando","waitedMs":0}}]
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Escreva o arquivo.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"cancel","by":"shutdown","reason":"servidor encerrando","waitedMs":0},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"tool_start","toolCallId":"call-write","name":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":7,"type":"tool_end","toolCallId":"call-write","name":"write","isError":true,"detail":"Tool was not executed because the run was aborted: Request was aborted.","ms":0},{"ts":"2000-01-01T00:00:00.008Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":8,"type":"turn_end","outcome":"aborted","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.005Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":5,"type":"usage","input":88,"output":12,"cacheRead":0,"cacheWrite":0,"totalTokens":100,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 06-shutdown.sse nos três canais 3`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Escreva o arquivo."}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"aborted"}
+tools: [{"id":"call-write","name":"write","turnId":"000000000003-t1","input":{"path":"saida.txt","content":"permitido"},"approvalId":"00000000-0000-4000-8000-000000000004","ms":0,"isError":true,"detail":"Tool was not executed because the run was aborted: Request was aborted."}]
+approvals: [{"id":"00000000-0000-4000-8000-000000000004","request":{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},"decision":{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"cancel","by":"shutdown","reason":"servidor encerrando","waitedMs":0}}]
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Escreva o arquivo.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"cancel","by":"shutdown","reason":"servidor encerrando","waitedMs":0},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"tool_start","toolCallId":"call-write","name":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":7,"type":"tool_end","toolCallId":"call-write","name":"write","isError":true,"detail":"Tool was not executed because the run was aborted: Request was aborted.","ms":0},{"ts":"2000-01-01T00:00:00.008Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":8,"type":"turn_end","outcome":"aborted","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: null
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 07-sem-interface.sse nos três canais 1`] = `
+chat: null
+ready: null
+messages: []
+turn: {"id":null,"status":"idle"}
+tools: []
+approvals: []
+approval: null
+log: []
+systemPrompt: null
+usage: null
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 07-sem-interface.sse nos três canais 2`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000002-t1","role":"user","text":"Escreva sem interface."},{"role":"assistant","text":"Fim.","turnId":"000000000002-t1","final":true}]
+turn: {"id":"000000000002-t1","model":"faux/faux-1","status":"ok"}
+tools: [{"id":"call-write","name":"write","turnId":"000000000002-t1","input":{"path":"saida.txt","content":"permitido"},"approvalId":"00000000-0000-4000-8000-000000000003","ms":0,"isError":true,"detail":"Ação 'write' bloqueada: nenhuma interface conectada para aprovar"}]
+approvals: [{"id":"00000000-0000-4000-8000-000000000003","decision":{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":3,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000003","tool":"write","approved":false,"outcome":"no_ui","by":"none","reason":"nenhuma interface conectada para aprovar","waitedMs":0}}]
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.000Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":1,"type":"turn_start","prompt":"Escreva sem interface.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":3,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000003","tool":"write","approved":false,"outcome":"no_ui","by":"none","reason":"nenhuma interface conectada para aprovar","waitedMs":0},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":5,"type":"tool_start","toolCallId":"call-write","name":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.005Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":6,"type":"tool_end","toolCallId":"call-write","name":"write","isError":true,"detail":"Ação 'write' bloqueada: nenhuma interface conectada para aprovar","ms":0},{"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":10,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":8,"type":"usage","input":117,"output":1,"cacheRead":0,"cacheWrite":0,"totalTokens":118,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 07-sem-interface.sse nos três canais 3`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000002-t1","role":"user","text":"Escreva sem interface."}]
+turn: {"id":"000000000002-t1","model":"faux/faux-1","status":"ok"}
+tools: [{"id":"call-write","name":"write","turnId":"000000000002-t1","input":{"path":"saida.txt","content":"permitido"},"approvalId":"00000000-0000-4000-8000-000000000003","ms":0,"isError":true,"detail":"Ação 'write' bloqueada: nenhuma interface conectada para aprovar"}]
+approvals: [{"id":"00000000-0000-4000-8000-000000000003","decision":{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":3,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000003","tool":"write","approved":false,"outcome":"no_ui","by":"none","reason":"nenhuma interface conectada para aprovar","waitedMs":0}}]
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.000Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":1,"type":"turn_start","prompt":"Escreva sem interface.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":3,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000003","tool":"write","approved":false,"outcome":"no_ui","by":"none","reason":"nenhuma interface conectada para aprovar","waitedMs":0},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":5,"type":"tool_start","toolCallId":"call-write","name":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.005Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":6,"type":"tool_end","toolCallId":"call-write","name":"write","isError":true,"detail":"Ação 'write' bloqueada: nenhuma interface conectada para aprovar","ms":0},{"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":10,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: null
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 08-erro-terminal.sse nos três canais 1`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: {"chatId":"00000000-0000-4000-8000-000000000001","resumed":false,"lost":false,"sessionId":"00000000-0000-4000-8000-000000000002"}
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Olá!"}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"error","error":"401 Unauthorized"}
+tools: []
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Olá!","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"turn_error","error":"401 Unauthorized"},{"ts":"2000-01-01T00:00:00.005Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":5,"type":"turn_end","outcome":"error","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"usage","input":84,"output":0,"cacheRead":0,"cacheWrite":0,"totalTokens":84,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 08-erro-terminal.sse nos três canais 2`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Olá!"}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"error","error":"401 Unauthorized"}
+tools: []
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Olá!","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"turn_error","error":"401 Unauthorized"},{"ts":"2000-01-01T00:00:00.005Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":5,"type":"turn_end","outcome":"error","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"usage","input":84,"output":0,"cacheRead":0,"cacheWrite":0,"totalTokens":84,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 08-erro-terminal.sse nos três canais 3`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Olá!"}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"error","error":"401 Unauthorized"}
+tools: []
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Olá!","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"turn_error","error":"401 Unauthorized"},{"ts":"2000-01-01T00:00:00.005Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":5,"type":"turn_end","outcome":"error","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: null
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 09-retry.sse nos três canais 1`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: {"chatId":"00000000-0000-4000-8000-000000000001","resumed":false,"lost":false,"sessionId":"00000000-0000-4000-8000-000000000002"}
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Olá!"},{"role":"assistant","text":"Recuperado.","turnId":"000000000003-t1","final":true}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"ok"}
+tools: []
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Olá!","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"provider_error","status":503},{"ts":"2000-01-01T00:00:00.005Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":5,"type":"provider_retry","phase":"start","attempt":1,"maxAttempts":1,"delayMs":1,"error":"503 Service Unavailable"},{"ts":"2000-01-01T00:00:00.010Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":10,"type":"provider_retry","phase":"end","attempt":1,"success":true},{"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":11,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.008Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":8,"type":"usage","input":84,"output":3,"cacheRead":0,"cacheWrite":0,"totalTokens":87,"costTotal":0}
+retry: {"ts":"2000-01-01T00:00:00.010Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":10,"type":"provider_retry","phase":"end","attempt":1,"success":true}
+compaction: null
+`;
+
+exports[`cliente: replay de 09-retry.sse nos três canais 2`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Olá!"},{"role":"assistant","text":"Recuperado.","turnId":"000000000003-t1","final":true}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"ok"}
+tools: []
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Olá!","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"provider_error","status":503},{"ts":"2000-01-01T00:00:00.005Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":5,"type":"provider_retry","phase":"start","attempt":1,"maxAttempts":1,"delayMs":1,"error":"503 Service Unavailable"},{"ts":"2000-01-01T00:00:00.010Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":10,"type":"provider_retry","phase":"end","attempt":1,"success":true},{"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":11,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.008Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":8,"type":"usage","input":84,"output":3,"cacheRead":0,"cacheWrite":0,"totalTokens":87,"costTotal":0}
+retry: {"ts":"2000-01-01T00:00:00.010Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":10,"type":"provider_retry","phase":"end","attempt":1,"success":true}
+compaction: null
+`;
+
+exports[`cliente: replay de 09-retry.sse nos três canais 3`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Olá!"}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"ok"}
+tools: []
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Olá!","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"provider_error","status":503},{"ts":"2000-01-01T00:00:00.005Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":5,"type":"provider_retry","phase":"start","attempt":1,"maxAttempts":1,"delayMs":1,"error":"503 Service Unavailable"},{"ts":"2000-01-01T00:00:00.010Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":10,"type":"provider_retry","phase":"end","attempt":1,"success":true},{"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":11,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: null
+retry: {"ts":"2000-01-01T00:00:00.010Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":10,"type":"provider_retry","phase":"end","attempt":1,"success":true}
+compaction: null
+`;
+
+exports[`cliente: replay de 10-compactacao.sse nos três canais 1`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: {"chatId":"00000000-0000-4000-8000-000000000001","resumed":false,"lost":false,"sessionId":"00000000-0000-4000-8000-000000000002"}
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Primeiro assunto."},{"role":"assistant","text":"Primeira resposta.","turnId":"000000000003-t1","final":true},{"turnId":"000000000003-t2","role":"user","text":"Segundo assunto."},{"role":"assistant","text":"Segunda resposta.","turnId":"000000000003-t2","final":true}]
+turn: {"id":"000000000003-t2","model":"faux/faux-1","status":"ok"}
+tools: []
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Primeiro assunto.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.008Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":8,"type":"turn_end","outcome":"ok","ms":0},{"ts":"2000-01-01T00:00:00.010Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t2","seq":9,"type":"turn_start","prompt":"Segundo assunto.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t2","seq":10,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.017Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t2","seq":16,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t2","seq":10,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.015Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t2","seq":14,"type":"usage","input":97,"output":5,"cacheRead":0,"cacheWrite":0,"totalTokens":102,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 10-compactacao.sse nos três canais 2`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Primeiro assunto."},{"role":"assistant","text":"Primeira resposta.","turnId":"000000000003-t1","final":true},{"turnId":"000000000003-t2","role":"user","text":"Segundo assunto."},{"role":"assistant","text":"Segunda resposta.","turnId":"000000000003-t2","final":true}]
+turn: {"id":"000000000003-t2","model":"faux/faux-1","status":"ok"}
+tools: []
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Primeiro assunto.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.008Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":8,"type":"turn_end","outcome":"ok","ms":0},{"ts":"2000-01-01T00:00:00.010Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t2","seq":9,"type":"turn_start","prompt":"Segundo assunto.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t2","seq":10,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.017Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t2","seq":16,"type":"turn_end","outcome":"ok","ms":0},{"ts":"2000-01-01T00:00:00.018Z","chat":"00000000-0000-4000-8000-000000000001","turnId":null,"seq":17,"type":"session_compact","phase":"end","reason":"manual","aborted":false}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t2","seq":10,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.015Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t2","seq":14,"type":"usage","input":97,"output":5,"cacheRead":0,"cacheWrite":0,"totalTokens":102,"costTotal":0}
+retry: null
+compaction: {"ts":"2000-01-01T00:00:00.018Z","chat":"00000000-0000-4000-8000-000000000001","turnId":null,"seq":17,"type":"session_compact","phase":"end","reason":"manual","aborted":false}
+`;
+
+exports[`cliente: replay de 10-compactacao.sse nos três canais 3`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Primeiro assunto."},{"turnId":"000000000003-t2","role":"user","text":"Segundo assunto."}]
+turn: {"id":"000000000003-t2","model":"faux/faux-1","status":"ok"}
+tools: []
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Primeiro assunto.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.008Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":8,"type":"turn_end","outcome":"ok","ms":0},{"ts":"2000-01-01T00:00:00.010Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t2","seq":9,"type":"turn_start","prompt":"Segundo assunto.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t2","seq":10,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.017Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t2","seq":16,"type":"turn_end","outcome":"ok","ms":0},{"ts":"2000-01-01T00:00:00.018Z","chat":"00000000-0000-4000-8000-000000000001","turnId":null,"seq":17,"type":"session_compact","phase":"end","reason":"manual","aborted":false}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t2","seq":10,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: null
+retry: null
+compaction: {"ts":"2000-01-01T00:00:00.018Z","chat":"00000000-0000-4000-8000-000000000001","turnId":null,"seq":17,"type":"session_compact","phase":"end","reason":"manual","aborted":false}
+`;
+
+exports[`cliente: replay de 11-interromper.sse nos três canais 1`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: {"chatId":"00000000-0000-4000-8000-000000000001","resumed":false,"lost":false,"sessionId":"00000000-0000-4000-8000-000000000002"}
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Escreva o arquivo."}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"aborted"}
+tools: [{"id":"call-write","name":"write","turnId":"000000000003-t1","input":{"path":"saida.txt","content":"permitido"},"approvalId":"00000000-0000-4000-8000-000000000004","ms":0,"isError":true,"detail":"Tool was not executed because the run was aborted: Request was aborted."}]
+approvals: [{"id":"00000000-0000-4000-8000-000000000004","request":{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},"decision":{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"cancel","by":"abort","reason":"turno interrompido","waitedMs":0}}]
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Escreva o arquivo.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"cancel","by":"abort","reason":"turno interrompido","waitedMs":0},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"tool_start","toolCallId":"call-write","name":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":7,"type":"tool_end","toolCallId":"call-write","name":"write","isError":true,"detail":"Tool was not executed because the run was aborted: Request was aborted.","ms":0},{"ts":"2000-01-01T00:00:00.008Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":8,"type":"turn_end","outcome":"aborted","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.005Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":5,"type":"usage","input":88,"output":12,"cacheRead":0,"cacheWrite":0,"totalTokens":100,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 11-interromper.sse nos três canais 2`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Escreva o arquivo."}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"aborted"}
+tools: [{"id":"call-write","name":"write","turnId":"000000000003-t1","input":{"path":"saida.txt","content":"permitido"},"approvalId":"00000000-0000-4000-8000-000000000004","ms":0,"isError":true,"detail":"Tool was not executed because the run was aborted: Request was aborted."}]
+approvals: [{"id":"00000000-0000-4000-8000-000000000004","request":{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},"decision":{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"cancel","by":"abort","reason":"turno interrompido","waitedMs":0}}]
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Escreva o arquivo.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"cancel","by":"abort","reason":"turno interrompido","waitedMs":0},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"tool_start","toolCallId":"call-write","name":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":7,"type":"tool_end","toolCallId":"call-write","name":"write","isError":true,"detail":"Tool was not executed because the run was aborted: Request was aborted.","ms":0},{"ts":"2000-01-01T00:00:00.008Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":8,"type":"turn_end","outcome":"aborted","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.005Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":5,"type":"usage","input":88,"output":12,"cacheRead":0,"cacheWrite":0,"totalTokens":100,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 11-interromper.sse nos três canais 3`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Escreva o arquivo."}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"aborted"}
+tools: [{"id":"call-write","name":"write","turnId":"000000000003-t1","input":{"path":"saida.txt","content":"permitido"},"approvalId":"00000000-0000-4000-8000-000000000004","ms":0,"isError":true,"detail":"Tool was not executed because the run was aborted: Request was aborted."}]
+approvals: [{"id":"00000000-0000-4000-8000-000000000004","request":{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},"decision":{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"cancel","by":"abort","reason":"turno interrompido","waitedMs":0}}]
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Escreva o arquivo.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"cancel","by":"abort","reason":"turno interrompido","waitedMs":0},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"tool_start","toolCallId":"call-write","name":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":7,"type":"tool_end","toolCallId":"call-write","name":"write","isError":true,"detail":"Tool was not executed because the run was aborted: Request was aborted.","ms":0},{"ts":"2000-01-01T00:00:00.008Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":8,"type":"turn_end","outcome":"aborted","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: null
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 12-concorrencia.sse nos três canais 1`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: {"chatId":"00000000-0000-4000-8000-000000000001","resumed":false,"lost":false,"sessionId":"00000000-0000-4000-8000-000000000002"}
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Escreva o arquivo."},{"role":"assistant","text":"Fim.","turnId":"000000000003-t1","final":true}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"ok"}
+tools: [{"id":"call-write","name":"write","turnId":"000000000003-t1","input":{"path":"saida.txt","content":"permitido"},"approvalId":"00000000-0000-4000-8000-000000000004","ms":0,"isError":true,"detail":"Ação 'write' bloqueada: negada pelo usuário"}]
+approvals: [{"id":"00000000-0000-4000-8000-000000000004","request":{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},"decision":{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"deny","by":"user","waitedMs":0}}]
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Escreva o arquivo.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"deny","by":"user","waitedMs":0},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"tool_start","toolCallId":"call-write","name":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":7,"type":"tool_end","toolCallId":"call-write","name":"write","isError":true,"detail":"Ação 'write' bloqueada: negada pelo usuário","ms":0},{"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":11,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":9,"type":"usage","input":111,"output":1,"cacheRead":0,"cacheWrite":0,"totalTokens":112,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 12-concorrencia.sse nos três canais 2`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Escreva o arquivo."},{"role":"assistant","text":"Fim.","turnId":"000000000003-t1","final":true}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"ok"}
+tools: [{"id":"call-write","name":"write","turnId":"000000000003-t1","input":{"path":"saida.txt","content":"permitido"},"approvalId":"00000000-0000-4000-8000-000000000004","ms":0,"isError":true,"detail":"Ação 'write' bloqueada: negada pelo usuário"}]
+approvals: [{"id":"00000000-0000-4000-8000-000000000004","request":{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},"decision":{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"deny","by":"user","waitedMs":0}}]
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Escreva o arquivo.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"deny","by":"user","waitedMs":0},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"tool_start","toolCallId":"call-write","name":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":7,"type":"tool_end","toolCallId":"call-write","name":"write","isError":true,"detail":"Ação 'write' bloqueada: negada pelo usuário","ms":0},{"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":11,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":9,"type":"usage","input":111,"output":1,"cacheRead":0,"cacheWrite":0,"totalTokens":112,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 12-concorrencia.sse nos três canais 3`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Escreva o arquivo."}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"ok"}
+tools: [{"id":"call-write","name":"write","turnId":"000000000003-t1","input":{"path":"saida.txt","content":"permitido"},"approvalId":"00000000-0000-4000-8000-000000000004","ms":0,"isError":true,"detail":"Ação 'write' bloqueada: negada pelo usuário"}]
+approvals: [{"id":"00000000-0000-4000-8000-000000000004","request":{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},"decision":{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"deny","by":"user","waitedMs":0}}]
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Escreva o arquivo.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"approval_request","id":"00000000-0000-4000-8000-000000000004","chatId":"00000000-0000-4000-8000-000000000001","tool":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000004","tool":"write","approved":false,"outcome":"deny","by":"user","waitedMs":0},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"tool_start","toolCallId":"call-write","name":"write","input":{"path":"saida.txt","content":"permitido"}},{"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":7,"type":"tool_end","toolCallId":"call-write","name":"write","isError":true,"detail":"Ação 'write' bloqueada: negada pelo usuário","ms":0},{"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":11,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: null
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 13-retomada.sse nos três canais 1`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: {"chatId":"00000000-0000-4000-8000-000000000001","resumed":true,"lost":false,"sessionId":"00000000-0000-4000-8000-000000000002"}
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Guarde CIEL-7."},{"role":"assistant","text":"Anotado.","turnId":"000000000003-t1","final":true},{"turnId":"000000000004-t1","role":"user","text":"Continue."},{"role":"assistant","text":"Pronto.","turnId":"000000000004-t1","final":true}]
+turn: {"id":"000000000004-t1","model":"faux/faux-1","status":"ok"}
+tools: []
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Guarde CIEL-7.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"turn_end","outcome":"ok","ms":0},{"ts":"2000-01-01T00:00:00.008Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":1,"type":"turn_start","prompt":"Continue.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.013Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":6,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":4,"type":"usage","input":92,"output":2,"cacheRead":0,"cacheWrite":0,"totalTokens":94,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 13-retomada.sse nos três canais 2`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Guarde CIEL-7."},{"role":"assistant","text":"Anotado.","turnId":"000000000003-t1","final":true},{"turnId":"000000000004-t1","role":"user","text":"Continue."},{"role":"assistant","text":"Pronto.","turnId":"000000000004-t1","final":true}]
+turn: {"id":"000000000004-t1","model":"faux/faux-1","status":"ok"}
+tools: []
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Guarde CIEL-7.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"turn_end","outcome":"ok","ms":0},{"ts":"2000-01-01T00:00:00.008Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":1,"type":"turn_start","prompt":"Continue.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.013Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":6,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":4,"type":"usage","input":92,"output":2,"cacheRead":0,"cacheWrite":0,"totalTokens":94,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 13-retomada.sse nos três canais 3`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Guarde CIEL-7."},{"turnId":"000000000004-t1","role":"user","text":"Continue."}]
+turn: {"id":"000000000004-t1","model":"faux/faux-1","status":"ok"}
+tools: []
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Guarde CIEL-7.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"turn_end","outcome":"ok","ms":0},{"ts":"2000-01-01T00:00:00.008Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":1,"type":"turn_start","prompt":"Continue.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.013Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":6,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: null
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 14-sessao-perdida.sse nos três canais 1`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: {"chatId":"00000000-0000-4000-8000-000000000001","resumed":false,"lost":true,"sessionId":"00000000-0000-4000-8000-000000000004"}
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Guarde CIEL-7."},{"role":"assistant","text":"Anotado.","turnId":"000000000003-t1","final":true},{"turnId":"000000000005-t1","role":"user","text":"Continue."},{"role":"assistant","text":"Pronto.","turnId":"000000000005-t1","final":true}]
+turn: {"id":"000000000005-t1","model":"faux/faux-1","status":"ok"}
+tools: []
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Guarde CIEL-7.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"turn_end","outcome":"ok","ms":0},{"ts":"2000-01-01T00:00:00.008Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000005-t1","seq":1,"type":"turn_start","prompt":"Continue.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000005-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.013Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000005-t1","seq":6,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000005-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000005-t1","seq":4,"type":"usage","input":86,"output":2,"cacheRead":0,"cacheWrite":0,"totalTokens":88,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 14-sessao-perdida.sse nos três canais 2`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Guarde CIEL-7."},{"role":"assistant","text":"Anotado.","turnId":"000000000003-t1","final":true},{"turnId":"000000000005-t1","role":"user","text":"Continue."},{"role":"assistant","text":"Pronto.","turnId":"000000000005-t1","final":true}]
+turn: {"id":"000000000005-t1","model":"faux/faux-1","status":"ok"}
+tools: []
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Guarde CIEL-7.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"turn_end","outcome":"ok","ms":0},{"ts":"2000-01-01T00:00:00.008Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000005-t1","seq":1,"type":"turn_start","prompt":"Continue.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000005-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.013Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000005-t1","seq":6,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000005-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000005-t1","seq":4,"type":"usage","input":86,"output":2,"cacheRead":0,"cacheWrite":0,"totalTokens":88,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 14-sessao-perdida.sse nos três canais 3`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Guarde CIEL-7."},{"turnId":"000000000005-t1","role":"user","text":"Continue."}]
+turn: {"id":"000000000005-t1","model":"faux/faux-1","status":"ok"}
+tools: []
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Guarde CIEL-7.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"turn_end","outcome":"ok","ms":0},{"ts":"2000-01-01T00:00:00.008Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000005-t1","seq":1,"type":"turn_start","prompt":"Continue.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000005-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.013Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000005-t1","seq":6,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000005-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: null
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 15-projeto.sse nos três canais 1`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: {"chatId":"00000000-0000-4000-8000-000000000001","resumed":false,"lost":false,"sessionId":"00000000-0000-4000-8000-000000000002"}
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Leia local.txt."},{"role":"assistant","text":"Li no projeto.","turnId":"000000000003-t1","final":true}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"ok"}
+tools: [{"id":"call-read","name":"read","turnId":"000000000003-t1","input":{"path":"local.txt"},"ms":0,"isError":false}]
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Leia local.txt.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"tool_start","toolCallId":"call-read","name":"read","input":{"path":"local.txt"}},{"ts":"2000-01-01T00:00:00.005Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":5,"type":"tool_end","toolCallId":"call-read","name":"read","isError":false,"ms":0},{"ts":"2000-01-01T00:00:00.010Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":10,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.008Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":8,"type":"usage","input":101,"output":4,"cacheRead":0,"cacheWrite":0,"totalTokens":105,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 15-projeto.sse nos três canais 2`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Leia local.txt."},{"role":"assistant","text":"Li no projeto.","turnId":"000000000003-t1","final":true}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"ok"}
+tools: [{"id":"call-read","name":"read","turnId":"000000000003-t1","input":{"path":"local.txt"},"ms":0,"isError":false}]
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Leia local.txt.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"tool_start","toolCallId":"call-read","name":"read","input":{"path":"local.txt"}},{"ts":"2000-01-01T00:00:00.005Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":5,"type":"tool_end","toolCallId":"call-read","name":"read","isError":false,"ms":0},{"ts":"2000-01-01T00:00:00.010Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":10,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.008Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":8,"type":"usage","input":101,"output":4,"cacheRead":0,"cacheWrite":0,"totalTokens":105,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 15-projeto.sse nos três canais 3`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Leia local.txt."}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"ok"}
+tools: [{"id":"call-read","name":"read","turnId":"000000000003-t1","input":{"path":"local.txt"},"ms":0,"isError":false}]
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Leia local.txt.","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"tool_start","toolCallId":"call-read","name":"read","input":{"path":"local.txt"}},{"ts":"2000-01-01T00:00:00.005Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":5,"type":"tool_end","toolCallId":"call-read","name":"read","isError":false,"ms":0},{"ts":"2000-01-01T00:00:00.010Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":10,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: null
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 16-system-prompt.sse nos três canais 1`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: {"chatId":"00000000-0000-4000-8000-000000000001","resumed":false,"lost":false,"sessionId":"00000000-0000-4000-8000-000000000002"}
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Olá!"},{"role":"assistant","text":"Pronto.","turnId":"000000000003-t1","final":true}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"ok"}
+tools: []
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Olá!","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"usage","input":84,"output":2,"cacheRead":0,"cacheWrite":0,"totalTokens":86,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 16-system-prompt.sse nos três canais 2`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Olá!"},{"role":"assistant","text":"Pronto.","turnId":"000000000003-t1","final":true}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"ok"}
+tools: []
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Olá!","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"usage","input":84,"output":2,"cacheRead":0,"cacheWrite":0,"totalTokens":86,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 16-system-prompt.sse nos três canais 3`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Olá!"}]
+turn: {"id":"000000000003-t1","model":"faux/faux-1","status":"ok"}
+tools: []
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Olá!","model":"faux/faux-1"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: null
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 17-modelo.sse nos três canais 1`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: {"chatId":"00000000-0000-4000-8000-000000000001","resumed":true,"lost":false,"sessionId":"00000000-0000-4000-8000-000000000002"}
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Qual modelo?"},{"role":"assistant","text":"Modelo faux-2.","turnId":"000000000003-t1","final":true},{"turnId":"000000000004-t1","role":"user","text":"E agora?"},{"role":"assistant","text":"Modelo faux-2.","turnId":"000000000004-t1","final":true}]
+turn: {"id":"000000000004-t1","model":"faux/faux-2","status":"ok"}
+tools: []
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Qual modelo?","model":"faux/faux-2"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":7,"type":"turn_end","outcome":"ok","ms":0},{"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":1,"type":"turn_start","prompt":"E agora?","model":"faux/faux-2"},{"ts":"2000-01-01T00:00:00.010Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.015Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":7,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.010Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.013Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":5,"type":"usage","input":92,"output":4,"cacheRead":0,"cacheWrite":0,"totalTokens":96,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 17-modelo.sse nos três canais 2`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Qual modelo?"},{"role":"assistant","text":"Modelo faux-2.","turnId":"000000000003-t1","final":true},{"turnId":"000000000004-t1","role":"user","text":"E agora?"},{"role":"assistant","text":"Modelo faux-2.","turnId":"000000000004-t1","final":true}]
+turn: {"id":"000000000004-t1","model":"faux/faux-2","status":"ok"}
+tools: []
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Qual modelo?","model":"faux/faux-2"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":7,"type":"turn_end","outcome":"ok","ms":0},{"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":1,"type":"turn_start","prompt":"E agora?","model":"faux/faux-2"},{"ts":"2000-01-01T00:00:00.010Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.015Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":7,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.010Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: {"ts":"2000-01-01T00:00:00.013Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":5,"type":"usage","input":92,"output":4,"cacheRead":0,"cacheWrite":0,"totalTokens":96,"costTotal":0}
+retry: null
+compaction: null
+`;
+
+exports[`cliente: replay de 17-modelo.sse nos três canais 3`] = `
+chat: "00000000-0000-4000-8000-000000000001"
+ready: null
+messages: [{"turnId":"000000000003-t1","role":"user","text":"Qual modelo?"},{"turnId":"000000000004-t1","role":"user","text":"E agora?"}]
+turn: {"id":"000000000004-t1","model":"faux/faux-2","status":"ok"}
+tools: []
+approvals: []
+approval: null
+log: [{"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Qual modelo?","model":"faux/faux-2"},{"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":7,"type":"turn_end","outcome":"ok","ms":0},{"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":1,"type":"turn_start","prompt":"E agora?","model":"faux/faux-2"},{"ts":"2000-01-01T00:00:00.010Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."},{"ts":"2000-01-01T00:00:00.015Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":7,"type":"turn_end","outcome":"ok","ms":0}]
+systemPrompt: {"ts":"2000-01-01T00:00:00.010Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+usage: null
+retry: null
+compaction: null
+`;

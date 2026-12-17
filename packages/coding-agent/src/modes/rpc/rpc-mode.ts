@@ -13,6 +13,7 @@
 
 import * as crypto from "node:crypto";
 import type { AgentSessionRuntime } from "../../core/agent-session-runtime.ts";
+import { readerNames } from "../../core/ciel-mode.ts";
 import type {
 	ExtensionUIContext,
 	ExtensionUIDialogOptions,
@@ -327,14 +328,30 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		unsubscribe?.();
 		unsubscribeBackpressure?.();
 		unsubscribe = session.subscribe((event) => {
+			if (event.type === "agent_start" && process.env.CIEL_RPC_WEB === "1") {
+				const prompt = session.systemPrompt;
+				output({ type: "ciel_system_prompt", bytes: Buffer.byteLength(prompt), preview: prompt.slice(0, 160) });
+			}
 			output(toJsonEvent(event));
 			if (event.type === "agent_settled") {
 				checkShutdownRequested();
 			}
 		});
-		unsubscribeBackpressure = session.agent.subscribe(async () => {
+		const agent = session.agent;
+		const onResponse = agent.onResponse;
+		if (process.env.CIEL_RPC_WEB === "1") {
+			agent.onResponse = async (response, model) => {
+				if (response.status >= 400) output({ type: "provider_error", status: response.status });
+				await onResponse?.(response, model);
+			};
+		}
+		const detach = agent.subscribe(async () => {
 			await waitForRawStdoutBackpressure();
 		});
+		unsubscribeBackpressure = () => {
+			detach();
+			agent.onResponse = onResponse;
+		};
 		await session.bindExtensions({
 			uiContext: createExtensionUIContext(),
 			mode: "rpc",
@@ -462,6 +479,22 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			// =================================================================
 			// State
 			// =================================================================
+
+			case "get_web_state": {
+				const active = new Set(session.getCallableToolNames());
+				return success(id, command.type, {
+					mode: session.cielMode === "ask" ? "analise" : session.cielMode,
+					models: session.modelRuntime
+						.getAvailableSnapshot()
+						.map(({ provider, id, name }) => ({ provider, id, name })),
+					tools: session.getAllTools().map(({ name, description }) => ({
+						name,
+						description,
+						active: active.has(name),
+						requiresApproval: !readerNames.has(name),
+					})),
+				});
+			}
 
 			case "get_state": {
 				const state: RpcSessionState = {

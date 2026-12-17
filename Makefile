@@ -1,4 +1,4 @@
-.PHONY: build build-executor check test test-go test-rust test-race test-contract test-integration coverage verify
+.PHONY: build build-executor build-web check test test-go test-rust test-race test-contract test-integration test-web coverage verify
 
 build:
 	go build -o .artifacts/ ./cmd/...
@@ -8,7 +8,15 @@ check:
 	go vet ./...
 	npm run check
 
-test: test-go test-rust test-contract test-integration
+test: test-go test-rust test-contract test-integration test-web
+
+build-web: build
+	npm --prefix web run build
+
+test-web: build-web
+	npm --prefix web run check
+	npm --prefix web run verify
+	node web/smoke.mjs
 
 test-go:
 	go test ./...
@@ -30,7 +38,7 @@ test-integration: build-executor
 	CIEL_EXECUTOR=rust node scripts/ciel-smoke.mjs .artifacts/ciel
 	cd packages/coding-agent && CIEL_EXECUTOR=rust node ../../node_modules/vitest/dist/cli.js --run test/suite/agent-session-governance.test.ts test/suite/agent-session-executor.test.ts test/suite/agent-session-bash-persistence.test.ts test/suite/agent-session-modes.test.ts test/qwen-levels.test.ts test/system-prompt-updates.test.ts
 
-coverage: build
+coverage: build-web
 	mkdir -p coverage
 	go test -coverprofile=coverage/go.out ./...
 	go tool cover -func=coverage/go.out
@@ -38,5 +46,9 @@ coverage: build
 	@dir="$$(mktemp -d "$(CURDIR)/coverage/cli.XXXXXXXX")" && \
 		GOCOVERDIR="$$dir" node scripts/ciel-smoke.mjs .artifacts/ciel-cover && \
 		go tool covdata percent -i="$$dir"
+	go build -cover -o .artifacts/ciel-server-cover ./cmd/ciel-server
+	@dir="$$(mktemp -d "$(CURDIR)/coverage/web.XXXXXXXX")" && \
+		GOCOVERDIR="$$dir" node web/smoke.mjs .artifacts/ciel-server-cover && \
+		go tool covdata percent -i="$$dir"
 
-verify: check test-race test-rust test-contract test-integration
+verify: check test-race test-rust test-contract test-integration test-web

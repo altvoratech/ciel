@@ -69,6 +69,7 @@ import { type BashResult, executeBashWithOperations } from "./bash-executor.ts";
 import { generateBugReportSummary } from "./bug-report.ts";
 import type { CacheWarmer, CacheWarmingStatus } from "./cache-warmer.ts";
 import { inventory } from "./changes.ts";
+import { CielMap } from "./ciel-map.ts";
 import { CielPreferences, listerNames, modeEntry, readerNames } from "./ciel-mode.ts";
 import { CielSkills } from "./ciel-skills.ts";
 import {
@@ -232,6 +233,7 @@ export type AgentSessionEvent =
 	| { type: "compaction_start"; reason: "manual" | "threshold" | "overflow" }
 	| { type: "entry_appended"; entry: SessionEntry }
 	| { type: "ciel_status"; text: string }
+	| { type: "ciel_tool_checked"; toolCallId: string; toolName: string; args: unknown; parentToolCallId?: string }
 	| { type: "session_info_changed"; name: string | undefined }
 	| { type: "thinking_level_changed"; level: ThinkingLevel }
 	| {
@@ -529,6 +531,7 @@ export class AgentSession {
 	private readonly _governance: Governance;
 	private readonly _ciel = new CielPreferences();
 	private readonly _skills = new CielSkills();
+	private readonly _map = new CielMap();
 	private readonly _executor = new Executor();
 	private _inventory?: AbortController;
 	private _toolShellPrefix?: string;
@@ -832,6 +835,16 @@ export class AgentSession {
 						this._approvalUI,
 						signal,
 					);
+		// Pi can announce execution before policy review. Web observers need the actual decision boundary.
+		if (this._extensionMode === "rpc" && process.env.CIEL_RPC_WEB === "1") {
+			this._emit({
+				type: "ciel_tool_checked",
+				toolCallId: toolCall.id,
+				toolName: toolCall.name,
+				args,
+				parentToolCallId,
+			});
+		}
 		if (reason) return { block: true, reason };
 		// Also fail closed if a checkout still has the previous policy binary.
 		if (!this._modeAllows(toolCall.name)) return { block: true, reason: "Read-only mode blocks this tool." };
@@ -1593,6 +1606,7 @@ export class AgentSession {
 		this._inventory?.abort();
 		this._governance.close();
 		this._executor.close();
+		this._map.close();
 		try {
 			this.abortRetry();
 			this.abortCompaction();
@@ -1666,6 +1680,10 @@ export class AgentSession {
 	/** Whether the session has no active agent run, compaction, branch summary, retry, or queued continuation. */
 	get isIdle(): boolean {
 		return !this._isAgentRunActive && !this.isCompacting;
+	}
+
+	get cielMode() {
+		return this._ciel.mode;
 	}
 
 	/** Current effective system prompt, including changes not yet sent to the model. */
@@ -2123,6 +2141,7 @@ export class AgentSession {
 			modifiers,
 		);
 		if (!mentioned.has(this._skills.tool.name)) this._addDefaultSkillSearch(names);
+		if (!mentioned.has(this._map.tool.name)) this._addDefaultMap(names);
 		// Recorded tools that are not registered yet, such as MCP tools of servers still connecting, are
 		// activated when they register. Excluded tools never register, so they are not kept pending.
 		this._pendingToolNames = new Set(names.filter((name) => this._isAllowedTool(name)));
@@ -4090,6 +4109,19 @@ export class AgentSession {
 		return this._isDeclarable(name) && this._toolDefinitions.get(name)?.definition.defaultActive !== false;
 	}
 
+	private _addDefaultMap(names: string[]): void {
+		const name = this._map.tool.name;
+		if (
+			this._usesDefaultTools &&
+			this.settingsManager.getDefaultTools() === undefined &&
+			this._baseToolDefinitions.has(name) &&
+			names.includes("read") &&
+			!names.includes(name) &&
+			!this._defaultToolModifiers.includes(`-${name}`)
+		)
+			names.push(name);
+	}
+
 	private _registerSkillSearch(): boolean {
 		const name = this._skills.tool.name;
 		if (
@@ -4138,6 +4170,9 @@ export class AgentSession {
 		);
 		this._registerSkillSearch();
 		if (!this._baseToolsOverride) {
+			if (this._initialActiveToolNames?.includes(this._map.tool.name) || this._map.available(this._cwd)) {
+				this._baseToolDefinitions.set(this._map.tool.name, this._map.tool);
+			}
 			if (
 				this._initialActiveToolNames?.includes("codemode") ||
 				this._resourceLoader.getExtensions().extensions.some((ext) => ext.tools.has("codemode"))
@@ -4192,6 +4227,7 @@ export class AgentSession {
 			: ["read", "bash", "edit", "write"];
 		const baseActiveToolNames = [...(options.activeToolNames ?? defaultActiveToolNames)];
 		this._addDefaultSkillSearch(baseActiveToolNames);
+		this._addDefaultMap(baseActiveToolNames);
 		this._refreshToolRegistry({
 			activeToolNames: baseActiveToolNames,
 			includeAllExtensionTools: options.includeAllExtensionTools,

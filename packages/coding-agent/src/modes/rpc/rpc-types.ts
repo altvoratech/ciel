@@ -28,6 +28,7 @@ export type RpcCommand =
 
 	// State
 	| { id?: string; type: "get_state" }
+	| { id?: string; type: "get_web_state" }
 
 	// Model
 	| { id?: string; type: "set_model"; provider: string; modelId: string }
@@ -136,6 +137,17 @@ export type RpcResponse =
 
 	// State
 	| { id?: string; type: "response"; command: "get_state"; success: true; data: RpcSessionState }
+	| {
+			id?: string;
+			type: "response";
+			command: "get_web_state";
+			success: true;
+			data: {
+				mode: string;
+				models: { provider: string; id: string; name: string }[];
+				tools: { name: string; description: string; active: boolean; requiresApproval: boolean }[];
+			};
+	  }
 
 	// Model
 	| {

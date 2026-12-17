@@ -69,9 +69,18 @@ recebido pelo agente também podem alterar o comportamento do modelo.
 Para trabalhar com código não confiável, use um ambiente isolado e controle
 os arquivos, credenciais e acessos de rede disponíveis nele.
 
-O servidor Go atual escuta em `127.0.0.1` e oferece apenas `GET /healthz`.
 O uso de `CIEL_OFFLINE=1` desativa a rede de inicialização; enviar uma
 mensagem ainda contata o provedor configurado.
+
+## Servidor local
+
+`ciel-server` escuta em `127.0.0.1` e oferece o webchat, a [API de conversas
+e aprovações](web/contract/routes.md) e `GET /healthz`. Abra a URL exata
+impressa pelo servidor. A verificação de `Host` e origem restringe requisições
+do navegador, mas o servidor ainda não autentica o cliente. Outros processos
+com acesso à porta local podem ler conversas, enviar pedidos e responder a
+aprovações. Use o servidor apenas em ambiente local confiável. A CLI funciona
+com o servidor desligado.
 
 ## Comunicar uma vulnerabilidade
 

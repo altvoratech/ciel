@@ -35,6 +35,13 @@ versão do pacote interno, não uma versão publicada do fork.
   ramo em um índice SQLite reconstruível a partir das conversas.
 - `ciel memory` para guardar notas locais por projeto e `ciel prompt --memory`
   para incluir uma nota selecionada na conversa.
+- `ciel_map` em Análise, Plan e Build para consultar arquivos, símbolos,
+  dependências, impacto e mudanças entre varreduras locais.
+- Webchat React no `ciel-server`, com streaming HTTP/SSE, painel de execução,
+  aprovações e retomada das conversas do terminal com modo e modelo por sessão.
+- Terminal interativo com finalidade opcional por chamada, estado, duração,
+  prévias do mapa e contagem de linhas lidas. O rodapé resume as ferramentas,
+  erros e custo estimado do último pedido no ramo ativo.
 
 ### Changed
 

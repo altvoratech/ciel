@@ -73,6 +73,21 @@ Consultas de estado e `abort` podem ocorrer durante o turno.
   evento atrasado finalize outro turno. Ao fechar, o cliente envia EOF e
   aguarda até dois segundos antes de encerrar à força um processo travado.
 
+## Atividade no terminal
+
+`read`, `write`, `edit`, `bash`, `powershell`, `ls`, `find`, `grep` e `ciel_map`
+aceitam `i`, texto opcional com a finalidade da chamada. O campo faz parte dos
+argumentos salvos. A política avalia a operação e o alvo, sem usar `i` para
+decidir. O terminal determina sucesso ou erro pelo resultado e usa `durationMs`
+quando disponível. A expansão do mapa exibe a página recebida, sem nova consulta.
+
+O rodapé **Pedido** segue `parentId` até a última mensagem do usuário.
+Conta entradas `toolResult` e seus erros, sem contar novamente chamadas
+aninhadas. Soma o custo das mensagens do assistente e dos resultados nesse
+trecho. A duração é o intervalo entre o registro do pedido e o da última
+resposta ou resultado, incluindo esperas. Os totais de `metrics` têm escopo
+mais amplo, descrito em [Histórico local](#histórico-local).
+
 ## Modos e instruções
 
 `/ciel modo analise|plan|build|status` e `/ciel instrucoes on|off|status`
@@ -93,7 +108,7 @@ o estado:
 
 `evaluate.call.mode` é obrigatório. Em `ask` e `plan`, o Go exige `builtin:true`,
 sem indicação destrutiva, e aceita apenas `read`, `ls`, `find`, `grep`,
-`ciel_skill_search` e `ciel_consulta`. A sessão verifica a identidade da
+`ciel_map`, `ciel_skill_search` e `ciel_consulta`. A sessão verifica a identidade da
 implementação antes de afirmar a procedência. Ferramentas de extensões com
 o mesmo nome são bloqueadas. Modo ausente ou desconhecido resulta em `deny`.
 O comando `/ciel mudancas` requer Build.
@@ -102,6 +117,34 @@ Com CodeMode ativo, a sessão oferece `ciel_consulta` em Análise e Plan.
 O script usa o mesmo executor isolado, sem `models.*` nem persistência
 de `store()`. Só pode chamar leitores nativos ativos; cada chamada aninhada
 passa pela mesma política.
+
+## Mapa do projeto
+
+`make build-executor` prepara `ciel-map` e `pi-env`. Com o daemon instalado,
+a seleção padrão com `read` inclui `ciel_map` quando o diretório contém `.git`,
+`go.mod`, `package.json`, `pyproject.toml` ou `Cargo.toml`. Use `--tools +ciel_map`
+para incluir explicitamente ou `--tools -ciel_map` para excluir. A sessão fornece
+o diretório e o perfil. Não é necessário ligar `CIEL_EXECUTOR`.
+
+| `action` | Entrada e resultado |
+| --- | --- |
+| `overview` | Totais e distribuição por diretório de primeiro nível. |
+| `files`, `symbols`, `orphans` | Filtros opcionais `path` e `query`. Órfãos são candidatos sem consumidores conhecidos. |
+| `inspect`, `deps`, `impact` | `path` relativo ou workspace JS por pasta ou nome. `all:true` segue dependências ou consumidores indiretos. |
+| `trace` | Caminho mínimo do arquivo `path` ao arquivo `to`, na direção dos imports. |
+| `history`, `diff` | Até dez estados distintos recentes e alterações entre os dois últimos. Uma movimentação aparece como exclusão e inclusão. Não consulta commits. |
+
+Resposta: `totals`, `items`, `count` e, se houver outra página, `nextOffset`
+para usar em `offset`. `limit` é 30 por padrão, até 100; cerca de 24 KB por página.
+Cada consulta atualiza o inventário. Uma lista truncada falha antes de atualizar
+`map.sqlite` no diretório de dados do projeto. Apagar esse índice com as sessões
+fechadas descarta o histórico de varreduras e permite reconstruir o mapa atual.
+
+O daemon respeita exclusões Git e não segue links. O mapa exclui também o perfil,
+`.env*`, `.ciel`, `.pi`, dependências e saídas de build comuns. Binários e arquivos
+acima de 4 MiB entram apenas no inventário. Há análise de TS/JS, Python e Go,
+com suporte parcial a Astro e MDX. Rust entra no inventário sem resolução de imports.
+Vínculos de build são inferências; imports calculados podem faltar.
 
 ## Governança e aprovações
 
@@ -149,6 +192,11 @@ Regras e limites em [SECURITY.md](../SECURITY.md).
 `ciel-server` escuta em `127.0.0.1` e imprime a URL na primeira linha.
 `GET /healthz` retorna HTTP 200 e `{"status":"ok"}`. Indica que o servidor
 está atendendo; não inicia o runtime nem consulta provedores.
+O [contrato web](../web/contract/routes.md) descreve conversas, modelos,
+ferramentas, aprovações e os fluxos SSE do autor e do observador. O servidor
+valida Host e origem e aceita corpos JSON de até 1 MiB. O RPC web expõe
+`get_web_state` para consultar modo, modelos disponíveis e ferramentas.
+`ciel_tool_checked` marca a passagem pela política antes de `tool_start`.
 
 ## Executor privado
 

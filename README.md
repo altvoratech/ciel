@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong>Agente de programação para o terminal</strong><br>
+  <strong>Agente de programação para o terminal e o navegador</strong><br>
   Explore o código, edite arquivos e rode comandos na mesma conversa.
 </p>
 
@@ -22,7 +22,7 @@ os eventos em tempo real. A CLI funciona sem servidor HTTP e sem instalar o Pi.
 
 ## Primeiros passos
 
-Você precisa de **Go 1.27.5+**, **Node.js 22.19+**, Git, npm e GNU Make.
+Você precisa de **Go 1.27.5+** com CGO e compilador C, **Node.js 22.19+**, Git, npm e GNU Make.
 O primeiro build baixa os catálogos de modelos.
 
 ```sh
@@ -65,6 +65,21 @@ o modelo dela. Use `--continue --model provedor/id` para escolher outro.
 | Reabrir uma recusa no ramo atual | `/ciel reabrir <id>` no terminal |
 | Ver mudanças Git sem chamar o modelo | `/ciel mudancas` na raiz do projeto, após `make build-executor` |
 
+### Acompanhar o trabalho no terminal
+
+Cada chamada nativa mostra o comando ou alvo e o estado da execução. Quando o
+modelo informa uma finalidade, ela aparece acima da operação. **OK** indica
+que a ferramenta terminou sem erro. Uma busca com zero resultados também pode
+terminar com **OK**.
+
+`read` indica quantas linhas retornou e avisa se há mais conteúdo. `ciel_map`
+mostra os totais do projeto ou uma prévia dos resultados. Clique em uma chamada
+ou use **Ctrl+O** para expandir os detalhes, inclusive após `ciel --continue`.
+
+No rodapé, **Pedido** conta as chamadas com resultado no ramo atual desde a
+última mensagem do usuário. Mostra erros, duração ao terminar e custo estimado
+quando disponível. A linha de tokens e custo acima acumula a sessão inteira.
+
 ### Modos da conversa
 
 | Comando | Comportamento |
@@ -85,6 +100,17 @@ estejam desativados no Build, `ls`, `find` e `grep`. Ao voltar ao Build, só as
 ferramentas que o modo ativou são desativadas. Se CodeMode
 estiver ativo, `ciel_consulta` permite combinar leituras em JavaScript.
 O shell, inclusive `!`, fica bloqueado.
+
+### Mapa do projeto
+
+Com Rust e Cargo instalados, rode `make build-executor` no checkout do Ciel.
+Abra o Ciel na raiz do projeto e pergunte, por exemplo: “Quem depende de
+`src/parser.ts`? Mostre o caminho até os testes.” Em Análise, Plan e Build,
+o agente pode consultar `ciel_map` para localizar símbolos, seguir imports e
+estimar o impacto de uma mudança. O índice só é criado na primeira consulta.
+
+O mapa é estático. Confirme as relações no código antes de remover um arquivo
+sem consumidores conhecidos. Veja as [consultas e os limites](contracts/README.md#mapa-do-projeto).
 
 ### Uma conversa em vários comandos
 
@@ -188,9 +214,20 @@ Também executa `history`, `metrics` e `memory` diretamente no computador.
 e a gravação das conversas. O cliente **Go** mantém um processo **Rust** por
 sessão que usa o executor nativo.
 
-O `ciel-server` é opcional. Por enquanto, escuta apenas em `127.0.0.1`,
-imprime a URL local e responde a `GET /healthz`. O webchat está no
-[plano de migração](TODO.md).
+## Webchat local
+
+Depois dos primeiros passos, na raiz do checkout:
+
+```sh
+npm --prefix web ci --ignore-scripts
+make build-web
+.artifacts/ciel-server
+```
+
+Abra a URL `http://127.0.0.1:…` impressa no terminal. Use `-port 4179` para
+fixar a porta. O [webchat](web/README.md) lista as conversas do terminal
+do projeto atual. Para voltar ao terminal, use `ciel --resume` na pasta
+do projeto. Finalize o turno antes de alternar de interface.
 
 ## Desenvolvimento
 

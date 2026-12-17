@@ -12,6 +12,9 @@
 # Archived patch artifacts preserve whitespace exactly
 packages/agent/docs/**/*.diff -whitespace
 
+# The final SSE event is delimited by an empty line.
+web/contract/fixtures/*.sse whitespace=-blank-at-eof
+
 # Common binary assets
 *.png binary
 *.jpg binary

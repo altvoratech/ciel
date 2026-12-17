@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Ciel — envelope web v1",
+  "type": "object",
+  "required": ["ts", "chat", "seq", "turnId", "type"],
+  "properties": {
+    "ts": {"type":"string","format":"date-time"},
+    "chat": {"type":"string","format":"uuid"},
+    "seq": {"type":"integer","minimum":1},
+    "turnId": {"type":["string","null"],"minLength":1},
+    "type": {"type":"string"}
+  },
+  "oneOf": [
+    {"properties":{"type":{"const":"turn_start"},"prompt":{"type":"string"},"model":{"type":["string","null"]}},"required":["prompt"]},
+    {"properties":{"type":{"const":"turn_end"},"outcome":{"enum":["ok","error","aborted"]},"ms":{"$ref":"#/$defs/count"}},"required":["outcome","ms"]},
+    {"properties":{"type":{"const":"turn_error"},"error":{"type":"string"}},"required":["error"]},
+    {"properties":{"type":{"const":"system_prompt"},"bytes":{"$ref":"#/$defs/count"},"preview":{"type":"string","maxLength":160}},"required":["bytes","preview"]},
+    {"properties":{"type":{"enum":["text_delta","thinking_delta"]},"delta":{"type":"string"}},"required":["delta"]},
+    {"properties":{"type":{"const":"assistant_text"},"text":{"type":"string"},"model":{"type":"string"},"stopReason":{"type":"string"}},"required":["text","stopReason"]},
+    {"properties":{"type":{"const":"tool_start"},"name":{"type":"string"},"toolCallId":{"type":"string"},"input":{"type":"object"},"parentToolCallId":{"type":"string"}},"required":["toolCallId","name","input"]},
+    {"properties":{"type":{"const":"tool_end"},"name":{"type":"string"},"toolCallId":{"type":"string"},"ms":{"$ref":"#/$defs/count"},"isError":{"type":"boolean"},"detail":{"type":"string","maxLength":240},"parentToolCallId":{"type":"string"}},"required":["toolCallId","name","isError"]},
+    {"properties":{"type":{"const":"approval_request"},"id":{"$ref":"#/$defs/id"},"chatId":{"$ref":"#/$defs/id"},"tool":{"type":"string"},"input":{"type":"object"}},"required":["id","chatId","tool","input"]},
+    {"properties":{"type":{"const":"approval_decision"},"id":{"$ref":"#/$defs/id"},"tool":{"type":"string"},"approved":{"type":"boolean"},"outcome":{"enum":["allow","deny","cancel","no_ui"]},"by":{"enum":["user","disconnect","shutdown","abort","none"]},"waitedMs":{"$ref":"#/$defs/count"},"reason":{"type":"string"}},"required":["id","tool","approved","outcome","by","waitedMs"]},
+    {"properties":{"type":{"const":"provider_error"},"status":{"type":"integer","minimum":400}},"required":["status"]},
+    {"properties":{"type":{"const":"provider_retry"},"phase":{"const":"start"},"attempt":{"$ref":"#/$defs/count"},"maxAttempts":{"$ref":"#/$defs/count"},"delayMs":{"$ref":"#/$defs/count"},"error":{"type":"string"}},"required":["phase","attempt","maxAttempts","delayMs"]},
+    {"properties":{"type":{"const":"provider_retry"},"phase":{"const":"end"},"attempt":{"$ref":"#/$defs/count"},"success":{"type":"boolean"},"error":{"type":"string"}},"required":["phase","attempt","success"]},
+    {"properties":{"type":{"const":"session_compact"},"phase":{"enum":["end","failed"]},"reason":{"type":"string"},"aborted":{"type":"boolean"},"error":{"type":"string"}},"required":["phase","reason","aborted"]},
+    {"properties":{"type":{"const":"usage"},"input":{"$ref":"#/$defs/count"},"output":{"$ref":"#/$defs/count"},"cacheRead":{"$ref":"#/$defs/count"},"cacheWrite":{"$ref":"#/$defs/count"},"totalTokens":{"$ref":"#/$defs/count"},"costTotal":{"type":"number","minimum":0}},"required":["input","output","cacheRead","cacheWrite","totalTokens","costTotal"]}
+  ],
+  "$defs": {"count":{"type":"integer","minimum":0},"id":{"type":"string","format":"uuid"}}
+}

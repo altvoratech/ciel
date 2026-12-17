@@ -4,9 +4,10 @@
 operações que precisem de controle de baixo nível ou tenham um gargalo medido.
 Conservar o runtime TypeScript até demonstrar paridade em cada substituição.
 
-**Próxima entrega: fase 8.** O executor Go/Rust já pode ser selecionado por
-ferramenta. A ativação por padrão depende das medições e da validação por
-plataforma descritas na fase 5.
+**Prioridade atual: investigação e resultados na CLI.** Antes da fase 10,
+validar se o agente encontra os arquivos relevantes, confirma as conclusões e
+mostra as evidências no terminal. O desenvolvimento do webchat está pausado.
+O executor Go/Rust continua opcional pelos critérios da fase 5.
 
 ## Responsabilidades
 
@@ -118,21 +119,39 @@ plataforma descritas na fase 5.
 
 ### 8. Mapa do projeto — Go + Rust
 
-- [ ] Usar o Project Map em Go como referência de inventário, dependências,
+- [x] Usar o Project Map em Go como referência de inventário, dependências,
   símbolos e histórico. Medir cobertura de imports, memória e latência.
-- [ ] Validar que editar, mover ou apagar um arquivo produz o mesmo índice de
+- [x] Validar que editar, mover ou apagar um arquivo produz o mesmo índice de
   uma varredura completa. Delegar ao Rust busca e monitoramento já disponíveis.
+  [Contrato de `ciel_map`](contracts/README.md#mapa-do-projeto) e
+  [medições](TESTING.md#mapa-do-projeto).
 
 ### 9. Servidor e webchat — Go + React
 
 - [x] Fornecer servidor em loopback com porta configurável, `GET /healthz`
   e encerramento controlado. Testar o contrato HTTP e a abertura da porta.
-- [ ] Adaptar as rotas HTTP/SSE e o React de `ciel-omp`. Reproduzir os 17
+- [x] Adaptar as rotas HTTP/SSE e o React de `ciel-omp`. Reproduzir os 17
   cenários SSE, incluindo desconexão, retomada e aprovações expiradas ou de outro chat.
-- [ ] Emitir `tool_start` após a decisão, mesmo que o Pi emita `tool_execution_start`
+- [x] Emitir `tool_start` após a decisão, mesmo que o Pi emita `tool_execution_start`
   antes dela. Preservar início/fim com erro em caso de bloqueio.
-- [ ] Abrir no terminal uma conversa da web e vice-versa. Conferir histórico,
+- [x] Abrir no terminal uma conversa da web e vice-versa. Conferir histórico,
   modo e modelo por conversa sem alterar o padrão do perfil.
+- [ ] Ao retomar a web, autenticar o cliente local e testar acesso às conversas
+  e decisões por outro processo. Ver [limites atuais](SECURITY.md#servidor-local).
+
+### Prioridade antes da fase 10 — CLI e qualidade da investigação
+
+- [x] Mostrar finalidade, operação, estado, duração e resultados expansíveis.
+  Resumir o último pedido por ramo e preservar a leitura após `--continue`.
+  [Uso](README.md#acompanhar-o-trabalho-no-terminal) e [testes](TESTING.md#terminal-interativo).
+- [ ] Reproduzir a investigação de `internal/session`: a resposta precisa
+  identificar [`state.go`](internal/session/state.go). Conferir paginação, busca e leitura
+  direta antes de afirmar que um arquivo ou símbolo não existe.
+- [ ] Comparar o uso de `ciel_map` e das buscas nativas em Build com a mesma
+  tarefa, revisão, modelo e esforço. Registrar acertos, falhas, tempo, consumo
+  de cache e custo antes de mudar as ferramentas padrão.
+- [ ] Converter as lacunas observadas na análise estática de Bash em testes
+  de `policy.Evaluate`, sem executar os comandos avaliados.
 
 ### 10. Subagentes — Go
 

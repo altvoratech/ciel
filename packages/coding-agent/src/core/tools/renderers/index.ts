@@ -9,6 +9,7 @@
 import type { ToolRenderers } from "../../extensions/types.ts";
 import type { ToolName } from "../index.ts";
 import { createShellRenderers } from "./bash.ts";
+import { mapRenderers } from "./ciel-map.ts";
 import { editRenderers } from "./edit.ts";
 import { findRenderers } from "./find.ts";
 import { grepRenderers } from "./grep.ts";
@@ -53,7 +54,7 @@ export function withBuiltInRenderers<TDefinition extends ToolRenderers>(
 	definition: TDefinition | undefined,
 ): TDefinition | ToolRenderers | undefined {
 	const builtIn = createAllToolRenderers()[toolName as ToolName];
-	if (!definition) return builtIn;
+	if (!definition) return toolName === "ciel_map" ? mapRenderers : builtIn;
 	if (!builtIn) return definition;
 	return {
 		...definition,

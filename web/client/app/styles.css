@@ -1,0 +1,128 @@
+/* ciel — HUD neon sobre Tailwind v4 e componentes shadcn/ui.
+   Regras de desempenho (verificadas em styles.test.tsx):
+   - brilho e textura são estáticos: gradientes fixos, sem imagem nem fonte de rede;
+   - animações só de opacity/transform, só com [data-motion="on"] e prefers-reduced-motion: no-preference;
+   - sem backdrop-filter; o único @import é o do Tailwind, compilado no build. */
+
+@import "tailwindcss" source("./");
+
+@theme {
+  --color-background: #05070d;
+  --color-surface: #0a111f;
+  --color-elevated: #0d1729;
+  --color-muted: #111c30;
+  --color-foreground: #e2e8f0;
+  --color-muted-foreground: #a3b3c7;
+  --color-subtle: #8296ad;
+  --color-border: #18273c;
+  --color-border-strong: #24405f;
+  --color-primary: #22d3ee;
+  --color-primary-foreground: #031218;
+  --color-accent: #e879f9;
+  --color-success: #4ade80;
+  --color-warning: #fbbf24;
+  --color-danger: #f87171;
+  --color-info: #7dd3fc;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "JetBrains Mono", "Cascadia Code", "Fira Code", SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  :root { color-scheme: dark; }
+  html {
+    background: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    line-height: 1.6;
+    scrollbar-color: var(--color-border-strong) transparent;
+  }
+  body { min-height: 100dvh; font-size: .9375rem; }
+  * { scrollbar-width: thin; }
+  ::selection { background: rgb(232 121 249 / .35); color: #fff; }
+  :focus-visible { outline: 2px solid var(--color-warning); outline-offset: 2px; }
+
+  /* Grade e brilho de fundo: pintados uma vez numa camada fixa, discretos atrás do texto. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse at 50% -15%, rgb(34 211 238 / .09), transparent 55%),
+      radial-gradient(ellipse at 100% 110%, rgb(232 121 249 / .06), transparent 50%),
+      repeating-linear-gradient(to right, rgb(34 211 238 / .022) 0 1px, transparent 1px 48px),
+      repeating-linear-gradient(to bottom, rgb(34 211 238 / .022) 0 1px, transparent 1px 48px),
+      var(--color-background);
+  }
+}
+
+@layer components {
+  /* Conversas longas: o navegador pula layout e pintura do que está fora da tela. */
+  .msg { content-visibility: auto; contain-intrinsic-size: auto 6lh; }
+
+  /* Copiar a resposta aparece ao passar o mouse ou focar a mensagem; em telas de toque fica visível. */
+  @media (hover: hover) {
+    .reveal { opacity: 0; transition: opacity .15s; }
+    .reveal-scope:hover .reveal, .reveal-scope:focus-within .reveal, .reveal[data-feedback] { opacity: 1; }
+  }
+
+  /* Prosa das respostas do modelo: legível, com hierarquia por peso e tamanho. */
+  .md { line-height: 1.7; overflow-wrap: anywhere; }
+  .md > * + * { margin-top: .75em; }
+  .md p { white-space: pre-line; }
+  .md :is(h2, h3, h4, h5, h6) { margin-top: 1.3em; color: #f1f5f9; font-weight: 650; line-height: 1.3; }
+  .md h2 { font-size: 1.15rem; }
+  .md h3 { font-size: 1.05rem; }
+  .md :is(h4, h5, h6) { font-size: 1rem; color: var(--color-muted-foreground); }
+  .md strong { color: #fff; font-weight: 650; }
+  .md em { font-style: italic; }
+  .md ul { list-style: disc; padding-left: 1.35rem; }
+  .md ol { list-style: decimal; padding-left: 1.5rem; }
+  .md li + li { margin-top: .3em; }
+  .md li::marker { color: rgb(34 211 238 / .75); }
+  .md blockquote { border-left: 2px solid rgb(232 121 249 / .55); padding-left: .9rem; color: var(--color-muted-foreground); }
+  .md a { color: var(--color-primary); text-decoration: underline; text-decoration-color: rgb(34 211 238 / .45); text-underline-offset: 3px; }
+  .md a:hover { text-decoration-color: currentColor; }
+  .md :not(pre) > code {
+    padding: .1em .35em;
+    border: 1px solid rgb(34 211 238 / .18);
+    border-radius: 4px;
+    background: rgb(34 211 238 / .08);
+    color: #a5f3fc;
+    font-family: var(--font-mono);
+    font-size: .86em;
+  }
+  .md table { display: block; overflow-x: auto; border-collapse: collapse; font-size: .9em; }
+  .md :is(th, td) { padding: .35rem .7rem; border: 1px solid var(--color-border-strong); }
+  .md th { background: var(--color-muted); font-weight: 600; }
+  .md hr { border-top: 1px solid var(--color-border-strong); }
+}
+
+/* ---------- movimento: opt-in pelo botão e limitado pela preferência do sistema ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion="on"] body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    pointer-events: none;
+    background: repeating-linear-gradient(to bottom, rgb(255 255 255 / .02) 0 1px, transparent 1px 3px);
+  }
+  :root[data-motion="on"] .shell::after {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 50;
+    height: 18vh;
+    pointer-events: none;
+    background: linear-gradient(to bottom, transparent, rgb(34 211 238 / .04), transparent);
+    animation: sweep 9s linear infinite;
+  }
+  :root[data-motion="on"] .stream-caret { animation: blink 1s steps(2, start) infinite; }
+  :root[data-motion="on"] .status-dot.live { animation: pulse 1.6s ease-in-out infinite; }
+}
+
+@keyframes sweep { from { transform: translateY(-20vh); } to { transform: translateY(105vh); } }
+@keyframes blink { to { opacity: 0; } }
+@keyframes pulse { 50% { opacity: .35; } }

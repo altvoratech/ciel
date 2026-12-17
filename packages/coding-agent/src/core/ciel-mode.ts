@@ -9,7 +9,7 @@ export type CielMode = "ask" | "plan" | "build";
 export const modeEntry = "ciel-modo";
 export const instructionsEntry = "ciel-instrucoes-do-modelo";
 export const modeLabels = { ask: "Análise", plan: "Plan", build: "Build" };
-export const readerNames = new Set(["read", "ls", "find", "grep", "ciel_consulta", "ciel_skill_search"]);
+export const readerNames = new Set(["read", "ls", "find", "grep", "ciel_map", "ciel_consulta", "ciel_skill_search"]);
 export const listerNames = ["ls", "find", "grep"];
 
 function familyOf(id: string) {

@@ -1,0 +1,20 @@
+: {"scenario":"08-erro-terminal","faux":"401 sem texto","action":"enviar"}
+
+event: ready
+data: {"chatId":"00000000-0000-4000-8000-000000000001","resumed":false,"lost":false,"sessionId":"00000000-0000-4000-8000-000000000002"}
+
+event: turn_start
+data: {"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Olá!","model":"faux/faux-1"}
+
+event: system_prompt
+data: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+
+event: usage
+data: {"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"usage","input":84,"output":0,"cacheRead":0,"cacheWrite":0,"totalTokens":84,"costTotal":0}
+
+event: turn_error
+data: {"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"turn_error","error":"401 Unauthorized"}
+
+event: turn_end
+data: {"ts":"2000-01-01T00:00:00.005Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":5,"type":"turn_end","outcome":"error","ms":0}
+

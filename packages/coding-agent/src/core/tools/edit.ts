@@ -14,7 +14,7 @@ import {
 import { withFileMutationQueues } from "./file-mutation-queue.ts";
 import { findFile, readCandidates } from "./path-utils.ts";
 import { type EditRenderState, editRenderers } from "./renderers/edit.ts";
-import { type TypeBoxAgentTool, wrapToolDefinition } from "./tool-definition-wrapper.ts";
+import { type TypeBoxAgentTool, toolIntent, wrapToolDefinition } from "./tool-definition-wrapper.ts";
 
 const replaceEditSchema = Type.Object(
 	{
@@ -29,6 +29,7 @@ const replaceEditSchema = Type.Object(
 
 const editSchema = Type.Object(
 	{
+		i: toolIntent,
 		path: Type.String({ description: "Path to the file to edit (relative or absolute)" }),
 		edits: Type.Array(replaceEditSchema, {
 			description:

@@ -1,0 +1,50 @@
+: {"scenario":"17-modelo","faux":"eco do modelo da requisição","action":"trocar para faux-2, reiniciar e retomar"}
+
+event: ready
+data: {"chatId":"00000000-0000-4000-8000-000000000001","resumed":false,"lost":false,"sessionId":"00000000-0000-4000-8000-000000000002"}
+
+event: turn_start
+data: {"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":1,"type":"turn_start","prompt":"Qual modelo?","model":"faux/faux-2"}
+
+event: system_prompt
+data: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+
+event: text_delta
+data: {"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":3,"type":"text_delta","delta":"Modelo f"}
+
+event: text_delta
+data: {"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":4,"type":"text_delta","delta":"aux-2."}
+
+event: usage
+data: {"ts":"2000-01-01T00:00:00.005Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":5,"type":"usage","input":86,"output":4,"cacheRead":0,"cacheWrite":0,"totalTokens":90,"costTotal":0}
+
+event: assistant_text
+data: {"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":6,"type":"assistant_text","text":"Modelo faux-2.","model":"faux/faux-2","stopReason":"stop"}
+
+event: turn_end
+data: {"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000003-t1","seq":7,"type":"turn_end","outcome":"ok","ms":0}
+
+event: ready
+data: {"chatId":"00000000-0000-4000-8000-000000000001","resumed":true,"lost":false,"sessionId":"00000000-0000-4000-8000-000000000002"}
+
+event: turn_start
+data: {"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":1,"type":"turn_start","prompt":"E agora?","model":"faux/faux-2"}
+
+event: system_prompt
+data: {"ts":"2000-01-01T00:00:00.010Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+
+event: text_delta
+data: {"ts":"2000-01-01T00:00:00.011Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":3,"type":"text_delta","delta":"Modelo f"}
+
+event: text_delta
+data: {"ts":"2000-01-01T00:00:00.012Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":4,"type":"text_delta","delta":"aux-2."}
+
+event: usage
+data: {"ts":"2000-01-01T00:00:00.013Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":5,"type":"usage","input":92,"output":4,"cacheRead":0,"cacheWrite":0,"totalTokens":96,"costTotal":0}
+
+event: assistant_text
+data: {"ts":"2000-01-01T00:00:00.014Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":6,"type":"assistant_text","text":"Modelo faux-2.","model":"faux/faux-2","stopReason":"stop"}
+
+event: turn_end
+data: {"ts":"2000-01-01T00:00:00.015Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000004-t1","seq":7,"type":"turn_end","outcome":"ok","ms":0}
+

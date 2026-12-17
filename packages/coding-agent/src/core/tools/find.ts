@@ -8,7 +8,7 @@ import type { SearchSpawn } from "../executor.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
 import { existing, findExisting, localEntry, lookupFailure, pathExists, readCandidates } from "./path-utils.ts";
 import { findRenderers } from "./renderers/find.ts";
-import { type TypeBoxAgentTool, wrapToolDefinition } from "./tool-definition-wrapper.ts";
+import { type TypeBoxAgentTool, toolIntent, wrapToolDefinition } from "./tool-definition-wrapper.ts";
 import { DEFAULT_MAX_BYTES, formatSize, type TruncationResult, truncateHead } from "./truncate.ts";
 
 /** Relativize a find result against the search root and normalize it to posix separators. */
@@ -25,6 +25,7 @@ export function relativizeFindResultPath(
 }
 
 const findSchema = Type.Object({
+	i: toolIntent,
 	pattern: Type.String({
 		description:
 			"Glob pattern relative to the search directory, e.g. 'src/**/*.ts'. Without '/', e.g. '*.ts', it matches file names at any depth",

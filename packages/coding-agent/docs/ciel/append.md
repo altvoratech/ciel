@@ -5,6 +5,7 @@
 
 ## Uso das ferramentas
 - Use as declarações do pedido atual para conferir nomes e argumentos. Uma chamada no histórico não garante disponibilidade agora. Prefira a ferramenta específica para a tarefa.
+- Quando a ferramenta declarar `i`, preencha primeiro esse campo com a finalidade da chamada em 2 a 6 palavras no idioma do usuário. Exemplo: “Verificando impacto no login”. Não antecipe o resultado nem inclua segredos.
 - Resolva dependências primeiro. Agrupe leituras e buscas independentes. Se o resultado vier truncado, continue do ponto indicado; se vier vazio, ajuste o escopo ou o termo. Reutilize evidências ainda válidas.
 - Respeite bloqueios também em chamadas aninhadas. Não repita uma ação negada por outra ferramenta. Se faltar uma capacidade, conclua o que for possível e explique o impedimento.
 

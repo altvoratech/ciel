@@ -1,0 +1,32 @@
+: {"scenario":"07-sem-interface","faux":"write + resposta","action":"prompt pelo SDK com apenas observador"}
+
+event: turn_start
+data: {"ts":"2000-01-01T00:00:00.000Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":1,"type":"turn_start","prompt":"Escreva sem interface.","model":"faux/faux-1"}
+
+event: system_prompt
+data: {"ts":"2000-01-01T00:00:00.001Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":2,"type":"system_prompt","bytes":178,"preview":"You are ciel-omp, an engineering assistant. Contrato."}
+
+event: approval_decision
+data: {"ts":"2000-01-01T00:00:00.002Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":3,"type":"approval_decision","id":"00000000-0000-4000-8000-000000000003","tool":"write","approved":false,"outcome":"no_ui","by":"none","reason":"nenhuma interface conectada para aprovar","waitedMs":0}
+
+event: usage
+data: {"ts":"2000-01-01T00:00:00.003Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":4,"type":"usage","input":89,"output":12,"cacheRead":0,"cacheWrite":0,"totalTokens":101,"costTotal":0}
+
+event: tool_start
+data: {"ts":"2000-01-01T00:00:00.004Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":5,"type":"tool_start","toolCallId":"call-write","name":"write","input":{"path":"saida.txt","content":"permitido"}}
+
+event: tool_end
+data: {"ts":"2000-01-01T00:00:00.005Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":6,"type":"tool_end","toolCallId":"call-write","name":"write","isError":true,"detail":"Ação 'write' bloqueada: nenhuma interface conectada para aprovar","ms":0}
+
+event: text_delta
+data: {"ts":"2000-01-01T00:00:00.006Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":7,"type":"text_delta","delta":"Fim."}
+
+event: usage
+data: {"ts":"2000-01-01T00:00:00.007Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":8,"type":"usage","input":117,"output":1,"cacheRead":0,"cacheWrite":0,"totalTokens":118,"costTotal":0}
+
+event: assistant_text
+data: {"ts":"2000-01-01T00:00:00.008Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":9,"type":"assistant_text","text":"Fim.","model":"faux/faux-1","stopReason":"stop"}
+
+event: turn_end
+data: {"ts":"2000-01-01T00:00:00.009Z","chat":"00000000-0000-4000-8000-000000000001","turnId":"000000000002-t1","seq":10,"type":"turn_end","outcome":"ok","ms":0}
+

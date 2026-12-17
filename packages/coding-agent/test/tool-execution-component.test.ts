@@ -4,6 +4,7 @@ import { Type } from "typebox";
 import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 
 import { getReadmePath } from "../src/config.ts";
+import { CielMap } from "../src/core/ciel-map.ts";
 import type { ToolDefinition } from "../src/core/extensions/types.ts";
 import { type BashOperations, createBashToolDefinition } from "../src/core/tools/bash.ts";
 import { createReadTool, createReadToolDefinition } from "../src/core/tools/read.ts";
@@ -43,6 +44,101 @@ describe("ToolExecutionComponent parity", () => {
 	afterEach(() => {
 		resetCapabilitiesCache();
 		vi.useRealTimers();
+	});
+
+	test("distinguishes streamed intent, execution and a failed shell command", () => {
+		const component = new ToolExecutionComponent(
+			"bash",
+			"cmd",
+			{},
+			{},
+			withBuiltInRenderers("bash", undefined),
+			createFakeTui(),
+			".",
+		);
+		const text = () => stripAnsi(component.render(120).join("\n"));
+		component.updateArgs({ i: "Validando\n\u001b[31mtestes" });
+		expect(text()).toContain("Preparando  Validando testes");
+		component.updateArgs({ i: "Validando testes", command: "go test ./..." });
+		component.markExecutionStarted();
+		expect(text()).toContain("Em andamento  Validando testes");
+		component.updateResult({ content: [{ type: "text", text: "FAIL policy" }], isError: true, durationMs: 14 });
+		expect(text()).toContain("Erro 14 ms  Validando testes");
+		expect(text()).toContain("$ go test ./...");
+		expect(text()).toContain("FAIL policy");
+		expect(text()).not.toContain("Took");
+	});
+
+	test("shows the same map totals live and from saved results without a running map", () => {
+		const args = { i: "Mapeando o projeto", action: "overview" };
+		const totals = { files: 9429, lines: 2056463, importsResolved: 37193, importsMissing: 267, unresolved: 265 };
+		const output = JSON.stringify({ totals, count: 1, items: [{ src: 9429 }] });
+		for (const definition of [new CielMap().tool, undefined]) {
+			const component = new ToolExecutionComponent(
+				"ciel_map",
+				"map",
+				args,
+				{},
+				withBuiltInRenderers("ciel_map", definition),
+				createFakeTui(),
+				".",
+			);
+			if (definition) component.markExecutionStarted();
+			component.updateResult({ content: [{ type: "text", text: output }], isError: false, durationMs: 42 });
+			const text = stripAnsi(component.render(120).join("\n"));
+			expect(text).toContain("OK 42 ms  Mapeando o projeto");
+			expect(text).toContain('ciel_map action="overview"');
+			expect(text).toContain("9.429 arquivos · 2.056.463 linhas");
+			expect(text).toContain("Imports resolvidos: 37.193 · não resolvidos: 267");
+			expect(text).not.toContain("unresolved");
+			component.setExpanded(true);
+			const expanded = stripAnsi(component.render(100).join("\n"));
+			expect(JSON.parse(expanded.slice(expanded.indexOf("{")))).toEqual(JSON.parse(output));
+		}
+	});
+
+	test("previews a bounded page of symbols and preserves errors and unrecognized map results", () => {
+		const component = new ToolExecutionComponent(
+			"ciel_map",
+			"page",
+			{ action: "symbols" },
+			{},
+			new CielMap().tool,
+			createFakeTui(),
+			".",
+		);
+		const items = ["One", "Two", "Three", "Four"].map((symbol) => ({ symbol, path: "lib.ts" }));
+		const text = () => stripAnsi(component.render(120).join("\n"));
+		component.updateResult({
+			content: [{ type: "text", text: JSON.stringify({ items, count: 9, nextOffset: 4 }) }],
+			isError: false,
+		});
+		expect(text()).toContain("9 resultados · 4 nesta página · próximo offset=4");
+		expect(text()).toContain("One · lib.ts");
+		expect(text()).not.toContain("Four");
+		component.setExpanded(true);
+		expect(text()).toContain("Four");
+		component.setExpanded(false);
+		component.updateResult({ content: [{ type: "text", text: "legacy output" }], isError: false });
+		expect(text()).toContain("legacy output");
+		component.updateResult({ content: [{ type: "text", text: "unknown file" }], isError: true });
+		expect(text()).toContain("Erro");
+		expect(text()).toContain("unknown file");
+	});
+
+	test("counts returned lines without counting the continuation notice", async () => {
+		const tool = createReadToolDefinition(".", {
+			operations: { access: async () => {}, readFile: async () => Buffer.from("one\ntwo\nthree") },
+		});
+		const args = { path: "notes.txt", limit: 2 };
+		const result = await tool.execute("notes", args, undefined, undefined, {} as never);
+		const component = new ToolExecutionComponent("read", "notes", args, {}, tool, createFakeTui(), ".");
+		component.updateResult({ ...result, isError: false });
+		const text = stripAnsi(component.render(120).join("\n"));
+		expect(text).toContain("2 linhas · leitura parcial");
+		expect(text).not.toContain("one");
+		component.setExpanded(true);
+		expect(stripAnsi(component.render(120).join("\n"))).toContain("Use offset=3");
 	});
 
 	// Issue #10292: the component loads the PNG transcoder itself, so this works in any TUI host.
@@ -285,8 +381,8 @@ describe("ToolExecutionComponent parity", () => {
 			component.updateResult({ content: [], isError: false, durationMs: 4_200 }, false);
 			return stripAnsi(component.render(120).join("\n"));
 		};
-		expect(render(true)).toContain("Took 4.2s");
-		expect(render(false)).toContain("Took 4.2s");
+		expect(render(true)).toContain("OK 4.2s  $ sleep 4");
+		expect(render(false)).toContain("OK 4.2s  $ sleep 4");
 	});
 
 	test("does not duplicate built-in headers when passed the active built-in definition", () => {

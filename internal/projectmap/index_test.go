@@ -1,0 +1,187 @@
+package projectmap
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"sync"
+	"testing"
+
+	"github.com/altvoratech/ciel/internal/config"
+)
+
+func put(t *testing.T, root, name, body string) {
+	t.Helper()
+	file := filepath.Join(root, name)
+	if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(body), 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func openTest(t *testing.T, p config.Project) *Index {
+	t.Helper()
+	i, err := Open(t.Context(), p, func(context.Context) ([]string, uint64, error) {
+		var names []string
+		err := fs.WalkDir(os.DirFS(p.CWD), ".", func(name string, entry fs.DirEntry, err error) error {
+			if err == nil && !entry.IsDir() {
+				names = append(names, name)
+			}
+			return err
+		})
+		return names, 1, err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(i.Close)
+	return i
+}
+
+func run(t *testing.T, i *Index, q Query) response {
+	t.Helper()
+	raw, err := i.Run(t.Context(), q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var res response
+	if err := json.Unmarshal(raw, &res); err != nil {
+		t.Fatal(err)
+	}
+	return res
+}
+
+func TestStaticMap(t *testing.T) {
+	p := config.Project{CWD: t.TempDir(), Profile: t.TempDir()}
+	for name, body := range map[string]string{
+		"package.json":            `{"workspaces":["packages/*"]}`,
+		"packages/a/package.json": `{"name":"@x/a","dependencies":{"@x/b":"*"}}`,
+		"packages/b/package.json": `{"name":"@x/b","exports":{".":{"types":"./index.ts"}}}`,
+		"packages/a/app.ts":       `import "@x/b"; import "./lazy.js"; import "./missing"; import "react";`,
+		"packages/a/lazy.ts":      `export { Answer } from "@x/b";`,
+		"packages/b/index.ts":     `export const Answer = 42; import "../../cycle";`,
+		"cycle.js":                `require("./packages/a/app");`,
+		"main.go":                 "package main\nimport \"demo/lib\"\n//go:embed note.txt\nvar Note string",
+		"go.mod":                  "module demo", "lib/x.go": "package lib\nconst Answer = 42", "note.txt": "hello",
+		"py/main.py": "from . import utils", "py/utils.py": "def hello(): pass",
+		"page.astro": "---\nimport './cycle.js'\n---", "guide.mdx": "import './cycle.js'",
+		"unused.ts": "export const X=0", "binary.ts": "\x00", ".env.local": "private", "node_modules/test.ts": "ignored",
+	} {
+		put(t, p.CWD, name, body)
+	}
+	i := openTest(t, p)
+	res := run(t, i, Query{Action: "overview", Limit: 1})
+	if res.Next != 1 || res.Totals.Files != 17 || res.Totals.Unresolved != 1 || res.Totals.ImportsResolved != 9 || res.Totals.ImportsMissing != 1 {
+		t.Fatalf("%+v", res)
+	}
+	for name, want := range map[string][]string{
+		"packages/a/app.ts": {"packages/a/lazy.ts", "packages/b/index.ts"},
+		"main.go":           {"lib/x.go", "note.txt"}, "py/main.py": {"py/utils.py"},
+		"page.astro": {"cycle.js"}, "guide.mdx": {"cycle.js"},
+	} {
+		if got := i.last.Files[name].Imports; !slices.Equal(got, want) {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+	for _, tc := range []struct {
+		q     Query
+		count int
+	}{
+		{Query{Action: "impact", Path: "packages/b/index.ts", All: true}, 5},
+		{Query{Action: "trace", Path: "cycle.js", To: "packages/b/index.ts"}, 3},
+		{Query{Action: "symbols", Query: "answer"}, 3},
+		{Query{Action: "files", Path: "py", Offset: 1}, 2},
+		{Query{Action: "orphans", Query: "unused"}, 1},
+		{Query{Action: "deps", Path: "@x/a", All: true}, 1},
+		{Query{Action: "inspect", Path: "@x/a"}, 2},
+		{Query{Action: "inspect", Path: "binary.ts"}, 1},
+	} {
+		if got := run(t, i, tc.q); got.Count != tc.count {
+			t.Errorf("%+v: %+v", tc.q, got)
+		}
+	}
+}
+
+func TestRefreshMatchesFreshIndex(t *testing.T) {
+	p := config.Project{CWD: t.TempDir(), Profile: t.TempDir()}
+	write := func(name, body string) { put(t, p.CWD, name, body) }
+	write("tsconfig.json", `{"compilerOptions":{"paths":{"@/*":["src/*"]}}}`)
+	write("src/a.ts", "export const One = 1")
+	write("app.ts", `import "@/a"; import "./generated.ts"`)
+	write("build.ts", `fs.writeFileSync(path.join(__dirname, "generated.ts"), "data")`)
+	i := openTest(t, p)
+	run(t, i, Query{Action: "overview"})
+	if !slices.Equal(i.last.Files["app.ts"].Imports, []string{"build.ts", "src/a.ts"}) {
+		t.Fatal(i.last.Files["app.ts"])
+	}
+	for _, step := range []func(){
+		func() { write("src/a.ts", "export const Two = 2") },
+		func() { write("generated.ts", "export default 1") },
+		func() {
+			if err := os.Rename(filepath.Join(p.CWD, "src/a.ts"), filepath.Join(p.CWD, "src/b.ts")); err != nil {
+				t.Fatal(err)
+			}
+		},
+		func() { write("tsconfig.json", `{"compilerOptions":{"paths":{"@/a":["src/b.ts"]}}}`) },
+		func() {
+			if err := os.Remove(filepath.Join(p.CWD, "generated.ts")); err != nil {
+				t.Fatal(err)
+			}
+		},
+		func() { write("package.json", `{"name":"demo","main":"app.ts"}`) },
+	} {
+		step()
+		if run(t, i, Query{Action: "diff"}).Count == 0 {
+			t.Fatal("missing change")
+		}
+		fresh := openTest(t, config.Project{CWD: p.CWD, Profile: t.TempDir()})
+		run(t, fresh, Query{Action: "overview"})
+		if !reflect.DeepEqual(i.last, fresh.last) {
+			t.Fatal("incremental graph differs from full scan")
+		}
+	}
+}
+
+func TestRollbackIsolationAndConcurrentReaders(t *testing.T) {
+	p := config.Project{CWD: t.TempDir()}
+	p.Profile = filepath.Join(p.CWD, "private")
+	put(t, p.CWD, "private/auth.json", "secret")
+	put(t, p.CWD, "main.go", "package main")
+	i := openTest(t, p)
+	if got := run(t, i, Query{Action: "files"}); got.Count != 1 {
+		t.Fatal(got)
+	}
+	put(t, p.CWD, "package.json", "{")
+	if _, err := i.Run(t.Context(), Query{Action: "overview"}); err == nil {
+		t.Fatal("accepted invalid root")
+	}
+	put(t, p.CWD, "package.json", "{}")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := i.Run(ctx, Query{Action: "files"}); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	j := openTest(t, p)
+	var wg sync.WaitGroup
+	for _, reader := range []*Index{i, j, i, j} {
+		wg.Go(func() {
+			if _, err := reader.Run(t.Context(), Query{Action: "overview"}); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if got := run(t, i, Query{Action: "history"}); got.Count != 2 {
+		t.Fatal(got)
+	}
+	if got := run(t, j, Query{Action: "diff"}); got.Count != 1 || string(got.Items[0]) != `{"path":"package.json","kind":"added"}` {
+		t.Fatal(got)
+	}
+}

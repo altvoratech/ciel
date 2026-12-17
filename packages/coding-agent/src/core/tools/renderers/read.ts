@@ -16,7 +16,7 @@ import { formatPathRelativeToCwdOrAbsolute } from "../../../utils/paths.ts";
 import type { ToolDefinition, ToolRenderResultOptions } from "../../extensions/types.ts";
 import { resolveToCwd } from "../path-utils.ts";
 import type { ReadToolDetails } from "../read.ts";
-import { formatReadLineRange, getTextOutput, renderToolPath, replaceTabs, str } from "../render-utils.ts";
+import { formatReadLineRange, getTextOutput, renderToolPath, replaceTabs, str, toolActivity } from "../render-utils.ts";
 import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, formatSize } from "../truncate.ts";
 
 interface CompactReadClassification {
@@ -120,7 +120,17 @@ function formatReadResult(
 		? `\n${theme.fg("warning", `[${unsupportedBy} does not support images; it saw a placeholder instead]`)}`
 		: "";
 	if (!options.expanded && !isError) {
-		return imageWarning;
+		if (imageWarning || options.isPartial) return imageWarning;
+		const truncated = result.details?.truncation;
+		if (truncated?.truncated) {
+			return theme.fg("warning", `${truncated.outputLines} de ${truncated.totalLines} linhas · saída truncada`);
+		}
+		if (result.content.some((block) => block.type === "image")) return theme.fg("muted", "Imagem");
+		const output = result.content.find((block) => block.type === "text")?.text ?? "";
+		const more = /\n\n\[\d+ more lines in file\. Use offset=\d+ to continue\.\]$/.exec(output);
+		const shown = more ? output.slice(0, more.index) : output;
+		const lines = shown ? shown.split("\n").length - Number(shown.endsWith("\n")) : 0;
+		return theme.fg("muted", `${lines} ${lines === 1 ? "linha" : "linhas"}${more ? " · leitura parcial" : ""}`);
 	}
 
 	const rawPath = str(args?.file_path ?? args?.path);
@@ -155,7 +165,10 @@ export const readRenderers: Pick<ToolDefinition<any, ReadToolDetails | undefined
 		const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
 		const classification = !context.expanded ? getCompactReadClassification(args, context.cwd) : undefined;
 		text.setText(
-			classification ? formatCompactReadCall(classification, args, theme) : formatReadCall(args, theme, context.cwd),
+			toolActivity(context, theme) +
+				(classification
+					? formatCompactReadCall(classification, args, theme)
+					: formatReadCall(args, theme, context.cwd)),
 		);
 		return text;
 	},

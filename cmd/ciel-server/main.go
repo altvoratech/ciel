@@ -37,7 +37,9 @@ func main() {
 }
 
 func serve(ctx context.Context, listener net.Listener) error {
-	srv := &http.Server{Handler: server.Handler(), ReadHeaderTimeout: 5 * time.Second}
+	handler, closeWeb := server.Web(ctx, listener.Addr().String())
+	defer closeWeb()
+	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 90 * time.Second}
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(listener) }()
 	select {
@@ -47,6 +49,7 @@ func serve(ctx context.Context, listener net.Listener) error {
 		drain, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		if err := srv.Shutdown(drain); err != nil {
+			srv.Close()
 			return err
 		}
 		if err := <-done; !errors.Is(err, http.ErrServerClosed) {

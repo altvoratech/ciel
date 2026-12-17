@@ -15,7 +15,7 @@ import {
 	type Theme,
 } from "../../../modes/interactive/theme/theme.ts";
 import type { ToolDefinition, ToolRenderResultOptions } from "../../extensions/types.ts";
-import { normalizeDisplayText, renderToolPath, replaceTabs, str } from "../render-utils.ts";
+import { normalizeDisplayText, renderToolPath, replaceTabs, str, toolActivity } from "../render-utils.ts";
 
 type WriteHighlightCache = {
 	rawPath: string | null;
@@ -167,14 +167,15 @@ export const writeRenderers: Pick<ToolDefinition<any, any>, "renderCall" | "rend
 				? updateWriteHighlightCacheIncremental(component.cache, rawPath, fileContent, component.highlighter)
 				: undefined;
 		component.setText(
-			formatWriteCall(
-				renderArgs,
-				{ expanded: context.expanded, isPartial: context.isPartial },
-				theme,
-				component.cache,
-				component.highlighter,
-				context.cwd,
-			),
+			toolActivity(context, theme) +
+				formatWriteCall(
+					renderArgs,
+					{ expanded: context.expanded, isPartial: context.isPartial },
+					theme,
+					component.cache,
+					component.highlighter,
+					context.cwd,
+				),
 		);
 		return component;
 	},

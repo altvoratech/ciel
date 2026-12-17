@@ -8,7 +8,7 @@ import type { SearchSpawn } from "../executor.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
 import { findExisting, isAbsence, localEntry, lookupFailure, readCandidates } from "./path-utils.ts";
 import { grepRenderers } from "./renderers/grep.ts";
-import { type TypeBoxAgentTool, wrapToolDefinition } from "./tool-definition-wrapper.ts";
+import { type TypeBoxAgentTool, toolIntent, wrapToolDefinition } from "./tool-definition-wrapper.ts";
 import {
 	DEFAULT_MAX_BYTES,
 	formatSize,
@@ -19,6 +19,7 @@ import {
 } from "./truncate.ts";
 
 const grepSchema = Type.Object({
+	i: toolIntent,
 	pattern: Type.String({ description: "Search pattern (regex or literal string)" }),
 	path: Type.Optional(Type.String({ description: "Directory or file to search (default: current directory)" })),
 	glob: Type.Optional(

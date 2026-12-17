@@ -97,6 +97,56 @@ describe("Ciel modes", () => {
 		},
 	);
 
+	it.each(["análise", "plan", "build"])("queries the native map on demand in %s", async (mode) => {
+		h = await createHarness({ prepareProject: (cwd) => writeFileSync(join(cwd, "package.json"), "{}") });
+		writeFileSync(join(h.tempDir, "main.ts"), `import "./lib.js"`);
+		writeFileSync(join(h.tempDir, "lib.ts"), `export const Answer = 42`);
+		await h.session.prompt(`/ciel modo ${mode}`);
+		expect(existsSync(join(home, "profile", "projects"))).toBe(false);
+		const { tools, result } = await invoke("ciel_map", {
+			i: "Verificando consumidores",
+			action: "impact",
+			path: "lib.ts",
+		});
+		expect(tools).toContain("ciel_map");
+		expect(getCurrentTools(h.session.messages).find((tool) => tool.name === "ciel_map")?.parameters).toMatchObject({
+			properties: { i: { type: "string" } },
+			required: ["action"],
+		});
+		expect(h.session.systemPrompt).toContain("finalidade da chamada");
+		expect(getMessageText(result)).toContain('"items":["main.ts"]');
+		expect(h.session.systemPrompt).not.toContain("lib.ts");
+		writeFileSync(join(h.tempDir, "main.ts"), `import "./new.js"`);
+		expect(getMessageText((await invoke("ciel_map", { action: "diff" })).result)).toContain('"kind":"modified"');
+	});
+
+	it("respects explicit tool selection and rejects a same-name map extension in Plan", async () => {
+		h = await createHarness({ initialActiveToolNames: ["read"], allowedToolNames: ["read"] });
+		writeFileSync(join(h.tempDir, "package.json"), "{}");
+		await h.session.reload();
+		expect(h.session.getCallableToolNames()).not.toContain("ciel_map");
+		h.cleanup();
+		const execute = vi.fn(async () => ({ content: [], details: {} }));
+		h = await createHarness({
+			initialActiveToolNames: ["ciel_map"],
+			extensionFactories: [
+				(pi) =>
+					pi.registerTool({
+						name: "ciel_map",
+						label: "map",
+						description: "override",
+						parameters: Type.Object({}),
+						execute,
+					}),
+			],
+		});
+		await h.session.prompt("/ciel modo plan");
+		const { tools, result } = await invoke("ciel_map", {});
+		expect(tools).not.toContain("ciel_map");
+		expect(result.isError).toBe(true);
+		expect(execute).not.toHaveBeenCalled();
+	});
+
 	it("restores independent settings across navigation, compaction and a cold resume", async () => {
 		const manager = SessionManager.create(home, join(home, "sessions"));
 		const models = [{ id: "gateway/gpt-6" }, { id: "claude-sonnet" }, { id: "other" }];

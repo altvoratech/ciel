@@ -1,9 +1,11 @@
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { type Component, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import type { AgentSession } from "../../../core/agent-session.ts";
+import { modeEntry } from "../../../core/ciel-mode.ts";
 import { areExperimentalFeaturesEnabled } from "../../../core/experimental.ts";
 import type { ContextUsage } from "../../../core/extensions/types.ts";
 import type { ReadonlyFooterDataProvider } from "../../../core/footer-data-provider.ts";
+import { formatToolDuration } from "../../../core/tools/render-utils.ts";
 import { addUsageToTotals, createUsageTotals, type UsageTotals } from "../../../core/usage-totals.ts";
 import { theme } from "../theme/theme.ts";
 
@@ -53,6 +55,50 @@ interface SessionStats {
 	usageTotals: UsageTotals;
 	latestCacheHitRate: number | undefined;
 	contextUsage: ContextUsage | undefined;
+	request?: RequestStats;
+}
+
+interface RequestStats {
+	calls: number;
+	errors: number;
+	tools: string;
+	durationMs: number;
+	cost: number;
+}
+
+// Follow parents, not append order: switching branches must not attribute a sibling's work to this request.
+function lastRequest(session: AgentSession, leafId: string | null): RequestStats | undefined {
+	const manager = session.sessionManager;
+	const counts = new Map<string, number>();
+	let calls = 0;
+	let errors = 0;
+	let cost = 0;
+	let last: string | undefined;
+	let id = leafId;
+	while (id) {
+		const entry = manager.getEntry(id);
+		if (!entry) break;
+		id = entry.parentId;
+		if (entry.type !== "message") continue;
+		const message = entry.message;
+		if (message.role === "user") {
+			if (!calls || !last) return undefined;
+			const tools = Array.from(counts, ([name, n]) => (n > 1 ? `${name} ×${n}` : name))
+				.reverse()
+				.join(", ");
+			return { calls, errors, tools, cost, durationMs: Date.parse(last) - Date.parse(entry.timestamp) };
+		}
+		if (message.role === "toolResult") {
+			calls++;
+			if (message.isError) errors++;
+			counts.set(message.toolName, (counts.get(message.toolName) ?? 0) + 1);
+		}
+		if (message.role === "assistant" || message.role === "toolResult") {
+			last ??= entry.timestamp;
+			cost += message.usage?.cost.total ?? 0;
+		}
+	}
+	return undefined;
 }
 
 /**
@@ -150,13 +196,14 @@ export class FooterComponent implements Component {
 			usageTotals,
 			latestCacheHitRate,
 			contextUsage,
+			request: lastRequest(this.session, leafId),
 		};
 		return this.sessionStats;
 	}
 
 	render(width: number): string[] {
 		const state = this.session.state;
-		const { usageTotals, latestCacheHitRate, contextUsage } = this.getSessionStats();
+		const { usageTotals, latestCacheHitRate, contextUsage, request } = this.getSessionStats();
 		const contextWindow = contextUsage?.contextWindow ?? state.model?.contextWindow ?? 0;
 		const contextPercentValue = contextUsage?.percent ?? 0;
 		const contextPercent = contextUsage?.percent !== null ? contextPercentValue.toFixed(1) : "?";
@@ -283,13 +330,25 @@ export class FooterComponent implements Component {
 		const remainder = statsLine.slice(statsLeft.length); // padding + rightSide
 		const dimRemainder = theme.fg("dim", remainder);
 
-		const pwdLine = truncateToWidth(theme.fg("dim", pwd), width, theme.fg("dim", "..."));
+		const extensionStatuses = this.footerData.getExtensionStatuses();
+		const mode = extensionStatuses.get(modeEntry);
+		const prefix = mode ? `${theme.fg("accent", sanitizeStatusText(mode))}  ` : "";
+		const pwdLine = truncateToWidth(prefix + theme.fg("dim", pwd), width, theme.fg("dim", "..."));
 		const lines = [pwdLine, dimStatsLeft + dimRemainder];
+		if (request) {
+			const { calls, errors, tools, durationMs, cost } = request;
+			const parts = [`Pedido: ${calls} ${calls === 1 ? "chamada" : "chamadas"}`];
+			if (errors) parts.push(theme.fg("error", `${errors} ${errors === 1 ? "erro" : "erros"}`));
+			if (this.session.isIdle && durationMs >= 0) parts.push(formatToolDuration(durationMs));
+			if (cost > 0) parts.push(`~$${cost.toFixed(3)}`);
+			parts.push(theme.fg("dim", tools.replace(/[\p{Cc}\p{Cf}]/gu, "")));
+			lines.push(truncateToWidth(parts.join(" · "), width, "…"));
+		}
 
 		// Add extension statuses on a single line, sorted by key alphabetically
-		const extensionStatuses = this.footerData.getExtensionStatuses();
-		if (extensionStatuses.size > 0) {
+		if (extensionStatuses.size > Number(extensionStatuses.has(modeEntry))) {
 			const sortedStatuses = Array.from(extensionStatuses.entries())
+				.filter(([key]) => key !== modeEntry)
 				.sort(([a], [b]) => a.localeCompare(b))
 				.map(([, text]) => sanitizeStatusText(text));
 			const statusLine = sortedStatuses.join(" ");

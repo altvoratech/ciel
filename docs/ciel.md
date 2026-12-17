@@ -34,7 +34,8 @@ do canal de distribuição do executável.
 
 Go é o destino da CLI, do ciclo do agente, das políticas e do gerenciamento de
 sessões. Rust executa operações de arquivos e processos. Hoje a CLI Go
-consulta o estado e conduz turnos no runtime TS. O servidor Go oferece uma rota de saúde.
+consulta o estado e conduz turnos no runtime TS. O servidor Go usa esse mesmo
+runtime para o [webchat](../web/README.md).
 O [TODO](../TODO.md) registra o progresso e os critérios de cada fase.
 
 ```text
@@ -42,10 +43,11 @@ Hoje:
   ciel (Go) [--model …] ──> terminal TS ──> sessão TS ──> histórico JSONL
   ciel (Go) state/prompt ── RPC JSONL ──> sessão TS ──> histórico JSONL
                                           ├── JSONL ──> ciel-policy (Go)
+                                          ├── binário ──> ciel-map (Go) ──> pi-env (Rust)
                                           └── binário ──> ciel-executor (Go) ──> pi-env (Rust)
   ciel (Go) history/metrics ──> índice SQLite derivado do histórico JSONL
   ciel (Go) memory ──> notas SQLite por perfil e diretório
-  ciel-server (Go) ──> GET /healthz
+  React ── HTTP/SSE ──> ciel-server (Go) ── RPC JSONL ──> sessão TS
 
 Destino:
   CLI/TUI Go ────────────────┐
@@ -132,6 +134,20 @@ diretório determina o projeto. Isso distingue `a/b` de `a-b`, que produzem
 o mesmo nome de pasta de sessões. O Go confere também o `cwd` do cabeçalho
 ao indexar e ao anexar uma nota a uma conversa retomada. A nota selecionada
 entra como contexto da mensagem do usuário, sem alterar o prompt do sistema.
+
+### Mapa do projeto
+
+O [cliente da sessão](../packages/coding-agent/src/core/ciel-map.ts) enfileira
+consultas e inicia um processo persistente na primeira chamada. O Rust lista
+arquivos e monitora mudanças. O [índice Go](../internal/projectmap/) guarda
+os dados sintáticos por arquivo, não uma cópia do código. Até quatro
+analisadores trabalham em paralelo; só o dono da transação escreve no SQLite.
+
+Por exemplo, mover `lib.ts` pode quebrar um import em `main.ts` sem que
+`main.ts` mude. O Ciel reutiliza a análise sintática e resolve os vínculos
+de novo sobre o inventário atual. No Linux, com monitoramento ativo, compara
+identidade, tamanho, mtime e ctime antes de reutilizar dados. Sem monitoramento
+confiável, volta a conferir o conteúdo. A sessão recebe só a página solicitada.
 
 ### Executor nativo
 
