@@ -37,7 +37,7 @@ func TestChangedTarget(t *testing.T) {
 }
 
 func reviewCall(t *testing.T) policy.Call {
-	return policy.Call{Tool: "bash", Command: "git push -f", Cwd: t.TempDir(), Profile: t.TempDir(), Root: t.TempDir()}
+	return policy.Call{Mode: "build", Tool: "bash", Command: "git push -f", Cwd: t.TempDir(), Profile: t.TempDir(), Root: t.TempDir()}
 }
 
 func TestConcurrentAnswers(t *testing.T) {

@@ -58,6 +58,7 @@ import {
 	resetApiProviders,
 	streamSimple,
 } from "@earendil-works/pi-ai/compat";
+import { createCodemodeToolDefinition } from "../extensions/codemode/tool.ts";
 import { getThemeByName, theme } from "../modes/interactive/theme/theme.ts";
 import { stripFrontmatter } from "../utils/frontmatter.ts";
 import { processImage } from "../utils/image-process.ts";
@@ -68,6 +69,8 @@ import { type BashResult, executeBashWithOperations } from "./bash-executor.ts";
 import { generateBugReportSummary } from "./bug-report.ts";
 import type { CacheWarmer, CacheWarmingStatus } from "./cache-warmer.ts";
 import { inventory } from "./changes.ts";
+import { CielPreferences, modeEntry, readerNames } from "./ciel-mode.ts";
+import { CielSkills } from "./ciel-skills.ts";
 import {
 	type CompactionPreparation,
 	type CompactionResult,
@@ -228,6 +231,7 @@ export type AgentSessionEvent =
 	  }
 	| { type: "compaction_start"; reason: "manual" | "threshold" | "overflow" }
 	| { type: "entry_appended"; entry: SessionEntry }
+	| { type: "ciel_status"; text: string }
 	| { type: "session_info_changed"; name: string | undefined }
 	| { type: "thinking_level_changed"; level: ThinkingLevel }
 	| {
@@ -523,6 +527,8 @@ export class AgentSession {
 	private _extensionUIContext?: ExtensionUIContext;
 	private _extensionMode: ExtensionMode = "print";
 	private readonly _governance: Governance;
+	private readonly _ciel = new CielPreferences();
+	private readonly _skills = new CielSkills();
 	private readonly _executor = new Executor();
 	private _inventory?: AbortController;
 	private _toolShellPrefix?: string;
@@ -554,7 +560,8 @@ export class AgentSession {
 	constructor(config: AgentSessionConfig) {
 		this.agent = config.agent;
 		this.sessionManager = config.sessionManager;
-		this._governance = new Governance(this.sessionManager, (type, data) => {
+		this._ciel.restore(this.sessionManager);
+		this._governance = new Governance(this.sessionManager, this._ciel, (type, data) => {
 			const entry = this.sessionManager.getEntry(this.sessionManager.appendCustomEntry(type, data));
 			if (entry) this._emit({ type: "entry_appended", entry });
 		});
@@ -765,6 +772,7 @@ export class AgentSession {
 		const tools = this.getActiveToolNames().flatMap((active) => this._toolRegistry.get(active) ?? []);
 		let loadout: ToolLoadout | undefined;
 		for (const tool of tools) {
+			if (!this._modeAllows(tool.name)) continue;
 			const entry = this._toolDefinitions.get(tool.name);
 			if (!entry?.definition.directCallError) continue;
 			loadout ??= this._toolLoadout(tools);
@@ -807,22 +815,26 @@ export class AgentSession {
 		) {
 			return { block: true, reason: "secure_sudo requires the local terminal and built-in tool." };
 		}
-		const reason = privileged
-			? undefined
-			: await this._governance.check(
-					{
-						tool: toolCall.name,
-						toolCallId: toolCall.id,
-						parentToolCallId,
-						cwd: this._cwd,
-						input: args,
-						prefix: this._toolShellPrefix,
-						destructive: this.getToolDefinition(toolCall.name)?.annotations?.destructiveHint,
-					},
-					this._approvalUI,
-					signal,
-				);
+		const reason =
+			privileged && this._ciel.mode === "build"
+				? undefined
+				: await this._governance.check(
+						{
+							tool: toolCall.name,
+							builtin: this._isBuiltin(toolCall.name),
+							toolCallId: toolCall.id,
+							parentToolCallId,
+							cwd: this._cwd,
+							input: args,
+							prefix: this._toolShellPrefix,
+							destructive: this.getToolDefinition(toolCall.name)?.annotations?.destructiveHint,
+						},
+						this._approvalUI,
+						signal,
+					);
 		if (reason) return { block: true, reason };
+		// Also fail closed if a checkout still has the previous policy binary.
+		if (!this._modeAllows(toolCall.name)) return { block: true, reason: "Read-only mode blocks this tool." };
 		const runner = this._extensionRunner;
 		if (!runner.hasHandlers("tool_call")) {
 			return undefined;
@@ -1658,10 +1670,18 @@ export class AgentSession {
 
 	/** Current effective system prompt, including changes not yet sent to the model. */
 	get systemPrompt(): string {
-		return buildSystemPrompt({
-			...(this._runSystemPromptOptions ?? this._baseSystemPromptOptions),
-			model: this._promptModel(),
-		});
+		const options = normalizeBuildSystemPromptOptions(this._runSystemPromptOptions ?? this._baseSystemPromptOptions);
+		this._applyCielPrompt(options);
+		if (!this._runSystemPromptOptions && this.getToolDefinition(this._skills.tool.name) === this._skills.tool)
+			this._skills.compact(options);
+		return buildSystemPrompt(options);
+	}
+
+	private _applyCielPrompt(options: NormalizedBuildSystemPromptOptions): void {
+		options.model = this._promptModel();
+		if (this._ciel.mode !== "build")
+			options.selectedTools = options.selectedTools.filter((name) => this._modeAllows(name));
+		this._ciel.apply(options);
 	}
 
 	/** The model section's identity: always the model the next request goes to. */
@@ -1752,6 +1772,7 @@ export class AgentSession {
 	private _isAllowedTool(name: string): boolean {
 		if (this._excludedTools?.(name)) return false;
 		if (!this._allowedTools || this._allowedTools(name)) return true;
+		if (name === "ciel_consulta") return this._allowedTools("codemode");
 		return !this._allowlistFiltersMcp && isMcpToolName(name);
 	}
 
@@ -1770,12 +1791,25 @@ export class AgentSession {
 		return this._toolDefinitions.get(name)?.definition.exposure ?? "direct";
 	}
 
+	private _isBuiltin(name: string): boolean {
+		return (
+			!this._baseToolsOverride &&
+			this._baseToolDefinitions.has(name) &&
+			this.getToolDefinition(name) === this._baseToolDefinitions.get(name)
+		);
+	}
+
+	private _modeAllows(name: string): boolean {
+		return this._ciel.mode === "build" || (readerNames.has(name) && this._isBuiltin(name));
+	}
+
 	/**
 	 * Tools callable through `ctx.executeTool()`: the active `direct` tools and every registered
 	 * `codemode` or `deferred` tool.
 	 */
 	private _getCallableTools(active: ReadonlySet<string> = new Set(this.getActiveToolNames())): AgentTool[] {
 		return [...this._toolRegistry.values()].filter((tool) => {
+			if (!this._modeAllows(tool.name)) return false;
 			const exposure = this._getToolExposure(tool.name);
 			return exposure === "codemode" || exposure === "deferred" || (exposure === "direct" && active.has(tool.name));
 		});
@@ -1804,16 +1838,32 @@ export class AgentSession {
 	 */
 	private _applyToolLoadout(toolNames: string[]): AgentTool[] {
 		const requested = new Set(toolNames);
+		if (
+			this._ciel.mode !== "build" &&
+			requested.has("codemode") &&
+			this._toolRegistry.has("codemode") &&
+			this._isDeclarable("codemode")
+		) {
+			requested.add("ciel_consulta");
+		} else {
+			requested.delete("ciel_consulta");
+		}
 		const kept = this.getActiveToolNames().filter((name) => requested.has(name));
 		const tools = [...new Set([...kept, ...requested])].flatMap((name) => {
 			const tool = this._toolRegistry.get(name);
 			return tool && this._getToolExposure(name) !== "hidden" && this._isActivatable(name) ? [tool] : [];
 		});
+		// Keep the underlying loadout in JSONL for a later return to Build. Only the
+		// permitted declarations and their loadout hooks participate in this request.
+		const hidden = new Set<string>();
 		const hooks = tools.flatMap((tool) => {
+			if (!this._modeAllows(tool.name)) {
+				hidden.add(tool.name);
+				return [];
+			}
 			const entry = this._toolDefinitions.get(tool.name);
 			return entry?.definition.prepareLoadout ? [entry] : [];
 		});
-		const hidden = new Set<string>();
 		let declared = tools;
 		if (hooks.length > 0) {
 			const loadout = this._toolLoadout(tools);
@@ -1964,12 +2014,15 @@ export class AgentSession {
 	private _preparePromptAndToolLoadout(
 		options: NormalizedBuildSystemPromptOptions,
 		messages: AgentMessage[] = this.agent.state.messages,
+		prompt?: string,
 	): SystemMessage | undefined {
 		options.selectedTools = this._applyToolLoadout(options.selectedTools).map((tool) => tool.name);
 		// The tool list and rules must match the declarations the request carries.
 		options.hiddenTools = [...this._hiddenDeclarations];
 		// The model may have changed since the options were built (setModel, cycleModel, extensions).
-		options.model = this._promptModel();
+		this._applyCielPrompt(options);
+		if (prompt !== undefined && this.getToolDefinition(this._skills.tool.name) === this._skills.tool)
+			this._skills.compact(options, prompt);
 		const sections = diffSystemPromptSections(
 			getCurrentSystemMessage(messages)?.sections ?? {},
 			buildSystemPromptSections(options),
@@ -1997,12 +2050,13 @@ export class AgentSession {
 		this.agent.transformContext = async (messages, signal) => {
 			const transformed = previousTransformContext ? await previousTransformContext(messages, signal) : messages;
 			const hidden = this._hiddenDeclarations;
-			if (hidden.size === 0) return transformed;
+			if (hidden.size === 0 && this._ciel.mode === "build") return transformed;
+			const visible = (tool: { name: string }) => !hidden.has(tool.name) && this._modeAllows(tool.name);
 			return transformed.map((message) => {
 				if (message.role !== "system" || (!message.toolsAdded && !message.toolsRemoved)) return message;
 				const { toolsAdded, toolsRemoved, ...rest } = message;
-				const added = toolsAdded?.filter((tool) => !hidden.has(tool.name)) ?? [];
-				const removed = toolsRemoved?.filter((tool) => !hidden.has(tool.name)) ?? [];
+				const added = toolsAdded?.filter(visible) ?? [];
+				const removed = toolsRemoved?.filter(visible) ?? [];
 				return {
 					...rest,
 					...(added.length > 0 ? { toolsAdded: added } : {}),
@@ -2062,6 +2116,7 @@ export class AgentSession {
 			[...getCurrentTools(systemMessages).map((tool) => tool.name), ...newTools],
 			modifiers,
 		);
+		if (!mentioned.has(this._skills.tool.name)) this._addDefaultSkillSearch(names);
 		// Recorded tools that are not registered yet, such as MCP tools of servers still connecting, are
 		// activated when they register. Excluded tools never register, so they are not kept pending.
 		this._pendingToolNames = new Set(names.filter((name) => this._isAllowedTool(name)));
@@ -2146,6 +2201,7 @@ export class AgentSession {
 			await this._checkCompaction(lastAssistant, false);
 		}
 
+		this._ciel.beginRun();
 		const selectedToolsBefore = this._baseSystemPromptOptions.selectedTools;
 		const result = await this._extensionRunner.emitBeforeAgentStart(trigger, this._currentBaseSystemPromptOptions());
 		// Handlers may edit event.systemPromptOptions.selectedTools or call setActiveTools(),
@@ -2185,7 +2241,11 @@ export class AgentSession {
 				timestamp: Date.now(),
 			});
 		}
-		const updateMessage = this._preparePromptAndToolLoadout(result.systemPromptOptions);
+		const updateMessage = this._preparePromptAndToolLoadout(
+			result.systemPromptOptions,
+			this.agent.state.messages,
+			trigger.messageType === "user" ? trigger.prompt : "",
+		);
 		this._runSystemPromptOptions = result.systemPromptOptions;
 		if (updateMessage) messages.unshift(updateMessage);
 		return messages;
@@ -2444,13 +2504,16 @@ export class AgentSession {
 
 		if (commandName === "ciel" && args.trim() === "mudancas") {
 			if (
+				this._ciel.mode !== "build" ||
 				!this.isIdle ||
 				this.isBashRunning ||
 				this._inventory ||
 				!this.settingsManager.isProjectTrusted() ||
 				!this.getActiveToolNames().includes("bash")
 			) {
-				throw new Error("Inventário indisponível: requer sessão ociosa, projeto confiável e bash ativo.");
+				throw new Error(
+					"Inventário indisponível: requer sessão ociosa, projeto confiável e bash ativo no modo Build.",
+				);
 			}
 			const controller = new AbortController();
 			this._inventory = controller;
@@ -2479,6 +2542,20 @@ export class AgentSession {
 					: "Recusa não encontrada neste ramo.",
 				reopened ? "info" : "warning",
 			);
+			return true;
+		}
+
+		if (commandName === "ciel") {
+			const text = this._ciel.command(args, this.model?.id ?? "", (type, data) => {
+				if (!this.isIdle || this._promptPreflightCount || this.isBashRunning || this._inventory) {
+					throw new Error("Aguarde a sessão ficar ociosa antes de alterar o modo ou as instruções.");
+				}
+				const id = this.sessionManager.appendCustomEntry(type, data);
+				this._restoreCiel();
+				this._emit({ type: "entry_appended", entry: this.sessionManager.getEntry(id)! });
+			});
+			if (this._extensionMode === "tui") this._extensionUIContext?.notify(text, "info");
+			this._emit({ type: "ciel_status", text });
 			return true;
 		}
 
@@ -2648,7 +2725,7 @@ export class AgentSession {
 		const commandName = spaceIndex === -1 ? text.slice(1) : text.slice(1, spaceIndex);
 		const command = this._extensionRunner.getCommand(commandName);
 
-		if (command) {
+		if (command || commandName === "ciel") {
 			throw new Error(
 				`Extension command "/${commandName}" cannot be queued. Use prompt() or execute the command when not streaming.`,
 			);
@@ -2839,6 +2916,7 @@ export class AgentSession {
 		source: "set" | "cycle" | "restore",
 	): Promise<void> {
 		if (modelsAreEqual(previousModel, nextModel)) return;
+		this._showCielMode();
 		await this._extensionRunner.emit({
 			type: "model_select",
 			model: nextModel,
@@ -3622,6 +3700,20 @@ export class AgentSession {
 		return this.settingsManager.getCompactionEnabled();
 	}
 
+	private _restoreCiel(): void {
+		this._ciel.restore(this.sessionManager);
+		this._setActiveTools(this.getActiveToolNames());
+		this._showCielMode();
+	}
+
+	private _showCielMode(): void {
+		if (this._extensionMode === "tui")
+			this._extensionUIContext?.setStatus(
+				modeEntry,
+				this._ciel.status(this.model?.id ?? "", this._baseSystemPromptOptions.customPrompt),
+			);
+	}
+
 	async bindExtensions(bindings: ExtensionBindings): Promise<void> {
 		if (bindings.uiContext !== undefined) {
 			this._extensionUIContext = bindings.uiContext;
@@ -3644,6 +3736,7 @@ export class AgentSession {
 
 		this._extensionsBound = true;
 		this._applyExtensionBindings(this._extensionRunner);
+		this._showCielMode();
 		await this._extensionRunner.emit(this._sessionStartEvent);
 		this._extensionRunner.reportUnhandledMcpServers();
 		await this.extendResourcesFromExtensions(this._sessionStartEvent.reason === "reload" ? "reload" : "startup");
@@ -3670,6 +3763,12 @@ export class AgentSession {
 		};
 
 		this._resourceLoader.extendResources(extensionPaths);
+		if (!this._baseToolDefinitions.has(this._skills.tool.name) && this._registerSkillSearch()) {
+			const activeToolNames = this.getActiveToolNames();
+			this._addDefaultSkillSearch(activeToolNames);
+			this._refreshToolRegistry({ activeToolNames });
+			return;
+		}
 		this._rebuildSystemPrompt(this.getActiveToolNames());
 	}
 
@@ -3975,6 +4074,31 @@ export class AgentSession {
 		return this._isDeclarable(name) && this._toolDefinitions.get(name)?.definition.defaultActive !== false;
 	}
 
+	private _registerSkillSearch(): boolean {
+		const name = this._skills.tool.name;
+		if (
+			this._baseToolsOverride ||
+			(!this._initialActiveToolNames?.includes(name) &&
+				!this._resourceLoader.getSkills().skills.some((skill) => !skill.disableModelInvocation))
+		)
+			return false;
+		this._baseToolDefinitions.set(name, this._skills.tool);
+		return true;
+	}
+
+	private _addDefaultSkillSearch(names: string[]): void {
+		const name = this._skills.tool.name;
+		if (
+			this._usesDefaultTools &&
+			!this._defaultToolModifiers.includes(`-${name}`) &&
+			(names.includes("read") || names.includes("bash")) &&
+			this._baseToolDefinitions.has(name) &&
+			!names.includes(name)
+		) {
+			names.push(name);
+		}
+	}
+
 	private _buildRuntime(options: {
 		activeToolNames?: string[];
 		flagValues?: Map<string, boolean | string>;
@@ -3996,6 +4120,24 @@ export class AgentSession {
 		this._baseToolDefinitions = new Map(
 			Object.entries(baseToolDefinitions).map(([name, tool]) => [name, tool as ToolDefinition]),
 		);
+		this._registerSkillSearch();
+		if (!this._baseToolsOverride) {
+			if (
+				this._initialActiveToolNames?.includes("codemode") ||
+				this._resourceLoader.getExtensions().extensions.some((ext) => ext.tools.has("codemode"))
+			) {
+				this._baseToolDefinitions.set("ciel_consulta", {
+					...createCodemodeToolDefinition({ models: false, getMode: () => "on" }),
+					name: "ciel_consulta",
+					label: "Consulta",
+					description:
+						"Analyze data in JavaScript. Use await tools.read({path}) and return the result. Only active built-in readers are available. No shell, models or persistent writes.",
+					promptSnippet: "Analyze data with read-only JavaScript",
+					promptGuidelines: [],
+					defaultActive: false,
+				} as ToolDefinition);
+			}
+		}
 		if (
 			!this._baseToolsOverride &&
 			process.platform !== "win32" &&
@@ -4032,7 +4174,8 @@ export class AgentSession {
 		const defaultActiveToolNames = this._baseToolsOverride
 			? Object.keys(this._baseToolsOverride)
 			: ["read", "bash", "edit", "write"];
-		const baseActiveToolNames = options.activeToolNames ?? defaultActiveToolNames;
+		const baseActiveToolNames = [...(options.activeToolNames ?? defaultActiveToolNames)];
+		this._addDefaultSkillSearch(baseActiveToolNames);
 		this._refreshToolRegistry({
 			activeToolNames: baseActiveToolNames,
 			includeAllExtensionTools: options.includeAllExtensionTools,
@@ -4063,6 +4206,8 @@ export class AgentSession {
 		this.syncQueueModesFromSettings();
 		resetApiProviders();
 		await this._resourceLoader.reload();
+		this._ciel.restore(this.sessionManager);
+		this._ciel.beginRun();
 		// Activate tools newly added to defaultTools. Removed ones stay active, and tools disabled
 		// during the session stay disabled unless the setting newly adds them.
 		const addedDefaultTools = getDefaultTools().filter((name) => !previousDefaultTools.has(name));
@@ -4077,6 +4222,7 @@ export class AgentSession {
 
 		if (this._extensionsBound) {
 			await options?.beforeSessionStart?.();
+			this._showCielMode();
 			await this._extensionRunner.emit({ type: "session_start", reason: "reload" });
 			this._extensionRunner.reportUnhandledMcpServers();
 			await this.extendResourcesFromExtensions("reload");
@@ -4252,6 +4398,7 @@ export class AgentSession {
 				return { output: "", exitCode: undefined, cancelled: true, truncated: false };
 			}
 			if (reason) throw new Error(reason);
+			if (!this._modeAllows("bash")) throw new Error("Read-only mode blocks this tool.");
 			const result = await executeBashWithOperations(
 				resolvedCommand,
 				cwd,
@@ -4524,6 +4671,7 @@ export class AgentSession {
 
 			// Update finalized context from the canonical session projection.
 			this._refreshFinalizedContext();
+			this._restoreCiel();
 			this._restoreToolsFromTranscript();
 
 			// The selected context is installed; session_tree handlers may now prompt or navigate again.

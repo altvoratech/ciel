@@ -34,6 +34,7 @@ export interface PrintModeOptions {
 export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: PrintModeOptions): Promise<number> {
 	const { mode, messages = [], initialMessage, initialImages } = options;
 	let exitCode = 0;
+	let localStatus = false;
 	let session = runtimeHost.session;
 	let unsubscribe: (() => void) | undefined;
 	let unsubscribeBackpressure: (() => void) | undefined;
@@ -85,6 +86,11 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 		unsubscribe = session.subscribe((event) => {
 			if (mode === "json") {
 				writeRawStdout(`${JSON.stringify(toJsonEvent(event))}\n`);
+			} else if (event.type === "ciel_status") {
+				localStatus = true;
+				writeRawStdout(`${event.text}\n`);
+			} else if (event.type === "agent_start") {
+				localStatus = false;
 			} else if (
 				event.type === "message_end" &&
 				event.message.role === "custom" &&
@@ -148,7 +154,7 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 			await session.prompt(message);
 		}
 
-		if (mode === "text") {
+		if (mode === "text" && !localStatus) {
 			const state = session.state;
 			const lastMessage = state.messages[state.messages.length - 1];
 

@@ -74,7 +74,12 @@ func TestRPCProcess(t *testing.T) {
 			}
 		case "prompt":
 			switch cmd.Message {
-			case "handled":
+			case "handled", "/ciel modo status", "bad-status":
+				if cmd.Message == "/ciel modo status" {
+					fmt.Println(`{"type":"ciel_status","text":"Modo Ciel: Análise"}`)
+				} else if cmd.Message == "bad-status" {
+					fmt.Println(`{"type":"ciel_status"}`)
+				}
 				fmt.Printf(`{"type":"response","id":%q,"command":"prompt","success":true,"data":{"disposition":"handled"}}`+"\n", cmd.ID)
 				continue
 			case "reject":
@@ -115,6 +120,25 @@ func TestRPCProcess(t *testing.T) {
 		}
 	}
 	os.Exit(0)
+}
+
+func TestLocalStatus(t *testing.T) {
+	client, ctx := fixture(t, "session", "resposta")
+	var events bytes.Buffer
+	text, err := client.Prompt(ctx, "/ciel modo status", &events)
+	if err != nil || text != "Modo Ciel: Análise" || strings.Count(events.String(), "\n") != 1 ||
+		!strings.Contains(events.String(), `"type":"ciel_status"`) {
+		t.Fatalf("status %q, erro %v, eventos %s", text, err, events.String())
+	}
+	if text, err := client.Prompt(ctx, "normal", nil); err != nil || text != "resposta" {
+		t.Fatalf("turno após comando local: %q %v", text, err)
+	}
+	if _, err := client.Prompt(ctx, "bad-status", nil); err == nil || !strings.Contains(err.Error(), "ciel_status") {
+		t.Fatalf("status incompleto: %v", err)
+	}
+	if _, err := client.State(ctx); err == nil {
+		t.Fatal("conexão reutilizada após evento inválido")
+	}
 }
 
 func TestPersistentSession(t *testing.T) {

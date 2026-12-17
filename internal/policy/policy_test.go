@@ -13,7 +13,7 @@ import (
 func repo(t *testing.T) Call {
 	t.Helper()
 	root := t.TempDir()
-	c := Call{Cwd: root, Root: t.TempDir(), Profile: t.TempDir(), Tool: "bash"}
+	c := Call{Mode: "build", Cwd: root, Root: t.TempDir(), Profile: t.TempDir(), Tool: "bash"}
 	for name, data := range map[string]string{
 		"docs/guia.md": "a", "documentation/src/content/docs/guia.md": "b",
 		"types/db.ts": "x", ".gitignore": "dist/\nnode_modules/\n",
@@ -130,6 +130,31 @@ func TestTools(t *testing.T) {
 	c.Tool = "read"
 	if f := Evaluate(ctx, c); len(f) != 1 || f[0].Outcome != Deny {
 		t.Fatal(f)
+	}
+}
+
+func TestModes(t *testing.T) {
+	root := t.TempDir()
+	c := Call{Cwd: root, Root: root, Profile: root}
+	c.Mode, c.Tool, c.Builtin, c.Destructive = "plan", "read", true, true
+	if f := Evaluate(t.Context(), c); len(f) != 1 || f[0].Outcome != Deny {
+		t.Fatalf("destructive reader: %+v", f)
+	}
+	c.Destructive = false
+	for _, mode := range []string{"ask", "plan", "", "unknown"} {
+		c.Mode = mode
+		for _, tool := range []string{"read", "ls", "find", "grep", "ciel_consulta", "ciel_skill_search", "codemode", "mcp__fs__read", "tool_search", "bash", "powershell", "secure_sudo", "edit", "write"} {
+			c.Tool = tool
+			for _, builtin := range []bool{true, false} {
+				c.Builtin = builtin
+				f := Evaluate(t.Context(), c)
+				reader := tool == "read" || tool == "ls" || tool == "find" || tool == "grep" || tool == "ciel_consulta" || tool == "ciel_skill_search"
+				allow := builtin && reader && (mode == "ask" || mode == "plan")
+				if allow && len(f) != 0 || !allow && (len(f) != 1 || f[0].Outcome != Deny) {
+					t.Errorf("%+v: %+v", c, f)
+				}
+			}
+		}
 	}
 }
 

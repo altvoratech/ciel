@@ -55,8 +55,29 @@ o modelo dela. Use `--continue --model provedor/id` para escolher outro.
 | Consultar a sessão salva sem chamar o modelo | `ciel state --continue` |
 | Fazer uma consulta sem salvar a conversa | `ciel prompt --no-session "Explique o Makefile"` |
 | Acompanhar eventos em JSONL | `ciel prompt --continue --json "Mostre os testes relevantes"` |
+| Consultar o modo do ramo | `/ciel modo status` |
+| Ligar ou desligar as instruções da família do modelo | `/ciel instrucoes on` ou `/ciel instrucoes off` |
 | Reabrir uma recusa no ramo atual | `/ciel reabrir <id>` no terminal |
 | Ver mudanças Git sem chamar o modelo | `/ciel mudancas` na raiz do projeto, após `make build-executor` |
+
+### Modos da conversa
+
+| Comando | Comportamento |
+| --- | --- |
+| `/ciel modo analise` | Investiga e explica com base nas evidências. Somente leitura. |
+| `/ciel modo plan` | Investiga e apresenta um plano na conversa. Somente leitura. |
+| `/ciel modo build` | Permite executar o plano, sujeito às aprovações. É o padrão. |
+
+```sh
+ciel prompt "/ciel modo plan" "Como simplificar o parser?"
+ciel prompt --continue "/ciel modo build" "Implemente o primeiro passo"
+```
+
+Os comandos de modo e instruções são locais. A escolha acompanha o ramo ao
+retomar a sessão ou navegar com `/tree`. Mude de modo com a sessão ociosa.
+Em Análise e Plan, o agente usa apenas os leitores nativos ativos. Se CodeMode
+estiver ativo, `ciel_consulta` permite combinar leituras em JavaScript.
+O shell, inclusive `!`, fica bloqueado.
 
 ### Uma conversa em vários comandos
 
@@ -103,7 +124,7 @@ sendo Node.js. O Bash do modelo tem prazo de 600 segundos; ajuste com
 
 `/ciel mudancas` usa o executor nativo mesmo sem `CIEL_EXECUTOR`. Mostra o
 estado local e compara commits com a consulta anterior no mesmo ramo. Requer
-uma sessão ociosa, projeto confiável e Bash ativo.
+uma sessão ociosa em Build, projeto confiável e Bash ativo.
 Para habilitar a ferramenta privilegiada no terminal local, configure
 [a autenticação do sistema](SECURITY.md#operações-privilegiadas) e use
 `ciel --tools +secure_sudo`.

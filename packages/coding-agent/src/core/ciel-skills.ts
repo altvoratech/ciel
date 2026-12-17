@@ -1,0 +1,91 @@
+// Search only the model-visible catalog of the current run, without reading skill bodies.
+import { Type } from "typebox";
+import type { ToolDefinition } from "./extensions/index.ts";
+import type { Skill } from "./skills.ts";
+import type { NormalizedBuildSystemPromptOptions } from "./system-prompt.ts";
+
+const aliases = new Map(
+	Object.entries({
+		busca: "search",
+		pesquisa: "research",
+		pesquisar: "research",
+		migracao: "migration",
+		seguranca: "security",
+		imagem: "image",
+		imagens: "image",
+		relatorio: "report",
+		documentacao: "documentation",
+		banco: "database",
+		preco: "pricing",
+		precos: "pricing",
+	}),
+);
+const stop = new Set(
+	"a an the de da do das dos e em para um uma ou and for in of to with como use skill skills".split(" "),
+);
+
+function normalize(text: string): string {
+	return text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+}
+
+function words(text: string): string[] {
+	return normalize(text).match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+function search(catalog: readonly Skill[], query: string) {
+	const tokens = new Set<string>();
+	for (const token of words(query)) {
+		if (stop.has(token)) continue;
+		tokens.add(token);
+		const alias = aliases.get(token);
+		if (alias) tokens.add(alias);
+	}
+	const exact = normalize(query.trim());
+	return catalog
+		.map((skill) => {
+			const name = new Set(words(skill.name));
+			const description = new Set(words(skill.description));
+			let score = exact === normalize(skill.name) ? 1000 : 0;
+			for (const token of tokens) score += name.has(token) ? 5 : description.has(token) ? 1 : 0;
+			return { skill, score };
+		})
+		.filter((hit) => hit.score > 0)
+		.sort((a, b) => b.score - a.score || a.skill.name.localeCompare(b.skill.name))
+		.slice(0, 5)
+		.map(({ skill }) => ({ name: skill.name, description: skill.description.slice(0, 220), path: skill.filePath }));
+}
+
+const schema = Type.Object({ query: Type.String({ minLength: 1, maxLength: 500 }) });
+
+export class CielSkills {
+	private catalog: Skill[] = [];
+
+	readonly tool = {
+		name: "ciel_skill_search",
+		label: "Buscar skills",
+		description: "Search available skills by name or task. Returns up to five descriptions and paths to read.",
+		parameters: schema,
+		execute: async (_id, { query }) => {
+			const found = search(this.catalog, query);
+			return { content: [{ type: "text", text: JSON.stringify(found) }], details: { count: found.length } };
+		},
+	} satisfies ToolDefinition<typeof schema>;
+
+	/** A preview without a prompt must not replace the running tool's catalog. */
+	compact(options: NormalizedBuildSystemPromptOptions, prompt?: string): void {
+		const catalog = options.skills.filter((skill) => !skill.disableModelInvocation);
+		if (prompt !== undefined) this.catalog = catalog;
+		if (
+			catalog.length <= 12 ||
+			process.env.CIEL_SKILLS_MODE === "native" ||
+			options.customPrompt ||
+			!options.selectedTools.includes(this.tool.name) ||
+			!options.selectedTools.some((name) => name === "read" || name === "bash")
+		)
+			return;
+		const names = new Set(normalize(prompt ?? "").match(/[\p{L}\p{N}_-]+/gu));
+		options.skills = catalog.filter((skill) => names.has(normalize(skill.name))).slice(0, 3);
+		options.sections["ciel-skills"] =
+			"Use ciel_skill_search to find skills by name or task. Read the chosen SKILL.md at the returned path and reuse it on continuations.";
+	}
+}

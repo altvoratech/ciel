@@ -100,6 +100,12 @@ func (t *outcome) complete() bool {
 
 func (t *outcome) accept(r record) error {
 	switch r.Type {
+	case "ciel_status":
+		var event struct{ Text string }
+		if err := json.Unmarshal(r.raw, &event); err != nil || event.Text == "" {
+			return errors.New("ciel_status sem texto válido")
+		}
+		t.text = event.Text
 	case "response":
 		var ack struct{ Disposition string }
 		if err := json.Unmarshal(r.Data, &ack); err != nil {

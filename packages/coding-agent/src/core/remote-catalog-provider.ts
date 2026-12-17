@@ -10,6 +10,7 @@ import {
 import { VERSION } from "../config.ts";
 import { fetchWithRetry } from "../utils/management-http.ts";
 import { getPiUserAgent } from "../utils/pi-user-agent.ts";
+import { qwenLevels, qwenPlans } from "./qwen-levels.ts";
 
 const DEFAULT_CATALOG_BASE_URL = "https://pi.dev";
 const REMOTE_CATALOG_ATTEMPT_TIMEOUT_MS = 4_000;
@@ -114,15 +115,22 @@ export function withRemoteCatalog(
 	localGeneratedAt?: number,
 ): Provider {
 	let dynamicModels: readonly AnyModel[] = [];
+	const adjustLevels = qwenPlans.has(provider.id) && process.env.CIEL_QWEN !== "0";
+	const getAllModels = () => {
+		const models = mergeModels(provider.getAllModels?.() ?? provider.getModels(), dynamicModels);
+		return adjustLevels ? models.map(qwenLevels) : models;
+	};
 
 	return {
 		...provider,
 		getModels: () =>
-			mergeModels(
-				provider.getModels(),
-				dynamicModels.filter((model) => isModelType(model, "chat")),
-			),
-		getAllModels: () => mergeModels(provider.getAllModels?.() ?? provider.getModels(), dynamicModels),
+			adjustLevels
+				? getAllModels().filter((model) => isModelType(model, "chat"))
+				: mergeModels(
+						provider.getModels(),
+						dynamicModels.filter((model) => isModelType(model, "chat")),
+					),
+		getAllModels,
 		// pi.dev serves the catalog, so a stale provider login must not block or fail its refresh.
 		refreshModelsAuth: "configured",
 		refreshModels: async (context) => {

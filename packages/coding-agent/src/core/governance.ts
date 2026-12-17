@@ -3,12 +3,14 @@ import { spawn } from "node:child_process";
 import { join, resolve } from "node:path";
 import { getAgentDir, getPackageDir } from "../config.ts";
 import { attachJsonlLineReader, serializeJsonLine } from "../modes/rpc/jsonl.ts";
+import type { CielPreferences } from "./ciel-mode.ts";
 import type { ExtensionUIContext } from "./extensions/index.ts";
 import type { SessionManager } from "./session-manager.ts";
 import { resolveReadPath, resolveToCwd } from "./tools/path-utils.ts";
 
 interface Call {
 	tool: string;
+	builtin?: boolean;
 	toolCallId: string;
 	parentToolCallId?: string;
 	cwd: string;
@@ -193,6 +195,7 @@ async function interruptible<T>(task: Promise<T>, signal: AbortSignal): Promise<
 
 export class Governance {
 	private readonly manager: SessionManager;
+	private readonly preferences: CielPreferences;
 	private readonly append: (type: string, data: object) => void;
 	private worker?: Evaluator;
 	private generation = new AbortController();
@@ -201,8 +204,9 @@ export class Governance {
 	private historyLeaf: string | null = null;
 	private readonly decisions: Decision[] = [];
 
-	constructor(manager: SessionManager, append: (type: string, data: object) => void) {
+	constructor(manager: SessionManager, preferences: CielPreferences, append: (type: string, data: object) => void) {
 		this.manager = manager;
+		this.preferences = preferences;
 		this.append = append;
 	}
 
@@ -283,7 +287,7 @@ export class Governance {
 		};
 		try {
 			return await this.enqueue(signal, async (worker) => {
-				const op = operation(call, this.root);
+				const op = { ...operation(call, this.root), mode: this.preferences.mode, builtin: call.builtin };
 				const reply = await worker.request({ type: "evaluate", call: op, history: this.history() });
 				signal.throwIfAborted();
 				if (!call.program && reply.status === "allow" && !reply.findings && !reply.entry) return;

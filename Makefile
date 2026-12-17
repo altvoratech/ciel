@@ -28,7 +28,7 @@ test-contract: build-executor
 
 test-integration: build-executor
 	CIEL_EXECUTOR=rust node scripts/ciel-smoke.mjs .artifacts/ciel
-	cd packages/coding-agent && CIEL_EXECUTOR=rust node ../../node_modules/vitest/dist/cli.js --run test/suite/agent-session-governance.test.ts test/suite/agent-session-executor.test.ts test/suite/agent-session-bash-persistence.test.ts
+	cd packages/coding-agent && CIEL_EXECUTOR=rust node ../../node_modules/vitest/dist/cli.js --run test/suite/agent-session-governance.test.ts test/suite/agent-session-executor.test.ts test/suite/agent-session-bash-persistence.test.ts test/suite/agent-session-modes.test.ts test/qwen-levels.test.ts test/system-prompt-updates.test.ts
 
 coverage: build
 	mkdir -p coverage

@@ -108,6 +108,15 @@ async function policyRPC(resume) {
 	const answer = (id, value) => send({ type: "extension_ui_response", id, value });
 	try {
 		if (!resume) {
+			const calls = requests.length;
+			send({ type: "prompt", message: "/ciel modo analise", id: "analysis" });
+			assert.equal((await next("analysis")).data.disposition, "handled");
+			bash("readonly");
+			assert.match((await next("readonly")).error, /Read-only/);
+			assert.ok(!existsSync(join(cwd, "generated")));
+			send({ type: "prompt", message: "/ciel modo build", id: "build" });
+			assert.equal((await next("build")).data.disposition, "handled");
+			assert.equal(requests.length, calls);
 			bash("first");
 			const dialog = await next("select");
 			assert.match(dialog.title, /npm run generate/);
@@ -182,17 +191,26 @@ try {
 	assert.equal(sessions.length, 1);
 	assert.equal(await run([...args, "--continue", "Resume the test"]), "smoke-ok");
 	assert.ok(requests[3].messages.some((message) => message.role === "assistant" && message.content === "smoke-ok"));
+	execFileSync("git", ["init", "-q"], { cwd, env: { ...env, PATH: process.env.PATH } });
+	writeFileSync(join(cwd, "package.json"), JSON.stringify({ scripts: { generate: "echo auto > generated" } }));
+	assert.equal(await run([...args, "--no-session", "Generate manually"]), "smoke-ok");
+	assert.match(messageText(requests.at(-1).messages.at(-1)), /requires interactive approval/);
+	assert.ok(!existsSync(join(cwd, "generated")));
+	const beforeMode = requests.length;
+	assert.equal(await run([...args, "--continue", "/ciel modo plan"]), "Modo Ciel: Plan");
+	assert.equal(await run([...args, "--continue", "/ciel modo status"]), "Modo Ciel: Plan");
+	assert.equal(requests.length, beforeMode);
+	assert.equal(await run([...args, "--continue", "Generate manually"]), "smoke-ok");
+	assert.deepEqual(requests[beforeMode].tools.map(tool => tool.function.name), ["read"]);
+	assert.match(messageText(requests.at(-1).messages.at(-1)), /Read-only/);
+	assert.ok(!existsSync(join(cwd, "generated")));
+	console.log("Ciel: print resumed Plan and blocked an undeclared write.");
 	const state = JSON.parse(
 		await run(["--continue", "--no-extensions"], { entry: rpc, input: '{"id":"state","type":"get_state"}\n' }),
 	);
 	assert.equal(state.success, true);
 	assert.equal(state.data.model.provider, "fixture");
 	assert.equal(state.data.sessionFile, join(profile, "sessions", sessions[0]));
-	execFileSync("git", ["init", "-q"], { cwd, env: { ...env, PATH: process.env.PATH } });
-	writeFileSync(join(cwd, "package.json"), JSON.stringify({ scripts: { generate: "echo auto > generated" } }));
-	assert.equal(await run([...args, "--no-session", "Generate manually"]), "smoke-ok");
-	assert.match(messageText(requests.at(-1).messages.at(-1)), /requires interactive approval/);
-	assert.ok(!existsSync(join(cwd, "generated")));
 	if (goCli) {
 		const goEnv = { ...env, PATH: dirname(process.execPath) };
 		if (process.env.GOCOVERDIR) goEnv.GOCOVERDIR = process.env.GOCOVERDIR;
@@ -212,6 +230,8 @@ try {
 		assert.notEqual(memory.sessionId, resumed.sessionId);
 		assert.equal(memory.sessionFile, undefined);
 		assert.equal(memory.messageCount, 0);
+		assert.equal(requests.length, calls);
+		assert.equal(await query("prompt", "--continue", "/ciel modo status", "/ciel modo build"), "Modo Ciel: Plan\nModo Ciel: Build");
 		assert.equal(requests.length, calls);
 		console.log("Ciel Go: RPC state and resume matched the TypeScript runtime without model calls.");
 		if (env.CIEL_EXECUTOR === "rust") {

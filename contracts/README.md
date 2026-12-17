@@ -35,6 +35,33 @@ Consultas de estado e `abort` podem ocorrer durante o turno.
   evento atrasado finalize outro turno. Ao fechar, o cliente envia EOF e
   aguarda até dois segundos antes de encerrar à força um processo travado.
 
+## Modos e instruções
+
+`/ciel modo analise|plan|build|status` e `/ciel instrucoes on|off|status`
+emitem `{"type":"ciel_status","text":"…"}` antes da resposta `handled`.
+O texto não entra no contexto do modelo. `status` apenas consulta; uma
+alteração exige a sessão ociosa e cria uma entrada `custom` no ramo, mesmo
+antes da primeira conversa. A última entrada de cada tipo no ramo determina
+o estado:
+
+- `ciel-modo`: `{"mode":"ask"}`, `{"mode":"plan"}` ou `{"mode":"build"}`.
+  `ask`, `analise` e `análise` selecionam Análise. O padrão é Build; uma
+  entrada de modo corrompida seleciona Análise.
+- `ciel-instrucoes-do-modelo`: `{"enabled":true}` ou `{"enabled":false}`.
+  O padrão é ligado. O modelo selecionado determina o perfil.
+
+`evaluate.call.mode` é obrigatório. Em `ask` e `plan`, o Go exige `builtin:true`,
+sem indicação destrutiva, e aceita apenas `read`, `ls`, `find`, `grep`,
+`ciel_skill_search` e `ciel_consulta`. A sessão verifica a identidade da
+implementação antes de afirmar a procedência. Ferramentas de extensões com
+o mesmo nome são bloqueadas. Modo ausente ou desconhecido resulta em `deny`.
+O comando `/ciel mudancas` requer Build.
+
+Com CodeMode ativo, a sessão oferece `ciel_consulta` em Análise e Plan.
+O script usa o mesmo executor isolado, sem `models.*` nem persistência
+de `store()`. Só pode chamar leitores nativos ativos; cada chamada aninhada
+passa pela mesma política.
+
 ## Governança e aprovações
 
 `make build` cria `ciel-policy` junto à CLI. A sessão usa JSONL em stdin/stdout

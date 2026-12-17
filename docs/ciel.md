@@ -67,6 +67,35 @@ ramo e consome a resposta uma única vez. O TypeScript mantém a fila de diálog
 interrompe esperas e grava a decisão na árvore JSONL. Mudar de ramo descarta o
 avaliador e as respostas pendentes.
 
+### Modos e contexto
+
+O [estado do ramo](../packages/coding-agent/src/core/ciel-mode.ts) controla
+o modo e as instruções por família. A sessão mantém a seleção de ferramentas
+de Build no JSONL e filtra as declarações enviadas ao provedor. Por exemplo,
+depois de `read,write` em Build, Plan anuncia só `read`. Uma tentativa de
+`write` ainda passa pela política Go e é bloqueada sem diálogo. Ao voltar
+para Build, `write` reaparece mesmo após reiniciar o processo.
+
+`/ciel instrucoes on|off|status` controla os perfis de GPT, Claude e das
+famílias Qwen, GLM e DeepSeek, inclusive em IDs com prefixo de gateway.
+Os [textos](../packages/coding-agent/docs/ciel/) são relidos a cada pedido.
+Um prompt personalizado substitui as instruções gerais e por família.
+`CIEL_CODEMODE_PROMPT=0` desliga o complemento de CodeMode.
+
+Com mais de 12 skills elegíveis, a seleção padrão inclui no prompt até três
+skills mencionadas pelo nome e orienta o modelo a usar `ciel_skill_search`.
+A busca usa nomes e descrições, ignora acentos, reconhece termos como
+“segurança” e devolve até cinco caminhos. Skills com `disableModelInvocation`
+ficam de fora. `CIEL_SKILLS_MODE=native` mantém a listagem completa.
+
+Nos quatro provedores Qwen Token Plan, o runtime [ajusta os níveis](../packages/coding-agent/src/core/qwen-levels.ts)
+após combinar os catálogos e antes dos ajustes do usuário. O Qwen 3.8 recebe
+esforço sem orçamento adicional. GLM 5.2 e DeepSeek V4 Pro e Flash 0731
+aceitam orçamento; GLM 5.3 e 5.4 exigem raciocínio ligado. `CIEL_QWEN=0`
+desliga os ajustes do fork.
+
+### Executor nativo
+
 O [adaptador da sessão](../packages/coding-agent/src/core/executor.ts) inicia
 `.artifacts/ciel-executor` sob demanda. O [cliente Go](../internal/executor/client.go)
 negocia o protocolo do [daemon Rust](../packages/env/README.md) e correlaciona

@@ -12,6 +12,8 @@ import (
 
 // Call contains only metadata needed for inspection, never file contents.
 type Call struct {
+	Mode        string   `json:"mode"`
+	Builtin     bool     `json:"builtin"`
 	Cwd         string   `json:"cwd"`
 	Root        string   `json:"root"`
 	Profile     string   `json:"profile"`
@@ -63,6 +65,18 @@ func Evaluate(ctx context.Context, call Call) []Finding {
 
 func (i *inspection) inspect() error {
 	tool := i.Tool
+	switch i.Mode {
+	case "build":
+		// Apply the regular policy below.
+	case "ask", "plan":
+		if !i.Builtin || i.Destructive || !slices.Contains([]string{"read", "ls", "find", "grep", "ciel_consulta", "ciel_skill_search"}, tool) {
+			i.add(Deny, "modo", "Read-only mode blocks this tool. Leave implementation to Build.", tool, i.Mode, tool)
+		}
+		return nil
+	default:
+		i.add(Deny, "modo-invalido", "Missing or invalid Ciel mode. Check the session runtime.", "", i.Mode)
+		return nil
+	}
 	if strings.HasPrefix(tool, "mcp__") {
 		tool = strings.ReplaceAll(strings.ToLower(tool[strings.LastIndex(tool, "__")+2:]), "-", "_")
 		if i.Command != "" {

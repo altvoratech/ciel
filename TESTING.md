@@ -49,8 +49,10 @@ com credenciais distintas. O provedor deve receber a chave fictícia do Ciel.
 O teste verifica o canal de atualização e executa a seguinte sequência:
 
 1. A CLI TypeScript escreve e lê `sample.txt`, recebe `smoke-ok` e salva a sessão.
-2. `ciel state --continue` recupera o mesmo ID, arquivo e número de mensagens
-   sem aumentar a contagem de chamadas ao modelo.
+2. `-p` seleciona Plan, retoma o ramo e recebe do provedor uma tentativa de
+   escrita não declarada. A operação falha e o arquivo não aparece. A CLI Go
+   recupera o mesmo ID, arquivo e número de mensagens com `state --continue`,
+   confirma Plan e volta a Build sem consultar o modelo.
 3. `ciel prompt` envia dois turnos. O provedor recebe o primeiro no contexto
    do segundo. Uma conversa com `--no-session` começa sem esse histórico.
 4. `--json` entrega eventos até `agent_settled`, sem respostas internas do RPC.
@@ -90,6 +92,20 @@ com ID incorreto. O teste de integração da CLI usa `--no-extensions`: recusa
 a edição de um arquivo gerado sem interface, abre o RPC, envia uma resposta
 duplicada, reinicia o processo, reabre a recusa e cancela a revisão. Só a
 última tentativa, aprovada explicitamente, pode criar o arquivo.
+
+### Modos e modelos
+
+Os [testes de modos](packages/coding-agent/test/suite/agent-session-modes.test.ts)
+comparam as declarações recebidas pelo modelo simulado com as operações
+realmente executadas. Cobrem ferramentas substituídas, chamadas aninhadas,
+recarga, compactação, retomada, troca de ramo e falha de gravação da escolha.
+Também verificam o prompt personalizado, a mudança de família e a busca
+de skills sem expor itens desabilitados.
+
+A [suíte Qwen](packages/coding-agent/test/qwen-levels.test.ts) captura os
+parâmetros em `onPayload` e interrompe o envio antes da rede. Verifica os
+quatro provedores, a sobreposição do catálogo local e `CIEL_QWEN=0`. Isso
+valida o pedido produzido pelo runtime, não a resposta do serviço remoto.
 
 ### Concorrência e falhas
 
@@ -152,20 +168,21 @@ go tool cover -html=coverage/go.out
 `coverage/cli.*` contém uma execução isolada do binário instrumentado pelo
 teste de integração. As medições se sobrepõem e não devem ser somadas.
 
-Referência local de **16/12/2026**, em Linux, após as fases 1 a 5:
+Referência local de **16/12/2026**, em Linux, após as fases 1 a 6:
 
 | Verificação | Resultado |
 | --- | ---: |
 | Go com `-race` e integração da CLI | Aprovados |
 | Testes Rust | 90/90 |
 | Quatro suítes TypeScript do executor | 86/86 |
-| Sessão com executor nativo, governança e persistência Bash | 37/37 |
+| Sessão com executor nativo, governança, modos, prompts e Qwen | 63/63 |
+| Catálogo e pedidos Qwen de `packages/ai` (suíte separada) | 133/133 |
 | Casos de leitura de texto comparados | 9/9 |
-| Cobertura dos testes Go, total | 77,6% |
+| Cobertura dos testes Go, total | 77,9% |
 | Cobertura de `internal/executor` | 91,9% |
-| Cobertura de `internal/policy` | 84,4% |
+| Cobertura de `internal/policy` | 84,6% |
 | Cobertura de `internal/approval` | 100% |
-| Cobertura de `internal/rpc` nos testes Go | 77,9% |
+| Cobertura de `internal/rpc` nos testes Go | 78,3% |
 | Cobertura de `cmd/ciel` na integração | 73,7% |
 
 Antes de substituir uma implementação, reproduza sucesso, falha e cancelamento

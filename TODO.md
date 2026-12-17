@@ -4,7 +4,7 @@
 operações que precisem de controle de baixo nível ou tenham um gargalo medido.
 Conservar o runtime TypeScript até demonstrar paridade em cada substituição.
 
-**Próxima entrega: fase 6.** O executor Go/Rust já pode ser selecionado por
+**Próxima entrega: fase 7.** O executor Go/Rust já pode ser selecionado por
 ferramenta. A ativação por padrão depende das medições e da validação por
 plataforma descritas na fase 5.
 
@@ -100,10 +100,11 @@ plataforma descritas na fase 5.
 
 ### 6. Modos, instruções e skills — Go + TS
 
-- [ ] Aplicar Análise, Plan e Build no núcleo Go. Restaurar o modo do ramo,
+- [x] Aplicar Análise, Plan e Build no núcleo Go. Restaurar o modo do ramo,
   ajustar o prompt e testar `/ciel modo`, troca de ramo e retomada.
-- [ ] Integrar `ciel_consulta`, `ciel_skill_search` e `/ciel instrucoes`.
+- [x] Integrar `ciel_consulta`, `ciel_skill_search` e `/ciel instrucoes`.
   Comparar as correções de Qwen com `packages/ai` e portar apenas as diferenças.
+  [Testes de modos e modelos](TESTING.md#modos-e-modelos).
 
 ### 7. Histórico, memória e observabilidade — Go
 

@@ -27,6 +27,10 @@ versão do pacote interno, não uma versão publicada do fork.
   Recupera a conexão em uma nova operação sem repetir escritas.
 - `/ciel mudancas` para consultar Git sem chamar o modelo e `secure_sudo`
   opcional com aprovação no terminal e autenticação local pelo sistema.
+- `/ciel modo` para alternar entre Análise, Plan e Build e `/ciel instrucoes`
+  para controlar perfis por família de modelo. As escolhas acompanham o ramo.
+- `ciel_consulta` para combinar leituras em JavaScript e `ciel_skill_search`
+  para localizar skills sem enviar o catálogo inteiro a cada pedido.
 
 ### Changed
 
@@ -39,3 +43,5 @@ versão do pacote interno, não uma versão publicada do fork.
   O laboratório de avaliações também pode usar um checkout externo do Pi.
 - O Bash do modelo adota prazo padrão de 600 segundos, configurável por
   `CIEL_BASH_TIMEOUT_SECONDS`. O prazo explícito tem precedência.
+- Ajustes de esforço e orçamento para Qwen 3.8, GLM e DeepSeek nos quatro
+  provedores Qwen Token Plan.
