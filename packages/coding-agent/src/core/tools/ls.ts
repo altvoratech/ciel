@@ -35,14 +35,17 @@ export interface LsOperations {
 	exists: (absolutePath: string) => Promise<boolean> | boolean;
 	/** Get file or directory stats. Throws if not found. */
 	stat: (absolutePath: string) => Promise<{ isDirectory: () => boolean }> | { isDirectory: () => boolean };
-	/** Read directory entries */
-	readdir: (absolutePath: string) => Promise<string[]> | string[];
+	/** Backends with entry metadata can supply directory flags to avoid a stat round trip per name. */
+	readdir: (
+		absolutePath: string,
+		options?: { directories: Map<string, boolean>; signal?: AbortSignal },
+	) => Promise<string[]> | string[];
 }
 
 const defaultLsOperations: LsOperations = {
 	exists: pathExists,
 	stat: fsStat,
-	readdir: fsReaddir,
+	readdir: (path) => fsReaddir(path),
 };
 
 export interface LsToolOptions {
@@ -111,8 +114,9 @@ export function createLsToolDefinition(
 
 						// Read directory entries.
 						let entries: string[];
+						const directories = new Map<string, boolean>();
 						try {
-							entries = await ops.readdir(dirPath);
+							entries = await ops.readdir(dirPath, { directories, signal });
 						} catch (e: any) {
 							reject(new Error(`Cannot read directory: ${e.message}`));
 							return;
@@ -125,16 +129,17 @@ export function createLsToolDefinition(
 						const results: string[] = [];
 						let entryLimitReached = false;
 						for (const entry of entries) {
+							if (signal?.aborted) return;
 							if (results.length >= effectiveLimit) {
 								entryLimitReached = true;
 								break;
 							}
 
-							const fullPath = nodePath.join(dirPath, entry);
 							let suffix = "";
 							try {
-								const entryStat = await ops.stat(fullPath);
-								if (entryStat.isDirectory()) suffix = "/";
+								const directory =
+									directories.get(entry) ?? (await ops.stat(nodePath.join(dirPath, entry))).isDirectory();
+								if (directory) suffix = "/";
 							} catch {
 								// Skip entries we cannot stat.
 								continue;

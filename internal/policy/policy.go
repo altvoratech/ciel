@@ -12,13 +12,14 @@ import (
 
 // Call contains only metadata needed for inspection, never file contents.
 type Call struct {
-	Cwd         string `json:"cwd"`
-	Root        string `json:"root"`
-	Profile     string `json:"profile"`
-	Tool        string `json:"tool"`
-	Command     string `json:"command"`
-	Path        string `json:"path"`
-	Destructive bool   `json:"destructive"`
+	Cwd         string   `json:"cwd"`
+	Root        string   `json:"root"`
+	Profile     string   `json:"profile"`
+	Tool        string   `json:"tool"`
+	Command     string   `json:"command"`
+	Path        string   `json:"path"`
+	Argv        []string `json:"argv"`
+	Destructive bool     `json:"destructive"`
 }
 
 type Outcome string
@@ -97,8 +98,25 @@ func (i *inspection) inspect() error {
 	case "powershell":
 		i.add(Ask, "powershell", "PowerShell requires interactive review.", tool, i.Command)
 	case "secure_sudo":
-		// There is no trusted privileged executor in this runtime yet.
-		i.unknown("sudo-executavel-indireto")
+		if !filepath.IsAbs(i.Path) || i.Argv == nil {
+			i.unknown("sudo-executavel-indireto")
+			return nil
+		}
+		exe, err := filepath.EvalSymlinks(i.Path)
+		if err != nil {
+			return err
+		}
+		head := filepath.Base(exe)
+		if slices.Contains([]string{"sh", "bash", "dash", "zsh", "ksh", "env", "sudo", "su", "doas", "pkexec", "xargs", "busybox", "nice", "nohup", "timeout", "setsid"}, head) {
+			i.unknown("sudo-executavel-indireto")
+			return nil
+		}
+		i.add(Ask, "sudo", "Run as root using local authentication.", exe, append([]string{exe}, i.Argv...)...)
+		c := command{cwd: i.Cwd, head: head, args: i.Argv}
+		if head == "git" {
+			return i.gitCommand(c)
+		}
+		return i.files(c)
 	default:
 		if i.Destructive {
 			i.add(Ask, "destrutivo", "Destructive operation.", tool, tool)

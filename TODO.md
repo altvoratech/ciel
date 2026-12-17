@@ -4,9 +4,9 @@
 operações que precisem de controle de baixo nível ou tenham um gargalo medido.
 Conservar o runtime TypeScript até demonstrar paridade em cada substituição.
 
-**Próxima entrega: fase 5.** A sessão já consulta o avaliador Go antes de
-executar ferramentas. O próximo passo é implementar o cliente persistente
-do executor Rust e comparar a leitura com a implementação TypeScript.
+**Próxima entrega: fase 6.** O executor Go/Rust já pode ser selecionado por
+ferramenta. A ativação por padrão depende das medições e da validação por
+plataforma descritas na fase 5.
 
 ## Responsabilidades
 
@@ -83,17 +83,20 @@ do executor Rust e comparar a leitura com a implementação TypeScript.
 
 ### 5. Executor especializado — Go + Rust
 
-- [ ] Implementar o cliente Go do daemon persistente: versão, recursos, fluxo,
+- [x] Implementar o cliente Go do daemon persistente: versão, recursos, fluxo,
   cancelamento, queda e encerramento. Evitar dependência do runtime Durable.
-- [ ] Ligar `read` pela [interface de operações](packages/coding-agent/src/core/tools/read.ts).
-  Comparar imagens, arquivos grandes, erros, cancelamento, tempo e memória antes
-  da ativação. O ensaio da fase 2 usa um adaptador de teste em JS.
-- [ ] Migrar `ls`, `find`, `grep`, `write`, `edit`, `bash` e `powershell` por
-  ferramenta. Reutilizar `rg` e `fd`. Para `grep`, adaptar `execute()` porque
-  `GrepOperations` não substitui a busca.
-- [ ] Validar diffs, escritas concorrentes, saída parcial, timeout, processos
+- [x] Ligar `read` pela [interface de operações](packages/coding-agent/src/core/tools/read.ts).
+  Comparar imagens, arquivos grandes, erros, cancelamento, tempo e memória
+  do processo Node com o [adaptador real](scripts/ciel-read-contract.mjs).
+- [x] Integrar `ls`, `find`, `grep`, `write`, `edit`, `bash` e `powershell` por
+  ferramenta. Reutilizar `rg` e `fd` com criação de processos substituível.
+- [x] Validar diffs, escritas concorrentes, saída parcial, timeout, processos
   órfãos e perda de conexão após escrita. Portar `/ciel mudancas`, recuperação
-  de timeout e `secure_sudo` com autenticação local e sem registrar senhas.
+  de timeout e `secure_sudo` com autenticação local externa ao processo.
+- [ ] Antes da ativação por padrão: validar PowerShell real no Windows, validar
+  a autenticação com um auxiliar `SUDO_ASKPASS` em ambiente isolado e medir a
+  memória conjunta dos três processos. Reduzir a latência da leitura local
+  observada no [ensaio de 8 MiB](TESTING.md#leitura-e-executor-rust).
 
 ### 6. Modos, instruções e skills — Go + TS
 

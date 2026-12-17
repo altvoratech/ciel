@@ -114,14 +114,17 @@ func (t *outcome) accept(r record) error {
 	case "message_end":
 		var event struct {
 			Message struct {
-				Role, StopReason, ErrorMessage string
-				Content                        json.RawMessage
+				Role, StopReason, ErrorMessage, CustomType string
+				Content                                    json.RawMessage
 			}
 		}
 		if err := json.Unmarshal(r.raw, &event); err != nil {
 			return err
 		}
 		msg := event.Message
+		if msg.Role == "custom" && msg.CustomType == "ciel-mudancas" {
+			return json.Unmarshal(msg.Content, &t.text)
+		}
 		if msg.Role != "assistant" {
 			return nil
 		}

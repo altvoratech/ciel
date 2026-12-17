@@ -56,6 +56,7 @@ o modelo dela. Use `--continue --model provedor/id` para escolher outro.
 | Fazer uma consulta sem salvar a conversa | `ciel prompt --no-session "Explique o Makefile"` |
 | Acompanhar eventos em JSONL | `ciel prompt --continue --json "Mostre os testes relevantes"` |
 | Reabrir uma recusa no ramo atual | `/ciel reabrir <id>` no terminal |
+| Ver mudanças Git sem chamar o modelo | `/ciel mudancas` na raiz do projeto, após `make build-executor` |
 
 ### Uma conversa em vários comandos
 
@@ -85,6 +86,28 @@ seletor cancela apenas aquela chamada.
 vale com `--no-extensions`. Se o avaliador estiver ausente, rode `make build`
 na raiz do checkout. Consulte os [limites de confiança](SECURITY.md).
 
+### Executor nativo experimental
+
+Com [Rust e Cargo](TESTING.md) instalados, compile o executor e selecione as
+ferramentas que devem usá-lo:
+
+```sh
+make build-executor
+CIEL_EXECUTOR=bash,grep,find ciel
+CIEL_EXECUTOR=rust ciel            # todas as oito ferramentas padrão disponíveis
+```
+
+A seleção troca o executor das ferramentas já habilitadas. O padrão continua
+sendo Node.js. O Bash do modelo tem prazo de 600 segundos; ajuste com
+`CIEL_BASH_TIMEOUT_SECONDS` ou informe `timeout` na chamada.
+
+`/ciel mudancas` usa o executor nativo mesmo sem `CIEL_EXECUTOR`. Mostra o
+estado local e compara commits com a consulta anterior no mesmo ramo. Requer
+uma sessão ociosa, projeto confiável e Bash ativo.
+Para habilitar a ferramenta privilegiada no terminal local, configure
+[a autenticação do sistema](SECURITY.md#operações-privilegiadas) e use
+`ciel --tools +secure_sudo`.
+
 ### Onde ficam os dados
 
 | Recurso | Caminho padrão |
@@ -102,8 +125,8 @@ Veja [configuração e provedores](packages/coding-agent/README.md) e
 
 **Go** inicia o terminal, avalia as operações e controla `state` e `prompt` pelo protocolo RPC.
 **TypeScript** fornece a interface interativa, os provedores, as ferramentas
-e a gravação das conversas. O executor **Rust** já participa dos testes de
-leitura; a CLI ainda lê arquivos pelo Node.js.
+e a gravação das conversas. O cliente **Go** mantém um processo **Rust** por
+sessão que usa o executor nativo.
 
 O `ciel-server` é opcional. Por enquanto, escuta apenas em `127.0.0.1`,
 imprime a URL local e responde a `GET /healthz`. O webchat está no
@@ -113,7 +136,7 @@ imprime a URL local e responde a `GET /healthz`. O webchat está no
 
 ```sh
 npm run build:offline    # Recompila o TypeScript com os catálogos locais
-make test-integration    # Compila o Go e simula uma conversa com ferramentas
+make test-integration    # Compila Go e Rust e simula uma conversa com ferramentas
 make verify              # Verifica Go, TypeScript e Rust
 make coverage            # Mede testes Go e execução da CLI separadamente
 ```

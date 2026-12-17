@@ -33,7 +33,7 @@ do canal de distribuição do executável.
 ## Migração nativa
 
 Go é o destino da CLI, do ciclo do agente, das políticas e do gerenciamento de
-sessões. Rust executará operações de baixo nível. Hoje a CLI Go experimental
+sessões. Rust executa operações de arquivos e processos. Hoje a CLI Go
 consulta o estado e conduz turnos no runtime TS. O servidor Go oferece uma rota de saúde.
 O [TODO](../TODO.md) registra o progresso e os critérios de cada fase.
 
@@ -41,7 +41,8 @@ O [TODO](../TODO.md) registra o progresso e os critérios de cada fase.
 Hoje:
   ciel (Go) [--model …] ──> terminal TS ──> sessão TS ──> histórico JSONL
   ciel (Go) state/prompt ── RPC JSONL ──> sessão TS ──> histórico JSONL
-                                          └── JSONL ──> ciel-policy (Go)
+                                          ├── JSONL ──> ciel-policy (Go)
+                                          └── binário ──> ciel-executor (Go) ──> pi-env (Rust)
   ciel-server (Go) ──> GET /healthz
 
 Destino:
@@ -66,13 +67,18 @@ ramo e consome a resposta uma única vez. O TypeScript mantém a fila de diálog
 interrompe esperas e grava a decisão na árvore JSONL. Mudar de ramo descarta o
 avaliador e as respostas pendentes.
 
-Na migração do executor, se ele perder a conexão após uma escrita,
-o cliente informa resultado desconhecido em vez de repetir a operação.
+O [adaptador da sessão](../packages/coding-agent/src/core/executor.ts) inicia
+`.artifacts/ciel-executor` sob demanda. O [cliente Go](../internal/executor/client.go)
+negocia o protocolo do [daemon Rust](../packages/env/README.md) e correlaciona
+pedidos simultâneos por ID. Nenhum dos dois exige Durable ou Chord. Se a
+conexão cair após uma escrita, o cliente informa resultado desconhecido.
+Só uma operação nova inicia outro daemon.
 
-O [daemon Rust](../packages/env/README.md) já atende ao Durable. A primeira
-comparação com a ferramenta `read` da CLI roda em um [teste de contrato](../scripts/ciel-read-contract.mjs).
-O caminho de produção ainda usa Node.js. Consulte os [contratos](../contracts/README.md)
-e as [instruções de teste](../TESTING.md).
+`CIEL_EXECUTOR` seleciona os adaptadores de arquivo e processo. A sessão
+mantém formatação, diffs, filas por arquivo e truncamento comuns aos dois
+caminhos. A [comparação de leitura](../scripts/ciel-read-contract.mjs) mostrou
+maior latência para a ponte local. Node continua sendo o padrão. Consulte os
+[contratos](../contracts/README.md) e as [medições](../TESTING.md).
 
 Trad, Project Map e Ciel Export servem de referência para testes, filas,
 indexação e privacidade. Assim como `ciel-pi` e `ciel-omp`, são projetos

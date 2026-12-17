@@ -85,6 +85,12 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 		unsubscribe = session.subscribe((event) => {
 			if (mode === "json") {
 				writeRawStdout(`${JSON.stringify(toJsonEvent(event))}\n`);
+			} else if (
+				event.type === "message_end" &&
+				event.message.role === "custom" &&
+				event.message.customType === "ciel-mudancas"
+			) {
+				writeRawStdout(`${event.message.content}\n`);
 			}
 		});
 		unsubscribeBackpressure =

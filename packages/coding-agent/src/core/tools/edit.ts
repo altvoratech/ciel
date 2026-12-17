@@ -77,6 +77,8 @@ export interface EditToolDetails {
  * Override these to delegate file editing to remote systems (for example SSH).
  */
 export interface EditOperations {
+	/** Use local lstat for spelling selection, including dangling symlinks. */
+	localPaths?: boolean;
 	/** Read file contents as a Buffer */
 	readFile: (absolutePath: string) => Promise<Buffer>;
 	/** Write content to a file */
@@ -178,7 +180,7 @@ export function createEditToolDefinition(
 					const lookup = await findFile(
 						candidates,
 						(candidate) => ops.access(candidate),
-						options?.operations ? "custom" : "local",
+						options?.operations && !ops.localPaths ? "custom" : "local",
 						signal,
 					);
 					throwIfAborted();

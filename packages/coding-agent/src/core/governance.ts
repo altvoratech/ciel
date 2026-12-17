@@ -15,6 +15,7 @@ interface Call {
 	input: unknown;
 	prefix?: string;
 	destructive?: boolean;
+	program?: { executable: string; args: string[]; timeout: number };
 }
 
 interface Finding {
@@ -154,6 +155,18 @@ class Evaluator {
 // Project schema-validated tool arguments onto the inspection protocol.
 function operation(call: Call, root: string) {
 	const { tool, cwd, input, destructive } = call;
+	if (call.program) {
+		const { executable, args, timeout } = call.program;
+		return {
+			tool,
+			root,
+			profile: resolve(getAgentDir()),
+			cwd,
+			path: executable,
+			argv: args,
+			command: `${timeout}s · argv: ${JSON.stringify(args)}`,
+		};
+	}
 	const args = input && typeof input === "object" ? input : {};
 	const raw =
 		"path" in args ? args.path : "file_path" in args ? args.file_path : "filePath" in args ? args.filePath : "";
@@ -273,7 +286,7 @@ export class Governance {
 				const op = operation(call, this.root);
 				const reply = await worker.request({ type: "evaluate", call: op, history: this.history() });
 				signal.throwIfAborted();
-				if (reply.status === "allow" && !reply.findings && !reply.entry) return;
+				if (!call.program && reply.status === "allow" && !reply.findings && !reply.entry) return;
 				if (!reply.findings) throw new Error(unavailable);
 				findings = reply.findings;
 				switch (reply.status) {

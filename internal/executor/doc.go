@@ -1,3 +1,3 @@
-// Package executor será o cliente do daemon Rust para operações autorizadas.
-// Uma escrita sem resposta tem resultado desconhecido e não deve ser repetida.
+// Package executor drives one local Rust daemon for authorized operations.
+// Handles and in-flight requests die with the connection. Never replay a write.
 package executor

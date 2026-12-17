@@ -71,8 +71,10 @@ o Bash direto e `abort` interrompe o turno. O cliente `ciel prompt` define
 
 Diferenças em relação ao `ciel-pi`: proteção do perfil Ciel inteiro, parser
 Bash em Go, revisão obrigatória de PowerShell e de mutações MCP reconhecidas,
-incluindo ferramentas com `destructiveHint`. `secure_sudo` permanece bloqueado
-até a entrega do executor. Regras e limites em [SECURITY.md](../SECURITY.md).
+incluindo ferramentas com `destructiveHint`. `secure_sudo` pede aprovação para
+o programa resolvido e o vetor de argumentos após os hooks. A autenticação usa
+o auxiliar local do sudo; o prazo padrão é 300 s, entre 1 e 1800 s.
+Regras e limites em [SECURITY.md](../SECURITY.md).
 
 ## Servidor local
 
@@ -80,10 +82,40 @@ até a entrega do executor. Regras e limites em [SECURITY.md](../SECURITY.md).
 `GET /healthz` retorna HTTP 200 e `{"status":"ok"}`. Indica que o servidor
 está atendendo; não inicia o runtime nem consulta provedores.
 
-## Leitura pelo daemon
+## Executor privado
+
+`CIEL_EXECUTOR=rust` seleciona as oito implementações nativas. Uma lista
+separada por vírgulas seleciona ferramentas individuais. A seleção não altera
+a lista de ferramentas ativas. `make build-executor` compila Go e o daemon de
+desenvolvimento em `packages/env/daemon/target/debug`.
+
+Uma conexão privada por sessão, com frames binários de até 16 MiB. O Go reserva
+o ID 1 para `hello`, exige protocolo 1, versão não vazia e recurso `process`.
+O prazo de abertura é 5 s. Pings a cada 5 s detectam 30 s de silêncio. Eventos
+podem se intercalar, mas cada ID recebe um único resultado ou erro. Sem resposta
+ao cancelamento em 2 s, a sessão descarta a conexão. A perda invalida todos os
+identificadores de arquivo e cancela as chamadas pendentes. Uma escrita pode
+ter sido aplicada parcial ou integralmente; não há repetição automática.
 
 O [protocolo binário](../packages/env/docs/protocol.md) possui semântica própria
 para `scanLines`: a contagem descarta o BOM inicial. Para reproduzir a CLI,
-o teste de conformidade usa `open`, `pread` e `close` na mesma conexão e passa
-os bytes à ferramenta `read`. Compara o resultado completo, incluindo o aviso
-de truncamento, com a leitura local.
+o adaptador usa `open`, `pread` e `close` na mesma conexão e passa os bytes
+à ferramenta `read`. O caminho nativo aceita arquivos regulares. `write` e
+`edit` escrevem blocos de até 256 KiB. `ls` usa os metadados de `readdir`
+e resolve links separadamente.
+
+`find` e `grep` conservam `fd` e `rg`. `process` transmite bytes de stdout e
+stderr e encerra o grupo quando o líder sai, inclusive processos de fundo que
+manteriam os canais abertos no Node. O Bash do modelo usa `timeout` explícito
+ou `CIEL_BASH_TIMEOUT_SECONDS` (padrão 600). Após timeout confirmado, a saída
+parcial acompanha o erro e o daemon aceita outro comando. O Bash direto da
+sessão continua com cancelamento manual.
+
+## Inventário Git
+
+`/ciel mudancas` retorna `handled` e uma mensagem `ciel-mudancas`. O conteúdo
+vai para a sessão e aparece na saída de texto do Go e do modo `-p`. Não inicia
+um turno. Compara somente um ancestral registrado como `ciel-git-checkpoint`
+no mesmo diretório, referência Git e ramo da sessão. A coleta exige a raiz do
+projeto e limita a soma das saídas a 128 KiB e o tempo a 8 s. Não inspeciona
+submódulos, não executa hooks e omite `status` se detectar filtros externos.

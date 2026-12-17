@@ -67,6 +67,7 @@ import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "./auth
 import { type BashResult, executeBashWithOperations } from "./bash-executor.ts";
 import { generateBugReportSummary } from "./bug-report.ts";
 import type { CacheWarmer, CacheWarmingStatus } from "./cache-warmer.ts";
+import { inventory } from "./changes.ts";
 import {
 	type CompactionPreparation,
 	type CompactionResult,
@@ -81,6 +82,7 @@ import {
 	shouldCompact,
 } from "./compaction/index.ts";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "./defaults.ts";
+import { Executor } from "./executor.ts";
 import { exportSessionToHtml, type ToolHtmlRenderer } from "./export-html/index.ts";
 import { createToolHtmlRenderer } from "./export-html/tool-renderer.ts";
 import {
@@ -124,6 +126,7 @@ import type { ModelRuntime } from "./model-runtime.ts";
 import { NestedToolCallRunner } from "./nested-tool-calls.ts";
 import { expandPromptTemplate, type PromptTemplate } from "./prompt-templates.ts";
 import type { ResourceExtensionPaths, ResourceLoader } from "./resource-loader.ts";
+import { secureSudo } from "./secure-sudo.ts";
 import { exportSessionToJsonl } from "./session-export.ts";
 import {
 	type BranchSummaryEntry,
@@ -150,7 +153,7 @@ import {
 	normalizeBuildSystemPromptOptions,
 	type SystemPromptModel,
 } from "./system-prompt.ts";
-import { type BashOperations, createLocalBashOperations } from "./tools/bash.ts";
+import type { BashOperations } from "./tools/bash.ts";
 import { createAllToolDefinitions } from "./tools/index.ts";
 import { createToolDefinitionFromAgentTool } from "./tools/tool-definition-wrapper.ts";
 import { addUsageToTotals, combineUsage, createUsageTotals } from "./usage-totals.ts";
@@ -520,6 +523,8 @@ export class AgentSession {
 	private _extensionUIContext?: ExtensionUIContext;
 	private _extensionMode: ExtensionMode = "print";
 	private readonly _governance: Governance;
+	private readonly _executor = new Executor();
+	private _inventory?: AbortController;
 	private _toolShellPrefix?: string;
 	private _extensionCommandContextActions?: ExtensionCommandContextActions;
 	private _extensionAbortHandler?: () => void;
@@ -791,19 +796,32 @@ export class AgentSession {
 		signal?: AbortSignal,
 		parentToolCallId?: string,
 	): Promise<BeforeToolCallResult | undefined> {
-		const reason = await this._governance.check(
-			{
-				tool: toolCall.name,
-				toolCallId: toolCall.id,
-				parentToolCallId,
-				cwd: this._cwd,
-				input: args,
-				prefix: this._toolShellPrefix,
-				destructive: this.getToolDefinition(toolCall.name)?.annotations?.destructiveHint,
-			},
-			this._approvalUI,
-			signal,
-		);
+		// The built-in privileged tool checks the final argv after extension hooks, immediately before execution.
+		const privileged = toolCall.name === "secure_sudo";
+		if (
+			privileged &&
+			(parentToolCallId !== undefined ||
+				this._baseToolsOverride ||
+				this._extensionMode !== "tui" ||
+				this.getToolDefinition(toolCall.name) !== this._baseToolDefinitions.get(toolCall.name))
+		) {
+			return { block: true, reason: "secure_sudo requires the local terminal and built-in tool." };
+		}
+		const reason = privileged
+			? undefined
+			: await this._governance.check(
+					{
+						tool: toolCall.name,
+						toolCallId: toolCall.id,
+						parentToolCallId,
+						cwd: this._cwd,
+						input: args,
+						prefix: this._toolShellPrefix,
+						destructive: this.getToolDefinition(toolCall.name)?.annotations?.destructiveHint,
+					},
+					this._approvalUI,
+					signal,
+				);
 		if (reason) return { block: true, reason };
 		const runner = this._extensionRunner;
 		if (!runner.hasHandlers("tool_call")) {
@@ -1560,7 +1578,9 @@ export class AgentSession {
 	 * Call this when completely done with the session.
 	 */
 	dispose(): void {
+		this._inventory?.abort();
 		this._governance.close();
+		this._executor.close();
 		try {
 			this.abortRetry();
 			this.abortCompaction();
@@ -2422,6 +2442,35 @@ export class AgentSession {
 		const commandName = spaceIndex === -1 ? text.slice(1) : text.slice(1, spaceIndex);
 		const args = spaceIndex === -1 ? "" : text.slice(spaceIndex + 1);
 
+		if (commandName === "ciel" && args.trim() === "mudancas") {
+			if (
+				!this.isIdle ||
+				this.isBashRunning ||
+				this._inventory ||
+				!this.settingsManager.isProjectTrusted() ||
+				!this.getActiveToolNames().includes("bash")
+			) {
+				throw new Error("Inventário indisponível: requer sessão ociosa, projeto confiável e bash ativo.");
+			}
+			const controller = new AbortController();
+			this._inventory = controller;
+			try {
+				const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
+				const content = await inventory(this._executor, this.sessionManager, this._cwd, signal).catch(() => {
+					if (controller.signal.aborted) return undefined;
+					return "Inventário Git incompleto. Verifique a raiz do repositório, o executor e os limites de coleta.";
+				});
+				if (content && !controller.signal.aborted)
+					await this.sendCustomMessage(
+						{ customType: "ciel-mudancas", content, display: true, details: undefined },
+						{ triggerTurn: false },
+					);
+			} finally {
+				this._inventory = undefined;
+			}
+			return true;
+		}
+
 		if (commandName === "ciel" && /^reabrir(?:\s|$)/.test(args)) {
 			const reopened = await this._governance.reopen(args.slice("reabrir".length).trim());
 			this._approvalUI?.notify(
@@ -2761,6 +2810,7 @@ export class AgentSession {
 	 * Abort current operation and wait for agent to become idle.
 	 */
 	async abort(): Promise<void> {
+		this._inventory?.abort();
 		if (this._isAgentRunActive) {
 			this._agentRunAbortRequested = true;
 		}
@@ -3941,14 +3991,23 @@ export class AgentSession {
 						createToolDefinitionFromAgentTool(tool),
 					]),
 				)
-			: createAllToolDefinitions(this._cwd, {
-					read: { autoResizeImages },
-					bash: { commandPrefix: shellCommandPrefix, shellPath },
-				});
+			: createAllToolDefinitions(this._cwd, this._executor.tools(autoResizeImages, shellCommandPrefix, shellPath));
 
 		this._baseToolDefinitions = new Map(
 			Object.entries(baseToolDefinitions).map(([name, tool]) => [name, tool as ToolDefinition]),
 		);
+		if (
+			!this._baseToolsOverride &&
+			process.platform !== "win32" &&
+			this._initialActiveToolNames?.includes("secure_sudo")
+		) {
+			this._baseToolDefinitions.set(
+				"secure_sudo",
+				secureSudo(this._executor, this._governance, () =>
+					this._extensionMode === "tui" ? this._approvalUI : undefined,
+				),
+			);
+		}
 
 		const extensionsResult = this._resourceLoader.getExtensions();
 		if (options.flagValues) {
@@ -4196,7 +4255,7 @@ export class AgentSession {
 			const result = await executeBashWithOperations(
 				resolvedCommand,
 				cwd,
-				options?.operations ?? createLocalBashOperations({ shellPath }),
+				options?.operations ?? this._executor.bash(shellPath),
 				{
 					onChunk: (delta) => {
 						onChunk?.(delta);
@@ -4431,6 +4490,7 @@ export class AgentSession {
 			}
 
 			// Switch leaf (with or without summary)
+			this._inventory?.abort();
 			this._governance.changeBranch();
 			// Summary is attached at the navigation target position (newLeafId), not the old branch
 			let summaryEntry: BranchSummaryEntry | undefined;

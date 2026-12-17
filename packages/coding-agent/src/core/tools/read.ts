@@ -51,6 +51,8 @@ export interface ReadToolDetails {
  * Override these to delegate file reading to remote systems (for example SSH).
  */
 export interface ReadOperations {
+	/** Use local lstat for spelling selection, including dangling symlinks. */
+	localPaths?: boolean;
 	/** Read file contents as a Buffer */
 	readFile: (absolutePath: string) => Promise<Buffer>;
 	/**
@@ -271,13 +273,14 @@ export function createReadToolDefinition(
 							const lookup = await findFile(
 								readCandidates(path, ctx?.cwd || cwd),
 								(candidate) => ops.access(candidate),
-								options?.operations ? "custom" : "local",
+								options?.operations && !ops.localPaths ? "custom" : "local",
 								signal,
 							);
 							if (aborted) return;
 							if (lookup.kind === "failed") throw lookup.error;
 							const absolutePath = lookup.candidate.absolutePath;
 							const mimeType = ops.detectImageMimeType ? await ops.detectImageMimeType(absolutePath) : undefined;
+							if (aborted) return;
 							let content: (TextContent | ImageContent)[];
 							let details: ReadToolDetails | undefined;
 							if (mimeType) {

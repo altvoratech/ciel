@@ -1,4 +1,4 @@
-.PHONY: build check test test-go test-rust test-race test-contract test-integration coverage verify
+.PHONY: build build-executor check test test-go test-rust test-race test-contract test-integration coverage verify
 
 build:
 	go build -o .artifacts/ ./cmd/...
@@ -19,14 +19,16 @@ test-race:
 test-rust:
 	cd packages/env/daemon && cargo test --locked
 
-test-contract:
+build-executor: build
 	npm --prefix packages/env run build:daemon
-	node scripts/ciel-read-contract.mjs
+
+test-contract: build-executor
+	CIEL_EXECUTOR=rust node scripts/ciel-read-contract.mjs
 	cd packages/env && node ../../node_modules/vitest/dist/cli.js --run test/conformance.test.ts test/differential.test.ts test/process.test.ts test/remote-abort.test.ts
 
-test-integration: build
-	node scripts/ciel-smoke.mjs .artifacts/ciel
-	cd packages/coding-agent && node ../../node_modules/vitest/dist/cli.js --run test/suite/agent-session-governance.test.ts
+test-integration: build-executor
+	CIEL_EXECUTOR=rust node scripts/ciel-smoke.mjs .artifacts/ciel
+	cd packages/coding-agent && CIEL_EXECUTOR=rust node ../../node_modules/vitest/dist/cli.js --run test/suite/agent-session-governance.test.ts test/suite/agent-session-executor.test.ts test/suite/agent-session-bash-persistence.test.ts
 
 coverage: build
 	mkdir -p coverage

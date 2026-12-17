@@ -29,6 +29,24 @@ acesso apenas ao projeto necessário e sem credenciais do hospedeiro.
 Os registros de decisão guardam regras e identificadores. O histórico normal
 da conversa ainda pode conter comandos, argumentos e resultados sensíveis.
 
+## Operações privilegiadas
+
+`secure_sudo` exige seleção explícita, projeto confiável, terminal interativo
+local e chamada direta do modelo. Não funciona em Windows, RPC, impressão ou
+chamadas filhas. Requer `make build-executor`, `/usr/bin/sudo` com suporte a
+`-A` e `SUDO_ASKPASS` apontando para um auxiliar de autenticação local.
+O auxiliar e o programa solicitado precisam ter caminhos absolutos, arquivos
+executáveis e, após resolver links, pertencer a root, sem escrita por grupo
+ou outros, inclusive nos diretórios pais.
+
+O seletor mostra o diretório, o programa, os argumentos e o prazo antes da
+execução. A aprovação vale para uma chamada. O Ciel passa os argumentos sem
+shell e limita o ambiente. `sudo -k -A` ignora a credencial em cache e, se
+necessário, obtém a senha diretamente do auxiliar. Digite a senha apenas nesse
+diálogo do sistema. A ferramenta não recebe um campo de senha. Os argumentos e
+a saída do programa fazem parte da conversa. A verificação de caminhos não
+garante o comportamento de um programa executado como root.
+
 ## Limites de confiança
 
 Extensões, ferramentas, configurações do shell e arquivos de projeto podem

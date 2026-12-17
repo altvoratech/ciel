@@ -4,6 +4,7 @@ import { Minimatch } from "minimatch";
 import path from "path";
 import { type Static, Type } from "typebox";
 import { ensureTool } from "../../utils/tools-manager.ts";
+import type { SearchSpawn } from "../executor.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
 import { existing, findExisting, localEntry, lookupFailure, pathExists, readCandidates } from "./path-utils.ts";
 import { findRenderers } from "./renderers/find.ts";
@@ -64,6 +65,7 @@ const defaultFindOperations: FindOperations = {
 };
 
 export interface FindToolOptions {
+	spawn?: SearchSpawn;
 	/** Custom operations for find. Default: local filesystem plus fd */
 	operations?: FindOperations;
 }
@@ -265,7 +267,9 @@ export function createFindToolDefinition(
 						// An abort during the .git lookup above already rejected the call, but there was no
 						// child to stop yet. Do not start fd.
 						if (signal?.aborted) return;
-						const child = spawn(fdPath, args, { stdio: ["ignore", "pipe", "pipe"] });
+						const child = options?.spawn
+							? options.spawn(fdPath, args)
+							: spawn(fdPath, args, { stdio: ["ignore", "pipe", "pipe"] });
 						const rl = createInterface({ input: child.stdout });
 						let stderr = "";
 						// Results within the limit, stored only up to the first one past the byte cap:

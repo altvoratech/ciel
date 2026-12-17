@@ -25,6 +25,7 @@ const env = {
 	SystemRoot: process.env.SystemRoot,
 	PATH: "",
 	CIEL_OFFLINE: "1",
+	CIEL_EXECUTOR: process.env.CIEL_EXECUTOR,
 	PI_PACKAGE_DIR: upstream,
 	PI_CODING_AGENT_DIR: upstream,
 	PI_CODING_AGENT_SESSION_DIR: join(upstream, "sessions"),
@@ -213,6 +214,16 @@ try {
 		assert.equal(memory.messageCount, 0);
 		assert.equal(requests.length, calls);
 		console.log("Ciel Go: RPC state and resume matched the TypeScript runtime without model calls.");
+		if (env.CIEL_EXECUTOR === "rust") {
+			const flags = ["--no-session", "--model", "fixture/local", "/ciel mudancas"];
+			const report = await run(["--no-extensions", "-p", ...flags], { overrides: { PATH: process.env.PATH } });
+			assert.match(report, /Resumo Git.*Não rastreados.*sample.txt/s);
+			goEnv.PATH = process.env.PATH;
+			assert.equal(await query("prompt", ...flags), report);
+			goEnv.PATH = dirname(process.execPath);
+			assert.equal(requests.length, calls);
+			console.log("Ciel: print and Go RPC inventories matched without model calls.");
+		}
 		const reply = await query("prompt", "--continue", "First Go turn", "Second Go turn");
 		assert.equal(reply, "smoke-ok\nsmoke-ok");
 		assert.equal(requests.length, calls + 2);

@@ -23,6 +23,10 @@ versão do pacote interno, não uma versão publicada do fork.
 - [Fundação do fork](https://github.com/altvoratech/ciel/commit/3d0a68f3d081326c164abd6a34c57adc5e55d5d7):
   identidade Ciel, perfil `~/.ciel/agent/`, configuração `.ciel` por projeto
   e variáveis `CIEL_*`.
+- Executor Go/Rust experimental por sessão, selecionável com `CIEL_EXECUTOR`.
+  Recupera a conexão em uma nova operação sem repetir escritas.
+- `/ciel mudancas` para consultar Git sem chamar o modelo e `secure_sudo`
+  opcional com aprovação no terminal e autenticação local pelo sistema.
 
 ### Changed
 
@@ -33,3 +37,5 @@ versão do pacote interno, não uma versão publicada do fork.
   Ultra requer um cliente OAuth registrado para o fork.
 - Os lançadores de desenvolvimento `pi-test.*` passaram para `scripts/ciel-dev.*`.
   O laboratório de avaliações também pode usar um checkout externo do Pi.
+- O Bash do modelo adota prazo padrão de 600 segundos, configurável por
+  `CIEL_BASH_TIMEOUT_SECONDS`. O prazo explícito tem precedência.

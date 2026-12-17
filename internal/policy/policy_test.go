@@ -132,3 +132,25 @@ func TestTools(t *testing.T) {
 		t.Fatal(f)
 	}
 }
+
+func TestPrivilegedProgram(t *testing.T) {
+	c := repo(t)
+	c.Tool = "secure_sudo"
+	for _, tc := range []struct {
+		name string
+		args []string
+		rule string
+	}{
+		{"id", []string{"-u"}, "sudo"},
+		{"sh", []string{"-c", "id"}, "sudo-executavel-indireto"},
+		{"tee", []string{filepath.Join(c.Profile, "settings.json")}, "autodefesa"},
+	} {
+		program, err := exec.LookPath(tc.name)
+		must(t, err)
+		c.Path, c.Argv = program, tc.args
+		f := Evaluate(t.Context(), c)
+		if len(f) == 0 || f[0].Rule != tc.rule {
+			t.Fatal(tc.name, f)
+		}
+	}
+}

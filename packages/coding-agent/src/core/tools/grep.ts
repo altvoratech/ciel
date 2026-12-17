@@ -4,6 +4,7 @@ import { spawn } from "child_process";
 import path from "path";
 import { type Static, Type } from "typebox";
 import { ensureTool } from "../../utils/tools-manager.ts";
+import type { SearchSpawn } from "../executor.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
 import { findExisting, isAbsence, localEntry, lookupFailure, readCandidates } from "./path-utils.ts";
 import { grepRenderers } from "./renderers/grep.ts";
@@ -52,7 +53,7 @@ export interface GrepToolDetails {
 
 /**
  * Pluggable operations for the grep tool.
- * The search itself always runs the local ripgrep; to search a remote system, override the tool's execute().
+ * The search itself uses the configured ripgrep process backend.
  */
 export interface GrepOperations {
 	/**
@@ -78,6 +79,7 @@ function decodeRgText(data: { text?: string; bytes?: string } | undefined): stri
 }
 
 export interface GrepToolOptions {
+	spawn?: SearchSpawn;
 	/** Custom operations for grep. Default: local filesystem plus ripgrep */
 	operations?: GrepOperations;
 }
@@ -210,10 +212,13 @@ export function createGrepToolDefinition(
 						// searchPath (macOS /tmp) would no longer lie under the glob root.
 						args.push("--", pattern, isDirectory ? "." : searchPath);
 
-						const child = spawn(rgPath, args, {
-							cwd: isDirectory ? searchPath : undefined,
-							stdio: ["ignore", "pipe", "pipe"],
-						});
+						const searchCwd = isDirectory ? searchPath : undefined;
+						const child = options?.spawn
+							? options.spawn(rgPath, args, searchCwd)
+							: spawn(rgPath, args, {
+									cwd: searchCwd,
+									stdio: ["ignore", "pipe", "pipe"],
+								});
 						const rl = createInterface({ input: child.stdout });
 						let stderr = "";
 						let matchCount = 0;

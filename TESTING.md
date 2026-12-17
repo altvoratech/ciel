@@ -1,7 +1,7 @@
 # Testes do Ciel
 
 O caminho mais curto para testar uma conversa completa é `make test-integration`.
-Ele compila os binários Go, abre a CLI TypeScript e usa um modelo simulado
+Ele compila os binários Go e Rust, abre a CLI TypeScript e usa um modelo simulado
 em `127.0.0.1`. As ferramentas leem e escrevem arquivos reais em um diretório
 temporário. O teste cria suas próprias credenciais e não consome tokens.
 
@@ -10,6 +10,7 @@ temporário. O teste cria suas próprias credenciais e não consome tokens.
 Execute os comandos na raiz. Use Go 1.27.5+, Node.js 22.19+, Git, npm, GNU Make e
 um shell POSIX. Para `-race`, use uma plataforma compatível, CGO e um compilador C.
 Para o executor, instale Cargo e a [versão de Rust fixada no projeto](packages/env/daemon/rust-toolchain.toml).
+Para comparar as buscas, disponibilize `rg` e `fd` (ou `fdfind`) no `PATH`.
 
 ```sh
 npm ci --ignore-scripts
@@ -25,7 +26,7 @@ atualizar `dist/` com os dados locais. `make build` recompila apenas Go.
 
 | Comando | Quando usar |
 | --- | --- |
-| `make test-go` | CLI, configuração, governança, aprovações, protocolo RPC e servidor local. |
+| `make test-go` | CLI, configuração, governança, aprovações, RPC, executor e servidor local. |
 | `make test-race` | Mudanças em concorrência, cancelamento ou encerramento de processos Go. |
 | `make test-integration` | Conversa, ferramentas, aprovações, seleção de modelo e retomada entre Go e TypeScript. |
 | `make test-rust` | Testes do daemon via `cargo test --locked`. |
@@ -92,6 +93,11 @@ duplicada, reinicia o processo, reabre a recusa e cancela a revisão. Só a
 
 ### Concorrência e falhas
 
+Os [testes do executor](internal/executor/client_test.go) intercalam chamadas,
+derrubam o daemon entre escrita e confirmação e simulam versões incompatíveis.
+O relógio virtual de `testing/synctest` verifica o prazo de 30 s de silêncio
+e o bloqueio da entrada sem esperar esses prazos em tempo real.
+
 Os [testes RPC](internal/rpc/client_test.go) usam subprocessos controlados
 para inverter respostas, antecipar `agent_settled`, simular novas tentativas,
 interromper um registro JSONL e travar o processo. Um cancelamento confirmado
@@ -112,16 +118,27 @@ faz uma requisição local e solicita o encerramento pelo contexto Go.
 
 ### Leitura e executor Rust
 
-O [teste de leitura](scripts/ciel-read-contract.mjs) compara a resposta completa
-da ferramenta TypeScript com a mesma ferramenta recebendo bytes do daemon.
-São sete casos: arquivo vazio, BOM inicial, BOM no limite de bytes, UTF-8
-dividido entre blocos, intervalo de linhas com CRLF, UTF-8 inválido e arquivo
-longo. O BOM é a marca de codificação que pode ocupar três bytes no início
-do arquivo. Descartá-la antes da contagem muda a decisão de truncar a saída.
+O [teste de leitura](scripts/ciel-read-contract.mjs) compara Node, o adaptador
+de referência e a ponte Go/Rust em nove arquivos de texto, incluindo BOM,
+CRLF, UTF-8 inválido, caractere dividido entre blocos e arquivo de 8 MiB.
+Também compara uma imagem, três erros e o cancelamento durante a leitura.
 
-As suítes de `packages/env` verificam conformidade, operações diferenciais
-com sequência reproduzível, processos e cancelamento remoto. A comparação
-usa um adaptador de teste; a leitura normal da CLI ainda passa pelo Node.js.
+```sh
+make build-executor
+CIEL_EXECUTOR=rust node scripts/ciel-read-contract.mjs --bench
+```
+
+Em Linux, a mediana de nove leituras de 8 MiB após aquecimento foi de
+6,6 ms com Node e 24,5 ms via Go/Rust. A variação de memória residente (RSS)
+do Node foi de +0,9 e +6,4 MiB, respectivamente. É uma amostra local com o
+daemon de desenvolvimento, não uma medição de pico ou do conjunto de processos.
+
+Os [testes de sessão](packages/coding-agent/test/suite/agent-session-executor.test.ts)
+comparam buscas, listagens, diffs e bytes gravados, exercitam timeout,
+cancelamento e reconexão, e verificam o inventário Git. O teste de sudo
+simula a execução privilegiada. Em Linux, um executável simulado confirma os
+argumentos de PowerShell. A execução real requer Windows. A integração da CLI
+confere que `-p` e `ciel prompt` mostram o mesmo inventário sem chamar o modelo.
 
 ## Cobertura e resultados
 
@@ -135,18 +152,20 @@ go tool cover -html=coverage/go.out
 `coverage/cli.*` contém uma execução isolada do binário instrumentado pelo
 teste de integração. As medições se sobrepõem e não devem ser somadas.
 
-Referência local de **16/12/2026**, em Linux, após as fases 1 a 4:
+Referência local de **16/12/2026**, em Linux, após as fases 1 a 5:
 
 | Verificação | Resultado |
 | --- | ---: |
 | Go com `-race` e integração da CLI | Aprovados |
 | Testes Rust | 90/90 |
 | Quatro suítes TypeScript do executor | 86/86 |
-| Casos de leitura comparados | 7/7 |
-| Cobertura dos testes Go, total | 76,6% |
+| Sessão com executor nativo, governança e persistência Bash | 37/37 |
+| Casos de leitura de texto comparados | 9/9 |
+| Cobertura dos testes Go, total | 77,6% |
+| Cobertura de `internal/executor` | 91,9% |
 | Cobertura de `internal/policy` | 84,4% |
 | Cobertura de `internal/approval` | 100% |
-| Cobertura de `internal/rpc` nos testes Go | 78,2% |
+| Cobertura de `internal/rpc` nos testes Go | 77,9% |
 | Cobertura de `cmd/ciel` na integração | 73,7% |
 
 Antes de substituir uma implementação, reproduza sucesso, falha e cancelamento
