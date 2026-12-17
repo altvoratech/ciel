@@ -1,59 +1,78 @@
-# Prompt Templates
+# Templates de prompt
 
-Prompt templates turn Markdown files into reusable `/` commands. Use one when you want to reuse the same prompt without adding executable behavior or a larger set of supporting instructions.
+Um template transforma um arquivo Markdown em um comando `/nome`. Use-o para
+repetir um pedido com argumentos, sem escrever uma extensão.
 
-A template can accept arguments and appear in command completion. Pi can load templates from personal configuration, project configuration, an explicit path, or a Pi package. Project configuration loads only after project trust is granted.
+Os templates pessoais ficam em `~/.ciel/agent/prompts/` e os do projeto em
+`.ciel/prompts/`. Os [recursos internos do Ciel](../prompts/) compõem o
+[prompt do sistema](../../../docs/ciel.md#modos-e-contexto) e não viram comandos.
 
-## Create a template
+<a id="create-a-template"></a>
 
-Create `~/.pi/agent/prompts/review.md`:
+## Criar um template
+
+Crie `~/.ciel/agent/prompts/review.md`:
 
 ```markdown
 ---
-description: Review staged git changes
-argument-hint: "[focus]"
+description: Revisar alterações no índice do Git
+argument-hint: "[foco]"
 ---
-Review the staged changes. Focus on ${1:-correctness, security, and error handling}.
+Revise as alterações no índice. Priorize ${1:-correção, segurança e tratamento de erros}.
 ```
 
-The filename becomes the command name, so this template is available as `/review`. The `description` appears in command completion. If it is omitted, Pi uses the first non-empty line.
+O nome do arquivo define o comando `/review`. A sugestão do editor exibe
+`description` ou, se ausente, a primeira linha não vazia.
 
-`argument-hint` is optional. Use `<angle brackets>` for required arguments and `[square brackets]` for optional arguments.
+`argument-hint` é opcional. Use `<argumento>` para argumentos obrigatórios
+e `[argumento]` para opcionais.
 
-Run `/reload` after adding or changing a template in an active session.
+Em uma sessão aberta, execute `/reload` depois de adicionar ou alterar um template.
 
 <a id="invoke-a-template"></a>
 
-## Use a template
+<a id="use-a-template"></a>
 
-Type the template command in the editor:
+## Usar um template
+
+Digite o comando no editor:
 
 ```text
 /review
-/review concurrency
+/review concorrência
 ```
 
-Pi expands the template before the resulting text enters the agent. Extensions receive the raw input first through the `input` event unless an extension command with the same name handles it.
+O Ciel expande o texto antes de enviá-lo ao agente. As extensões recebem a
+entrada original pelo evento `input`, exceto quando um comando de extensão
+com o mesmo nome já tratou a entrada.
 
-Templates support these substitutions:
-
-| Syntax | Result |
+| Sintaxe | Resultado |
 |---|---|
-| `$1`, `$2`, … | One positional argument |
-| `$@` or `$ARGUMENTS` | All arguments joined with spaces |
-| `${1:-default}` | First argument, or a default value |
-| `${@:-default}` | All arguments, or a default value |
-| `${@:N}` | Arguments starting at position `N` |
-| `${@:N:L}` | `L` arguments starting at position `N` |
+| `$1`, `$2`, … | Argumento na posição indicada |
+| `$@` ou `$ARGUMENTS` | Todos os argumentos separados por espaços |
+| `${1:-padrão}` | Primeiro argumento ou valor padrão |
+| `${@:-padrão}` | Todos os argumentos ou valor padrão |
+| `${@:N}` | Argumentos a partir da posição `N` |
+| `${@:N:L}` | `L` argumentos a partir da posição `N` |
 
-Arguments follow shell-like quoting, so `/review "API compatibility"` supplies one argument containing a space. A quote only starts quoting at the beginning of an argument, so apostrophes inside words such as `doesn't` stay as text, and a quote with no closing match is kept as text. Inside a quoted argument, a backslash before the same quote character keeps it as text, so `/review "the \"fast\" path"` supplies `the "fast" path`; other backslashes are kept as typed.
+`/review "compatibilidade da API"` passa um só argumento. Aspas só abrem
+um grupo no início do argumento. Apóstrofos no meio de palavras e aspas sem
+fechamento permanecem no texto. Dentro do grupo, uma barra invertida antes
+da mesma aspa preserva a aspa: `/review "rota \"rápida\""` passa `rota "rápida"`.
+Outras barras invertidas permanecem como digitadas.
 
 <a id="choose-where-it-loads"></a>
 
-## Add it to Pi
+<a id="add-it-to-pi"></a>
 
-Place the template in your user or project prompt directory. Conventional prompt directories load direct `.md` children only.
+## Configurar a descoberta
 
-Settings and packages can select nested Markdown files; a package manifest can narrow discovery with explicit paths and globs. See [Settings](settings.md#resources) and [Pi Packages](packages.md) for these options.
+Os diretórios padrão carregam apenas arquivos `.md` diretamente dentro deles.
 
-Project templates become commands in the editor after trust is granted. Review their content before trusting an unfamiliar project. See [Security](security.md#understand-project-trust).
+Para arquivos em subdiretórios, indique os caminhos nas
+[configurações](settings.md#resources) ou use caminhos e padrões no
+[manifesto de um pacote](packages.md).
+
+Os comandos do projeto aparecem no editor após a confirmação de
+[confiança no projeto](security.md#understand-project-trust). Revise os
+templates antes de confiar em um projeto desconhecido.

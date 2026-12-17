@@ -29,10 +29,6 @@ function display(text: string): string {
 	return JSON.stringify(text.slice(0, 220)).replace(/[\p{Cc}\p{Cf}]/gu, "?");
 }
 
-function summary(title: string, paths: string[]): string {
-	return `${title} (${paths.length}): ${paths.slice(0, 12).map(display).join(", ") || "—"}${paths.length > 12 ? ", …" : ""}`;
-}
-
 export async function inventory(executor: Executor, manager: SessionManager, cwd: string, signal: AbortSignal) {
 	let bytes = 0;
 	const git = async (args: string[], allowMissing = false) => {
@@ -78,7 +74,21 @@ export async function inventory(executor: Executor, manager: SessionManager, cwd
 	const lines = [
 		`Resumo Git · ${display(ref.replace(/^refs\/heads\//, "") || "HEAD destacado")} · ${head.slice(0, 12) || "sem commits"}`,
 	];
-	if (base && base === head) lines.push("HEAD não mudou desde o checkpoint.");
+	const context = [
+		`Git inventory · ${display(ref.replace(/^refs\/heads\//, "") || "detached HEAD")} · ${head.slice(0, 12) || "no commits"}`,
+	];
+	const add = (pt: string, en: string, suffix = "") => {
+		lines.push(pt + suffix);
+		context.push(en + suffix);
+	};
+	const summary = (pt: string, en: string, paths: string[]) => {
+		add(
+			pt,
+			en,
+			` (${paths.length}): ${paths.slice(0, 12).map(display).join(", ") || "—"}${paths.length > 12 ? ", …" : ""}`,
+		);
+	};
+	if (base && base === head) add("HEAD não mudou desde o checkpoint.", "HEAD unchanged since checkpoint.");
 	else if (
 		base &&
 		hash.test(head) &&
@@ -90,8 +100,12 @@ export async function inventory(executor: Executor, manager: SessionManager, cwd
 		const commits = (await git(["log", "--no-show-signature", "--format=%h %s", "-21", `${base}..${head}`]))
 			.trimEnd()
 			.split("\n");
-		lines.push("Commits desde o checkpoint:", ...commits.slice(0, 20).map(display));
-		if (commits.length > 20) lines.push("(mostrando os 20 mais recentes)");
+		add(
+			"Commits desde o checkpoint:",
+			"Commits since checkpoint:",
+			`\n${commits.slice(0, 20).map(display).join("\n")}`,
+		);
+		if (commits.length > 20) add("(mostrando os 20 mais recentes)", "(showing the latest 20)");
 		const paths = await git([
 			"diff",
 			"--name-only",
@@ -104,17 +118,29 @@ export async function inventory(executor: Executor, manager: SessionManager, cwd
 			head,
 			"--",
 		]);
-		lines.push(summary("Arquivos alterados entre os commits", paths.split("\0").filter(Boolean)));
+		summary(
+			"Arquivos alterados entre os commits",
+			"Files changed between commits",
+			paths.split("\0").filter(Boolean),
+		);
 	} else {
-		lines.push("Sem checkpoint comparável: não é possível datar as mudanças locais.");
+		add(
+			"Sem checkpoint comparável: não é possível datar as mudanças locais.",
+			"No comparable checkpoint; local changes cannot be dated.",
+		);
 		if (hash.test(head))
-			lines.push(
-				`Último commit: ${display((await git(["log", "-1", "--no-show-signature", "--format=%h %s", head])).trim())}`,
+			add(
+				"Último commit: ",
+				"Latest commit: ",
+				display((await git(["log", "-1", "--no-show-signature", "--format=%h %s", head])).trim()),
 			);
 	}
 	// git status can launch clean filters supplied by repository configuration.
 	if (await git(["config", "--name-only", "--get-regexp", "^filter\\..*\\.(clean|process)$"], true)) {
-		lines.push("Estado local não consultado: há filtros Git externos configurados.");
+		add(
+			"Estado local não consultado: há filtros Git externos configurados.",
+			"Local status skipped: external Git filters configured.",
+		);
 	} else {
 		const rows = (
 			await git([
@@ -128,23 +154,27 @@ export async function inventory(executor: Executor, manager: SessionManager, cwd
 		)
 			.split("\0")
 			.filter(Boolean);
-		lines.push(
-			summary(
-				"No índice",
-				rows.filter((s) => s[0] !== " " && s[0] !== "?").map((s) => s.slice(3)),
-			),
-			summary(
-				"Fora do índice",
-				rows.filter((s) => s[1] !== " " && s[1] !== "?").map((s) => s.slice(3)),
-			),
-			summary(
-				"Não rastreados",
-				rows.filter((s) => s.startsWith("??")).map((s) => s.slice(3)),
-			),
+		summary(
+			"No índice",
+			"Staged",
+			rows.filter((s) => s[0] !== " " && s[0] !== "?").map((s) => s.slice(3)),
+		);
+		summary(
+			"Fora do índice",
+			"Unstaged",
+			rows.filter((s) => s[1] !== " " && s[1] !== "?").map((s) => s.slice(3)),
+		);
+		summary(
+			"Não rastreados",
+			"Untracked",
+			rows.filter((s) => s.startsWith("??")).map((s) => s.slice(3)),
+		);
+		add(
 			"Estado local atual; sem atribuição de autoria ou horário. Submódulos não inspecionados.",
+			"Current local state; no attribution or timestamps. Submodules not inspected.",
 		);
 	}
 	signal.throwIfAborted();
 	if (base !== head && hash.test(head)) manager.appendCustomEntry(checkpoint, { cwd, ref, head });
-	return lines.join("\n");
+	return { content: lines.join("\n"), details: { modelText: context.join("\n") } };
 }

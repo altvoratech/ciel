@@ -22,10 +22,11 @@ export function createProjectTrustContext(options: {
 				if (options.mode !== "interactive") {
 					return undefined;
 				}
+				const labels = opts?.dialog?.kind === "project_trust" ? opts.dialog.labels : undefined;
 				return showStartupSelector(
 					options.settingsManager,
 					title,
-					selectOptions.map((option) => ({ label: option, value: option })),
+					selectOptions.map((value, index) => ({ label: labels?.[index] ?? value, value })),
 					opts?.blockedKind,
 				);
 			},
@@ -41,8 +42,8 @@ export function createProjectTrustContext(options: {
 						options.settingsManager,
 						`${title}\n${message}`,
 						[
-							{ label: "Yes", value: true },
-							{ label: "No", value: false },
+							{ label: "Sim", value: true },
+							{ label: "Não", value: false },
 						],
 						opts?.blockedKind ?? "permission",
 					)) ?? false

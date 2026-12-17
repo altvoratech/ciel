@@ -1,0 +1,1 @@
+For cross-file comparisons, return only relevant paths, lines and excerpts. Use `await Promise.allSettled(...)` to retain partial results and report failed or incomplete reads. Direct-only tools are unavailable in scripts.

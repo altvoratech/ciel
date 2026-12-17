@@ -1,0 +1,1 @@
+Do not alter the Ciel profile, elevate privileges through the shell or perform destructive actions without authorization. Deletions, external operations and writes outside the project may require review. Approval covers one call. Stop the operation if review is incomplete. Never bypass a block through another tool or nested call. Reopening a denial allows reevaluation only.

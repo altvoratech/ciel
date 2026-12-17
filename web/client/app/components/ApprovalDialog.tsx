@@ -44,7 +44,7 @@ export function ApprovalDialog({ request, onDecide }: Props) {
             tabIndex={0} aria-label="Argumentos da ferramenta">{JSON.stringify(request.input, null, 2)}</pre>
           <div className="mt-4 flex justify-end gap-2">
             <Button ref={deny} variant="destructive" disabled={sending} onClick={() => decide("deny")}><X />Negar</Button>
-            <Button variant="outline" disabled={sending} onClick={() => decide("allow")}><Check />Permitir</Button>
+            <Button variant="outline" disabled={sending} onClick={() => decide("allow")}><Check />Permitir uma vez</Button>
           </div>
         </>
       )}

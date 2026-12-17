@@ -136,7 +136,7 @@ func (g grammar) parse(f *facts, b []byte) {
 	defer tree.Close()
 	root := tree.RootNode()
 	if root.HasError() {
-		f.Signals = append(f.Signals, "parse parcial")
+		f.Signals = append(f.Signals, "partial parse")
 	}
 	cursor := tree_sitter.NewQueryCursor()
 	defer cursor.Close()
@@ -307,7 +307,7 @@ func (r *resolver) python(f *file, mod, symbol string) {
 func (f *facts) parseGo(b []byte) {
 	doc, err := parser.ParseFile(token.NewFileSet(), f.Path, b, parser.SkipObjectResolution|parser.ParseComments)
 	if err != nil {
-		f.Signals = append(f.Signals, "parse parcial")
+		f.Signals = append(f.Signals, "partial parse")
 	}
 	if doc == nil {
 		return

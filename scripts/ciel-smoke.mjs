@@ -101,11 +101,11 @@ async function policyRPC(resume) {
 				return event;
 			}
 			if (event.method === key) return event;
-			assert.notEqual(event.method, "select", `unexpected second review: ${key}`);
+			assert.notEqual(event.method, "approval", `unexpected second review: ${key}`);
 		}
 	};
 	const bash = (id) => send({ type: "bash", id, command: "printf approved > generated" });
-	const answer = (id, value) => send({ type: "extension_ui_response", id, value });
+	const answer = (id, decision) => send({ type: "extension_ui_response", id, decision });
 	try {
 		if (!resume) {
 			const calls = requests.length;
@@ -118,10 +118,12 @@ async function policyRPC(resume) {
 			assert.equal((await next("build")).data.disposition, "handled");
 			assert.equal(requests.length, calls);
 			bash("first");
-			const dialog = await next("select");
+			const dialog = await next("approval");
+			assert.equal(dialog.toolName, "bash");
+			assert.match(dialog.title, /Arquivo gerado/);
 			assert.match(dialog.title, /npm run generate/);
-			answer(dialog.id, "Negar");
-			answer(dialog.id, "Permitir");
+			answer(dialog.id, "refuse");
+			answer(dialog.id, "approve");
 			const note = await next("notify");
 			assert.match(note.message, /^\/ciel reabrir [a-f0-9]{20}$/);
 			assert.match((await next("first")).error, /user denied/);
@@ -133,14 +135,18 @@ async function policyRPC(resume) {
 		send({ type: "prompt", message: resume, id: "reopen" });
 		assert.equal((await next("reopen")).data.disposition, "handled");
 		bash("abort");
-		const pending = await next("select");
+		const pending = await next("approval");
 		send({ type: "abort_bash", id: "stop" });
-		answer(pending.id, "Permitir");
+		answer(pending.id, "approve");
 		assert.equal((await next("stop")).success, true);
 		assert.equal((await next("abort")).data.cancelled, true);
 		assert.ok(!existsSync(join(cwd, "generated")));
+		bash("free-text");
+		send({ type: "extension_ui_response", id: (await next("approval")).id, value: "approve" });
+		assert.match((await next("free-text")).error, /not completed/);
+		assert.ok(!existsSync(join(cwd, "generated")));
 		bash("approve");
-		answer((await next("select")).id, "Permitir");
+		answer((await next("approval")).id, "approve");
 		assert.equal((await next("approve")).data.exitCode, 0);
 		assert.equal(readFileSync(join(cwd, "generated"), "utf8"), "approved");
 	} finally {
@@ -197,8 +203,8 @@ try {
 	assert.match(messageText(requests.at(-1).messages.at(-1)), /requires interactive approval/);
 	assert.ok(!existsSync(join(cwd, "generated")));
 	const beforeMode = requests.length;
-	assert.equal(await run([...args, "--continue", "/ciel modo plan"]), "Modo Ciel: Plan");
-	assert.equal(await run([...args, "--continue", "/ciel modo status"]), "Modo Ciel: Plan");
+	assert.equal(await run([...args, "--continue", "/ciel modo plan"]), "Modo Ciel: Planejamento");
+	assert.equal(await run([...args, "--continue", "/ciel modo status"]), "Modo Ciel: Planejamento");
 	assert.equal(requests.length, beforeMode);
 	assert.equal(await run([...args, "--continue", "Generate manually"]), "smoke-ok");
 	assert.deepEqual(requests[beforeMode].tools.map(tool => tool.function.name), ["read"]);
@@ -232,7 +238,7 @@ try {
 		assert.equal(memory.sessionFile, undefined);
 		assert.equal(memory.messageCount, 0);
 		assert.equal(requests.length, calls);
-		assert.equal(await query("prompt", "--continue", "/ciel modo status", "/ciel modo build"), "Modo Ciel: Plan\nModo Ciel: Build");
+		assert.equal(await query("prompt", "--continue", "/ciel modo status", "/ciel modo build"), "Modo Ciel: Planejamento\nModo Ciel: Implementação");
 		assert.equal(requests.length, calls);
 		console.log("Ciel Go: RPC state and resume matched the TypeScript runtime without model calls.");
 		const saved = readFileSync(resumed.sessionFile, "utf8");
@@ -319,7 +325,7 @@ try {
 		await query("history", "--rebuild");
 		assert.equal(JSON.parse(await query("memory", "get", "build")), "project-note-123");
 		await query("prompt", "--no-session", "--model", "fixture/local", "--memory", "build", "Use my note");
-		assert.match(messageText(requests.at(-1).messages.at(-1)), /project-note-123.*Use my note/s);
+		assert.match(messageText(requests.at(-1).messages.at(-1)), /^Project note \(context\): .*project-note-123.*Use my note/s);
 		await query("memory", "delete", "build");
 		await assert.rejects(query("prompt", "--memory", "build", "Missing note"), { code: 1, stderr: /nota não encontrada/ });
 		assert.deepEqual(JSON.parse(await query("memory", "list")), []);

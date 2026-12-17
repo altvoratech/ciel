@@ -216,7 +216,7 @@ func (i *inspection) shell(source, cwd string, depth int) error {
 		}
 		args := c.args
 		indirect := func() {
-			i.add(Ask, "script-indireto", "O script pode alterar arquivos ou executar comandos que a análise de Bash não consegue verificar.", c.head, c.cwd, source)
+			i.add(Ask, "script-indireto", "The script may change files or run commands that Bash inspection cannot verify.", c.head, c.cwd, source)
 		}
 		if c.stdinArgs && slices.Contains([]string{"rm", "rmdir", "unlink", "shred", "mv", "git", "tee", "cp", "sed", "truncate"}, c.head) {
 			i.unknown("alvo-indireto")
@@ -336,7 +336,7 @@ func (i *inspection) gitCommand(c command) error {
 		}
 	default:
 		if mayDiscardWork(sub, rest) {
-			i.add(Ask, "destrutivo", "O Git pode descartar ou retirar alterações locais da árvore de trabalho.", c.cwd, action...)
+			i.addReason(Ask, "destrutivo", "git-discard", "Git may discard or remove local changes from the working tree.", c.cwd, action...)
 			_, _, err := i.target(c.cwd, false)
 			return err
 		}
@@ -383,7 +383,7 @@ func (i *inspection) files(c command) error {
 		for n, a := range args {
 			if (a == "-exec" || a == "-execdir") && n+1 < len(args) &&
 				slices.Contains([]string{"sh", "bash", "dash", "zsh", "ksh"}, filepath.Base(args[n+1])) {
-				i.add(Ask, "script-indireto", "O find executará um shell para os caminhos encontrados.", c.head, c.cwd, i.Command)
+				i.addReason(Ask, "script-indireto", "find-shell", "find will run a shell for matching paths.", c.head, c.cwd, i.Command)
 			}
 			if a == "-delete" || (a == "-exec" || a == "-execdir") && n+1 < len(args) &&
 				slices.Contains([]string{"rm", "unlink", "shred", "rmdir"}, filepath.Base(args[n+1])) {

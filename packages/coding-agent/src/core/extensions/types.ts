@@ -128,6 +128,8 @@ export interface ExtensionUIDialogOptions {
 	 * Defaults to `"permission"` for `confirm()` and `"question"` for `select()` and `input()`.
 	 */
 	blockedKind?: NonNullable<ProgramStatus["kind"]>;
+	/** Dialog purpose is independent of its translated title and choices. */
+	dialog?: { kind: "approval"; tool: string } | { kind: "project_trust"; labels: string[] } | { kind: "question" };
 }
 
 /** Placement for extension widgets. */

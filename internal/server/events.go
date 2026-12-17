@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -90,15 +89,6 @@ func logEvent(e event) {
 		return
 	}
 	log.Print(line)
-}
-
-func dialogTool(title string) string {
-	first, _, _ := strings.Cut(title, "\n")
-	var name string
-	if json.Unmarshal([]byte(first), &name) != nil || name == "" {
-		return "ferramenta"
-	}
-	return name
 }
 
 type message struct {
@@ -200,7 +190,6 @@ func (t *turn) Write(raw []byte) (int, error) {
 	var r struct {
 		Type, Method, Title, ID, ToolName, ToolCallID, ParentToolCallID, Preview, Text, Reason, ErrorMessage, FinalError string
 		Args                                                                                                             json.RawMessage
-		Options                                                                                                          []string
 		Status, Timeout, Bytes, Attempt, MaxAttempts, DelayMs                                                            int
 		Success, IsError, Aborted                                                                                        bool
 		Message, Result                                                                                                  json.RawMessage
@@ -235,8 +224,8 @@ func (t *turn) Write(raw []byte) (int, error) {
 			}
 		}
 	case "extension_ui_request":
-		if r.Method == "select" && slices.Equal(r.Options, []string{"Negar", "Permitir"}) {
-			t.review(r.ID, r.Title, r.Timeout)
+		if r.Method == "approval" && r.ToolName != "" && r.ID != "" {
+			t.review(r.ID, r.ToolName, r.Title, r.Timeout)
 		}
 	case "tool_execution_start", "ciel_tool_checked", "tool_execution_end":
 		tool := t.tools[r.ToolCallID]

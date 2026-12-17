@@ -164,14 +164,13 @@ func (t *turn) emit(kind string, e event) {
 	}
 }
 
-func (t *turn) review(id, title string, timeout int) {
+func (t *turn) review(id, tool, title string, timeout int) {
 	c := t.c
 	start := time.Now()
 	if timeout <= 0 || timeout > 120000 {
 		timeout = 120000
 	}
 	deadline := start.Add(time.Duration(timeout) * time.Millisecond)
-	tool := dialogTool(title)
 	if t.w == nil || t.ctx.Err() != nil {
 		t.emit("approval_decision", event{"id": id, "tool": tool, "approved": false, "outcome": "no_ui", "by": "none", "waitedMs": 0})
 		t.cancel(context.Canceled)
@@ -187,9 +186,9 @@ func (t *turn) review(id, title string, timeout int) {
 	case choice = <-p.answer:
 		by = "user"
 		if choice == "allow" {
-			value = "Permitir"
+			value = "approve"
 		} else {
-			value = "Negar"
+			value = "refuse"
 		}
 	case <-time.After(time.Until(deadline)):
 	case <-t.ctx.Done():

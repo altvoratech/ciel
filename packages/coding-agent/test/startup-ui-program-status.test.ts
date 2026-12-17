@@ -137,7 +137,7 @@ describe("startup dialog program status", () => {
 		});
 		const terminal = await startedTerminal();
 		expect(terminal.reports).toEqual([
-			{ state: "blocked", app: "ciel", kind: "permission", message: "Trust project folder?" },
+			{ state: "blocked", app: "ciel", kind: "permission", message: "Confiar na pasta do projeto?" },
 		]);
 
 		terminal.type("\r");

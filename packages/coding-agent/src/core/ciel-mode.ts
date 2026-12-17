@@ -1,14 +1,12 @@
 // Branch preferences are state entries, never instructions supplied by the model.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { getDocsPath } from "../config.ts";
+import { BuiltinPrompts } from "./prompts/loader.ts";
 import type { SessionManager } from "./session-manager.ts";
 import type { NormalizedBuildSystemPromptOptions } from "./system-prompt.ts";
 
 export type CielMode = "ask" | "plan" | "build";
 export const modeEntry = "ciel-modo";
 export const instructionsEntry = "ciel-instrucoes-do-modelo";
-export const modeLabels = { ask: "Análise", plan: "Plan", build: "Build" };
+export const modeLabels = { ask: "Análise", plan: "Planejamento", build: "Implementação" };
 export const readerNames = new Set([
 	"read",
 	"ls",
@@ -31,32 +29,17 @@ export class CielPreferences {
 	enabled = true;
 	/** Listers the current read-only mode activated; the return to Build deactivates them. */
 	listers: string[] = [];
-	private readonly profiles = new Map<string, string>();
+	private readonly prompts = new BuiltinPrompts();
 
 	beginRun(): void {
-		// Editing a profile takes effect on the next request, not halfway through a tool loop.
-		this.profiles.clear();
-	}
-
-	private instructions(file: string): string {
-		const cached = this.profiles.get(file);
-		if (cached !== undefined) return cached;
-		let text: string;
-		try {
-			text = readFileSync(join(getDocsPath(), "ciel", `${file}.md`), "utf8").trim();
-		} catch {
-			// An incomplete checkout can still enforce the mode and report missing tools.
-			text = "";
-		}
-		this.profiles.set(file, text);
-		return text;
+		this.prompts.beginRun();
 	}
 
 	status(model: string, customPrompt?: string): string {
 		const family = familyOf(model);
 		const mode = `modo: ${modeLabels[this.mode]}`;
 		if (!family) return mode;
-		const profile = this.enabled && !customPrompt ? family : "off";
+		const profile = this.enabled && !customPrompt ? family : "desativadas";
 		return `${mode} · instruções: ${profile}`;
 	}
 
@@ -113,50 +96,47 @@ export class CielPreferences {
 				if (value !== "on" && value !== "off") throw new Error("Uso: /ciel instrucoes on|off|status");
 				save(instructionsEntry, { enabled: value === "on" });
 			}
-			return `Instruções por modelo: ${this.enabled ? "ON" : "OFF"} · ${familyOf(model) ?? "sem perfil específico"}`;
+			return `Instruções por modelo: ${this.enabled ? "ativadas" : "desativadas"} · ${familyOf(model) ?? "sem perfil específico"}`;
 		}
 		return "Uso: /ciel modo analise|plan|build|status · instrucoes on|off|status · tarefas · mudancas · reabrir <id>";
 	}
 
 	apply(options: NormalizedBuildSystemPromptOptions): void {
-		const { sections, selectedTools } = options;
+		const { sections, selectedTools, hiddenTools } = options;
+		const declared = (name: string) => selectedTools.includes(name) && !hiddenTools.includes(name);
+		if (!declared("codemode")) delete sections.codemode;
+		if (!declared("codemode") && !declared("tool_search")) delete sections.mcp_servers;
 		if (this.mode !== "build") {
-			delete sections.codemode;
-			delete sections["ciel-codemode"];
-			sections[modeEntry] =
-				this.mode === "ask"
-					? "Read-only analysis. Trace the relevant behavior, cite evidence and explain the impact and uncertainties. No shell, writes or implementation, even through another tool."
-					: "Read-only planning. Investigate and deliver an actionable plan in the conversation: affected files, dependencies, risks and verification steps. No shell or writes. Leave implementation to Build mode.";
+			sections[modeEntry] = [
+				this.prompts.read(this.mode === "ask" ? "modes/analysis" : "modes/plan"),
+				this.prompts.read("modes/read-only"),
+			].join(" ");
 		}
 		// Forced prompts are projected separately. Keep the recorded sections stable.
 		if (options.customPrompt) return;
-		sections.ciel = this.instructions("append");
+		const core = [this.prompts.read("core/engineering"), this.prompts.read("core/communication")];
+		if (selectedTools.length) core.push(this.prompts.read("core/tool-use"));
 		if (this.mode === "build") {
-			sections.ciel = [sections.ciel, this.instructions("build")].filter(Boolean).join("\n\n");
+			core.push(this.prompts.read("modes/build"), this.prompts.read("policy/approvals"));
 		}
+		sections.ciel = core.join("\n\n");
 		const family = familyOf(options.model?.id ?? "");
 		if (this.enabled && family) {
-			sections[instructionsEntry] = this.instructions(
-				family === "gpt" || family === "claude" ? family : "raciocinio-aberto",
+			sections[instructionsEntry] = this.prompts.read(
+				family === "gpt" || family === "claude" ? `models/${family}` : "models/open-reasoning",
 			);
 		} else {
 			delete sections[instructionsEntry];
 		}
 		const script = this.mode === "build" ? "codemode" : "ciel_consulta";
-		const showScriptGuidance =
-			selectedTools.includes(script) &&
-			!options.hiddenTools.includes(script) &&
-			process.env.CIEL_CODEMODE_PROMPT !== "0";
+		const showScriptGuidance = declared(script) && process.env.CIEL_CODEMODE_PROMPT !== "0";
 		if (this.mode === "build" && showScriptGuidance) {
-			sections["ciel-codemode"] = this.instructions("codemode");
+			sections["ciel-codemode"] = this.prompts.read("tools/codemode");
 		} else {
 			delete sections["ciel-codemode"];
 		}
 		if (showScriptGuidance && selectedTools.includes("ciel_map")) {
-			sections["ciel-mapa"] =
-				`Para comparar consumidores em ${script}, o mapa pode indicar quais arquivos examinar. Exemplo: ` +
-				'`const { items, nextOffset } = JSON.parse(await tools.ciel_map({ i: "Localizando consumidores", action: "impact", path: "src/lib.ts" }))`. ' +
-				"Adapte o caminho ao projeto. Se houver mais páginas, passe `nextOffset` como `offset`.";
+			sections["ciel-mapa"] = this.prompts.read("tools/project-map").replace("{{script}}", script);
 		} else {
 			delete sections["ciel-mapa"];
 		}

@@ -68,6 +68,17 @@ export type NormalizedBuildSystemPromptOptions = BuildSystemPromptOptions & {
 export type SystemPromptSections = Record<string, string>;
 
 const SYSTEM_PROMPT_SECTION_NAME = /^[a-z][a-z0-9_-]*$/;
+const reservedSections = new Set([
+	"preamble",
+	"tools",
+	"rules",
+	"docs",
+	"addendum",
+	"project_context",
+	"skills",
+	"model",
+	"cwd",
+]);
 /** Normalize prompt input into the mutable, collection-complete shape exposed to extensions. */
 export function normalizeBuildSystemPromptOptions(input: BuildSystemPromptOptions): NormalizedBuildSystemPromptOptions {
 	return {
@@ -125,7 +136,7 @@ function buildRules(
 	if (hasLs) addRule("Use ls to inspect a directory when its layout matters.");
 	if (selectedTools.includes("ciel_consulta")) {
 		addRule(
-			"Consider ciel_consulta to compare files or filter search results in read-only JavaScript. A single lookup may be simpler directly. Await active readers with Promise.allSettled for independent calls; return relevant evidence and any gaps. No shell, model access or persistent storage.",
+			"Consider ciel_consulta for comparisons or filtering. Prefer a direct call for one lookup. Await independent readers with Promise.allSettled; return relevant evidence and any gaps.",
 		);
 	}
 	if (hasPowerShell) addRule("PowerShell requires interactive review.");
@@ -173,7 +184,7 @@ export function buildSystemPromptSections(input: BuildSystemPromptOptions): Syst
 	} = options;
 
 	for (const name of Object.keys(customSections)) {
-		if (!SYSTEM_PROMPT_SECTION_NAME.test(name) || name === "preamble") {
+		if (!SYSTEM_PROMPT_SECTION_NAME.test(name) || reservedSections.has(name)) {
 			throw new Error(`Invalid system prompt section name: ${name}`);
 		}
 	}

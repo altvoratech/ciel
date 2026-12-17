@@ -189,7 +189,8 @@ func filteredText(content json.RawMessage) string {
 		return ""
 	}
 	// CLI-supplied notes, attachments and expanded skills share the user text block.
-	if strings.HasPrefix(text, "Nota do projeto (contexto): ") {
+	// Older persisted sessions used a Portuguese prefix. Never export their private notes.
+	if strings.HasPrefix(text, "Project note (context): ") || strings.HasPrefix(text, "Nota do projeto (contexto): ") {
 		_, text, _ = strings.Cut(text, "\n\n")
 	}
 	if strings.HasPrefix(text, `<file name="`) {

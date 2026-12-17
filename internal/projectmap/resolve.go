@@ -60,7 +60,7 @@ func (r *resolver) initWorkspaces() error {
 			continue
 		}
 		if prev, ok := r.dirs[m.Name]; ok {
-			return fmt.Errorf("pacote %s duplicado em %s e %s", m.Name, prev, dir)
+			return fmt.Errorf("duplicate package %s in %s and %s", m.Name, prev, dir)
 		}
 		r.dirs[m.Name] = dir
 		r.Workspaces[dir] = &workspace{Name: m.Name, Deps: map[string][]string{}}
@@ -86,11 +86,11 @@ func (r *resolver) initWorkspaces() error {
 			if strings.Contains(pattern, "*") {
 				for name, f := range r.Files {
 					if _, ok := match(pattern, name); ok {
-						f.Signals = append(f.Signals, "entrada")
+						f.Signals = append(f.Signals, "entry point")
 					}
 				}
 			} else if f := r.Files[r.lookup(pattern)]; f != nil {
-				f.Signals = append(f.Signals, "entrada")
+				f.Signals = append(f.Signals, "entry point")
 			}
 		}
 	}

@@ -10,6 +10,8 @@ import { DynamicBorder } from "./dynamic-border.ts";
 import { keyHint, rawKeyHint } from "./keybinding-hints.ts";
 
 export interface ExtensionSelectorOptions {
+	kind?: "approval" | "project_trust" | "question";
+	labels?: string[];
 	tui?: TUI;
 	timeout?: number;
 	onToggleToolsExpanded?: () => void;
@@ -18,6 +20,7 @@ export interface ExtensionSelectorOptions {
 
 export class ExtensionSelectorComponent extends Container {
 	private options: string[];
+	private labels: string[];
 	private selectedIndex = 0;
 	private listContainer: Container;
 	private onSelectCallback: (option: string) => void;
@@ -37,6 +40,10 @@ export class ExtensionSelectorComponent extends Container {
 		super();
 
 		this.options = options;
+		this.labels =
+			opts?.kind === "approval"
+				? options.map((value) => (value === "approve" ? "Permitir uma vez" : "Negar"))
+				: (opts?.labels ?? options);
 		this.onSelectCallback = onSelect;
 		this.onCancelCallback = onCancel;
 		this.onToggleToolsExpanded = opts?.onToggleToolsExpanded;
@@ -67,11 +74,11 @@ export class ExtensionSelectorComponent extends Container {
 		this.addChild(new Spacer(1));
 		this.addChild(
 			new Text(
-				rawKeyHint("↑↓", "navigate") +
+				rawKeyHint("↑↓", "Navegar") +
 					"  " +
-					keyHint("tui.select.confirm", "select") +
+					keyHint("tui.select.confirm", "Confirmar") +
 					"  " +
-					keyHint("tui.select.cancel", "cancel"),
+					keyHint("tui.select.cancel", opts?.kind === "question" ? "Pular" : "Cancelar"),
 				1,
 				0,
 			),
@@ -96,8 +103,8 @@ export class ExtensionSelectorComponent extends Container {
 		for (let i = startIndex; i < endIndex; i++) {
 			const isSelected = i === this.selectedIndex;
 			const text = isSelected
-				? theme.fg("accent", "→ ") + theme.fg("accent", this.options[i])
-				: `  ${theme.fg("text", this.options[i])}`;
+				? theme.fg("accent", "→ ") + theme.fg("accent", this.labels[i])
+				: `  ${theme.fg("text", this.labels[i])}`;
 			this.listContainer.addChild(new Text(text, 1, 0));
 		}
 

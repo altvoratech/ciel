@@ -19,6 +19,7 @@ export interface ProjectTrustUpdate {
 }
 
 export interface ProjectTrustOption {
+	id: "trust" | "trust_parent" | "trust_session" | "distrust" | "distrust_session";
 	label: string;
 	trusted: boolean;
 	updates: ProjectTrustUpdate[];
@@ -74,12 +75,19 @@ export function getProjectTrustParentPath(cwd: string): string | undefined {
 export function getProjectTrustOptions(cwd: string, options?: { includeSessionOnly?: boolean }): ProjectTrustOption[] {
 	const trustPath = normalizeCwd(cwd);
 	const trustOptions: ProjectTrustOption[] = [
-		{ label: "Trust", trusted: true, updates: [{ path: trustPath, decision: true }], savedPath: trustPath },
+		{
+			id: "trust",
+			label: "Confiar",
+			trusted: true,
+			updates: [{ path: trustPath, decision: true }],
+			savedPath: trustPath,
+		},
 	];
 	const parentPath = getProjectTrustParentPath(cwd);
 	if (parentPath !== undefined) {
 		trustOptions.push({
-			label: `Trust parent folder (${parentPath})`,
+			id: "trust_parent",
+			label: `Confiar na pasta superior (${parentPath})`,
 			trusted: true,
 			updates: [
 				{ path: parentPath, decision: true },
@@ -89,16 +97,17 @@ export function getProjectTrustOptions(cwd: string, options?: { includeSessionOn
 		});
 	}
 	if (options?.includeSessionOnly) {
-		trustOptions.push({ label: "Trust (this session only)", trusted: true, updates: [] });
+		trustOptions.push({ id: "trust_session", label: "Confiar só nesta sessão", trusted: true, updates: [] });
 	}
 	trustOptions.push({
-		label: "Do not trust",
+		id: "distrust",
+		label: "Não confiar",
 		trusted: false,
 		updates: [{ path: trustPath, decision: false }],
 		savedPath: trustPath,
 	});
 	if (options?.includeSessionOnly) {
-		trustOptions.push({ label: "Do not trust (this session only)", trusted: false, updates: [] });
+		trustOptions.push({ id: "distrust_session", label: "Não confiar só nesta sessão", trusted: false, updates: [] });
 	}
 	return trustOptions;
 }

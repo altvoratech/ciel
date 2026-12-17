@@ -3,12 +3,8 @@
     {
       "title": "Instruções do Ciel",
       "items": [
-        { "title": "Instruções gerais", "path": "ciel/append.md" },
-        { "title": "Build", "path": "ciel/build.md" },
-        { "title": "CodeMode", "path": "ciel/codemode.md" },
-        { "title": "Claude", "path": "ciel/claude.md" },
-        { "title": "GPT", "path": "ciel/gpt.md" },
-        { "title": "Raciocínio aberto", "path": "ciel/raciocinio-aberto.md" }
+        { "title": "Templates de prompt", "path": "prompt-templates.md" },
+        { "title": "Diálogos e aprovações RPC", "path": "rpc-extension-ui.md" }
       ]
     },
     {
@@ -90,10 +86,6 @@
             {
               "title": "Configure Pi",
               "path": "configuration.md"
-            },
-            {
-              "title": "Create Prompt Templates",
-              "path": "prompt-templates.md"
             },
             {
               "title": "Add Skills",
@@ -202,10 +194,6 @@
         {
           "title": "RPC Commands",
           "path": "rpc-commands.md"
-        },
-        {
-          "title": "RPC Extension UI",
-          "path": "rpc-extension-ui.md"
         },
         {
           "title": "Message Types",

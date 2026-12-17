@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ENV_AGENT_DIR } from "../../src/config.ts";
 import { Executor } from "../../src/core/executor.ts";
 import { ExecutorConnection } from "../../src/core/executor-connection.ts";
+import { convertToLlm } from "../../src/core/messages.ts";
 import { createAllTools } from "../../src/core/tools/index.ts";
 import * as shell from "../../src/utils/shell.ts";
 import { createHarness, createTestUiContext, getToolResult, type Harness } from "./harness.ts";
@@ -244,6 +245,9 @@ process.exitCode = 7;
 		await report();
 		expect(reports[0]).toContain("Sem checkpoint");
 		expect(reports[1]).toMatch(/Commits desde o checkpoint:.*feature.*Fora do índice \(1\): "example"/s);
+		expect(convertToLlm(harness.session.messages).at(-1)?.content).toMatchObject([
+			{ text: expect.stringMatching(/Commits since checkpoint:.*feature.*Unstaged \(1\): "example"/s) },
+		]);
 		git("branch", "other");
 		git("switch", "-q", "other");
 		await report();
@@ -298,7 +302,7 @@ process.exitCode = 7;
 			vi.stubEnv("SUDO_ASKPASS", "/usr/bin/true");
 			vi.stubEnv("API_KEY", "never-forward");
 			const run = vi.spyOn(Executor.prototype, "run").mockResolvedValue(0);
-			const select = vi.fn().mockResolvedValueOnce("Negar").mockResolvedValue("Permitir");
+			const select = vi.fn().mockResolvedValueOnce("refuse").mockResolvedValue("approve");
 			const call = async (arg: string) => {
 				harness.setResponses([
 					fauxAssistantMessage([fauxToolCall("secure_sudo", { executable: "/usr/bin/id", args: [arg] })], {

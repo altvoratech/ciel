@@ -137,7 +137,7 @@ func analyze(files map[string]*file, inputs map[string]facts, configs map[string
 				if name == "package.json" {
 					return nil, fmt.Errorf("%s: %w", name, err)
 				}
-				f.Signals = append(f.Signals, "manifesto inválido")
+				f.Signals = append(f.Signals, "invalid manifest")
 				continue
 			}
 			r.packages[dir] = m
@@ -149,7 +149,7 @@ func analyze(files map[string]*file, inputs map[string]facts, configs map[string
 				}
 			}
 			if json.Unmarshal(jsonc.ToJSON(b), &cfg) != nil {
-				f.Signals = append(f.Signals, "configuração inválida")
+				f.Signals = append(f.Signals, "invalid configuration")
 				continue
 			}
 			for _, targets := range cfg.CompilerOptions.Paths {
@@ -180,7 +180,13 @@ func analyze(files map[string]*file, inputs map[string]facts, configs map[string
 
 		data := inputs[name]
 		f.Exports = slices.Clone(data.Exports)
-		f.Signals = append(f.Signals, data.Signals...)
+		for _, signal := range data.Signals {
+			// Cached parse facts may predate the English signal names.
+			if signal == "parse parcial" {
+				signal = "partial parse"
+			}
+			f.Signals = append(f.Signals, signal)
+		}
 		f.Lines = data.Lines
 		before := p.Totals.Resolved
 		for _, spec := range data.JS {
@@ -226,7 +232,7 @@ func analyze(files map[string]*file, inputs map[string]facts, configs map[string
 		f.Unresolved = sorted(f.Unresolved)
 		f.Exports = sorted(f.Exports)
 		f.Signals = sorted(f.Signals)
-		f.Orphan = len(f.UsedBy) == 0 && (f.Role == "module" || f.Role == "component" || f.Role == "python") && !slices.Contains(f.Signals, "entrada") && !strings.HasPrefix(path.Base(f.Path), "__")
+		f.Orphan = len(f.UsedBy) == 0 && (f.Role == "module" || f.Role == "component" || f.Role == "python") && !slices.Contains(f.Signals, "entry point") && !strings.HasPrefix(path.Base(f.Path), "__")
 		p.Totals.Files++
 		p.Totals.Bytes += f.Bytes
 		p.Totals.Lines += f.Lines

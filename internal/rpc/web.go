@@ -28,10 +28,10 @@ type WebState struct {
 	Mode   string  `json:"mode"`
 	Models []Model `json:"models"`
 	Tools  []struct {
-		Name             string `json:"name"`
-		Description      string `json:"description"`
-		Active           bool   `json:"active"`
-		RequiresApproval bool   `json:"requiresApproval"`
+		Name               string `json:"name"`
+		Description        string `json:"description"`
+		Active             bool   `json:"active"`
+		MayRequireApproval bool   `json:"mayRequireApproval"`
 	} `json:"tools"`
 }
 
@@ -56,7 +56,7 @@ func (c *Client) Messages(ctx context.Context) (json.RawMessage, error) {
 // Dialog responses have no RPC acknowledgement; the runtime owns the decision.
 func (c *Client) Answer(ctx context.Context, id, value string) error {
 	select {
-	case c.writes <- command{Type: "extension_ui_response", ID: id, Value: value, Cancelled: value == ""}:
+	case c.writes <- command{Type: "extension_ui_response", ID: id, Decision: value, Cancelled: value == ""}:
 		return nil
 	case <-ctx.Done():
 		return ctx.Err()

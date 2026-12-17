@@ -145,7 +145,7 @@ export type RpcResponse =
 			data: {
 				mode: string;
 				models: { provider: string; id: string; name: string }[];
-				tools: { name: string; description: string; active: boolean; requiresApproval: boolean }[];
+				tools: { name: string; description: string; active: boolean; mayRequireApproval: boolean }[];
 			};
 	  }
 
@@ -262,12 +262,23 @@ export type RpcResponse =
 
 /** Emitted when an extension needs user input */
 export type RpcExtensionUIRequest =
-	| { type: "extension_ui_request"; id: string; method: "select"; title: string; options: string[]; timeout?: number }
+	| { type: "extension_ui_request"; id: string; method: "approval"; toolName: string; title: string; timeout?: number }
+	| {
+			type: "extension_ui_request";
+			id: string;
+			method: "select";
+			kind?: "project_trust" | "question";
+			labels?: string[];
+			title: string;
+			options: string[];
+			timeout?: number;
+	  }
 	| { type: "extension_ui_request"; id: string; method: "confirm"; title: string; message: string; timeout?: number }
 	| {
 			type: "extension_ui_request";
 			id: string;
 			method: "input";
+			kind?: "question";
 			title: string;
 			placeholder?: string;
 			timeout?: number;
@@ -304,6 +315,7 @@ export type RpcExtensionUIRequest =
 
 /** Response to an extension UI request */
 export type RpcExtensionUIResponse =
+	| { type: "extension_ui_response"; id: string; decision: "approve" | "refuse" }
 	| { type: "extension_ui_response"; id: string; value: string }
 	| { type: "extension_ui_response"; id: string; confirmed: boolean }
 	| { type: "extension_ui_response"; id: string; cancelled: true };

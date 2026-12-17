@@ -329,7 +329,7 @@ describe("AgentSession MCP integration", () => {
 	});
 
 	it("exposes codemode-only MCP tools through codemode and hides them from the model", async () => {
-		const select = vi.fn(async () => "Permitir");
+		const select = vi.fn(async () => "approve");
 		const { harness, calls } = await setup("codemode", undefined, { select });
 		const searchName = createMcpToolName("docs", "search");
 		// MCP tools resolve to their CallToolResult, errors included.
@@ -665,6 +665,11 @@ return { docs, sameForAliases: aliases.every((alias) => JSON.stringify(alias) ==
 		const section = serversSection(harness);
 		expect(section).toContain("- mcp__docs (tool_search): Docs search.\n");
 		expect(section).not.toContain("Long guidance");
+		await harness.session.prompt("/ciel modo plan");
+		harness.setResponses([fauxAssistantMessage("done")]);
+		await harness.session.prompt("go");
+		expect(serversSection(harness)).toBeFalsy();
+		expect(serversSection(harness, "codemode")).toBeFalsy();
 	});
 
 	it("does not activate codemode when autoEnableCodemode is false", async () => {
@@ -694,6 +699,8 @@ return { docs, sameForAliases: aliases.every((alias) => JSON.stringify(alias) ==
 		await harness.session.prompt("go");
 
 		expect(harness.session.getActiveToolNames()).toEqual(["tool_search", "mcp__docs__search"]);
+		expect(serversSection(harness)).toContain("mcp__docs (tool_search)");
+		expect(serversSection(harness)).not.toContain("codemode");
 		expect(getMessageText(toolResult(harness, "mcp__docs__search"))).toBe("loaded guide\nloaded faq");
 		expect(notifications).toEqual([]);
 	});

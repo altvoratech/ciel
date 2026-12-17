@@ -11,8 +11,8 @@ export function ModeSelect({ mode, disabled, onChange }: Props) {
       <label htmlFor="mode-select" className="sr-only">Modo</label>
       <NativeSelect id="mode-select" value={mode} disabled={disabled} onChange={e => onChange(e.target.value as Mode)}>
         <option value="analise">Análise</option>
-        <option value="plan">Plan</option>
-        <option value="build">Build</option>
+        <option value="plan">Planejamento</option>
+        <option value="build">Implementação</option>
       </NativeSelect>
     </span>
   );

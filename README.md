@@ -170,19 +170,23 @@ ciel prompt --continue "/ciel modo build" "Implemente o primeiro passo"
 
 Os comandos de modo e instruções são locais. A escolha acompanha o ramo ao
 retomar a sessão ou navegar com `/tree`. Mude de modo com a sessão ociosa.
-Em Análise e Plan, o agente pode perguntar e organizar tarefas. Para investigar
+Em Análise e Planejamento, o agente pode perguntar e organizar tarefas. Para investigar
 o projeto, pode usar `read` e, mesmo que
-estejam desativados no Build, `ls`, `find` e `grep`. Ao voltar ao Build, só as
+estejam desativados em Implementação, `ls`, `find` e `grep`. Ao voltar à Implementação, só as
 ferramentas que o modo ativou são desativadas. Se CodeMode
 estiver ativo, `ciel_consulta` permite combinar leituras em JavaScript.
-O shell, inclusive `!`, fica bloqueado.
+O shell, inclusive `!`, fica bloqueado nos dois modos de leitura.
+
+O Ciel orienta o modelo a usar seu idioma nas respostas, perguntas, opções,
+tarefas e atividades. Consulte a [composição das instruções](docs/ciel.md#modos-e-contexto)
+para personalizar o prompt ou criar comandos próprios.
 
 ### Mapa do projeto
 
 O `make ciel` dos primeiros passos já prepara o mapa. Se mudar o daemon Rust,
 rode `make build-executor` no checkout do Ciel.
 Abra o Ciel na raiz do projeto e pergunte, por exemplo: “Quem depende de
-`src/parser.ts`? Mostre o caminho até os testes.” Em Análise, Plan e Build,
+`src/parser.ts`? Mostre o caminho até os testes.” Nos três modos,
 o agente pode consultar `ciel_map` para localizar símbolos, seguir imports e
 estimar o impacto de uma mudança. O índice só é criado na primeira consulta.
 
@@ -198,7 +202,7 @@ sem consumidores conhecidos. Veja as [consultas e os limites](contracts/README.m
 
 ### Investigações em paralelo
 
-Em Build, abra `ciel --tools +ciel_delegate,+grep,+find,+ls` e peça, por
+Em Implementação, abra `ciel --tools +ciel_delegate,+grep,+find,+ls` e peça, por
 exemplo: “Delegue duas investigações: quem grava a sessão e quem lê o histórico?
 Traga os arquivos que confirmam cada resposta.”
 
@@ -284,7 +288,7 @@ sem chamar um modelo.
 ### Aprovações
 
 Ao apagar um arquivo versionado, por exemplo, o Ciel mostra o comando e o
-alvo. **Permitir** vale uma vez. **Negar** impede novas tentativas no ramo,
+alvo. **Permitir uma vez** autoriza só essa chamada. **Negar** impede novas tentativas no ramo,
 inclusive depois de retomar a sessão. Para voltar a receber a pergunta, use
 o comando `/ciel reabrir` com o identificador mostrado na recusa. Fechar o
 seletor cancela apenas aquela chamada.
@@ -310,7 +314,7 @@ sendo Node.js. O Bash do modelo tem prazo de 600 segundos; ajuste com
 
 `/ciel mudancas` usa o executor nativo mesmo sem `CIEL_EXECUTOR`. Mostra o
 estado local e compara commits com a consulta anterior no mesmo ramo. Requer
-uma sessão ociosa em Build, projeto confiável e Bash ativo.
+uma sessão ociosa em Implementação, projeto confiável e Bash ativo.
 Para habilitar a ferramenta privilegiada no terminal local, configure
 [a autenticação do sistema](SECURITY.md#operações-privilegiadas) e use
 `ciel --tools +secure_sudo`.

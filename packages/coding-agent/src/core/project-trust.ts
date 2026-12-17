@@ -23,7 +23,7 @@ export interface ResolveProjectTrustedOptions {
 }
 
 function formatProjectTrustPrompt(cwd: string): string {
-	return `Trust project folder?\n${cwd}\n\nThis allows ${APP_NAME} to load ${CONFIG_DIR_NAME} settings and resources, install missing project packages, and execute project extensions.`;
+	return `Confiar na pasta do projeto?\n${cwd}\n\nIsso permite que o ${APP_NAME} carregue configurações e recursos de ${CONFIG_DIR_NAME}, instale pacotes ausentes e execute extensões do projeto.`;
 }
 
 async function selectProjectTrustOption(
@@ -33,10 +33,10 @@ async function selectProjectTrustOption(
 	const options = getProjectTrustOptions(cwd, { includeSessionOnly: true });
 	const selected = await ctx.ui.select(
 		formatProjectTrustPrompt(cwd),
-		options.map((option) => option.label),
-		{ blockedKind: "permission" },
+		options.map((option) => option.id),
+		{ blockedKind: "permission", dialog: { kind: "project_trust", labels: options.map((option) => option.label) } },
 	);
-	return options.find((option) => option.label === selected);
+	return options.find((option) => option.id === selected);
 }
 
 function saveProjectTrustPromptResult(trustStore: ProjectTrustStore, result: ProjectTrustOption): void {

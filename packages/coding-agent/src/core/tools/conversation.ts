@@ -1,0 +1,52 @@
+import { type Static, Type } from "typebox";
+import { Compile } from "typebox/compile";
+import type { ReadonlySessionManager } from "../session-manager.ts";
+
+export function singleLine(value: string): string {
+	const text = value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ").trim();
+	if (!text) throw new Error("Provide non-blank text.");
+	return text;
+}
+
+export const tasksSchema = Type.Array(
+	Type.Object(
+		{
+			content: Type.String({ minLength: 1, maxLength: 240 }),
+			status: Type.Union([
+				Type.Literal("pending"),
+				Type.Literal("in_progress"),
+				Type.Literal("completed"),
+				Type.Literal("blocked"),
+			]),
+		},
+		{ additionalProperties: false },
+	),
+	{ maxItems: 30 },
+);
+const snapshot = Compile(Type.Object({ tasks: tasksSchema }));
+export type Tasks = Static<typeof tasksSchema>;
+
+export function storedTasks(details: unknown): Tasks | undefined {
+	if (
+		snapshot.Check(details) &&
+		details.tasks.every((task) => task.content.trim() && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(task.content))
+	)
+		return details.tasks;
+	return undefined;
+}
+
+// Include entries before compaction. An unsuccessful call never replaces the list.
+export function branchTasks(manager: ReadonlySessionManager): Tasks {
+	for (
+		let entry = manager.getLeafEntry();
+		entry;
+		entry = entry.parentId ? manager.getEntry(entry.parentId) : undefined
+	) {
+		if (entry.type !== "message") continue;
+		const message = entry.message;
+		if (message.role !== "toolResult" || message.toolName !== "tasklist" || message.isError) continue;
+		const tasks = storedTasks(message.details);
+		if (tasks) return tasks;
+	}
+	return [];
+}

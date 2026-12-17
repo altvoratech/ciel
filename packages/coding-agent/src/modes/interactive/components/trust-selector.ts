@@ -20,11 +20,11 @@ export interface TrustSelectorOptions {
 
 function formatDecision(trustPath: string | undefined, decision: ProjectTrustStoreEntry | null): string {
 	if (decision === null) {
-		return "none";
+		return "nenhuma";
 	}
-	const label = decision.decision ? "trusted" : "untrusted";
+	const label = decision.decision ? "confiar" : "não confiar";
 	if (trustPath !== undefined && decision.path !== trustPath) {
-		return `${label} (inherited from ${decision.path})`;
+		return `${label} (herdada de ${decision.path})`;
 	}
 	return `${label} (${decision.path})`;
 }
@@ -51,21 +51,21 @@ export class TrustSelectorComponent extends Container {
 
 		this.addChild(new DynamicBorder());
 		this.addChild(new Spacer(1));
-		this.addChild(new Text(theme.fg("accent", theme.bold("Project trust")), 1, 0));
+		this.addChild(new Text(theme.fg("accent", theme.bold("Confiança no projeto")), 1, 0));
 		this.addChild(new Text(theme.fg("muted", options.cwd), 1, 0));
 		this.addChild(new Spacer(1));
 		this.addChild(
 			new Text(
 				theme.fg(
 					"muted",
-					`Saved decision: ${formatDecision(this.trustOptions[0]?.savedPath, options.savedDecision)}`,
+					`Decisão salva: ${formatDecision(this.trustOptions[0]?.savedPath, options.savedDecision)}`,
 				),
 				1,
 				0,
 			),
 		);
 		this.addChild(
-			new Text(theme.fg("muted", `Current session: ${options.projectTrusted ? "trusted" : "untrusted"}`), 1, 0),
+			new Text(theme.fg("muted", `Sessão atual: ${options.projectTrusted ? "confiar" : "não confiar"}`), 1, 0),
 		);
 		this.addChild(new Spacer(1));
 
@@ -74,11 +74,11 @@ export class TrustSelectorComponent extends Container {
 		this.addChild(new Spacer(1));
 		this.addChild(
 			new Text(
-				rawKeyHint("↑↓", "navigate") +
+				rawKeyHint("↑↓", "Navegar") +
 					"  " +
-					keyHint("tui.select.confirm", "save") +
+					keyHint("tui.select.confirm", "Salvar") +
 					"  " +
-					keyHint("tui.select.cancel", "cancel"),
+					keyHint("tui.select.cancel", "Cancelar"),
 				1,
 				0,
 			),

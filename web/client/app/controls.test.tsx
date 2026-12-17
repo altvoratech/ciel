@@ -32,7 +32,7 @@ describe("ApprovalDialog", () => {
     expect(onDecide).not.toHaveBeenCalled();
   });
 
-  test("Enter no foco inicial nega; Tab leva a Permitir; cada botão envia a sua decisão", async () => {
+  test("Enter no foco inicial nega; Tab leva a Permitir uma vez; cada botão envia a sua decisão", async () => {
     const user = userEvent.setup();
     const onDecide = vi.fn(async () => {});
     const request = pendingRequest();
@@ -40,8 +40,8 @@ describe("ApprovalDialog", () => {
     await user.keyboard("{Enter}");
     expect(onDecide).toHaveBeenLastCalledWith(request.id, "deny");
     await user.tab();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Permitir" }));
-    await user.click(screen.getByRole("button", { name: "Permitir" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Permitir uma vez" }));
+    await user.click(screen.getByRole("button", { name: "Permitir uma vez" }));
     expect(onDecide).toHaveBeenLastCalledWith(request.id, "allow");
   });
 

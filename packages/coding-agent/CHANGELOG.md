@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- O RPC do Ciel usa `method: "approval"` com `toolName` e `decision: "approve" | "refuse"` na resposta. Clientes devem substituir a seleção por rótulo e usar `mayRequireApproval` no catálogo web. `ask_question` e `tasklist` passam a devolver texto JSON. Veja os [contratos](../../contracts/README.md#governança-e-aprovações).
+
 ### Added
 
 - Added opt-in `ciel_delegate` for bounded, read-only parallel investigations in Build, with per-task progress, usage and replay.
@@ -26,6 +30,7 @@
 - Ciel shows a skill count at startup and defaults to on-demand discovery when search and a reader are available. Set `CIEL_SKILLS_MODE=index` for descriptions or `native` for descriptions and paths
 - The native `read` adapter can select lines at the source while sharing formatting and truncation with the Node adapter
 - The digest HTML is the `/export` viewer itself, embedding the whole session tree plus the branch report as a digest layer, instead of a separate screen
+- O Ciel compõe [instruções internas em inglês](prompts/) por turno, modo, família e ferramentas disponíveis. Os diálogos locais usam português e as perguntas e tarefas seguem o idioma do usuário.
 
 ### Fixed
 
@@ -44,6 +49,7 @@
 - Fixed a decision model with an API its provider does not implement being sent to the provider's classifier anyway (on llama.cpp, a misspelled API ran `llama-cpp-classify`): it now fails with "has no classifier implementation"
 - Fixed `Ctrl+G` in fullscreen mode leaving only the first line of the conversation visible while the external editor is open. It now clears terminal scrollback and prints the full transcript
 - Fixed catalog negotiation with Ciel's User-Agent by passing the compatible Pi version explicitly.
+- A sessão rejeita colisões com seções reservadas e omite instruções de descoberta MCP indisponível. O diálogo filtrado do digest reconhece os dois prefixos de notas do projeto.
 
 ## [1.10.0] - 2026-12-11
 

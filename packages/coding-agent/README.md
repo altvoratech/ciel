@@ -36,6 +36,19 @@ para o Ciel e configure `CIEL_GOOGLE_AI_ULTRA_CLIENT_ID` e
 `CIEL_GOOGLE_AI_ULTRA_CLIENT_SECRET`. O provedor só é registrado com o par
 completo. O provedor Google via `GEMINI_API_KEY` é independente.
 
+## Instruções e diálogos
+
+- Para criar um comando como `/review`, use um [template](docs/prompt-templates.md)
+  em `~/.ciel/agent/prompts/` ou `.ciel/prompts/` de um projeto confiável.
+- Para acrescentar regras ao prompt padrão, use `APPEND_SYSTEM.md`. `SYSTEM.md`
+  substitui o prompt padrão. Veja a [ordem de precedência](../../docs/ciel.md#modos-e-contexto).
+- Os [recursos internos](prompts/) são lidos do checkout a cada turno. O
+  modelo recebe instruções em inglês para responder no idioma do usuário.
+  `/ciel instrucoes off` desliga apenas o complemento da família do modelo.
+- `--approve` diz respeito à confiança no projeto. Para autorizar uma chamada
+  em revisão, use **Permitir uma vez** no terminal ou o
+  [diálogo de aprovação RPC](docs/rpc-extension-ui.md#approval).
+
 ## Atualização
 
 Atualize o checkout do Ciel e execute `npm ci --ignore-scripts`, `npm run build`

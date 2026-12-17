@@ -1,118 +1,143 @@
-# RPC Extension UI
+# Diálogos e notificações por RPC
 
-Extensions can request user interaction through `ctx.ui`. In RPC mode, supported calls become a request/response subprotocol alongside normal [RPC commands](rpc-commands.md) and [session events](json.md).
+Extensões pedem interação por `ctx.ui`. No RPC, essas mensagens circulam
+junto aos [comandos](rpc-commands.md) e [eventos da sessão](json.md).
 
-There are two categories of extension UI methods:
+- **Diálogos** (`approval`, `select`, `confirm`, `input`, `editor`): emitem `extension_ui_request` em stdout e aguardam `extension_ui_response` em stdin com o mesmo `id`.
+- **Notificações** (`notify`, `setStatus`, `setWidget`, `setTitle`, `set_editor_text`): emitem `extension_ui_request` em stdout sem aguardar resposta. O cliente pode exibir ou ignorar a informação.
 
-- **Dialog methods** (`select`, `confirm`, `input`, `editor`): emit an `extension_ui_request` on stdout and block until the client sends back an `extension_ui_response` on stdin with the matching `id`.
-- **Fire-and-forget methods** (`notify`, `setStatus`, `setWidget`, `setTitle`, `set_editor_text`): emit an `extension_ui_request` on stdout but do not expect a response. The client can display the information or ignore it.
+O agente controla o prazo `timeout` e usa o valor padrão quando ele expira.
 
-If a dialog method includes a `timeout` field, the agent-side will auto-resolve with a default value when the timeout expires. The client does not need to track timeouts.
+## Limitações
 
-## Limitations
+Os seguintes métodos de `ExtensionUIContext` dependem do terminal e têm
+comportamento limitado no RPC:
 
-Some `ExtensionUIContext` methods are not supported or degraded in RPC mode because they require direct terminal UI access:
+- `custom()` retorna `undefined`.
+- `onTerminalInput()` retorna uma função de cancelamento sem efeito.
+- `setWorkingMessage()`, `setWorkingVisible()`, `setWorkingIndicator()`, `setHiddenThinkingLabel()`, `setFooter()`, `setHeader()`, `addAutocompleteProvider()`, `setEditorComponent()` e `setToolsExpanded()` não têm efeito.
+- `getEditorText()` retorna `""` e `getEditorComponent()` retorna `undefined`.
+- `getToolsExpanded()` retorna `false`.
+- `pasteToEditor()` delega a `setEditorText()` sem o tratamento de colagem do terminal.
+- `getAllThemes()` retorna `[]` e `getTheme()` retorna `undefined`.
+- `setTheme()` retorna `{ success: false, error: "Theme switching not supported in RPC mode" }`.
 
-- `custom()` returns `undefined`.
-- `onTerminalInput()` returns a no-op unsubscribe function.
-- `setWorkingMessage()`, `setWorkingVisible()`, `setWorkingIndicator()`, `setHiddenThinkingLabel()`, `setFooter()`, `setHeader()`, `addAutocompleteProvider()`, `setEditorComponent()`, and `setToolsExpanded()` are no-ops.
-- `getEditorText()` returns `""` and `getEditorComponent()` returns `undefined`.
-- `getToolsExpanded()` returns `false`.
-- `pasteToEditor()` delegates to `setEditorText()` without terminal paste handling.
-- `getAllThemes()` returns `[]`, and `getTheme()` returns `undefined`.
-- `setTheme()` returns `{ success: false, error: "Theme switching not supported in RPC mode" }`.
+No RPC interativo, `ctx.mode` é `"rpc"` e `ctx.hasUI` é `true`. Verifique
+`ctx.mode === "tui"` antes de usar recursos exclusivos do terminal, como `custom()`.
 
-Note: `ctx.mode` is `"rpc"` and `ctx.hasUI` is `true` in RPC mode because the dialog and fire-and-forget methods are functional via the extension UI sub-protocol. Use `ctx.mode === "tui"` to guard TUI-specific features like `custom()` that require a real terminal.
+<a id="requests-from-pi"></a>
 
-## Requests from Pi
+## Solicitações do Ciel
 
-All requests have `type: "extension_ui_request"`, a unique `id`, and a `method` field.
+Toda solicitação tem `type: "extension_ui_request"`, um `id` único e um `method`.
+
+### approval
+
+Exiba o título completo e use `toolName` para identificar a ferramenta. Ofereça
+**Negar** como opção inicial e **Permitir uma vez** para esta chamada.
+
+```json
+{"type":"extension_ui_request","id":"rev-1","method":"approval","toolName":"write","title":"Aprovação necessária\n\"write\"\n\"/projeto\"\n\"/fora/arquivo\"\n\"Destino fora do projeto. /fora/arquivo\"","timeout":120000}
+```
+
+```json
+{"type":"extension_ui_response","id":"rev-1","decision":"approve"}
+```
+
+Use `decision: "refuse"` para negar ou `cancelled: true` para fechar sem
+decisão. Texto livre, `value` e `confirmed` não autorizam a operação. O Go
+reavalia a chamada antes da execução. Consulte o
+[contrato de aprovação](../../../contracts/README.md#governança-e-aprovações).
 
 ### select
 
-Prompt the user to choose from a list. Dialog methods with a `timeout` field include the timeout in milliseconds; the agent auto-resolves with `undefined` if the client doesn't respond in time.
+Peça ao usuário que escolha uma opção. `timeout` indica milissegundos; ao
+expirar, o agente recebe `undefined`. Perguntas do modelo usam `kind: "question"`
+em `select` ou `input`. Na seleção de confiança (`kind: "project_trust"`),
+exiba `labels[i]` e devolva o identificador `options[i]`.
 
 ```json
 {
   "type": "extension_ui_request",
   "id": "uuid-1",
   "method": "select",
-  "title": "Allow dangerous command?",
-  "options": ["Allow", "Block"],
+  "kind": "question",
+  "title": "Pergunta do modelo · Qual formato?",
+  "options": ["JSON", "Markdown", "Escrever outra resposta"],
   "timeout": 10000
 }
 ```
 
-Expected response: `extension_ui_response` with `value` (the selected option string) or `cancelled: true`.
+Responda com `value` (a opção selecionada) ou `cancelled: true`.
 
 ### confirm
 
-Prompt the user for yes/no confirmation.
+Peça uma confirmação simples de sim ou não.
 
 ```json
 {
   "type": "extension_ui_request",
   "id": "uuid-2",
   "method": "confirm",
-  "title": "Clear session?",
-  "message": "All messages will be lost.",
+  "title": "Limpar a sessão?",
+  "message": "Todas as mensagens serão perdidas.",
   "timeout": 5000
 }
 ```
 
-Expected response: `extension_ui_response` with `confirmed: true/false` or `cancelled: true`.
+Responda com `confirmed: true`, `confirmed: false` ou `cancelled: true`.
 
 ### input
 
-Prompt the user for free-form text.
+Solicite uma resposta livre.
 
 ```json
 {
   "type": "extension_ui_request",
   "id": "uuid-3",
   "method": "input",
-  "title": "Enter a value",
-  "placeholder": "type something..."
+  "title": "Informe um valor",
+  "placeholder": "Sua resposta"
 }
 ```
 
-Expected response: `extension_ui_response` with `value` (the entered text) or `cancelled: true`.
+Responda com `value` (o texto digitado) ou `cancelled: true`.
 
 ### editor
 
-Open a multi-line text editor with optional prefilled content.
+Abra um editor de várias linhas. O conteúdo inicial é opcional.
 
 ```json
 {
   "type": "extension_ui_request",
   "id": "uuid-4",
   "method": "editor",
-  "title": "Edit some text",
-  "prefill": "Line 1\nLine 2\nLine 3"
+  "title": "Editar texto",
+  "prefill": "Linha 1\nLinha 2\nLinha 3"
 }
 ```
 
-Expected response: `extension_ui_response` with `value` (the edited text) or `cancelled: true`.
+Responda com `value` (o texto editado) ou `cancelled: true`.
 
 ### notify
 
-Display a notification. Fire-and-forget, no response expected.
+Exiba uma notificação sem enviar resposta.
 
 ```json
 {
   "type": "extension_ui_request",
   "id": "uuid-5",
   "method": "notify",
-  "message": "Command blocked by user",
+  "message": "Comando bloqueado pelo usuário",
   "notifyType": "warning"
 }
 ```
 
-The `notifyType` field is `"info"`, `"warning"`, or `"error"`. Defaults to `"info"` if omitted.
+`notifyType` aceita `"info"` (padrão), `"warning"` ou `"error"`.
 
 ### setStatus
 
-Set or clear a status entry in the footer/status bar. Fire-and-forget.
+Defina ou remova um indicador no rodapé.
 
 ```json
 {
@@ -120,15 +145,15 @@ Set or clear a status entry in the footer/status bar. Fire-and-forget.
   "id": "uuid-6",
   "method": "setStatus",
   "statusKey": "my-ext",
-  "statusText": "Turn 3 running..."
+  "statusText": "Turno 3 em andamento"
 }
 ```
 
-Send `statusText: undefined` (or omit it) to clear the status entry for that key.
+Omita `statusText` para remover o indicador dessa chave.
 
 ### setWidget
 
-Set or clear a widget (block of text lines) displayed above or below the editor. Fire-and-forget.
+Defina ou remova um bloco de texto acima ou abaixo do editor.
 
 ```json
 {
@@ -136,65 +161,73 @@ Set or clear a widget (block of text lines) displayed above or below the editor.
   "id": "uuid-7",
   "method": "setWidget",
   "widgetKey": "my-ext",
-  "widgetLines": ["--- My Widget ---", "Line 1", "Line 2"],
+  "widgetLines": ["Tarefas: 1/2", "Em andamento · Conferir alterações"],
   "widgetPlacement": "aboveEditor"
 }
 ```
 
-Send `widgetLines: undefined` (or omit it) to clear the widget. The `widgetPlacement` field is `"aboveEditor"` (default) or `"belowEditor"`. Only string arrays are supported in RPC mode; component factories are ignored.
+Omita `widgetLines` para remover o bloco. `widgetPlacement` aceita `"aboveEditor"`
+(padrão) ou `"belowEditor"`. O RPC aceita apenas listas de textos e ignora
+funções que criam componentes.
 
 ### setTitle
 
-Set the terminal window/tab title. Fire-and-forget.
+Defina o título da janela ou aba do terminal.
 
 ```json
 {
   "type": "extension_ui_request",
   "id": "uuid-8",
   "method": "setTitle",
-  "title": "pi - my project"
+  "title": "Ciel - meu projeto"
 }
 ```
 
 ### set_editor_text
 
-Set the text in the input editor. Fire-and-forget.
+Defina o texto do editor de entrada.
 
 ```json
 {
   "type": "extension_ui_request",
   "id": "uuid-9",
   "method": "set_editor_text",
-  "text": "prefilled text for the user"
+  "text": "Texto inicial"
 }
 ```
 
-## Responses to Pi
+<a id="responses-to-pi"></a>
 
-Responses are sent for dialog methods only (`select`, `confirm`, `input`, `editor`). The `id` must match the request.
+## Respostas ao Ciel
 
-### Value response (select, input, editor)
+Responda apenas aos diálogos, com o mesmo `id` do pedido. Para `approval`,
+use exclusivamente [decisão ou cancelamento](#approval).
+
+### Valor (select, input, editor)
 
 ```json
-{"type": "extension_ui_response", "id": "uuid-1", "value": "Allow"}
+{"type": "extension_ui_response", "id": "uuid-1", "value": "Markdown"}
 ```
 
-### Confirmation response (confirm)
+### Confirmação (confirm)
 
 ```json
 {"type": "extension_ui_response", "id": "uuid-2", "confirmed": true}
 ```
 
-### Cancellation response (any dialog)
+### Cancelamento de qualquer diálogo
 
-Dismiss any dialog method. The extension receives `undefined` (for select/input/editor) or `false` (for confirm).
+Feche o diálogo. `select`, `input` e `editor` retornam `undefined`; `confirm`
+retorna `false`. Em `approval`, a operação é cancelada sem registrar recusa.
 
 ```json
 {"type": "extension_ui_response", "id": "uuid-3", "cancelled": true}
 ```
 
-## Example
+## Exemplo
 
-See the checked [RPC extension UI client](../examples/rpc-extension-ui.ts) and its [demo extension](../examples/extensions/rpc-demo.ts).
+Veja o [cliente RPC](../examples/rpc-extension-ui.ts) e a
+[extensão de demonstração](../examples/extensions/rpc-demo.ts).
 
-The exported request and response unions are defined in [`rpc-types.ts`](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/modes/rpc/rpc-types.ts). See [Extensions](extensions.md#ui-and-modes) for mode-independent extension guidance.
+Os tipos de pedido e resposta estão em [`rpc-types.ts`](../src/modes/rpc/rpc-types.ts).
+Veja também [interfaces e modos](extensions.md#ui-and-modes).

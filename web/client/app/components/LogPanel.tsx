@@ -274,7 +274,7 @@ function FunctionsView({ chatId, view, open }: { chatId: string | null; view: Vi
                 <div className="flex flex-wrap items-center gap-1.5">
                   <code className="font-mono text-[13px] text-foreground">{tool.name}</code>
                   <Badge tone={tool.active ? "success" : "muted"}>{tool.active ? "ativa" : "inativa"}</Badge>
-                  {tool.requiresApproval && <Badge tone="accent">pede aprovação</Badge>}
+                  {tool.mayRequireApproval && <Badge tone="accent">pode exigir aprovação</Badge>}
                 </div>
                 {tool.description && <p className="fn-desc mt-1 line-clamp-2 text-muted-foreground">{tool.description.split("\n")[0]}</p>}
               </li>

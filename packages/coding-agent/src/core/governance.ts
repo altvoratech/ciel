@@ -23,6 +23,7 @@ interface Call {
 interface Finding {
 	id: string;
 	rule: string;
+	reasonCode: string;
 	reason: string;
 	detail: string;
 }
@@ -44,6 +45,25 @@ const unavailable = "Ciel policy unavailable. Nothing was executed. Check `make 
 const cancelled = "Approval was not completed. Nothing was executed.";
 const decisionType = "ciel-aprovacao";
 const idPattern = /^[a-f0-9]{20}$/;
+
+const reviewReasons = new Map([
+	["mcp", "Operação externa."],
+	["powershell", "O PowerShell exige revisão interativa."],
+	["sudo", "Executar como root com autenticação local."],
+	["fora-do-projeto", "Destino fora do projeto."],
+	["arquivo-gerado", "Arquivo gerado. Prefira executar o gerador."],
+	["exclusao-versionada", "Exclusão de arquivos versionados."],
+	["exclusao-nao-versionada", "Exclusão recursiva forçada de arquivos não versionados."],
+	["pular-portoes", "Execute o Git sem ignorar os hooks do projeto."],
+	["push-forcado", "Prefira git push --force-with-lease."],
+	[
+		"script-indireto",
+		"O script pode alterar arquivos ou executar comandos que a análise de Bash não consegue verificar.",
+	],
+	["destrutivo", "Operação potencialmente irreversível."],
+	["find-shell", "O find executará um shell para os caminhos encontrados."],
+	["git-discard", "O Git pode descartar ou retirar alterações locais da árvore de trabalho."],
+]);
 
 function isDecision(data: unknown): data is Decision {
 	return (
@@ -67,6 +87,8 @@ function isFinding(value: unknown): value is Finding {
 		idPattern.test(value.id) &&
 		"rule" in value &&
 		typeof value.rule === "string" &&
+		"reasonCode" in value &&
+		typeof value.reasonCode === "string" &&
 		"reason" in value &&
 		typeof value.reason === "string" &&
 		"detail" in value &&
@@ -314,7 +336,13 @@ export class Governance {
 					return "This action requires interactive approval. It was not executed.";
 				}
 				const dialog = AbortSignal.any([signal, worker.closed.signal, AbortSignal.timeout(120000)]);
-				const title = [tool, op.cwd, op.command, op.path, ...findings.map((f) => `${f.reason} ${f.detail}`)]
+				const title = [
+					tool,
+					op.cwd,
+					op.command,
+					op.path,
+					...findings.map((f) => `${reviewReasons.get(f.reasonCode) ?? f.reason} ${f.detail}`),
+				]
 					.map((s, index) => {
 						if (!s) return "";
 						const quoted = JSON.stringify(s).replace(/\p{Cf}/gu, (c) => `\\u{${c.codePointAt(0)?.toString(16)}}`);
@@ -323,7 +351,8 @@ export class Governance {
 					.filter(Boolean)
 					.join("\n");
 				const choice = await interruptible(
-					ui.select(title, ["Negar", "Permitir"], {
+					ui.select(`Aprovação necessária\n${title}`, ["refuse", "approve"], {
+						dialog: { kind: "approval", tool },
 						signal: dialog,
 						blockedKind: "permission",
 						timeout: 120000,
@@ -331,7 +360,7 @@ export class Governance {
 					dialog,
 				);
 				dialog.throwIfAborted();
-				const answer = choice === "Permitir" ? "approve" : choice === "Negar" ? "refuse" : "cancel";
+				const answer = choice === "approve" || choice === "refuse" ? choice : "cancel";
 				const result = await worker.request({ type: "answer", ticket: reply.id, answer });
 				signal.throwIfAborted();
 				if (answer === "approve" && result.status === "approved") {

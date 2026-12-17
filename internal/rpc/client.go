@@ -27,7 +27,7 @@ type command struct {
 	Message   string `json:"message,omitempty"`
 	Provider  string `json:"provider,omitempty"`
 	ModelID   string `json:"modelId,omitempty"`
-	Value     string `json:"value,omitempty"`
+	Decision  string `json:"decision,omitempty"`
 	Cancelled bool   `json:"cancelled,omitempty"`
 }
 

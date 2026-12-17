@@ -27,6 +27,7 @@ import {
 	SelectList,
 	type TUI,
 	TuiMainScreen,
+	wrapTextWithAnsi,
 } from "@earendil-works/pi-tui";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -54,6 +55,7 @@ interface ExtensionUIRequest {
 	method: string;
 	title?: string;
 	options?: string[];
+	labels?: string[];
 	message?: string;
 	placeholder?: string;
 	prefill?: string;
@@ -173,9 +175,9 @@ class SelectDialog implements Component {
 	onSelect?: (value: string) => void;
 	onCancel?: () => void;
 
-	constructor(title: string, options: string[]) {
+	constructor(title: string, options: string[] | { value: string; label: string }[]) {
 		this.title = title;
-		const items = options.map((o) => ({ value: o, label: o }));
+		const items = options.map((o) => (typeof o === "string" ? { value: o, label: o } : o));
 		this.list = new SelectList(items, Math.min(items.length, 8), {
 			selectedPrefix: (t) => `${MAGENTA}${t}${RESET}`,
 			selectedText: (t) => `${MAGENTA}${t}${RESET}`,
@@ -197,7 +199,7 @@ class SelectDialog implements Component {
 
 	render(width: number): string[] {
 		return [
-			`${MAGENTA}${BOLD}${this.title}${RESET}`,
+			...wrapTextWithAnsi(this.title, width).map((line) => `${MAGENTA}${BOLD}${line}${RESET}`),
 			...this.list.render(width),
 			`${DIM}Up/Down, Enter to select, Esc to cancel${RESET}`,
 		];
@@ -355,7 +357,11 @@ async function main() {
 
 	// -- Extension UI dialog handling --
 
-	function showSelectDialog(title: string, options: string[], onDone: (value: string | undefined) => void): void {
+	function showSelectDialog(
+		title: string,
+		options: string[] | { value: string; label: string }[],
+		onDone: (value: string | undefined) => void,
+	): void {
 		const dialog = new SelectDialog(title, options);
 		dialog.onSelect = (value) => {
 			showPrompt();
@@ -388,8 +394,22 @@ async function main() {
 
 		switch (method) {
 			// Dialog methods: replace prompt with interactive component
+			case "approval": {
+				showSelectDialog(
+					req.title ?? "Aprovação necessária",
+					[
+						{ value: "refuse", label: "Negar" },
+						{ value: "approve", label: "Permitir uma vez" },
+					],
+					(decision) => {
+						send({ type: "extension_ui_response", id, ...(decision ? { decision } : { cancelled: true }) });
+					},
+				);
+				break;
+			}
 			case "select": {
-				showSelectDialog(req.title ?? "Select", req.options ?? [], (value) => {
+				const options = (req.options ?? []).map((value, index) => ({ value, label: req.labels?.[index] ?? value }));
+				showSelectDialog(req.title ?? "Select", options, (value) => {
 					if (value !== undefined) {
 						send({ type: "extension_ui_response", id, value });
 					} else {

@@ -11,7 +11,7 @@ assert.notEqual(process.getuid(), 0);
 const executor = new Executor();
 const records = [];
 const policy = new Governance({ getLeafId: () => null }, { mode: "build" }, (_, data) => records.push(data));
-const ui = { select: async () => "Permitir" };
+const ui = { select: async () => "approve" };
 const tool = secureSudo(executor, policy, () => ui);
 try {
 	const ctx = { cwd: process.cwd(), isProjectTrusted: () => true };

@@ -114,19 +114,21 @@ aplicam. Sem interface, só `tasklist` pode ser selecionada explicitamente.
 
 - `ask_question` recebe `question` e, opcionalmente, `options` com 2 a 8
   opções distintas. O seletor acrescenta “Escrever outra resposta”. Sem opções,
-  abre a entrada de texto. A resposta volta no texto do resultado. Fechar o
-  diálogo ou enviar texto em branco retorna `details.answered: false`; abortar
+  abre a entrada de texto. O resultado é texto JSON `{"answered":true,"answer":"…"}`.
+  Fechar o diálogo ou enviar texto em branco retorna `{"answered":false}`.
+  `details` inclui também `question`. Abortar
   o turno cancela a espera. A resposta não decide uma aprovação.
 - `tasklist` recebe `tasks` com até 30 objetos `{content, status}`. Estados:
   `pending`, `in_progress`, `blocked` e `completed`. A lista substitui a
   anterior, inclusive com `[]`. Omitir `tasks` consulta o último `toolResult`
   válido da ferramenta no ramo, seguindo os pais inclusive antes da compactação.
-  O resultado contém `details.tasks`. `/ciel tarefas` emite `ciel_status`
+  O resultado é texto JSON `{"tasks":[…]}` e a sessão guarda `details.tasks`.
+  `/ciel tarefas` emite `ciel_status`
   e retorna `handled` sem chamada ao modelo.
 
 ## Delegação
 
-`ciel_delegate` exige seleção explícita em Build (`--tools +ciel_delegate`).
+`ciel_delegate` exige seleção explícita em Implementação (`--tools +ciel_delegate`).
 Só o modelo pode chamá-la. Recebe `tasks` com 1 a 6 objetos. Um lote maior é
 rejeitado inteiro. Até duas tarefas rodam simultaneamente. Cada tarefa aceita:
 
@@ -164,10 +166,11 @@ antes da primeira conversa. A última entrada de cada tipo no ramo determina
 o estado:
 
 - `ciel-modo`: `{"mode":"ask"}`, `{"mode":"plan"}` ou `{"mode":"build"}`.
-  `ask`, `analise` e `análise` selecionam Análise. O padrão é Build; uma
+  `ask`, `analise` e `análise` selecionam Análise. `plan` seleciona Planejamento
+  e `build` seleciona Implementação, o padrão. Uma
   entrada de modo corrompida seleciona Análise. Em `ask` e `plan`, o campo
   opcional `listers` (por exemplo `{"mode":"plan","listers":["ls","find"]}`)
-  guarda quais de `ls`, `find` e `grep` o modo ativou. Ao voltar a Build, só
+  guarda quais de `ls`, `find` e `grep` o modo ativou. Ao voltar à Implementação, só
   essas são desativadas; as que já estavam ativas continuam.
 - `ciel-instrucoes-do-modelo`: `{"enabled":true}` ou `{"enabled":false}`.
   O padrão é ligado. O modelo selecionado determina o perfil.
@@ -178,9 +181,9 @@ sem indicação destrutiva, e aceita apenas `read`, `ls`, `find`, `grep`,
 A sessão verifica a identidade da
 implementação antes de afirmar a procedência. Ferramentas de extensões com
 o mesmo nome são bloqueadas. Modo ausente ou desconhecido resulta em `deny`.
-O comando `/ciel mudancas` requer Build.
+O comando `/ciel mudancas` requer Implementação.
 
-Com CodeMode ativo, a sessão oferece `ciel_consulta` em Análise e Plan.
+Com CodeMode ativo, a sessão oferece `ciel_consulta` em Análise e Planejamento.
 O script usa o mesmo executor isolado, sem `models.*` nem persistência
 de `store()`. Só pode chamar leitores nativos ativos; cada chamada aninhada
 passa pela mesma política.
@@ -249,7 +252,9 @@ reenvio da operação afetada.
 2. `ask` e `review` exigem uma escolha, com todos os motivos no mesmo diálogo.
    A sessão envia `answer` com `ticket` igual ao ID de `evaluate`. O Go consome
    o pedido antes de responder e repete a inspeção ao aprovar. Se os achados
-   mudarem, a ação é cancelada. Só `approved` após **Permitir** autoriza.
+   mudarem, a ação é cancelada. Só `approved` após **Permitir uma vez** autoriza.
+   Cada achado traz `reason` em inglês e `reasonCode` para o texto em português.
+   A chave de recusa usa `rule`, independentemente desses textos.
 3. **Negar** grava `ids`, `refused: true` e `explicit: true`. A chave de uma
    ação inclui diretório, regra e recursos, sem o ID transitório da chamada.
    `/ciel reabrir <id>` envia `reopen` e grava `refused: false` apenas se o
@@ -260,9 +265,14 @@ reenvio da operação afetada.
    houver, resultado, regras e motivos estáticos. Os detalhes de revisão
    não são copiados para a auditoria. Ações comuns liberadas não geram entrada.
 
-O RPC reutiliza `extension_ui_request` com `method: "select"` e prazo de
-120 segundos. A resposta é `{"type":"extension_ui_response","id":"…","value":"Permitir"}`
-ou `"Negar"`; só a primeira resposta do diálogo vale. `abort_bash` interrompe
+O RPC envia `extension_ui_request` com `method: "approval"`, `toolName`,
+`title` e `timeout: 120000` em milissegundos. A resposta é
+`{"type":"extension_ui_response","id":"…","decision":"approve"}` ou
+`decision: "refuse"`. Só a primeira resposta do diálogo vale. `cancelled: true`,
+`value` e `confirmed` não autorizam a chamada. Perguntas usam `select` ou
+`input` com `kind: "question"`. A seleção de confiança usa `kind: "project_trust"`,
+com identificadores em `options` e textos em `labels`, na mesma ordem.
+`abort_bash` interrompe
 o Bash direto e `abort` interrompe o turno. O cliente `ciel prompt` define
 `CIEL_RPC_HEADLESS=1`; assim como impressão e JSON, bloqueia sem abrir diálogo.
 
@@ -282,6 +292,8 @@ O [contrato web](../web/contract/routes.md) descreve conversas, modelos,
 ferramentas, aprovações e os fluxos SSE do autor e do observador. O servidor
 valida Host e origem e aceita corpos JSON de até 1 MiB. O RPC web expõe
 `get_web_state` para consultar modo, modelos disponíveis e ferramentas.
+`tools[].mayRequireApproval` sinaliza a possibilidade de revisão. A política
+decide sobre cada chamada com os argumentos efetivos.
 `ciel_tool_checked` marca a passagem pela política antes de `tool_start`.
 
 ## Executor privado
@@ -336,7 +348,8 @@ ferramentas da sessão, incluindo a reconexão depois de uma falha.
 ## Inventário Git
 
 `/ciel mudancas` retorna `handled` e uma mensagem `ciel-mudancas`. O conteúdo
-vai para a sessão e aparece na saída de texto do Go e do modo `-p`. Não inicia
+em português aparece na saída do Go e do modo `-p`. A sessão usa `details.modelText`
+em inglês no contexto do modelo, preservando caminhos e títulos dos commits. Não inicia
 um turno. Compara somente um ancestral registrado como `ciel-git-checkpoint`
 no mesmo diretório, referência Git e ramo da sessão. A coleta exige a raiz do
 projeto e limita a soma das saídas a 128 KiB e o tempo a 8 s. Não inspeciona

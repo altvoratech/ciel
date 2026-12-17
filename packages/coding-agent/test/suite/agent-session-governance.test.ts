@@ -50,6 +50,8 @@ describe("Ciel governance", () => {
 		harness.cleanup();
 		vi.stubEnv("CIEL_PACKAGE_DIR", join(home, "missing/packages/coding-agent"));
 		harness = await createHarness();
+		// Governance captured the missing worker root. Load the real prompt assets.
+		vi.stubEnv("CIEL_PACKAGE_DIR", undefined);
 		const target = join(home, "would-run");
 		const blocked = await invoke("write", { path: target, content: "secret" });
 		expect(blocked.content).toMatchObject([{ text: expect.stringContaining("policy unavailable") }]);
@@ -64,7 +66,7 @@ describe("Ciel governance", () => {
 		const index = join(indexDir, "map.sqlite");
 		writeFileSync(index, "original");
 		harness = await createHarness();
-		const select = vi.fn().mockResolvedValue("Permitir");
+		const select = vi.fn().mockResolvedValue("approve");
 		await harness.session.bindExtensions({ mode: "tui", uiContext: createTestUiContext({ select }) });
 		const result = await invoke("bash", { command: `rm -f -- "${index}"` });
 		expect(result.content).toMatchObject([{ text: expect.stringContaining("Ciel profile") }]);
@@ -84,7 +86,7 @@ describe("Ciel governance", () => {
 		const write = (content: string) => invoke("write", { path: "file", content });
 		expect((await write("headless")).isError).toBe(true);
 		expect(existsSync(target)).toBe(false);
-		const select = vi.fn().mockResolvedValueOnce(undefined).mockResolvedValueOnce("Permitir");
+		const select = vi.fn().mockResolvedValueOnce(undefined).mockResolvedValueOnce("approve");
 		await harness.session.bindExtensions({ mode: "tui", uiContext: createTestUiContext({ select }) });
 		expect((await write("cancelled")).isError).toBe(true);
 		expect(existsSync(target)).toBe(false);
@@ -93,6 +95,9 @@ describe("Ciel governance", () => {
 		expect(readFileSync(target, "utf8")).toBe("approved");
 		expect(select).toHaveBeenCalledTimes(3);
 		expect(select.mock.calls[0][0]).toContain("npm run generate");
+		expect(select.mock.calls[0][0]).toContain("Arquivo gerado");
+		expect(select.mock.calls[0][1]).toEqual(["refuse", "approve"]);
+		expect(select.mock.calls[0][2].dialog).toEqual({ kind: "approval", tool: "write" });
 	});
 
 	it("aborts the model's pending deletion and leaves tracked bytes intact", async () => {
@@ -119,7 +124,7 @@ describe("Ciel governance", () => {
 		const turn = harness.session.prompt("go");
 		expect(await shown.promise).toContain(`Bash original: ${JSON.stringify(`${shellCommandPrefix}\n${command}`)}`);
 		await harness.session.abort();
-		late.resolve("Permitir");
+		late.resolve("approve");
 		await turn;
 		expect(readFileSync(path, "utf8")).toBe("original");
 	});
@@ -135,6 +140,7 @@ describe("Ciel governance", () => {
 			},
 		);
 		harness = await createHarness();
+		vi.stubEnv("CIEL_PACKAGE_DIR", undefined);
 		const path = join(home, "effect");
 		const result = await invoke("write", { path, content: "secret" });
 		expect(result.content).toMatchObject([{ text: expect.stringContaining("policy unavailable") }]);
@@ -145,7 +151,7 @@ describe("Ciel governance", () => {
 		harness = await createHarness({ sessionManager: SessionManager.inMemory(home) });
 		const { session, sessionManager } = harness;
 		const anchor = sessionManager.appendCustomEntry("anchor");
-		const select = vi.fn().mockResolvedValueOnce("Negar");
+		const select = vi.fn().mockResolvedValueOnce("refuse");
 		const notify = vi.fn();
 		await session.bindExtensions({ mode: "tui", uiContext: createTestUiContext({ select, notify }) });
 		mkdirSync(join(home, "draft"));
@@ -188,7 +194,7 @@ describe("Ciel governance", () => {
 		await shown.promise;
 		if (action === "abort") session.abortBash();
 		else await session.navigateTree(anchor);
-		late.resolve("Permitir");
+		late.resolve("approve");
 		if (action === "abort") expect(await execution).toMatchObject({ cancelled: true });
 		else expect(await execution).toContain("not completed");
 		expect(existsSync(join(home, "draft"))).toBe(true);

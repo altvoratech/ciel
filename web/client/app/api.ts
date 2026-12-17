@@ -7,7 +7,7 @@ export type Mode = "analise" | "plan" | "build";
 export type ChatSummary = { chatId: string; cwd: string; title?: string; model?: ModelRef; mode?: Mode; createdAt: string; updatedAt: string };
 export type CatalogModel = ModelRef & { name: string };
 export type Catalog = { current: ModelRef | null; models: CatalogModel[]; mode?: Mode };
-export type ToolSummary = { name: string; description: string; active: boolean; requiresApproval: boolean };
+export type ToolSummary = { name: string; description: string; active: boolean; mayRequireApproval: boolean };
 export type HistoryRow = { role: "user" | "assistant"; text: string; tools?: string[]; thinking?: string;
   toolErrors?: { name: string; detail: string }[] };
 export type History = { chatId: string; persisted: boolean; lost: boolean; rows: HistoryRow[]; sessionId?: string };

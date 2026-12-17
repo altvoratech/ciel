@@ -72,7 +72,7 @@ describe("App com servidor simulado", () => {
     render(<App />);
     const select = screen.getByRole("combobox", { name: "Modo" }) as HTMLSelectElement;
     await waitFor(() => expect(select.value).toBe("plan"));
-    expect([...select.options].map(o => o.text)).toEqual(["Análise", "Plan", "Build"]);
+    expect([...select.options].map(o => o.text)).toEqual(["Análise", "Planejamento", "Implementação"]);
     await userEvent.selectOptions(select, "analise");
     expect(calls.find(c => c.path === "/mode")?.body).toEqual({ chatId: CHAT, mode: "analise" });
     expect(select.value).toBe("analise");
@@ -257,8 +257,8 @@ describe("painel de execução", () => {
       "GET /history": () => emptyHistory,
       "GET /events": () => ({ json: { events: [...storedEvents("04"), ...storedEvents("09")] } }),
       "GET /functions": () => ({ json: { tools: [
-        { name: "read", description: "Read file contents\nmais detalhes", active: true, requiresApproval: false },
-        { name: "write", description: "Create or overwrite files", active: true, requiresApproval: true },
+        { name: "read", description: "Read file contents\nmais detalhes", active: true, mayRequireApproval: false },
+        { name: "write", description: "Create or overwrite files", active: true, mayRequireApproval: true },
       ] } }),
     });
     render(<App />);
@@ -278,7 +278,7 @@ describe("painel de execução", () => {
     await userEvent.click(within(panel).getByRole("button", { name: "Funções" }));
     const functions = await within(panel).findByLabelText("Funções");
     await within(functions).findByText("Read file contents");
-    expect(within(functions).getAllByText("pede aprovação")).toHaveLength(1);
+    expect(within(functions).getAllByText("pode exigir aprovação")).toHaveLength(1);
     expect(within(functions).getByText("Negado por você")).toBeTruthy();
     expect(within(functions).getByText(/"path": "saida.txt"/)).toBeTruthy();
     expect(localStorage.getItem("ciel.panel")).toBe("functions");

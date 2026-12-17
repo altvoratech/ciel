@@ -63,7 +63,7 @@ export class CielSkills {
 	readonly tool = {
 		name: "ciel_skill_search",
 		label: "Buscar skills",
-		promptSnippet: "Search by task or skill name with query; inspect the matching SKILL.md before applying it",
+		promptSnippet: "Find relevant skills on demand",
 		description: "Search available skills by name or task. Returns up to five descriptions and paths to read.",
 		parameters: schema,
 		execute: async (_id, { query }) => {
@@ -93,6 +93,6 @@ export class CielSkills {
 		const names = new Set(normalize(prompt ?? "").match(/[\p{L}\p{N}_-]+/gu));
 		options.skills = catalog.filter((skill) => names.has(normalize(skill.name))).slice(0, 3);
 		options.sections["ciel-skills"] =
-			"If specialized guidance would help, ciel_skill_search can find skills by name or task. Read the chosen file at the returned path and reuse it on continuations.";
+			"If specialized guidance would help, use ciel_skill_search. Read the chosen file before applying it and reuse it on continuations.";
 	}
 }

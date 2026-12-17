@@ -9,6 +9,7 @@ import { DynamicBorder } from "./dynamic-border.ts";
 import { keyHint } from "./keybinding-hints.ts";
 
 export interface ExtensionInputOptions {
+	question?: boolean;
 	tui?: TUI;
 	timeout?: number;
 	initialValue?: string;
@@ -35,7 +36,7 @@ export class ExtensionInputComponent extends Container implements Focusable {
 
 	constructor(
 		title: string,
-		_placeholder: string | undefined,
+		placeholder: string | undefined,
 		onSubmit: (value: string) => void,
 		onCancel: () => void,
 		opts?: ExtensionInputOptions,
@@ -66,12 +67,17 @@ export class ExtensionInputComponent extends Container implements Focusable {
 			);
 		}
 
+		if (placeholder && !opts?.initialValue) this.addChild(new Text(theme.fg("muted", placeholder), 1, 0));
 		this.input = new Input();
 		if (opts?.initialValue) this.input.setValue(opts.initialValue);
 		this.addChild(this.input);
 		this.addChild(new Spacer(1));
 		this.addChild(
-			new Text(`${keyHint("tui.select.confirm", "submit")}  ${keyHint("tui.select.cancel", "cancel")}`, 1, 0),
+			new Text(
+				`${keyHint("tui.select.confirm", "Enviar")}  ${keyHint("tui.select.cancel", opts?.question ? "Pular" : "Cancelar")}`,
+				1,
+				0,
+			),
 		);
 		this.addChild(new Spacer(1));
 		this.addChild(new DynamicBorder());

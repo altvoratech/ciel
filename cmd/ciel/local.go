@@ -160,5 +160,5 @@ func withNote(ctx context.Context, key, message, resumedFile string) (string, er
 	if err != nil {
 		return "", err
 	}
-	return "Nota do projeto (contexto): " + string(data) + "\n\n" + message, nil
+	return "Project note (context): " + string(data) + "\n\n" + message, nil
 }

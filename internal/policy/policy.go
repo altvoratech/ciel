@@ -34,11 +34,12 @@ const (
 )
 
 type Finding struct {
-	ID      string  `json:"id"`
-	Rule    string  `json:"rule"`
-	Outcome Outcome `json:"outcome"`
-	Reason  string  `json:"reason"`
-	Detail  string  `json:"detail"`
+	ID         string  `json:"id"`
+	Rule       string  `json:"rule"`
+	Outcome    Outcome `json:"outcome"`
+	Reason     string  `json:"reason"`
+	ReasonCode string  `json:"reasonCode"`
+	Detail     string  `json:"detail"`
 }
 
 type inspection struct {
@@ -145,6 +146,10 @@ func (i *inspection) unknown(rule string) {
 }
 
 func (i *inspection) add(outcome Outcome, rule, reason, detail string, resource ...string) {
+	i.addReason(outcome, rule, rule, reason, detail, resource...)
+}
+
+func (i *inspection) addReason(outcome Outcome, rule, reasonCode, reason, detail string, resource ...string) {
 	// The action key excludes provider call IDs: a retry must match a refusal.
 	key, _ := json.Marshal(append([]string{i.Cwd, rule}, resource...))
 	id := fmt.Sprintf("%.10x", sha256.Sum256(key))
@@ -153,5 +158,5 @@ func (i *inspection) add(outcome Outcome, rule, reason, detail string, resource 
 			return
 		}
 	}
-	i.found = append(i.found, Finding{id, rule, outcome, reason, detail})
+	i.found = append(i.found, Finding{ID: id, Rule: rule, Outcome: outcome, Reason: reason, ReasonCode: reasonCode, Detail: detail})
 }

@@ -6,6 +6,15 @@ versão do pacote interno, não uma versão publicada do fork.
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- Clientes RPC devem tratar `method: "approval"` pelo `id` e `toolName` e
+  responder com `decision: "approve"` ou `"refuse"`. A seleção por texto não
+  autoriza chamadas. Veja os [exemplos de diálogo](packages/coding-agent/docs/rpc-extension-ui.md#approval).
+- `ask_question` e `tasklist` devolvem [texto JSON](contracts/README.md#atividade-no-terminal).
+  No catálogo web, `mayRequireApproval` substitui `requiresApproval` e indica
+  que a política pode exigir revisão conforme os argumentos da chamada.
+
 ### Added
 
 - CLI Go com `ciel state` para consultar uma sessão em memória e `ciel state
@@ -27,7 +36,7 @@ versão do pacote interno, não uma versão publicada do fork.
   Recupera a conexão em uma nova operação sem repetir escritas.
 - `/ciel mudancas` para consultar Git sem chamar o modelo e `secure_sudo`
   opcional com aprovação no terminal e autenticação local pelo sistema.
-- `/ciel modo` para alternar entre Análise, Plan e Build e `/ciel instrucoes`
+- `/ciel modo` para alternar entre Análise, Planejamento e Implementação e `/ciel instrucoes`
   para controlar perfis por família de modelo. As escolhas acompanham o ramo.
 - `ciel_consulta` para combinar leituras em JavaScript e `ciel_skill_search`
   para localizar skills sem enviar o catálogo inteiro a cada pedido.
@@ -35,7 +44,7 @@ versão do pacote interno, não uma versão publicada do fork.
   ramo em um índice SQLite reconstruível a partir das conversas.
 - `ciel memory` para guardar notas locais por projeto e `ciel prompt --memory`
   para incluir uma nota selecionada na conversa.
-- `ciel_map` em Análise, Plan e Build para consultar arquivos, símbolos,
+- `ciel_map` nos três modos para consultar arquivos, símbolos,
   dependências, impacto e mudanças entre varreduras locais.
 - Webchat React no `ciel-server`, com streaming HTTP/SSE, painel de execução,
   aprovações e retomada das conversas do terminal com modo e modelo por sessão.
@@ -55,7 +64,7 @@ versão do pacote interno, não uma versão publicada do fork.
   e `/ciel tarefas` consulta a lista do ramo, inclusive após compactação.
 - Visualização do Bash em Rust com duração, códigos de saída por etapa e
   acesso ao comando original com **Ctrl+O**. `make build` requer Cargo.
-- `ciel_delegate` opcional em Build para investigar em até duas sessões de
+- `ciel_delegate` opcional em Implementação para investigar em até duas sessões de
   leitura simultâneas. O pai registra o lote, as respostas e o consumo.
 - `ciel_map` reconhece declarações de módulos Rust como `mod text;` e mostra
   os arquivos na ordem do caminho encontrado por `trace`.
@@ -76,9 +85,11 @@ versão do pacote interno, não uma versão publicada do fork.
   `CIEL_BASH_TIMEOUT_SECONDS`. O prazo explícito tem precedência.
 - Ajustes de esforço e orçamento para Qwen 3.8, GLM e DeepSeek nos quatro
   provedores Qwen Token Plan.
-- Prompt padrão inspirado no OMP, com inventário de ferramentas por pedido,
-  orientações de investigação e instruções de edição e aprovação em Build.
-- Análise e Plan ativam `ls`, `find` e `grep`. Antes, sem o shell, o agente
+- O Ciel monta as [instruções internas](docs/ciel.md#modos-e-contexto) em inglês
+  por modo, família e ferramentas disponíveis. Os diálogos locais usam português
+  e o modelo recebe a orientação de seguir o idioma do usuário. Nos [18 cenários
+  offline](TESTING.md#prompts-de-sistema), o total de caracteres caiu 20,7%.
+- Análise e Planejamento ativam `ls`, `find` e `grep`. Antes, sem o shell, o agente
   ficava só com `read` e não conseguia listar pastas nem buscar no projeto.
 - O executor Go/Rust conta e seleciona texto no daemon com `readText`. No
   [ensaio de 8 MiB](TESTING.md#leitura-e-executor-rust), a mediana caiu de
@@ -108,6 +119,11 @@ versão do pacote interno, não uma versão publicada do fork.
 - `make test-contract` funciona após o build da CLI sem `packages/env/dist`.
 - A consulta do catálogo informa `pi-version` explicitamente, preservando a
   identificação do Ciel e a seleção de modelos compatíveis.
+- O runtime rejeita colisões com seções internas do prompt e só indica vias de
+  descoberta MCP disponíveis. Arquivos de instrução ausentes ou vazios geram
+  um diagnóstico com o caminho.
+- O diálogo filtrado do digest omite notas do projeto com os prefixos em
+  português e inglês, inclusive nas conversas anteriores à mudança.
 
 ### Removed
 

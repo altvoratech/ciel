@@ -140,10 +140,33 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 	 * Create an extension UI context that uses the RPC protocol.
 	 */
 	const createExtensionUIContext = (): ExtensionUIContext => ({
-		select: (title, options, opts) =>
-			createDialogPromise(opts, undefined, { method: "select", title, options, timeout: opts?.timeout }, (r) =>
-				"cancelled" in r && r.cancelled ? undefined : "value" in r ? r.value : undefined,
-			),
+		select: (title, options, opts) => {
+			if (opts?.dialog?.kind === "approval") {
+				return createDialogPromise(
+					opts,
+					undefined,
+					{ method: "approval", title, toolName: opts.dialog.tool, timeout: opts.timeout },
+					(r) => {
+						// RPC wire input: a free-text answer must never approve an operation.
+						if ("cancelled" in r || "value" in r || "confirmed" in r) return undefined;
+						return r.decision === "approve" || r.decision === "refuse" ? r.decision : undefined;
+					},
+				);
+			}
+			return createDialogPromise(
+				opts,
+				undefined,
+				{
+					method: "select",
+					kind: opts?.dialog?.kind,
+					labels: opts?.dialog?.kind === "project_trust" ? opts.dialog.labels : undefined,
+					title,
+					options,
+					timeout: opts?.timeout,
+				},
+				(r) => ("cancelled" in r && r.cancelled ? undefined : "value" in r ? r.value : undefined),
+			);
+		},
 
 		confirm: (title, message, opts) =>
 			createDialogPromise(opts, false, { method: "confirm", title, message, timeout: opts?.timeout }, (r) =>
@@ -151,8 +174,11 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			),
 
 		input: (title, placeholder, opts) =>
-			createDialogPromise(opts, undefined, { method: "input", title, placeholder, timeout: opts?.timeout }, (r) =>
-				"cancelled" in r && r.cancelled ? undefined : "value" in r ? r.value : undefined,
+			createDialogPromise(
+				opts,
+				undefined,
+				{ method: "input", kind: opts?.dialog?.kind, title, placeholder, timeout: opts?.timeout },
+				(r) => ("cancelled" in r && r.cancelled ? undefined : "value" in r ? r.value : undefined),
 			),
 
 		notify(message: string, type?: "info" | "warning" | "error"): void {
@@ -491,7 +517,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 						name,
 						description,
 						active: active.has(name),
-						requiresApproval: !readerNames.has(name),
+						mayRequireApproval: !readerNames.has(name),
 					})),
 				});
 			}

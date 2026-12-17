@@ -32,6 +32,23 @@ acesso apenas ao projeto necessário e sem credenciais do hospedeiro.
 Os registros de decisão guardam regras e identificadores. O histórico normal
 da conversa ainda pode conter comandos, argumentos e resultados sensíveis.
 
+## Confiança, perguntas e aprovações
+
+Confiar na pasta permite carregar recursos do projeto, inclusive extensões.
+`--approve` controla essa confiança para a execução atual. Responder a
+`ask_question` registra uma escolha na conversa. Nenhuma dessas ações aprova
+uma chamada sujeita à revisão da política.
+
+No diálogo **Aprovação necessária**, **Permitir uma vez** solicita nova
+inspeção da operação. Se os achados mudarem, o Go cancela a chamada.
+**Negar** mantém a recusa no ramo, inclusive após a retomada.
+`/ciel reabrir <id>` permite outra revisão. Fechar o diálogo sem decidir
+cancela a chamada sem registrar recusa.
+
+Clientes [RPC](packages/coding-agent/docs/rpc-extension-ui.md#approval) devem
+usar `method: "approval"` e `toolName` para identificar o pedido. O texto do
+título, dos botões e das respostas livres não concede permissão.
+
 ## Índice e notas locais
 
 O índice guarda IDs da árvore e datas. As métricas usam hashes para sessão,
@@ -45,6 +62,10 @@ cria a pasta do projeto com modo `0700` e os bancos com `0600`. Os comandos
 locais não enviam notas à rede. `prompt --memory` inclui a nota selecionada
 na conversa. A separação por projeto organiza os dados; processos com acesso
 ao perfil podem ler os bancos.
+
+O Markdown filtrado do `/digest` remove a nota anexada ao pedido, inclusive
+em sessões antigas. O HTML do `/digest` e o `/export` contêm a conversa
+completa. Excluir a nota do banco não altera cópias já salvas na sessão.
 
 ## Operações privilegiadas
 

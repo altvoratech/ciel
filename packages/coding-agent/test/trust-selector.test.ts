@@ -24,15 +24,15 @@ describe("TrustSelectorComponent", () => {
 		});
 
 		let output = stripAnsi(selector.render(120).join("\n"));
-		expect(output).toContain("Saved decision: trusted (/project)");
-		expect(output).toContain("Current session: trusted");
-		expect(output).toContain("→ ✓ Trust");
+		expect(output).toContain("Decisão salva: confiar (/project)");
+		expect(output).toContain("Sessão atual: confiar");
+		expect(output).toContain("→ ✓ Confiar");
 
 		selector.handleInput("\x1b[B");
 		output = stripAnsi(selector.render(120).join("\n"));
-		expect(output).toContain("✓ Trust");
-		expect(output).toContain("→   Trust parent folder (/)");
-		expect(output).not.toContain("✓ Do not trust");
+		expect(output).toContain("✓ Confiar");
+		expect(output).toContain("→   Confiar na pasta superior (/)");
+		expect(output).not.toContain("✓ Não confiar");
 	});
 
 	it("selects a trust decision", () => {
@@ -61,7 +61,7 @@ describe("TrustSelectorComponent", () => {
 
 		const output = stripAnsi(selector.render(120).join("\n"));
 
-		expect(output).toContain("Saved decision: trusted (inherited from /parent)");
+		expect(output).toContain("Decisão salva: confiar (herdada de /parent)");
 	});
 
 	it("adds a trust parent option", () => {
@@ -75,8 +75,8 @@ describe("TrustSelectorComponent", () => {
 		});
 
 		const output = stripAnsi(selector.render(120).join("\n"));
-		expect(output).toContain("Saved decision: trusted (inherited from /parent)");
-		expect(output).toContain("✓ Trust parent folder (/parent)");
+		expect(output).toContain("Decisão salva: confiar (herdada de /parent)");
+		expect(output).toContain("✓ Confiar na pasta superior (/parent)");
 
 		selector.handleInput("\n");
 

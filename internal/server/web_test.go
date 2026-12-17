@@ -122,6 +122,7 @@ func TestObserverAndPolicyBoundary(t *testing.T) {
 		`{"type":"message_update","assistantMessageEvent":{"type":"thinking_delta","delta":"private"}}`,
 		`{"type":"tool_execution_start","toolCallId":"1","toolName":"write","args":{"path":"a.txt","apiKey":"k","content":"` + strings.Repeat("é", 1500) + `"}}`,
 		`{"type":"extension_ui_request","method":"select","options":["Negar","Permitir"],"title":"\"write\"","id":"` + uuid() + `"}`,
+		`{"type":"extension_ui_request","method":"approval","toolName":"write","title":"Revisar","id":"` + uuid() + `"}`,
 		`{"type":"tool_execution_end","toolCallId":"1","toolName":"write","isError":true,"result":{"content":[{"type":"text","text":"blocked"}]}}`,
 		`{"type":"auto_compaction_start","reason":"threshold"}`,
 		`{"type":"auto_compaction_end","aborted":false}`,
@@ -134,7 +135,7 @@ func TestObserverAndPolicyBoundary(t *testing.T) {
 	if len(live) != 4 || len(c.events) != 6 || c.observers[slow] {
 		t.Fatal(c.events)
 	}
-	if e := <-live; e["outcome"] != "no_ui" || e["approved"] != false {
+	if e := <-live; e["outcome"] != "no_ui" || e["approved"] != false || e["tool"] != "write" {
 		t.Fatal(e)
 	}
 	// The panel keeps arguments, hides credentials and cuts long contents (UTF-8 safe).

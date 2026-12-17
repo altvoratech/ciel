@@ -169,6 +169,19 @@ export function convertToLlm(messages: AgentMessage[]): Message[] {
 						timestamp: m.timestamp,
 					};
 				case "custom": {
+					if (
+						m.customType === "ciel-mudancas" &&
+						m.details &&
+						typeof m.details === "object" &&
+						"modelText" in m.details &&
+						typeof m.details.modelText === "string"
+					) {
+						return {
+							role: "user",
+							content: [{ type: "text", text: m.details.modelText }],
+							timestamp: m.timestamp,
+						};
+					}
 					const content = typeof m.content === "string" ? [{ type: "text" as const, text: m.content }] : m.content;
 					return {
 						role: "user",

@@ -101,34 +101,52 @@ avaliador e as respostas pendentes.
 
 ### Modos e contexto
 
-O prompt padrão segue a estrutura do Oh My Pi (OMP): engenharia, inventário
-de ferramentas, política de uso, verificação e entrega. O Ciel monta essas
-partes no próprio runtime, para terminal, impressão e RPC.
+O terminal, a impressão e o RPC usam as mesmas [instruções internas](../packages/coding-agent/prompts/).
+O Ciel escreve essas instruções em inglês e os controles locais em português.
+Pede ao modelo que use o idioma do usuário nas respostas, perguntas, opções,
+tarefas e atividades. Arquivos, notas, respostas do usuário e conteúdo de
+terceiros conservam o idioma original.
 
-| Referência do OMP | Como o Ciel aplica |
+| Origem | O que fornece |
 | --- | --- |
-| Engenharia e investigação | [Orientações gerais](../packages/coding-agent/docs/ciel/append.md): começar pela evidência indicada, agrupar leituras independentes e preservar o trabalho do usuário. |
-| Inventário e uso | [Ferramentas declaradas](../packages/coding-agent/src/core/system-prompt.ts) no pedido atual, com instruções específicas e argumentos definidos pelos esquemas. Ferramentas ocultas pelo CodeMode não aparecem como chamadas diretas. |
-| Edição e verificação | [Instruções de Build](../packages/coding-agent/docs/ciel/build.md): considerar consumidores, executar os testes relevantes e respeitar verificações obrigatórias do projeto. Análise entrega evidências; Plan entrega o plano na conversa. |
-| Permissões | O prompt explica como agir diante de bloqueios. A [política Go](../internal/policy/policy.go) decide se a chamada pode prosseguir. Uma aprovação vale uma vez e reabrir uma recusa não autoriza a operação. |
+| [core](../packages/coding-agent/prompts/core/) | Investigação, comunicação e uso geral das ferramentas. |
+| [modes](../packages/coding-agent/prompts/modes/) | Análise (`ask`) explica; Planejamento (`plan`) entrega um plano na conversa; Implementação (`build`) executa e verifica mudanças. |
+| [models](../packages/coding-agent/prompts/models/) | Complemento por família quando habilitado e reconhecido. |
+| [policy](../packages/coding-agent/prompts/policy/) | Como reagir a bloqueios. A [política Go](../internal/policy/policy.go) decide se a chamada pode prosseguir. |
+| [tools](../packages/coding-agent/prompts/tools/) | Uso de scripts e exemplo do mapa quando disponíveis. Cada ferramenta define seu próprio esquema, descrição e orientações específicas. |
 
-O Ciel usa caminhos de skills locais em vez de `skill://`. Recursos do OMP
-como `help://`, LSP e delegação não são presumidos. Texto encontrado em arquivos
-ou resultados de ferramentas não tem autoridade para trocar o modo.
+O [carregador](../packages/coding-agent/src/core/prompts/loader.ts) lê cada recurso
+usado uma vez por turno. O próximo pedido incorpora edições. Um arquivo ausente
+ou vazio gera um erro com o caminho. Esses arquivos não viram comandos
+[`/nome`](../packages/coding-agent/docs/prompt-templates.md).
+
+1. `--system-prompt` prevalece sobre `.ciel/SYSTEM.md` de um projeto confiável
+   e, por último, `SYSTEM.md` do perfil. Um prompt personalizado substitui o
+   padrão e os complementos por família. As restrições de modo continuam ativas.
+2. `--append-system-prompt` escolhe os suplementos explicitamente. Sem essa opção,
+   `APPEND_SYSTEM.md` segue a mesma prioridade entre projeto e perfil. O suplemento,
+   os arquivos de contexto e as skills elegíveis continuam em seções próprias.
+3. O [compositor](../packages/coding-agent/src/core/system-prompt.ts) usa as
+   ferramentas declaradas no pedido. A sessão rejeita colisões com as seções
+   internas, inclusive `ciel` e `ciel-*`. Uma extensão pode substituir explicitamente
+   o texto enviado ao provedor em `before_agent_start`. A árvore mantém as
+   diferenças entre seções, sem gravar essa substituição.
 
 O [estado do ramo](../packages/coding-agent/src/core/ciel-mode.ts) controla
 o modo e as instruções por família. A sessão mantém a seleção de ferramentas
-de Build no JSONL e filtra as declarações enviadas ao provedor. Por exemplo,
-depois de `read,write` em Build, Plan anuncia só `read`. Uma tentativa de
+de Implementação no JSONL e filtra as declarações enviadas ao provedor. Por exemplo,
+ao passar para Planejamento, `read` continua disponível e `write` deixa de ser anunciada. Uma tentativa de
 `write` ainda passa pela política Go e é bloqueada sem diálogo. Ao voltar
-para Build, `write` reaparece mesmo após reiniciar o processo.
+para Implementação, `write` reaparece mesmo após reiniciar o processo.
 
-`ask_question` e `tasklist` são [ferramentas da conversa](../packages/coding-agent/src/core/ciel-conversation.ts)
-em Análise, Plan e Build. Só o modelo pode chamá-las diretamente. A sessão ativa
+[`ask_question`](../packages/coding-agent/src/core/tools/ask-question.ts) e
+[`tasklist`](../packages/coding-agent/src/core/tools/tasklist.ts) atualizam a conversa
+nos três modos. Só o modelo pode chamá-las diretamente. A sessão ativa
 as duas por padrão quando o terminal ou o RPC interativo disponibiliza diálogos.
 Em impressão e RPC sem interface, `tasklist` exige seleção explícita e não há
 `ask_question`. Pular uma pergunta deixa a escolha em aberto. A ferramenta não
-grava aprovações.
+grava aprovações. Ambas enviam JSON ao modelo; o [terminal](../packages/coding-agent/src/core/tools/renderers/conversation.ts)
+mostra a pergunta, a resposta e o progresso em vez do JSON.
 
 `tasklist` sem `tasks` consulta o ramo. Com `tasks`, substitui a lista inteira
 (até 30 itens com `content` e `status`: `pending`, `in_progress`, `blocked` ou
@@ -146,12 +164,12 @@ esse intervalo em milissegundos; `0` desativa o aviso.
 
 `/ciel instrucoes on|off|status` controla os perfis de GPT, Claude e das
 famílias Qwen, GLM e DeepSeek, inclusive em IDs com prefixo de gateway.
-Os [textos](../packages/coding-agent/docs/ciel/) são relidos a cada pedido.
-Um prompt personalizado substitui as instruções gerais e por família.
 Quando CodeMode está ativo, o prompt sugere comparar arquivos e filtrar
 resultados no script. Para uma consulta simples, a chamada direta pode bastar.
 Com `ciel_map` disponível, um exemplo mostra como consultar consumidores e
-continuar a paginação em `codemode` (Build) ou `ciel_consulta` (Análise e Plan).
+usar `nextOffset` em `codemode` (Implementação) ou `ciel_consulta` (Análise e Planejamento).
+O catálogo MCP indica a via ativa de descoberta (`codemode` ou `tool_search`)
+e sai do prompt quando nenhuma das duas está disponível.
 O modelo escolhe a estratégia. `CIEL_CODEMODE_PROMPT=0` desliga o complemento.
 
 O terminal resume as skills descobertas em uma linha. Expanda com **Ctrl+O**
@@ -174,7 +192,7 @@ desliga os ajustes do fork.
 
 ### Delegação
 
-Em Build, a seleção explícita de `ciel_delegate` registra a
+Em Implementação, a seleção explícita de `ciel_delegate` registra a
 [ferramenta](../packages/coding-agent/src/core/ciel-delegate.ts) no SDK.
 Cada tarefa abre outra `AgentSession` em Análise com histórico em memória.
 Ela compartilha o registro de provedores do pai, mas tem ID, modelo,
@@ -214,6 +232,9 @@ diretório determina o projeto. Isso distingue `a/b` de `a-b`, que produzem
 o mesmo nome de pasta de sessões. O Go confere também o `cwd` do cabeçalho
 ao indexar e ao anexar uma nota a uma conversa retomada. A nota selecionada
 entra como contexto da mensagem do usuário, sem alterar o prompt do sistema.
+O diálogo filtrado do digest omite a nota tanto com o prefixo atual
+`Project note (context):` quanto com o anterior `Nota do projeto (contexto):`.
+O HTML completo ainda contém a mensagem original.
 
 ### Session Digest: export para revisão
 
@@ -324,7 +345,7 @@ identidade, tamanho, mtime e ctime antes de reutilizar dados. Sem monitoramento
 confiável, volta a conferir o conteúdo. A sessão recebe só a página solicitada.
 
 Para um caminho conhecido, prefira `read` ou `grep`. Na
-[comparação local](../TESTING.md#investigação-em-build), `trace` economizou
+[comparação local](../TESTING.md#investigação-em-implementação), `trace` economizou
 uma chamada ao seguir imports, mas não reduziu o tempo total. Antes, o mapa
 listava `packages/env/daemon/src/text.rs` sem ligá-lo a `main.rs`. Agora o
 parser Rust reconhece `mod text;` e o terminal numera os passos de `trace`.

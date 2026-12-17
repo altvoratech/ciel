@@ -189,10 +189,10 @@ export async function showStartupSelector<T>(
 
 		const selector = new ExtensionSelectorComponent(
 			title,
-			options.map((option) => option.label),
-			(option) => void finish(options.find((entry) => entry.label === option)?.value),
+			options.map((_, index) => String(index)),
+			(index) => void finish(options[Number(index)]?.value),
 			() => void finish(undefined),
-			{ tui: ui },
+			{ tui: ui, labels: options.map((option) => option.label) },
 		);
 		showStartupDialog(ui, selector, dialogBlockedStatus(blockedKind, title), settingsManager);
 	});

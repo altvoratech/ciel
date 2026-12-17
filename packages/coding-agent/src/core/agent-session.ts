@@ -69,10 +69,9 @@ import { type BashResult, executeBashWithOperations } from "./bash-executor.ts";
 import { generateBugReportSummary } from "./bug-report.ts";
 import type { CacheWarmer, CacheWarmingStatus } from "./cache-warmer.ts";
 import { inventory } from "./changes.ts";
-import { askQuestion, branchTasks, formatTasks, showTasks, tasklist } from "./ciel-conversation.ts";
 import { exportDigest } from "./ciel-digest.ts";
 import { CielMap } from "./ciel-map.ts";
-import { CielPreferences, listerNames, modeEntry, readerNames } from "./ciel-mode.ts";
+import { CielPreferences, listerNames, modeEntry, modeLabels, readerNames } from "./ciel-mode.ts";
 import { CielSkills } from "./ciel-skills.ts";
 import {
 	type CompactionPreparation,
@@ -159,8 +158,12 @@ import {
 	normalizeBuildSystemPromptOptions,
 	type SystemPromptModel,
 } from "./system-prompt.ts";
+import { askQuestion } from "./tools/ask-question.ts";
 import type { BashOperations } from "./tools/bash.ts";
+import { branchTasks } from "./tools/conversation.ts";
 import { createAllToolDefinitions } from "./tools/index.ts";
+import { formatTasks, showTasks } from "./tools/renderers/conversation.ts";
+import { tasklist } from "./tools/tasklist.ts";
 import { createToolDefinitionFromAgentTool } from "./tools/tool-definition-wrapper.ts";
 import { addUsageToTotals, combineUsage, createUsageTotals } from "./usage-totals.ts";
 import {
@@ -2231,6 +2234,9 @@ export class AgentSession {
 		this._ciel.beginRun();
 		const selectedToolsBefore = this._baseSystemPromptOptions.selectedTools;
 		const result = await this._extensionRunner.emitBeforeAgentStart(trigger, this._currentBaseSystemPromptOptions());
+		for (const name of Object.keys(result.systemPromptOptions.sections)) {
+			if (name === "ciel" || name.startsWith("ciel-")) throw new Error(`Reserved system prompt section: ${name}`);
+		}
 		// Handlers may edit event.systemPromptOptions.selectedTools or call setActiveTools(),
 		// which updates the live loadout instead. An explicit edit wins; otherwise the live
 		// loadout is authoritative, so a setActiveTools() call is not undone here.
@@ -2552,20 +2558,26 @@ export class AgentSession {
 				!this.getActiveToolNames().includes("bash")
 			) {
 				throw new Error(
-					"Inventário indisponível: requer sessão ociosa, projeto confiável e bash ativo no modo Build.",
+					`Inventário indisponível: requer sessão ociosa, projeto confiável e bash ativo no modo ${modeLabels.build}.`,
 				);
 			}
 			const controller = new AbortController();
 			this._inventory = controller;
 			try {
 				const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
-				const content = await inventory(this._executor, this.sessionManager, this._cwd, signal).catch(() => {
+				const report = await inventory(this._executor, this.sessionManager, this._cwd, signal).catch(() => {
 					if (controller.signal.aborted) return undefined;
-					return "Inventário Git incompleto. Verifique a raiz do repositório, o executor e os limites de coleta.";
+					return {
+						content:
+							"Inventário Git incompleto. Verifique a raiz do repositório, o executor e os limites de coleta.",
+						details: {
+							modelText: "Incomplete Git inventory. Check the repository root, executor and collection limits.",
+						},
+					};
 				});
-				if (content && !controller.signal.aborted)
+				if (report && !controller.signal.aborted)
 					await this.sendCustomMessage(
-						{ customType: "ciel-mudancas", content, display: true, details: undefined },
+						{ customType: "ciel-mudancas", ...report, display: true },
 						{ triggerTurn: false },
 					);
 			} finally {
@@ -4238,7 +4250,7 @@ export class AgentSession {
 					name: "ciel_consulta",
 					label: "Consulta",
 					description:
-						"Analyze data in JavaScript. Use await tools.read({path}) and return the result. Only active built-in readers are available. No shell, models or persistent writes.",
+						"Analyze data in JavaScript. Await calls to active built-in readers and return the result. No shell, models or persistent writes.",
 					promptSnippet: "Analyze data with read-only JavaScript",
 					promptGuidelines: [],
 					defaultActive: false,

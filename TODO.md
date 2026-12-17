@@ -3,12 +3,14 @@
 **Fase 7: medir como o modelo investiga o projeto.** A base reduzida passou
 na [verificação em cópia limpa](TESTING.md#base-reduzida). As 14 sessões
 de `npm run investigate` passaram com ferramentas reais e modelo simulado.
+Na [revisão dos prompts](plan/ciel-prompts-fase-7.md), os 18 cenários mantiveram
+as mesmas ferramentas declaradas e o total de caracteres caiu 20,7%.
 
-Próximo passo: repetir os pedidos aberto e guiado com `--live`, modelo real,
+Próximo passo (7.3): repetir os pedidos aberto e guiado com `--live`, modelo real,
 esforço fixo, orçamento e perfil temporário. Conferir as fontes das respostas
 e os eventos de delegação antes de mudar a seleção padrão de ferramentas.
 [Plano](plan/ciel-base-enxuta-fase-7.md) · [Procedimento e resultados](TESTING.md#ensaio-da-fase-7).
-Webchat pausado; executor Go/Rust e delegação em Build são opcionais.
+Webchat pausado; executor Go/Rust e delegação em Implementação são opcionais.
 
 **Decisão de arquitetura · 17/12/2026.** O Pi é a base tecnológica do Ciel.
 Reutilizar o que funciona, estender o que falta e substituir o que tiver uma
@@ -122,7 +124,7 @@ provedores e a coordenação dos filhos permanecem em TypeScript.
 
 ### 6. Modos, instruções e skills — Go + TS
 
-- [x] Restaurar Análise, Plan e Build por ramo e ajustar o prompt na sessão TS.
+- [x] Restaurar Análise, Planejamento e Implementação por ramo e ajustar o prompt na sessão TS.
   Aplicar as restrições do modo na política Go. Testar `/ciel modo`, troca de
   ramo e retomada.
 - [x] Integrar `ciel_consulta`, `ciel_skill_search` e `/ciel instrucoes`.
@@ -168,10 +170,10 @@ provedores e a coordenação dos filhos permanecem em TypeScript.
   [Uso](README.md#acompanhar-o-trabalho-no-terminal) e [testes](TESTING.md#terminal-interativo).
 - [x] Reproduzir a investigação de `internal/session` nas ferramentas: localizar
   [`state.go`](internal/session/state.go) e conferir paginação, busca e leitura
-  direta. [Resultados e comparação em Build](TESTING.md#investigação-em-build).
+  direta. [Resultados e comparação em Implementação](TESTING.md#investigação-em-implementação).
 - [x] Oferecer `ask_question` com escolhas, resposta livre e cancelamento, e
   `tasklist` com progresso no terminal e `/ciel tarefas` por ramo.
-- [x] Comparar as evidências de `ciel_map` e das buscas nativas em Build
+- [x] Comparar as evidências de `ciel_map` e das buscas nativas em Implementação
   com o provedor local e roteiros fixos.
 - [ ] Comparar a escolha autônoma, respostas, cache e custo com o mesmo modelo
   real e esforço em perfil temporário antes de mudar as ferramentas padrão.
@@ -188,7 +190,7 @@ em favor da base TypeScript. A antiga fase 13 de distribuição saiu do escopo.
   componentes nativos: `make ciel` e `make ciel-offline`.
 - [x] 2. Validar [contratos](contracts/README.md), cancelamento, retomada,
   consumo de memória e encerramento dos processos.
-- [x] 3. [Dez investigações simuladas](TESTING.md#investigação-em-build):
+- [x] 3. [Dez investigações simuladas](TESTING.md#investigação-em-implementação):
   preferir busca dirigida em caminhos conhecidos e `trace` para relações indiretas.
 - [x] 4. [Comparar sete ferramentas Linux](TESTING.md#leitura-e-executor-rust).
   Manter Node por padrão e `CIEL_EXECUTOR` para seleção explícita.
@@ -196,11 +198,15 @@ em favor da base TypeScript. A antiga fase 13 de distribuição saiu do escopo.
   cancelamento e retomada no terminal em três larguras.
 - [x] 6. [Delegar investigações pelo SDK](TESTING.md#delegação-e-retomada)
   com fila limitada, isolamento, falha parcial, orçamento e cancelamento em cadeia.
-- [x] 7. Primeira melhoria: ligar `main.rs` a `text.rs` no mapa e verificar
+- [x] 7.0. Ligar `main.rs` a `text.rs` no mapa e verificar
   a cadeia com `trace` e a declaração `mod text;` no código.
-- [x] 7. Reduzir o grafo do checkout, migrar os contratos locais de Env
+- [x] 7.1. Reduzir o grafo do checkout, migrar os contratos locais de Env
   e comparar investigações dirigidas, inclusive com duas tarefas delegadas.
-- [ ] 7. Medir escolhas autônomas e revisar as respostas do modelo real.
+- [x] 7.2. [Revisar prompts e diálogos](plan/ciel-prompts-fase-7.md). Separar
+  perguntas, confiança no projeto e aprovação de uma chamada. Validar a
+  composição nos três modos, a recuperação de tarefas e os clientes RPC.
+- [ ] 7.3. [Medir escolhas autônomas](TESTING.md#ensaio-da-fase-7) e revisar
+  as respostas do modelo real, incluindo idioma, fontes e uso das ferramentas.
 
 A fase 7 continua conforme o uso. Registrar o problema, um exemplo e o ganho
 verificado para cada melhoria de mapa, memória, digest, governança ou perfis.

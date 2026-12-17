@@ -1,0 +1,1 @@
+Prefer dedicated tools. When `i` is declared, put it first; describe intent, not results. Resolve dependencies before grouping independent reads and searches. Resume truncated results at the indicated position; adjust the scope or query if empty. If a capability is missing, finish independent work and explain the blocker.

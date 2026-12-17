@@ -107,7 +107,7 @@ pendências, mesma contagem do Project Map de referência. O `scan --no-history`
 externo levou 15,79 s e 106 MiB, incluindo geração de HTML e JSON e mais 20
 arquivos em `.pi` e `build`. Os trabalhos não são idênticos.
 
-### Investigação em Build
+### Investigação em Implementação
 
 No checkout de 17/12/2026, `internal/session` continha apenas `state.go`.
 O [teste de regressão](packages/coding-agent/test/suite/agent-session-modes.test.ts)
@@ -157,7 +157,7 @@ configurado antes de mudar a seleção padrão.
 
 Após `make ciel` ou `make ciel-offline`, rode `npm run investigate` na raiz
 com `ps`, `rg` e `fd` no `PATH`. O [roteiro](scripts/ciel-investigation.mjs)
-inicia 14 sessões Build sem extensões nem shell, em perfil temporário, com
+inicia 14 sessões em Implementação sem extensões nem shell, em perfil temporário, com
 `CIEL_EXECUTOR=rust`, modelo local `fixture/local` e esforço desligado.
 As chamadas e as respostas finais são prescritas. As leituras, o mapa,
 a delegação e a persistência são reais.
@@ -198,7 +198,7 @@ ferramenta, trecho obrigatório ausente, omissão ou fonte desconhecida pelo
 [avaliador](scripts/ciel-investigation-score.mjs). Ele testa padrões específicos;
 um nome de arquivo encontrado não comprova todas as afirmações sobre ele.
 
-**Comparação autônoma pendente.** Use um perfil novo criado com `mktemp -d`
+**Etapa 7.3 — comparação autônoma pendente.** Use um perfil novo criado com `mktemp -d`
 sob `$TMPDIR`, sem `projects/`, configurado com credenciais exclusivas de
 avaliação. Defina `PERFIL`, `MODELO` (`provedor/id`), `ESFORCO`, `USD` e
 `SEGUNDOS` (1 a 600 por sessão). O script não herda chaves do ambiente.
@@ -216,6 +216,31 @@ ensaio para. O caminho `--live` e a parada foram testados com um provedor
 local. Diferencie o índice do mapa do cache do provedor. Em execução real,
 as respostas dos filhos ficam no lote, mas suas leituras não são observáveis
 pelo pai. Atribua evidência só após conferir as fontes.
+
+### Prompts de sistema
+
+Em 17/12/2026, comparamos a base `3856a8ce1` com os novos
+[recursos internos](packages/coding-agent/prompts/). O total de `messages[0].content`
+caiu de 98.928 para 78.420 caracteres (20,7%). Os 18 pedidos ficaram menores
+e mantiveram os mesmos nomes de ferramentas na mesma ordem. Veja as
+[medições por modo e seção](plan/ciel-prompts-fase-7.md#medições-de-17122026).
+
+Para repetir a comparação, compile cada revisão com os mesmos catálogos e
+use o mesmo caminho de checkout e de projeto, pois ambos aparecem no prompt.
+Configure um provedor local como no [smoke da CLI](scripts/ciel-smoke.mjs).
+
+1. Use um projeto mínimo com `package.json` vazio (`{}`), sem `AGENTS.md`.
+   Crie um perfil temporário para cada combinação de `ask`, `plan` e `build`
+   com `gpt-6`, `claude-4`, `qwen3`, `glm-5`, `deepseek-v4` e `local`.
+2. Em `-p --no-extensions`, selecione o modo com `/ciel modo <modo>` e envie
+   `Avalie.` com `--continue`. Para o padrão `build`, envie o pedido diretamente
+   com `--no-session`. O provedor deve devolver a mesma resposta fixa.
+3. No primeiro pedido ao provedor, registre o comprimento do texto de sistema
+   e a lista `tools[].function.name`. Compare cada par de modo e modelo.
+
+O teste mede o texto de sistema, sem os esquemas das ferramentas. O valor de
+20.524 caracteres da [base reduzida](#base-reduzida) inclui o contexto do
+repositório. Os dois ensaios não medem custo nem qualidade da resposta.
 
 ## Escolher a suíte
 
@@ -246,10 +271,10 @@ com credenciais distintas. O provedor deve receber a chave fictícia do Ciel.
 O teste verifica o isolamento do atualizador e executa a seguinte sequência:
 
 1. A CLI TypeScript escreve e lê `sample.txt`, recebe `smoke-ok` e salva a sessão.
-2. `-p` seleciona Plan, retoma o ramo e recebe do provedor uma tentativa de
+2. `-p` seleciona Planejamento, retoma o ramo e recebe do provedor uma tentativa de
    escrita não declarada. A operação falha e o arquivo não aparece. A CLI Go
    recupera o mesmo ID, arquivo e número de mensagens com `state --continue`,
-   confirma Plan e volta a Build sem consultar o modelo.
+   confirma Planejamento e volta à Implementação sem consultar o modelo.
 3. `ciel prompt` envia dois turnos. O provedor recebe o primeiro no contexto
    do segundo. Uma conversa com `--no-session` começa sem esse histórico.
 4. `--json` entrega eventos até `agent_settled`, sem respostas internas do RPC.
@@ -299,11 +324,16 @@ restaurou a etapa em andamento. `ciel metrics` registrou duas ferramentas e
 nenhuma aprovação. Os testes de modos cobrem também Esc (sem resposta),
 cancelamento da execução, RPC sem interface, troca de ramo e compactação.
 
+Na revisão dos diálogos, o teste em `tmux` confirmou a escolha em 80 colunas,
+o foco inicial em **Negar** e a opção **Permitir uma vez** em 80 e 55 colunas.
+A escrita foi conferida em disco. Em 110 colunas, `--continue` recuperou a
+resposta e a tarefa em andamento.
+
 ### Delegação e retomada
 
 `make test-integration` inclui os [testes com provedor simulado](packages/coding-agent/test/suite/agent-session-delegate.test.ts).
 Eles verificam sessões concorrentes, diretórios e links, leitores, modelos
-permitidos, limite de fila, Plan, falha parcial, orçamento, prazo e cancelamento.
+permitidos, limite de fila, Planejamento, falha parcial, orçamento, prazo e cancelamento.
 O [teste Go](internal/metrics/events_test.go) confere a correlação e a soma
 única do consumo.
 
@@ -346,8 +376,9 @@ os testes verificam os bytes em disco após cancelamento, recusa e troca de ramo
 Também exercitam MCP direto e pelo CodeMode, ausência do binário e resposta
 com ID incorreto. O teste de integração da CLI usa `--no-extensions`: recusa
 a edição de um arquivo gerado sem interface, abre o RPC, envia uma resposta
-duplicada, reinicia o processo, reabre a recusa e cancela a revisão. Só a
-última tentativa, aprovada explicitamente, pode criar o arquivo.
+duplicada, reinicia o processo, reabre a recusa e cancela a revisão. O teste
+também envia `value: "approve"` ao diálogo `approval` e verifica que o arquivo
+não existe. Só a última tentativa, com `decision: "approve"`, cria o arquivo.
 
 ### Modos e modelos
 
@@ -355,11 +386,24 @@ Os [testes de modos](packages/coding-agent/test/suite/agent-session-modes.test.t
 comparam as declarações recebidas pelo modelo simulado com as operações
 realmente executadas. Cobrem ferramentas substituídas, chamadas aninhadas,
 recarga, compactação, retomada, troca de ramo e falha de gravação da escolha.
-Conferem que Análise e Plan declaram `ls`, `find` e `grep` e que a volta a
-Build, inclusive após retomar a sessão, desativa só as ferramentas que o modo
+Conferem que Análise e Planejamento declaram `ls`, `find` e `grep` e que a volta à
+Implementação, inclusive após retomar a sessão, desativa só as ferramentas que o modo
 ativou.
 Também verificam o prompt personalizado, a mudança de família e a busca
-de skills sem expor itens desabilitados.
+de skills sem expor itens desabilitados. O carregador deve preservar o texto
+durante o turno, incorporar alterações no seguinte e identificar o caminho de
+um recurso ausente ou vazio. Seções reservadas devem rejeitar colisões mesmo
+quando o prompt atual não as exibe.
+
+Para conferir também descoberta MCP, confiança e navegação da documentação,
+em `packages/coding-agent`:
+
+```sh
+node ../../node_modules/vitest/dist/cli.js --run test/suite/agent-session-mcp.test.ts \
+  test/mcp-extension.test.ts test/trust-selector.test.ts test/documentation.test.ts
+node ../../node_modules/vitest/dist/cli.js --config vitest.isolated.config.ts \
+  --run test/startup-ui-program-status.test.ts
+```
 
 A [suíte Qwen](packages/coding-agent/test/qwen-levels.test.ts) captura os
 parâmetros em `onPayload` e interrompe o envio antes da rede. Verifica os
@@ -369,7 +413,7 @@ valida o pedido produzido pelo runtime, não a resposta do serviço remoto.
 ### Histórico, memória e métricas
 
 ```sh
-go test -race -cover ./internal/{history,metrics,memory,storage} ./cmd/ciel
+go test -race -cover ./internal/{history,metrics,memory,storage,digest} ./cmd/ciel
 ```
 
 Os [testes do índice](internal/history/index_test.go) apagam o banco temporário
@@ -390,6 +434,8 @@ e escritas concorrentes.
 A integração compara IDs, pais, chamadas e resultados do índice com o JSONL
 gravado pelo runtime. O provedor local recebe a nota somente com `--memory`.
 A nota sobrevive à reconstrução e uma nota ausente impede o envio.
+O [teste do digest](internal/digest/note_test.go) exige que o texto filtrado
+preserve o pedido e remova a nota com qualquer um dos dois prefixos conhecidos.
 
 ### Concorrência e falhas
 
@@ -516,7 +562,12 @@ go tool cover -html=coverage/go.out
 `coverage/cli.*` contém uma execução isolada do binário instrumentado pelo
 teste de integração. As medições se sobrepõem e não devem ser somadas.
 
-Em **17/12/2026**, na base reduzida, passaram:
+Em **17/12/2026**, após a [revisão dos prompts](plan/ciel-prompts-fase-7.md),
+passaram `make ciel-offline`, `make verify-cli` (100 testes de integração),
+`node scripts/ciel-smoke.mjs`, as 14 investigações offline e `make test-web`
+(24 testes de contrato, 50 da interface e integração HTTP/RPC).
+
+Na base reduzida, antes da revisão dos prompts, passaram:
 
 - `make ciel` (1.707 modelos com ferramentas), `make ciel-offline`,
   `npm run build:offline` e `make verify-cli` sem instalar `web/`. Go com

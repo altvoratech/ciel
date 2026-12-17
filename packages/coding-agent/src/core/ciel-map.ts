@@ -56,11 +56,11 @@ export class CielMap {
 		name: "ciel_map",
 		label: "Índice interno do Ciel",
 		description:
-			"Query Ciel's internal code index. It refreshes on demand and does not generate Project Map reports. overview summarizes directories; files and symbols locate paths and exports; inspect summarizes one file or workspace; deps follows dependencies, impact follows consumers, trace finds a shortest import chain. orphans are candidates only. history and diff refer to local scans, not commits. Use nextOffset to page.",
+			"Query Ciel's internal index, refreshed on demand without generating Project Map reports. overview summarizes directories; files and symbols locate paths and exports; inspect summarizes one file or workspace; deps follows dependencies, impact follows consumers, trace finds a shortest import chain. orphans are candidates only. history and diff refer to local scans, not commits.",
 		promptSnippet: "Locate files and symbols and follow imports in Ciel's internal code index.",
 		promptGuidelines: [
-			"Prefer read or targeted grep for a known location. Use ciel_map for unclear scope: 'symbols' with query, then 'impact' for consumers or 'deps' for dependencies. Use 'trace' with path and to for an indirect import chain. Rust coverage is partial: check use groups, custom module paths and macros in source.",
-			"Map results are static. A wrapper with no known consumers may still be used dynamically. Verify candidates in source. Before concluding something is absent, follow nextOffset via offset on relevant pages and confirm with a targeted search or direct read.",
+			"Use ciel_map when scope is unclear. Start with symbols and query, then follow impact or deps. Pass nextOffset as offset for subsequent pages.",
+			"Static results can miss dynamic uses, Rust use groups, custom module paths and macros. Check relevant pages and verify in source before concluding something is absent.",
 		],
 		parameters: schema,
 		...mapRenderers,

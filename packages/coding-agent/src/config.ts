@@ -475,6 +475,11 @@ export function getDocsPath(): string {
 	return resolve(join(getPackageDir(), "docs"));
 }
 
+/** Versioned runtime instructions, separate from the user's slash-command templates. */
+export function getBuiltinPromptsPath(): string {
+	return resolve(getPackageDir(), "prompts");
+}
+
 /** Get path to examples directory */
 export function getExamplesPath(): string {
 	return resolve(join(getPackageDir(), "examples"));
