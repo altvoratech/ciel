@@ -94,10 +94,12 @@ O executor Go/Rust continua opcional pelos critérios da fase 5.
 - [x] Validar diffs, escritas concorrentes, saída parcial, timeout, processos
   órfãos e perda de conexão após escrita. Portar `/ciel mudancas`, recuperação
   de timeout e `secure_sudo` com autenticação local externa ao processo.
-- [ ] Antes da ativação por padrão: validar PowerShell real no Windows, validar
-  a autenticação com um auxiliar `SUDO_ASKPASS` em ambiente isolado e medir a
-  memória conjunta dos três processos. Reduzir a latência da leitura local
-  observada no [ensaio de 8 MiB](TESTING.md#leitura-e-executor-rust).
+- [x] Contar e selecionar texto no daemon. Medir a memória conjunta de Node,
+  Go e Rust e reduzir a latência no [ensaio de 8 MiB](TESTING.md#leitura-e-executor-rust).
+- [x] Validar autenticação real com `SUDO_ASKPASS` em
+  [contêiner descartável](scripts/ciel-askpass.sh).
+- [ ] Antes da ativação por padrão, comparar o PowerShell real no Windows
+  com os dois executores. Node continua sendo o padrão.
 
 ### 6. Modos, instruções e skills — Go + TS
 
@@ -144,14 +146,16 @@ O executor Go/Rust continua opcional pelos critérios da fase 5.
 - [x] Mostrar finalidade, operação, estado, duração e resultados expansíveis.
   Resumir o último pedido por ramo e preservar a leitura após `--continue`.
   [Uso](README.md#acompanhar-o-trabalho-no-terminal) e [testes](TESTING.md#terminal-interativo).
-- [ ] Reproduzir a investigação de `internal/session`: a resposta precisa
-  identificar [`state.go`](internal/session/state.go). Conferir paginação, busca e leitura
-  direta antes de afirmar que um arquivo ou símbolo não existe.
+- [x] Reproduzir a investigação de `internal/session` nas ferramentas: localizar
+  [`state.go`](internal/session/state.go) e conferir paginação, busca e leitura
+  direta. [Resultados e comparação em Build](TESTING.md#investigação-em-build).
+- [x] Oferecer `ask_question` com escolhas, resposta livre e cancelamento, e
+  `tasklist` com progresso no terminal e `/ciel tarefas` por ramo.
 - [ ] Comparar o uso de `ciel_map` e das buscas nativas em Build com a mesma
   tarefa, revisão, modelo e esforço. Registrar acertos, falhas, tempo, consumo
   de cache e custo antes de mudar as ferramentas padrão.
-- [ ] Converter as lacunas observadas na análise estática de Bash em testes
-  de `policy.Evaluate`, sem executar os comandos avaliados.
+- [x] Converter os 20 casos da análise estática de Bash em testes de
+  [policy.Evaluate](internal/policy/policy_test.go), sem executar os comandos avaliados.
 
 ### 10. Subagentes — Go
 

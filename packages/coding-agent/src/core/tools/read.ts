@@ -69,6 +69,13 @@ export interface ReadOperations {
 	 * the signal aborts; the read tool also stops consuming the stream then.
 	 */
 	createReadStream?: (absolutePath: string, options: { signal?: AbortSignal }) => AsyncIterable<Uint8Array>;
+	/** Select a bounded preview at the source instead of transferring the entire text stream. */
+	selectLines?: (
+		path: string,
+		startLine: number,
+		endLine: number | undefined,
+		signal?: AbortSignal,
+	) => Promise<SelectedLines>;
 }
 
 const defaultReadOperations: ReadOperations = {
@@ -309,15 +316,22 @@ export function createReadToolDefinition(
 								// Read text content. Convert offset from 1-indexed input to 0-indexed line access.
 								const startLine = offset ? Math.max(0, offset - 1) : 0;
 								const startLineDisplay = startLine + 1;
-								const { totalFileLines, truncation, firstLineBytes } =
-									ops.createReadStream && isStreamableRange(offset, limit)
-										? await selectLinesFromStream(
-												ops.createReadStream(absolutePath, { signal }),
-												startLine,
-												limit,
-												signal,
-											)
-										: selectLinesFromBuffer(await ops.readFile(absolutePath), startLine, limit);
+								const endLine = limit === undefined ? undefined : startLine + limit;
+								const streamable = isStreamableRange(offset, limit);
+								let selected: SelectedLines;
+								if (ops.selectLines && streamable && Number.isSafeInteger(endLine ?? startLine)) {
+									selected = await ops.selectLines(absolutePath, startLine, endLine, signal);
+								} else if (ops.createReadStream && streamable) {
+									selected = await selectLinesFromStream(
+										ops.createReadStream(absolutePath, { signal }),
+										startLine,
+										limit,
+										signal,
+									);
+								} else {
+									selected = selectLinesFromBuffer(await ops.readFile(absolutePath), startLine, limit);
+								}
+								const { totalFileLines, truncation, firstLineBytes } = selected;
 								if (aborted) return;
 								// Check if offset is out of bounds.
 								if (startLine >= totalFileLines) {

@@ -45,6 +45,14 @@ versão do pacote interno, não uma versão publicada do fork.
 - [Session Digest](docs/ciel.md#session-digest-export-para-revisão) experimental:
   `ciel digest` extrai pedidos e respostas finais de um export Markdown do
   OpenCode para revisão local, com referências às linhas de origem e sem LLM.
+- `ciel digest` também resume sessões JSONL do Ciel por ramo. `/digest` salva
+  um relatório HTML offline com busca, métricas e alertas do Guardian.
+  `--json` permite automação, `--excerpts` inclui trechos privados e
+  `--markdown` prepara o diálogo filtrado para revisão. `/export` continua
+  gerando a transcrição completa.
+- `ask_question` para oferecer opções, receber texto livre ou pular uma
+  pergunta sem conceder aprovação. `tasklist` mostra o progresso no terminal
+  e `/ciel tarefas` consulta a lista do ramo, inclusive após compactação.
 
 ### Changed
 
@@ -63,3 +71,17 @@ versão do pacote interno, não uma versão publicada do fork.
   orientações de investigação e instruções de edição e aprovação em Build.
 - Análise e Plan ativam `ls`, `find` e `grep`. Antes, sem o shell, o agente
   ficava só com `read` e não conseguia listar pastas nem buscar no projeto.
+- O executor Go/Rust conta e seleciona texto no daemon com `readText`. No
+  [ensaio de 8 MiB](TESTING.md#leitura-e-executor-rust), a mediana caiu de
+  25,3 ms para 2,7–3,5 ms. Node continua sendo o padrão.
+- O prompt apresenta as descrições das skills elegíveis e sugere quando
+  combinar CodeMode, mapa e buscas diretas. `CIEL_SKILLS_MODE=compact`
+  permite reduzir o catálogo.
+- `ciel metrics` identifica `ciel_map`, `ask_question` e `tasklist` pelo nome
+  sem incluir argumentos ou respostas.
+
+### Fixed
+
+- A política Bash agora pede aprovação em 14 casos antes liberados, incluindo
+  execução indireta, alterações em árvores de trabalho Git e operações com
+  `find -exec`, `rsync --delete` e extração de arquivos.

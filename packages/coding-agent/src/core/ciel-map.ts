@@ -57,10 +57,10 @@ export class CielMap {
 		label: "Mapa do projeto",
 		description:
 			"Query the local static project map on demand. overview summarizes directories; files and symbols locate paths and exports; inspect summarizes one file or workspace; deps follows dependencies, impact follows consumers, trace finds a shortest import chain. orphans are candidates only. history and diff refer to local scans, not commits. Use nextOffset to page.",
-		promptSnippet:
-			"Locate files and exports, inspect dependencies and check affected consumers with impact before editing.",
+		promptSnippet: "Locate files and symbols and follow imports in the local project map.",
 		promptGuidelines: [
-			"Use ciel_map for structural questions. Verify inferred edges and orphan candidates in source; dynamic imports and runtime calls may be missing. Before claiming a file or symbol is absent, check the relevant files or symbols pages and confirm in the working tree.",
+			"ciel_map helps when the location or scope is unclear. For a known file, reading it may suffice. To investigate a symbol, try action: 'symbols' with query, then 'impact' with the relative file path for consumers or 'deps' for what it imports.",
+			"Map results are static. A wrapper with no known consumers may still be used dynamically. Verify candidates in source. Before concluding something is absent, follow nextOffset via offset on relevant pages and confirm with a targeted search or direct read.",
 		],
 		parameters: schema,
 		...mapRenderers,

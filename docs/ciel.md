@@ -45,7 +45,7 @@ Hoje:
                                           ├── JSONL ──> ciel-policy (Go)
                                           ├── binário ──> ciel-map (Go) ──> pi-env (Rust)
                                           └── binário ──> ciel-executor (Go) ──> pi-env (Rust)
-  ciel (Go) history/metrics ──> índice SQLite derivado do histórico JSONL
+  ciel (Go) history/metrics/digest ──> índice SQLite derivado do histórico JSONL
   ciel (Go) memory ──> notas SQLite por perfil e diretório
   React ── HTTP/SSE ──> ciel-server (Go) ── RPC JSONL ──> sessão TS
 
@@ -95,17 +95,42 @@ depois de `read,write` em Build, Plan anuncia só `read`. Uma tentativa de
 `write` ainda passa pela política Go e é bloqueada sem diálogo. Ao voltar
 para Build, `write` reaparece mesmo após reiniciar o processo.
 
+`ask_question` e `tasklist` são [ferramentas da conversa](../packages/coding-agent/src/core/ciel-conversation.ts)
+em Análise, Plan e Build. Só o modelo pode chamá-las diretamente. A sessão ativa
+as duas por padrão quando o terminal ou o RPC interativo disponibiliza diálogos.
+Em impressão e RPC sem interface, `tasklist` exige seleção explícita e não há
+`ask_question`. Pular uma pergunta deixa a escolha em aberto. A ferramenta não
+grava aprovações.
+
+`tasklist` sem `tasks` consulta o ramo. Com `tasks`, substitui a lista inteira
+(até 30 itens com `content` e `status`: `pending`, `in_progress`, `blocked` ou
+`completed`). `[]` limpa a lista. O último resultado válido no caminho até a
+raiz contém o estado, mesmo antes de uma compactação. `/ciel tarefas` consulta
+esse histórico localmente.
+
 `/ciel instrucoes on|off|status` controla os perfis de GPT, Claude e das
 famílias Qwen, GLM e DeepSeek, inclusive em IDs com prefixo de gateway.
 Os [textos](../packages/coding-agent/docs/ciel/) são relidos a cada pedido.
 Um prompt personalizado substitui as instruções gerais e por família.
-`CIEL_CODEMODE_PROMPT=0` desliga o complemento de CodeMode.
+Quando CodeMode está ativo, o prompt sugere comparar arquivos e filtrar
+resultados no script. Para uma consulta simples, a chamada direta pode bastar.
+Com `ciel_map` disponível, um exemplo mostra como consultar consumidores e
+continuar a paginação em `codemode` (Build) ou `ciel_consulta` (Análise e Plan).
+O modelo escolhe a estratégia. `CIEL_CODEMODE_PROMPT=0` desliga o complemento.
 
-Com mais de 12 skills elegíveis, a seleção padrão inclui no prompt até três
-skills mencionadas pelo nome e orienta o modelo a usar `ciel_skill_search`.
-A busca usa nomes e descrições, ignora acentos, reconhece termos como
-“segurança” e devolve até cinco caminhos. Skills com `disableModelInvocation`
-ficam de fora. `CIEL_SKILLS_MODE=native` mantém a listagem completa.
+O terminal lista as skills descobertas. O modelo recebe o nome e a descrição
+das elegíveis, sem o corpo dos arquivos. A descrição orienta a escolha, sem
+exigir uma leitura por coincidência de palavras. Por exemplo, uma skill de
+migração de React pode ajudar numa atualização de versão, mas pouco acrescenta
+a uma correção de texto em um componente. `disable-model-invocation: true`
+reserva a skill para uso explícito com `/skill:nome`.
+
+Com mais de 12 skills elegíveis e `ciel_skill_search` disponível diretamente,
+o prompt padrão usa uma linha por skill. A busca fornece os caminhos sob
+demanda, ignora acentos, reconhece termos como “segurança” e devolve até cinco
+resultados. `CIEL_SKILLS_MODE=compact` reduz esse catálogo à orientação de
+busca e até três skills mencionadas pelo nome. `CIEL_SKILLS_MODE=native`
+inclui todos os caminhos, como nos catálogos menores.
 
 Nos quatro provedores Qwen Token Plan, o runtime [ajusta os níveis](../packages/coding-agent/src/core/qwen-levels.ts)
 após combinar os catálogos e antes dos ajustes do usuário. O Qwen 3.8 recebe
@@ -136,6 +161,39 @@ ao indexar e ao anexar uma nota a uma conversa retomada. A nota selecionada
 entra como contexto da mensagem do usuário, sem alterar o prompt do sistema.
 
 ### Session Digest: export para revisão
+
+O `/export` gera a transcrição completa. `/digest` chama o mesmo
+[gerador Go](../internal/digest/session.go) que `ciel digest`, passando o
+diretório do arquivo, o ID da sessão e a entrada selecionada. Depois de
+navegar com `/tree`, essa entrada pode ser diferente da última gravada.
+
+```sh
+.artifacts/ciel digest
+.artifacts/ciel digest --html --dir .
+.artifacts/ciel digest --json --excerpts > trechos.json
+.artifacts/ciel digest --markdown > revisao.md
+```
+
+O índice fornece o caminho até a raiz e as métricas. O Go relê o JSONL da
+mesma revisão, inclusive os ancestrais anteriores a uma compactação. As
+mensagens não entram no SQLite. O relatório conta os pedidos, identifica
+o resultado de cada turno e soma uso, custo, ferramentas, erros e decisões.
+O [HTML offline](../internal/digest/viewer.html) recebe apenas o relatório.
+
+O Guardian, adaptado do `ciel-export`, sinaliza três falhas consecutivas da
+mesma ferramenta conhecida. `--excerpts` também compara os argumentos das
+chamadas diretas e sinaliza três repetições seguidas, sem publicar os
+argumentos. O alerta é retrospectivo e não interrompe o agente.
+
+`--excerpts` inclui até 240 caracteres do pedido e 480 da resposta.
+`--markdown` preserva o diálogo filtrado sem esses limites, com referências
+às entradas do ramo. A última edição de contexto substitui ou omite o texto
+original. Para a resposta final, o gerador exige que a última mensagem do
+assistente no turno tenha terminado com `stop`. Usa só o texto público,
+sem raciocínio, resumos de compactação nem resultados das ferramentas.
+Os filtros de credenciais e código são heurísticos. Revise antes de importar.
+
+#### Export Markdown do OpenCode
 
 ```sh
 .artifacts/ciel digest export.md > digest.md
@@ -207,8 +265,10 @@ Só uma operação nova inicia outro daemon.
 
 `CIEL_EXECUTOR` seleciona os adaptadores de arquivo e processo. A sessão
 mantém formatação, diffs, filas por arquivo e truncamento comuns aos dois
-caminhos. A [comparação de leitura](../scripts/ciel-read-contract.mjs) mostrou
-maior latência para a ponte local. Node continua sendo o padrão. Consulte os
+caminhos. Para texto, `readText` conta linhas e bytes no daemon e envia só os
+primeiros 50 KiB mais dois bytes para decidir o truncamento. A ponte foi mais
+rápida na [comparação de 8 MiB](../scripts/ciel-read-contract.mjs) em Linux.
+Node continua sendo o padrão até validar o PowerShell no Windows. Consulte os
 [contratos](../contracts/README.md) e as [medições](../TESTING.md).
 
 Trad, Project Map e Ciel Export servem de referência para testes, filas,

@@ -3,6 +3,7 @@ package policy
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -200,6 +201,9 @@ func flag(args []string, short, long string) bool {
 	return false
 }
 
+// Static hints in literal interpreter programs, not an attempt to evaluate arbitrary code.
+var riskyScript = regexp.MustCompile(`\b(unlink(Sync)?|rm(Sync)?|rmdir(Sync)?|rmtree|remove|system|exec(Sync)?)\s*(\(|\s)`)
+
 func (i *inspection) shell(source, cwd string, depth int) error {
 	if depth > 8 {
 		return errTarget
@@ -211,6 +215,9 @@ func (i *inspection) shell(source, cwd string, depth int) error {
 			}
 		}
 		args := c.args
+		indirect := func() {
+			i.add(Ask, "script-indireto", "O script pode alterar arquivos ou executar comandos que a análise de Bash não consegue verificar.", c.head, c.cwd, source)
+		}
 		if c.stdinArgs && slices.Contains([]string{"rm", "rmdir", "unlink", "shred", "mv", "git", "tee", "cp", "sed", "truncate"}, c.head) {
 			i.unknown("alvo-indireto")
 			return nil
@@ -231,11 +238,28 @@ func (i *inspection) shell(source, cwd string, depth int) error {
 			return i.shell(strings.Join(args, " "), c.cwd, depth+1)
 		case "bash", "sh", "dash", "zsh", "ksh":
 			for j, arg := range args {
+				if !strings.HasPrefix(arg, "-") || arg == "--" {
+					break
+				}
 				if flag([]string{arg}, "c", "--command") {
 					if j+1 >= len(args) || args[j+1] == "" {
 						return errTarget
 					}
 					return i.shell(args[j+1], c.cwd, depth+1)
+				}
+			}
+			if len(args) != 1 || args[0] != "--version" && args[0] != "--help" {
+				indirect()
+			}
+		case "source", ".":
+			indirect()
+		case "python", "python3", "node", "nodejs", "perl", "ruby", "awk", "gawk", "mawk":
+			for j, arg := range args {
+				if strings.HasSuffix(c.head, "awk") || j > 0 && slices.Contains([]string{"-e", "-E", "-c", "--eval", "-p", "--print"}, args[j-1]) {
+					if arg == "" || riskyScript.MatchString(arg) {
+						indirect()
+						break
+					}
 				}
 			}
 		case "git":
@@ -298,12 +322,6 @@ func (i *inspection) gitCommand(c command) error {
 		if flag(rest, "f", "--force") || slices.ContainsFunc(rest, func(a string) bool { return strings.HasPrefix(a, "+") }) {
 			i.add(Review, "push-forcado", "Prefer git push --force-with-lease.", c.cwd, action...)
 		}
-	case "reset", "clean":
-		if sub == "reset" && flag(rest, "", "--hard") || sub == "clean" && flag(rest, "f", "--force") {
-			i.add(Ask, "destrutivo", "Git may discard local work.", c.cwd, action...)
-			_, _, err := i.target(c.cwd, false)
-			return err
-		}
 	case "rm":
 		if flag(rest, "", "--pathspec-from-file") {
 			return errTarget
@@ -316,8 +334,31 @@ func (i *inspection) gitCommand(c command) error {
 				return err
 			}
 		}
+	default:
+		if mayDiscardWork(sub, rest) {
+			i.add(Ask, "destrutivo", "O Git pode descartar ou retirar alterações locais da árvore de trabalho.", c.cwd, action...)
+			_, _, err := i.target(c.cwd, false)
+			return err
+		}
 	}
 	return nil
+}
+
+func mayDiscardWork(sub string, args []string) bool {
+	switch sub {
+	case "reset":
+		return flag(args, "", "--hard")
+	case "clean":
+		return flag(args, "f", "--force")
+	case "checkout":
+		return flag(args, "f", "--force") || flag(args, "", "--pathspec-from-file") ||
+			slices.Contains(args, "--") || slices.Contains(args, ".")
+	case "restore":
+		return !flag(args, "S", "--staged") || flag(args, "W", "--worktree")
+	case "stash":
+		return len(args) == 0 || !slices.Contains([]string{"list", "show", "create"}, args[0])
+	}
+	return false
 }
 
 func (i *inspection) shellWrite(cwd, path string) error {
@@ -340,6 +381,10 @@ func (i *inspection) files(c command) error {
 		destructive = c.head == "shred"
 	case "find":
 		for n, a := range args {
+			if (a == "-exec" || a == "-execdir") && n+1 < len(args) &&
+				slices.Contains([]string{"sh", "bash", "dash", "zsh", "ksh"}, filepath.Base(args[n+1])) {
+				i.add(Ask, "script-indireto", "O find executará um shell para os caminhos encontrados.", c.head, c.cwd, i.Command)
+			}
 			if a == "-delete" || (a == "-exec" || a == "-execdir") && n+1 < len(args) &&
 				slices.Contains([]string{"rm", "unlink", "shred", "rmdir"}, filepath.Base(args[n+1])) {
 				for _, root := range args {
@@ -364,7 +409,31 @@ func (i *inspection) files(c command) error {
 				writes = pos
 			}
 		}
-	case "mv", "cp", "install":
+	case "rsync":
+		destructive = slices.ContainsFunc(args, func(a string) bool { return a == "--delete" || strings.HasPrefix(a, "--delete-") })
+		if len(pos) >= 2 {
+			writes = []string{pos[len(pos)-1]}
+		}
+	case "tar":
+		if flag(args, "x", "--extract") || flag(args, "", "--get") || len(args) > 0 && !strings.HasPrefix(args[0], "-") && strings.Contains(args[0], "x") {
+			for n, arg := range args {
+				switch {
+				case arg == "-C" || arg == "--directory":
+					if n+1 == len(args) {
+						return errTarget
+					}
+					writes = append(writes, args[n+1])
+				case strings.HasPrefix(arg, "--directory="):
+					writes = append(writes, strings.TrimPrefix(arg, "--directory="))
+				case strings.HasPrefix(arg, "-C"):
+					writes = append(writes, arg[2:])
+				}
+			}
+			if len(writes) == 0 {
+				writes = []string{"."}
+			}
+		}
+	case "mv", "cp", "install", "ln":
 		if flag(args, "t", "--target-directory") {
 			return errTarget
 		}

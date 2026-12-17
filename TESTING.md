@@ -45,6 +45,39 @@ pendências, mesma contagem do Project Map de referência. O `scan --no-history`
 externo levou 15,79 s e 106 MiB, incluindo geração de HTML e JSON e mais 20
 arquivos em `.pi` e `build`. Os trabalhos não são idênticos.
 
+### Investigação em Build
+
+No checkout de 17/12/2026, `internal/session` continha apenas `state.go`.
+O [teste de regressão](packages/coding-agent/test/suite/agent-session-modes.test.ts)
+cria também `doc.go` em um diretório temporário. Com `limit: 1`, a primeira
+página de `files` traz só `doc.go`. A segunda usa `offset: nextOffset` e
+encontra `state.go`. `find`, `grep` e `read` confirmam a definição de `State`.
+
+No checkout real, sem provedor, `files` com índice frio levou 5,42 s para
+9.437 arquivos. `symbols` e `impact` levaram 501 e 348 ms. Com o caminho
+conhecido, `find` levou 15 ms e as duas buscas `grep` levaram 12 ms cada.
+Ambos os caminhos localizaram `State` e seus consumidores `internal/rpc/state.go`
+e `internal/server/chats.go`. A leitura direta confirmou os campos `sessionId`
+e `messageCount`. Os tempos são de chamadas individuais, com caches distintos.
+
+Para comparar respostas reais, use a mesma revisão, provedor, modelo, esforço
+e perfil temporário configurado para o teste. Em Build, comece uma sessão
+nova por execução e alterne a ordem dos dois grupos. Exemplo em Bash, com
+`MODELO` definido como `provedor/id` e `CIEL_CODING_AGENT_DIR` no perfil de teste:
+
+```sh
+pedido='Que estado de sessão os clientes Go recebem, onde é definido e quem o consome? Cite arquivos e linhas.'
+for ferramentas in read,ciel_map read,ls,find,grep; do
+  time CIEL_EXECUTOR=rust ciel --no-extensions --model "$MODELO" --thinking xhigh --tools "$ferramentas" -p "$pedido"
+  ciel metrics
+done
+```
+
+Registre a resposta, evidências faltantes, tempo total, `modelMs`, `tools`,
+`errors`, `usage.cacheRead`, `usage.cacheWrite` e `usage.cost.total`. Separe
+as execuções com índice frio das demais. Custo ou cache não informado pelo
+provedor pode aparecer como zero. A simulação local não mede escolha do modelo.
+
 ## Escolher a suíte
 
 | Comando | Quando usar |
@@ -114,6 +147,13 @@ Bash e leitura de um arquivo ausente. `impact` encontrou `main.ts`. O rodapé
 mostrou cinco chamadas e um erro. **Ctrl+O** revelou os detalhes e
 `ciel --continue` restaurou os resultados e as durações sem repetir as chamadas.
 
+Com o provedor local, `tasklist` mostrou “Tarefas: 1/2” e a etapa em andamento.
+Em `ask_question`, a opção “Escrever outra resposta” enviou “Markdown” ao
+provedor. `/ciel tarefas` mostrou as duas etapas sem nova chamada e `--continue`
+restaurou a etapa em andamento. `ciel metrics` registrou duas ferramentas e
+nenhuma aprovação. Os testes de modos cobrem também Esc (sem resposta),
+cancelamento da execução, RPC sem interface, troca de ramo e compactação.
+
 ### Governança e aprovações
 
 ```sh
@@ -128,6 +168,14 @@ temporários, hooks, scripts npm e links simbólicos. Reproduzem os cenários
 de Bash e arquivos do `ciel-pi`. Os [testes de aprovação](internal/approval/gate_test.go)
 disputam uma mesma autorização entre respostas concorrentes e mudam o destino
 de um link durante a espera.
+
+`go test ./internal/policy -run TestInvestigation` passa os 20 comandos da
+investigação original a `Evaluate` como texto. No cenário sem índice Git,
+o resultado passou de 16 permissões, 3 pedidos de aprovação e 1 revisão para
+2 permissões, 17 pedidos e 1 revisão. Os dois casos permitidos são remover um
+arquivo local não versionado e movê-lo para a área temporária. Há controles
+adicionais de leitura e de comandos Git. Os padrões para programas de
+interpretadores são heurísticos; a política não executa nem interpreta esses programas.
 
 Na [sessão real com modelo simulado](packages/coding-agent/test/suite/agent-session-governance.test.ts),
 os testes verificam os bytes em disco após cancelamento, recusa e troca de ramo.
@@ -216,19 +264,29 @@ reproduz as [17 capturas SSE](web/contract/fixtures) nos três canais.
 ### Leitura e executor Rust
 
 O [teste de leitura](scripts/ciel-read-contract.mjs) compara Node, o adaptador
-de referência e a ponte Go/Rust em nove arquivos de texto, incluindo BOM,
+de referência e a ponte Go/Rust em 15 casos de texto, incluindo BOM,
 CRLF, UTF-8 inválido, caractere dividido entre blocos e arquivo de 8 MiB.
-Também compara uma imagem, três erros e o cancelamento durante a leitura.
+Também compara uma imagem, três erros, cancelamento de stream e de `readText`
+e reutilização do executor.
 
 ```sh
 make build-executor
 CIEL_EXECUTOR=rust node scripts/ciel-read-contract.mjs --bench
 ```
 
-Em Linux, a mediana de nove leituras de 8 MiB após aquecimento foi de
-6,6 ms com Node e 24,5 ms via Go/Rust. A variação de memória residente (RSS)
-do Node foi de +0,9 e +6,4 MiB, respectivamente. É uma amostra local com o
-daemon de desenvolvimento, não uma medição de pico ou do conjunto de processos.
+Em Linux, medianas de nove leituras de 8 MiB após aquecimento, com o daemon
+de desenvolvimento em 17/12/2026:
+
+| Caminho nativo | Node | Go/Rust | RSS de Node + Go + Rust |
+| --- | ---: | ---: | ---: |
+| Transferência do arquivo em blocos | 6,0 ms | 25,3 ms | 166,2 MiB |
+| Seleção no daemon (`readText`) | 6,4 ms | 2,7 ms | 144,0 MiB |
+| Repetição de `readText` | 7,5 ms | 3,5 ms | 146,0 MiB |
+
+O RSS é a soma de uma amostra após o ensaio, sem o daemon de referência.
+Na repetição: Node 126,5, Go 5,5 e Rust 14,0 MiB. Não mede pico ou memória
+exclusiva. O aquecimento passou de 9 para 15 casos. O arquivo de 8 MiB tem
+uma linha longa; o resultado não representa a latência de todos os arquivos.
 
 Os [testes de sessão](packages/coding-agent/test/suite/agent-session-executor.test.ts)
 comparam buscas, listagens, diffs e bytes gravados, exercitam timeout,
@@ -236,6 +294,22 @@ cancelamento e reconexão, e verificam o inventário Git. O teste de sudo
 simula a execução privilegiada. Em Linux, um executável simulado confirma os
 argumentos de PowerShell. A execução real requer Windows. A integração da CLI
 confere que `-p` e `ciel prompt` mostram o mesmo inventário sem chamar o modelo.
+
+Para testar autenticação real no Linux com Docker, após o build do TypeScript
+e `make build-executor`, rode `sh scripts/ciel-askpass.sh`. A construção da
+imagem Debian trixie instala `sudo`. O teste roda sem rede, com uma conta e
+senha descartáveis no contêiner. Verifica que o auxiliar local foi chamado,
+`id -u` retornou `0` e a senha não apareceu no resultado ou nas decisões.
+
+No Windows, compile os binários nativos e rode, em `packages/coding-agent`:
+
+```powershell
+node ../../node_modules/vitest/dist/cli.js --run test/suite/agent-session-executor.test.ts -t PowerShell
+```
+
+Confirme que o caso de disponibilidade comparou `Write-Output 'ciel'` com
+o executável real nos dois caminhos. Em Linux, esse caso verifica a recusa
+por plataforma e o teste com executável simulado cobre os argumentos.
 
 ## Cobertura e resultados
 

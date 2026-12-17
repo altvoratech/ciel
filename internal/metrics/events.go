@@ -75,18 +75,20 @@ func known(value string, names ...string) string {
 
 func toolName(name string) string {
 	return known(name, "read", "write", "edit", "grep", "ls", "find", "bash", "powershell",
-		"secure_sudo", "codemode", "ciel_consulta", "ciel_skill_search")
+		"secure_sudo", "codemode", "ciel_consulta", "ciel_skill_search", "ciel_map", "ask_question", "tasklist")
+}
+
+// CallID correlates a raw tool call with its session-scoped, opaque metric ID.
+func CallID(session, id string) string {
+	if id == "" {
+		return ""
+	}
+	return fingerprint(session + "\x00" + id)
 }
 
 // Project emits only counters, fixed vocabulary and opaque identifiers. No free-form errors or arguments.
 func (s State) Project(session string, seq int, in *Input) (State, []Event) {
 	e := Event{Entry: seq, Turn: s.turn, Request: s.request}
-	call := func(id string) string {
-		if id == "" {
-			return ""
-		}
-		return fingerprint(session + "\x00" + id)
-	}
 	switch in.Type {
 	case "message":
 		m := &in.Message
@@ -107,7 +109,7 @@ func (s State) Project(session string, seq int, in *Input) (State, []Event) {
 			e.Model = fingerprint(m.Provider + "\x00" + model)
 			e.Usage = &m.Usage
 		case "toolResult":
-			e.Kind, e.Tool, e.Call = "tool", toolName(m.ToolName), call(m.ToolCallID)
+			e.Kind, e.Tool, e.Call = "tool", toolName(m.ToolName), CallID(session, m.ToolCallID)
 			e.Status, e.DurationMs = "ok", m.DurationMs
 			if m.IsError {
 				e.Status = "error"
@@ -119,7 +121,7 @@ func (s State) Project(session string, seq int, in *Input) (State, []Event) {
 			for _, child := range m.NestedCalls.Calls {
 				events = append(events, Event{
 					Entry: seq, Turn: s.turn, Request: s.request, Kind: "tool", Tool: toolName(child.Name),
-					Call: call(child.ID), ParentCall: e.Call, Status: known(child.Status, "ok", "error", "unfinished"),
+					Call: CallID(session, child.ID), ParentCall: e.Call, Status: known(child.Status, "ok", "error", "unfinished"),
 					DurationMs: child.DurationMs,
 				})
 			}
@@ -143,7 +145,7 @@ func (s State) Project(session string, seq int, in *Input) (State, []Event) {
 		if d.Status == "" && d.Refused != nil && !*d.Refused {
 			e.Status = "reopened"
 		} else {
-			e.Tool, e.Call, e.ParentCall = toolName(d.Tool), call(d.ToolCallID), call(d.ParentToolCallID)
+			e.Tool, e.Call, e.ParentCall = toolName(d.Tool), CallID(session, d.ToolCallID), CallID(session, d.ParentToolCallID)
 		}
 	case "compaction", "branch_summary", "usage":
 		e.Kind, e.Usage = in.Type, &in.Usage

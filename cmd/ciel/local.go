@@ -7,6 +7,7 @@ import (
 	"flag"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/altvoratech/ciel/internal/config"
 	"github.com/altvoratech/ciel/internal/digest"
@@ -16,19 +17,26 @@ import (
 
 // Local queries never start Node, load credentials or contact a model.
 func local(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
-	if args[0] == "digest" {
-		if len(args) != 2 || args[1] == "" {
-			return errors.New(usage)
+	if args[0] == "digest" && len(args) == 2 {
+		switch args[1] {
+		case "-":
+			return digest.Markdown(ctx, in, out)
+		case "--help", "-h":
+			_, err := io.WriteString(out, usage+"\n")
+			return err
 		}
-		if args[1] != "-" {
-			f, err := os.Open(args[1])
-			if err != nil {
-				return err
+		// Retain the original file/pipe form, which needs no profile or index.
+		if path := args[1]; path != "" && !strings.HasPrefix(path, "-") {
+			info, err := os.Stat(path)
+			if strings.ContainsAny(path, `/\`) || strings.HasSuffix(path, ".md") || err == nil && info.Mode().IsRegular() {
+				f, err := os.Open(path)
+				if err != nil {
+					return err
+				}
+				defer f.Close()
+				return digest.Markdown(ctx, f, out)
 			}
-			defer f.Close()
-			in = f
 		}
-		return digest.Markdown(ctx, in, out)
 	}
 	project, err := config.CurrentProject()
 	if err != nil {
@@ -43,10 +51,17 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 	dir := flags.String("session-dir", "", "")
 	branch := flags.String("branch", "", "")
 	var rebuild bool
+	var opts digest.Options
 	if args[0] == "history" {
 		flags.BoolVar(&rebuild, "rebuild", false, "")
+	} else if args[0] == "digest" {
+		flags.BoolVar(&opts.HTML, "html", false, "")
+		flags.BoolVar(&opts.JSON, "json", false, "")
+		flags.BoolVar(&opts.Markdown, "markdown", false, "")
+		flags.BoolVar(&opts.Excerpts, "excerpts", false, "")
+		flags.StringVar(&opts.Dir, "dir", "", "")
 	}
-	if err := flags.Parse(args[1:]); err != nil || flags.NArg() > 1 || flags.NArg() == 1 && flags.Arg(0) == "" {
+	if err := flags.Parse(args[1:]); err != nil || flags.NArg() > 1 || flags.NArg() == 1 && flags.Arg(0) == "" || !opts.Valid() {
 		return errors.New(usage)
 	}
 	source, err := project.SessionDir(*dir)
@@ -60,6 +75,9 @@ func local(ctx context.Context, args []string, in io.Reader, out io.Writer) erro
 	defer index.Close()
 	if err := index.Refresh(ctx, rebuild); err != nil {
 		return err
+	}
+	if args[0] == "digest" {
+		return digest.Session(ctx, index, flags.Arg(0), *branch, opts, out)
 	}
 	if args[0] == "history" && flags.NArg() == 0 && *branch == "" {
 		list, err := index.List(ctx)

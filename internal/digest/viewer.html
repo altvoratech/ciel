@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Ciel · Digest da sessão</title>
+<style>
+  :root { color-scheme:dark; --ink:#ecedf0; --soft:#a7b2c3; --accent:#89d7c2; --line:#303945; --bg:#11161e }
+  * { box-sizing:border-box }
+  body { margin:0 auto; max-width:1080px; background:var(--bg); color:var(--ink); padding:3rem 5vw; font:15px/1.6 system-ui,sans-serif }
+  header, nav, .stats, summary { display:flex; align-items:center; flex-wrap:wrap; gap:.7rem 1.5rem }
+  header, summary { justify-content:space-between }
+  h1 { font-size:1.4rem; margin:0 }
+  strong, a, b { color:var(--accent) }
+  small, p, summary span { color:var(--soft) }
+  .stats { margin:2rem 0 1rem; justify-content:space-between }
+  .stats b { display:block; font:600 1.8rem ui-monospace,monospace }
+  nav { position:sticky; top:0; padding:1rem 0; background:var(--bg); border-bottom:1px solid var(--line) }
+  input, select { background:#1a222d; color:inherit; font:inherit; padding:.5rem .8rem; border:1px solid var(--line); border-radius:6px; max-width:100% }
+  input { flex:1; min-width:10rem }
+  summary { cursor:pointer; padding:.7rem 0 }
+  summary:hover { color:var(--accent) }
+  table { width:100%; text-align:left; font-variant-numeric:tabular-nums }
+  td,th { border-bottom:1px solid var(--line); padding:.35rem 0 }
+  article { border-bottom:1px solid var(--line); padding:1.2rem 0; overflow-wrap:anywhere }
+  article p { white-space:pre-wrap; margin:.5rem 0; color:var(--ink) }
+  aside { color:#ffbe85; margin:.6rem 0 }
+  footer { margin-top:2rem }
+</style>
+<header id="top"><h1><strong>Ciel</strong> / Digest da sessão</h1><small>{{if .Excerpts}}Privado · com trechos{{else}}Sem texto da conversa{{end}} · {{.Session}}</small></header>
+{{if .Partial}}<aside>Sessão parcial: última entrada incompleta.</aside>{{end}}
+<section class="stats">
+  <div><b>{{.Requests}}</b>Pedidos</div>
+  <div><b>{{.Steps}}</b>Chamadas ao modelo</div>
+  <div><b>{{.Calls}}</b>Usos de ferramentas</div>
+  <div><b>{{.Failures}}</b>Falhas de ferramentas</div>
+  <div><b>{{.Compactions}}</b>Compactações</div>
+  <div><b>{{.Signals}}</b>Alertas do Guardian</div>
+</section>
+<p>Tokens: {{.Usage.Input}} de entrada · {{.Usage.Output}} de saída · Cache: {{.Usage.CacheRead}} leitura / {{.Usage.CacheWrite}} escrita<br>
+  Custo registrado: US$ {{printf "%.4f" .Usage.Cost.Total}} · Modelo: {{printf "%.0f" .ModelMs}} ms · {{.Errors}} erros · {{.Retries}} novas tentativas</p>
+{{if .Tools}}<details><summary>Ferramentas <span>Ver contagens</span></summary>
+  <table><tr><th>Nome</th><th>Usos</th><th>Falhas</th></tr>
+  {{range $tool, $count := .Tools}}<tr><td>{{if eq $tool "other"}}Outras{{else}}{{$tool}}{{end}}</td><td>{{$count.Calls}}</td><td>{{$count.Failures}}</td></tr>{{end}}</table>
+</details>{{end}}
+{{if .Decisions}}<details><summary>Decisões <span>Ver contagens</span></summary>
+  {{range $state, $count := .Decisions}}<div>{{$state}} · {{$count}}</div>{{end}}
+</details>{{end}}
+<nav>
+  <input type="search" aria-label="Buscar nos turnos" placeholder="Buscar nos turnos">
+  <select aria-label="Filtrar turnos"><option value="">Todos os turnos</option><option value="failed">Falhas de ferramentas</option><option value="alert">Alertas do Guardian</option></select>
+  <small aria-live="polite"></small>
+</nav>
+<main>
+{{range .Activity}}
+  <article class="{{if .Failures}}failed{{end}} {{if .Signals}}alert{{end}}">
+    <strong>Entrada {{.Entry}} · {{.Outcome}}</strong><br>
+    <small>Chamadas ao modelo: {{.Steps}} · Usos de ferramentas: {{.Calls}} · Falhas de ferramentas: {{.Failures}}</small>
+    {{if .Prompt}}<p><b>Usuário</b> · {{.Prompt}}</p>{{end}}
+    {{if .Answer}}<p><b>Assistente</b> · {{.Answer}}</p>{{end}}
+    {{range .Signals}}<aside>Guardian · {{.}}</aside>{{end}}
+  </article>
+{{end}}
+</main>
+<footer><a href="#top">Voltar ao resumo</a></footer>
+<script>
+  const search = document.querySelector('input'), filter = document.querySelector('select');
+  const rows = [...document.querySelectorAll('article')];
+  function update() {
+    const query = search.value.trim().toLowerCase();
+    let visible = 0;
+    for (const row of rows) {
+      row.hidden = (filter.value && !row.classList.contains(filter.value)) || !row.textContent.toLowerCase().includes(query);
+      if (!row.hidden) visible++;
+    }
+    document.querySelector('nav small').textContent = `${visible} de ${rows.length}`;
+  }
+  search.addEventListener('input', update);
+  filter.addEventListener('change', update);
+  update();
+</script>
+</html>

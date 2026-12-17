@@ -1,4 +1,4 @@
-// Package digest extracts a reviewable document from an OpenCode Markdown export.
+// Package digest summarizes Ciel sessions and extracts dialogue from OpenCode Markdown.
 package digest
 
 import (
@@ -179,11 +179,15 @@ func publicReply(lines []string) []string {
 // Quote the dialogue so headings from the conversation cannot replace the
 // turn heading when Recall splits the document into sections.
 func writeQuote(doc *strings.Builder, lines []string) {
+	writeFiltered(doc, lines, "> ")
+}
+
+func writeFiltered(doc *strings.Builder, lines []string, prefix string) {
 	var wrote, blank, key bool
 	for _, line := range lines {
 		if strings.Contains(line, "-----BEGIN ") && strings.Contains(line, "PRIVATE KEY-----") {
 			key = true
-			doc.WriteString("> [chave omitida]\n")
+			doc.WriteString(prefix + "[chave omitida]\n")
 			continue
 		}
 		if key {
@@ -200,7 +204,7 @@ func writeQuote(doc *strings.Builder, lines []string) {
 			doc.WriteByte('\n')
 			blank = false
 		}
-		doc.WriteString("> ")
+		doc.WriteString(prefix)
 		doc.WriteString(redact(line))
 		doc.WriteByte('\n')
 		wrote = true

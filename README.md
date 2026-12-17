@@ -56,6 +56,9 @@ o modelo dela. Use `--continue --model provedor/id` para escolher outro.
 | Listar sessões do projeto e seus IDs | `ciel history` |
 | Ver a árvore de uma conversa | `ciel history <id-da-sessão>` |
 | Consultar consumo e decisões da última conversa | `ciel metrics` |
+| Resumir a última conversa do projeto | `ciel digest` |
+| Salvar o resumo do ramo aberto em HTML | `/digest` |
+| Exportar a conversa completa | `/export` (HTML) ou `/export conversa.jsonl` |
 | Listar as notas do projeto | `ciel memory list` |
 | Incluir uma nota no próximo pedido | `ciel prompt --memory <chave> "mensagem"` |
 | Fazer uma consulta sem salvar a conversa | `ciel prompt --no-session "Explique o Makefile"` |
@@ -63,6 +66,7 @@ o modelo dela. Use `--continue --model provedor/id` para escolher outro.
 | Consultar o modo do ramo | `/ciel modo status` |
 | Ligar ou desligar as instruções da família do modelo | `/ciel instrucoes on` ou `/ciel instrucoes off` |
 | Reabrir uma recusa no ramo atual | `/ciel reabrir <id>` no terminal |
+| Consultar as tarefas do ramo sem chamar o modelo | `/ciel tarefas` |
 | Ver mudanças Git sem chamar o modelo | `/ciel mudancas` na raiz do projeto, após `make build-executor` |
 
 ### Acompanhar o trabalho no terminal
@@ -80,6 +84,17 @@ No rodapé, **Pedido** conta as chamadas com resultado no ramo atual desde a
 última mensagem do usuário. Mostra erros, duração ao terminar e custo estimado
 quando disponível. A linha de tokens e custo acima acumula a sessão inteira.
 
+Em trabalhos com várias etapas, o modelo pode usar `tasklist`. O terminal
+mostra o progresso e a tarefa atual, por exemplo **Tarefas: 1/3 · Em andamento ·
+Conferir consumidores**. Use `/ciel tarefas` para ver a lista completa, inclusive
+as tarefas bloqueadas. Cada ramo recupera a própria lista com `/tree` e `--continue`.
+
+Quando uma escolha depende de você, `ask_question` abre uma **Pergunta do modelo**.
+Escolha uma opção, escreva outra resposta ou pressione **Esc** para pular.
+A resposta faz parte da conversa. Só o diálogo de aprovação autoriza uma operação.
+As duas ferramentas estão disponíveis na seleção padrão do terminal. Para
+desativá-las, use `ciel --tools -ask_question,-tasklist`.
+
 ### Modos da conversa
 
 | Comando | Comportamento |
@@ -95,7 +110,8 @@ ciel prompt --continue "/ciel modo build" "Implemente o primeiro passo"
 
 Os comandos de modo e instruções são locais. A escolha acompanha o ramo ao
 retomar a sessão ou navegar com `/tree`. Mude de modo com a sessão ociosa.
-Em Análise e Plan, o agente usa apenas leitores nativos: `read` e, mesmo que
+Em Análise e Plan, o agente pode perguntar e organizar tarefas. Para investigar
+o projeto, pode usar `read` e, mesmo que
 estejam desativados no Build, `ls`, `find` e `grep`. Ao voltar ao Build, só as
 ferramentas que o modo ativou são desativadas. Se CodeMode
 estiver ativo, `ciel_consulta` permite combinar leituras em JavaScript.
@@ -158,6 +174,30 @@ ciel memory delete testes
 a nota sem salvar a conversa, combine `--memory` com `--no-session`. Excluir
 a nota não apaga mensagens já enviadas. Veja o [contrato das consultas](contracts/README.md#histórico-local).
 
+### Digest da sessão
+
+No terminal interativo, `/digest` cria `digest-*.html` no diretório da sessão
+e mostra o caminho. O relatório offline permite buscar turnos, filtrar falhas e
+ver alertas de repetição do Guardian. Use `/digest --excerpts` para incluir
+trechos dos pedidos e respostas ou `/digest --markdown` para revisar o diálogo
+filtrado antes de importar no Recall.
+
+Na linha de comando:
+
+```sh
+ciel digest                              # Resumo no terminal
+ciel digest --html --dir .               # Arquivo privado com nome único
+ciel digest --json > resumo.json         # Métricas e atividade por turno
+ciel digest --markdown > revisao.md      # Pedidos e respostas finais filtrados
+ciel digest --branch <entrada> <sessão>  # Ramo específico
+```
+
+Sem ID, a CLI escolhe a sessão mais recente do diretório e segue o ramo da
+última entrada salva. Texto simples, HTML e JSON omitem a conversa por padrão.
+Com `--excerpts` ou `--markdown`, revise o texto antes de compartilhá-lo.
+O [digest](docs/ciel.md#session-digest-export-para-revisão) roda localmente,
+sem chamar um modelo.
+
 ### Aprovações
 
 Ao apagar um arquivo versionado, por exemplo, o Ciel mostra o comando e o
@@ -209,7 +249,7 @@ Veja [configuração e provedores](packages/coding-agent/README.md) e
 ## Como funciona hoje
 
 **Go** inicia o terminal, avalia as operações e controla `state` e `prompt` pelo protocolo RPC.
-Também executa `history`, `metrics` e `memory` diretamente no computador.
+Também executa `history`, `metrics`, `digest` e `memory` diretamente no computador.
 **TypeScript** fornece a interface interativa, os provedores, as ferramentas
 e a gravação das conversas. O cliente **Go** mantém um processo **Rust** por
 sessão que usa o executor nativo.

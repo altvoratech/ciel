@@ -22,6 +22,7 @@ mod pty;
 mod scan;
 mod search;
 mod sys;
+mod text;
 mod watch;
 mod window;
 
@@ -45,6 +46,7 @@ const PROTOCOL: u64 = 1;
 /// (Windows' daemons before it had none).
 const FEATURES: &[&str] = &[
     "listFiles",
+    "readText",
     "process",
     "fsyncdir",
     "search",
@@ -262,6 +264,7 @@ impl Server {
                     .map_err(|error| Failure::io(&error, "fstat", &handle.path))?;
                 plain(Ok(fs::info(&handle.path, &metadata)))
             }
+            "readText" => text::read(json, control),
             "scanLines" => {
                 let handle = self.file(json)?;
                 plain(scan_lines(&handle.file, &handle.path, json, control))

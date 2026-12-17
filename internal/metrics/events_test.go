@@ -19,6 +19,9 @@ func TestReportPrivacy(t *testing.T) {
 		`{"type":"message","message":{"role":"assistant","stopReason":"error"}}`,
 		`{"type":"message","message":{"role":"user","content":"secret-second"}}`,
 		`{"type":"message","message":{"role":"assistant","stopReason":"secret-status"}}`,
+		`{"type":"message","message":{"role":"toolResult","toolName":"ask_question","content":"secret-answer"}}`,
+		`{"type":"message","message":{"role":"toolResult","toolName":"tasklist","details":{"tasks":[{"content":"secret-task"}]}}}`,
+		`{"type":"message","message":{"role":"toolResult","toolName":"codemode","toolCallId":"secret-parent","nestedCalls":{"calls":[{"name":"ciel_map","id":"secret-map","status":"ok"}]}}}`,
 	}
 	var state State
 	var events []Event
@@ -37,12 +40,14 @@ func TestReportPrivacy(t *testing.T) {
 		t.Fatalf("vazamento de dados ou erro: %v", err)
 	}
 	if report.ModelMs != 5.5 || report.Requests != 4 || report.Retries != 1 || report.Errors != 2 ||
-		report.Decisions["approved"] != 1 || report.Decisions["reopened"] != 1 || report.Tools != 1 ||
+		report.Decisions["approved"] != 1 || report.Decisions["reopened"] != 1 || report.Tools != 5 ||
 		report.Usage.Input != 9 || report.Usage.CacheWrite != 2 || report.Usage.Cost.Total != .5 || !report.Partial {
 		t.Fatalf("totais: %s", raw)
 	}
-	if len(events) != 8 || events[0].Model == "" || events[0].Model != events[1].Model ||
-		events[2].Call == "" || events[2].Call != events[3].Call || events[7].Turn != 10 {
+	if len(events) != 12 || events[0].Model == "" || events[0].Model != events[1].Model ||
+		events[2].Call == "" || events[2].Call != events[3].Call || events[7].Turn != 10 ||
+		events[8].Tool != "ask_question" || events[9].Tool != "tasklist" || events[11].Tool != "ciel_map" ||
+		events[11].ParentCall == "" || events[11].ParentCall != events[10].Call {
 		t.Fatalf("correlação: %s", raw)
 	}
 }

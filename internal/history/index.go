@@ -58,6 +58,8 @@ type Tree struct {
 	Session
 	Nodes  []Entry `json:"nodes"`
 	events []metrics.Event
+	source []byte
+	rev    revision
 }
 
 func Open(ctx context.Context, p config.Project, dir string) (*Index, error) {
@@ -157,20 +159,35 @@ func (i *Index) List(ctx context.Context) ([]Session, error) {
 
 // Tree returns all branches in append order, or the ancestry of a specific entry.
 func (i *Index) Tree(ctx context.Context, id, leaf string) (Tree, error) {
+	return i.tree(ctx, id, leaf, false)
+}
+
+// Branch defaults to the ancestry of the last saved entry, never to all branches.
+func (i *Index) Branch(ctx context.Context, id, leaf string) (Tree, error) {
+	return i.tree(ctx, id, leaf, true)
+}
+
+func (i *Index) tree(ctx context.Context, id, leaf string, branch bool) (Tree, error) {
 	tx, err := i.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Tree{}, err
 	}
 	defer tx.Rollback()
 	tree := Tree{Nodes: []Entry{}, events: []metrics.Event{}}
-	err = tx.QueryRowContext(ctx, `SELECT id,started,leaf,entries,partial FROM sessions
+	err = tx.QueryRowContext(ctx, `SELECT id,started,leaf,entries,partial,source,bytes,modified FROM sessions
 		WHERE ?='' OR id=? ORDER BY modified DESC,id LIMIT 1`, id, id).
-		Scan(&tree.ID, &tree.Timestamp, &tree.Leaf, &tree.Entries, &tree.Partial)
+		Scan(&tree.ID, &tree.Timestamp, &tree.Leaf, &tree.Entries, &tree.Partial, &tree.source, &tree.rev.bytes, &tree.rev.modified)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Tree{}, errors.New("sessão não encontrada neste projeto")
 	}
 	if err != nil {
 		return Tree{}, err
+	}
+	if branch && leaf == "" {
+		leaf = tree.Leaf
+		if leaf == "" {
+			return Tree{}, errors.New("sessão sem entradas")
+		}
 	}
 	query := `SELECT seq,id,parent,kind,stamp,kept,origin,target,tokens,events FROM entries WHERE session=?`
 	args := []any{tree.ID}

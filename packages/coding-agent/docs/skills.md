@@ -40,9 +40,9 @@ Use relative paths from the skill directory when referring to bundled files. Pi 
 
 ## Understand how skills load
 
-At startup, Pi scans configured skill locations and adds each skill’s name, description, and path to the system prompt. It does not add the full instructions.
+At startup, Ciel scans configured skill locations. The terminal lists discovered skills. The default system prompt shows eligible names and descriptions, not the full instructions. With more than 12 eligible skills and direct access to `ciel_skill_search`, the model can look up file paths by name or task instead of receiving every path upfront.
 
-When a task matches, the model reads `SKILL.md` and follows its instructions. This keeps detailed guidance out of context until it is needed. A model might fail to load a relevant skill, so use `/skill:name` when you need to force it.
+Descriptions guide selection. A keyword match alone does not require loading a skill. If the model chooses a skill, it reads the file before applying it. Use `/skill:name` to include the instructions explicitly.
 
 Arguments after `/skill:name` are appended to the loaded instructions as a user request:
 

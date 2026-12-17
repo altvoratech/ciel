@@ -1,7 +1,7 @@
 // Search only the model-visible catalog of the current run, without reading skill bodies.
 import { Type } from "typebox";
 import type { ToolDefinition } from "./extensions/index.ts";
-import type { Skill } from "./skills.ts";
+import { formatSkillIndex, type Skill } from "./skills.ts";
 import type { NormalizedBuildSystemPromptOptions } from "./system-prompt.ts";
 
 const aliases = new Map(
@@ -81,12 +81,18 @@ export class CielSkills {
 			process.env.CIEL_SKILLS_MODE === "native" ||
 			options.customPrompt ||
 			!options.selectedTools.includes(this.tool.name) ||
+			options.hiddenTools.includes(this.tool.name) ||
 			!options.selectedTools.some((name) => name === "read" || name === "bash")
 		)
 			return;
+		if (process.env.CIEL_SKILLS_MODE !== "compact") {
+			options.skills = [];
+			options.sections["ciel-skills"] = formatSkillIndex(catalog);
+			return;
+		}
 		const names = new Set(normalize(prompt ?? "").match(/[\p{L}\p{N}_-]+/gu));
 		options.skills = catalog.filter((skill) => names.has(normalize(skill.name))).slice(0, 3);
 		options.sections["ciel-skills"] =
-			"Use ciel_skill_search to find skills by name or task. Read the chosen SKILL.md at the returned path and reuse it on continuations.";
+			"If specialized guidance would help, ciel_skill_search can find skills by name or task. Read the chosen file at the returned path and reuse it on continuations.";
 	}
 }

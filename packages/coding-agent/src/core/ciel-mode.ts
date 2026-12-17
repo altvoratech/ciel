@@ -9,7 +9,17 @@ export type CielMode = "ask" | "plan" | "build";
 export const modeEntry = "ciel-modo";
 export const instructionsEntry = "ciel-instrucoes-do-modelo";
 export const modeLabels = { ask: "Análise", plan: "Plan", build: "Build" };
-export const readerNames = new Set(["read", "ls", "find", "grep", "ciel_map", "ciel_consulta", "ciel_skill_search"]);
+export const readerNames = new Set([
+	"read",
+	"ls",
+	"find",
+	"grep",
+	"ciel_map",
+	"ciel_consulta",
+	"ciel_skill_search",
+	"ask_question",
+	"tasklist",
+]);
 export const listerNames = ["ls", "find", "grep"];
 
 function familyOf(id: string) {
@@ -105,7 +115,7 @@ export class CielPreferences {
 			}
 			return `Instruções por modelo: ${this.enabled ? "ON" : "OFF"} · ${familyOf(model) ?? "sem perfil específico"}`;
 		}
-		return "Uso: /ciel modo analise|plan|build|status · instrucoes on|off|status · mudancas · reabrir <id>";
+		return "Uso: /ciel modo analise|plan|build|status · instrucoes on|off|status · tarefas · mudancas · reabrir <id>";
 	}
 
 	apply(options: NormalizedBuildSystemPromptOptions): void {
@@ -132,15 +142,23 @@ export class CielPreferences {
 		} else {
 			delete sections[instructionsEntry];
 		}
-		if (
-			this.mode === "build" &&
-			selectedTools.includes("codemode") &&
-			!options.hiddenTools.includes("codemode") &&
-			process.env.CIEL_CODEMODE_PROMPT !== "0"
-		) {
+		const script = this.mode === "build" ? "codemode" : "ciel_consulta";
+		const showScriptGuidance =
+			selectedTools.includes(script) &&
+			!options.hiddenTools.includes(script) &&
+			process.env.CIEL_CODEMODE_PROMPT !== "0";
+		if (this.mode === "build" && showScriptGuidance) {
 			sections["ciel-codemode"] = this.instructions("codemode");
 		} else {
 			delete sections["ciel-codemode"];
+		}
+		if (showScriptGuidance && selectedTools.includes("ciel_map")) {
+			sections["ciel-mapa"] =
+				`Para comparar consumidores em ${script}, o mapa pode indicar quais arquivos examinar. Exemplo: ` +
+				'`const { items, nextOffset } = JSON.parse(await tools.ciel_map({ i: "Localizando consumidores", action: "impact", path: "src/lib.ts" }))`. ' +
+				"Adapte o caminho ao projeto. Se houver mais páginas, passe `nextOffset` como `offset`.";
+		} else {
+			delete sections["ciel-mapa"];
 		}
 	}
 }

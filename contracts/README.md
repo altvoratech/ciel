@@ -16,7 +16,7 @@ Veja o [fluxo de teste](../testdata/rpc/state.jsonl).
 
 ## Histórico local
 
-`history`, `metrics` e `memory` rodam diretamente em Go. O perfil vem de
+`history`, `metrics`, `digest` e `memory` rodam diretamente em Go. O perfil vem de
 `CIEL_CODING_AGENT_DIR` ou `~/.ciel/agent`. A origem das conversas segue,
 em ordem, `--session-dir`, `CIEL_CODING_AGENT_SESSION_DIR`, `sessionDir`
 do perfil e a pasta padrão do diretório atual. Para uma pasta configurada
@@ -45,6 +45,22 @@ apenas em `.ciel/settings.json`, passe `--session-dir` explicitamente.
   `parentCall` correlacionam os eventos. `modelMs` soma durações informadas.
   `usage` agrega respostas, ferramentas, resumos, compactações e entradas
   `usage`, sem somar novamente tokens de raciocínio ou uso das chamadas filhas.
+  `ciel_map`, `ask_question` e `tasklist` são identificados pelo nome, sem
+  argumentos ou respostas. Para reclassificar entradas antigas marcadas como
+  `other`, use `history --rebuild`.
+- `digest [--branch <entrada>] [sessão]` seleciona apenas o caminho até a
+  entrada indicada ou a última gravada. Sem ID, escolhe a sessão mais recente.
+  O texto padrão resume a atividade. `--json` e `--html` detalham os turnos.
+  `requests` conta pedidos do usuário, `steps` corresponde a `metrics.requests`,
+  `calls` a `metrics.tools` e `activity[].entry` ao `seq` inicial do turno.
+  `--excerpts` acrescenta trechos privados. `--markdown` gera o diálogo
+  filtrado para revisão. Sem `--dir`, a saída vai para stdout; com `--dir`,
+  o Go cria um arquivo de nome único e imprime o caminho.
+- `/digest [--html | --json | --markdown] [--excerpts]` usa a entrada ativa
+  de uma sessão salva e escreve no diretório da sessão (HTML por padrão).
+  Emite `ciel_status` com o caminho e retorna `handled`. O RPC web não
+  disponibiliza o comando. A forma `ciel digest export.md` ou `ciel digest -`
+  lê Markdown do OpenCode sem acessar o perfil.
 - `memory set <chave>` substitui uma nota com texto UTF-8 da entrada padrão
   (até 16 KiB). Chaves de 1 a 64 caracteres ASCII começam com letra ou número
   e aceitam também `.`, `_` e `-`. `list` retorna um array de chaves ordenadas,
@@ -75,7 +91,8 @@ Consultas de estado e `abort` podem ocorrer durante o turno.
 
 ## Atividade no terminal
 
-`read`, `write`, `edit`, `bash`, `powershell`, `ls`, `find`, `grep` e `ciel_map`
+`read`, `write`, `edit`, `bash`, `powershell`, `ls`, `find`, `grep`, `ciel_map`,
+`ask_question` e `tasklist`
 aceitam `i`, texto opcional com a finalidade da chamada. O campo faz parte dos
 argumentos salvos. A política avalia a operação e o alvo, sem usar `i` para
 decidir. O terminal determina sucesso ou erro pelo resultado e usa `durationMs`
@@ -87,6 +104,23 @@ aninhadas. Soma o custo das mensagens do assistente e dos resultados nesse
 trecho. A duração é o intervalo entre o registro do pedido e o da última
 resposta ou resultado, incluindo esperas. Os totais de `metrics` têm escopo
 mais amplo, descrito em [Histórico local](#histórico-local).
+
+`ask_question` e `tasklist` são sequenciais e exclusivas do modelo, sem
+chamadas aninhadas. A seleção padrão com `read` inclui ambas no terminal
+e no RPC interativo, exceto o RPC web. Listas explícitas e exclusões se
+aplicam. Sem interface, só `tasklist` pode ser selecionada explicitamente.
+
+- `ask_question` recebe `question` e, opcionalmente, `options` com 2 a 8
+  opções distintas. O seletor acrescenta “Escrever outra resposta”. Sem opções,
+  abre a entrada de texto. A resposta volta no texto do resultado. Fechar o
+  diálogo ou enviar texto em branco retorna `details.answered: false`; abortar
+  o turno cancela a espera. A resposta não decide uma aprovação.
+- `tasklist` recebe `tasks` com até 30 objetos `{content, status}`. Estados:
+  `pending`, `in_progress`, `blocked` e `completed`. A lista substitui a
+  anterior, inclusive com `[]`. Omitir `tasks` consulta o último `toolResult`
+  válido da ferramenta no ramo, seguindo os pais inclusive antes da compactação.
+  O resultado contém `details.tasks`. `/ciel tarefas` emite `ciel_status`
+  e retorna `handled` sem chamada ao modelo.
 
 ## Modos e instruções
 
@@ -108,7 +142,8 @@ o estado:
 
 `evaluate.call.mode` é obrigatório. Em `ask` e `plan`, o Go exige `builtin:true`,
 sem indicação destrutiva, e aceita apenas `read`, `ls`, `find`, `grep`,
-`ciel_map`, `ciel_skill_search` e `ciel_consulta`. A sessão verifica a identidade da
+`ciel_map`, `ciel_skill_search`, `ciel_consulta`, `ask_question` e `tasklist`.
+A sessão verifica a identidade da
 implementação antes de afirmar a procedência. Ferramentas de extensões com
 o mesmo nome são bloqueadas. Modo ausente ou desconhecido resulta em `deny`.
 O comando `/ciel mudancas` requer Build.
@@ -215,8 +250,10 @@ ter sido aplicada parcial ou integralmente; não há repetição automática.
 
 O [protocolo binário](../packages/env/docs/protocol.md) possui semântica própria
 para `scanLines`: a contagem descarta o BOM inicial. Para reproduzir a CLI,
-o adaptador usa `open`, `pread` e `close` na mesma conexão e passa os bytes
-à ferramenta `read`. O caminho nativo aceita arquivos regulares. `write` e
+`readText` preserva o BOM, conta linhas e bytes UTF-8 na origem e devolve
+até 50 KiB mais dois bytes para a decisão de truncamento. Imagens e intervalos
+fora desse contrato usam `open`, `pread` e `close` na mesma conexão.
+O caminho nativo aceita arquivos regulares. `write` e
 `edit` escrevem blocos de até 256 KiB. `ls` usa os metadados de `readdir`
 e resolve links separadamente.
 

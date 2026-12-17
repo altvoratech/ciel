@@ -69,6 +69,8 @@ import { type BashResult, executeBashWithOperations } from "./bash-executor.ts";
 import { generateBugReportSummary } from "./bug-report.ts";
 import type { CacheWarmer, CacheWarmingStatus } from "./cache-warmer.ts";
 import { inventory } from "./changes.ts";
+import { askQuestion, branchTasks, formatTasks, showTasks, tasklist } from "./ciel-conversation.ts";
+import { exportDigest } from "./ciel-digest.ts";
 import { CielMap } from "./ciel-map.ts";
 import { CielPreferences, listerNames, modeEntry, readerNames } from "./ciel-mode.ts";
 import { CielSkills } from "./ciel-skills.ts";
@@ -1356,6 +1358,7 @@ export class AgentSession {
 			) {
 				// Regular LLM message - persist as SessionMessageEntry
 				entryId = this.sessionManager.appendMessage(event.message);
+				if (event.message.role === "toolResult" && event.message.toolName === tasklist.name) this._showTasks();
 			}
 			if (entryId) this._entryIdsByMessage.set(event.message, entryId);
 			// Other message types (bashExecution, compactionSummary, branchSummary) are persisted elsewhere
@@ -2114,14 +2117,12 @@ export class AgentSession {
 	 * @param modifiers `+name`/`-name` entries applied to the restored loadout.
 	 */
 	private _restoreToolsFromTranscript(modifiers: readonly string[] = []): void {
-		this._pendingToolNames.clear();
-		this._restoredToolNames.clear();
 		// All system messages on the branch, including those before a compaction. Compaction snapshots
 		// are derived from these, so replaying them gives the current loadout.
 		const systemMessages = this.sessionManager
 			.getBranch()
 			.flatMap((entry) => (entry.type === "message" && entry.message.role === "system" ? [entry.message] : []));
-		// No recorded loadout: keep the current tools.
+		// No recorded loadout: keep the current tools, including those awaiting UI binding.
 		if (systemMessages.length === 0) return;
 		// Tools the branch ever added or removed. Removed tools stay inactive.
 		const mentioned = new Set(
@@ -2142,6 +2143,7 @@ export class AgentSession {
 		);
 		if (!mentioned.has(this._skills.tool.name)) this._addDefaultSkillSearch(names);
 		if (!mentioned.has(this._map.tool.name)) this._addDefaultMap(names);
+		this._addConversationDefaults(names, mentioned);
 		// Recorded tools that are not registered yet, such as MCP tools of servers still connecting, are
 		// activated when they register. Excluded tools never register, so they are not kept pending.
 		this._pendingToolNames = new Set(names.filter((name) => this._isAllowedTool(name)));
@@ -2527,6 +2529,19 @@ export class AgentSession {
 		const commandName = spaceIndex === -1 ? text.slice(1) : text.slice(1, spaceIndex);
 		const args = spaceIndex === -1 ? "" : text.slice(spaceIndex + 1);
 
+		if (commandName === "digest" || (commandName === "ciel" && args.trim() === "tarefas")) {
+			if (commandName === "digest" && this._extensionMode === "rpc" && process.env.CIEL_RPC_WEB === "1") {
+				throw new Error("Use /digest no terminal local.");
+			}
+			const text =
+				commandName === "digest"
+					? await exportDigest(this.sessionManager, args)
+					: formatTasks(branchTasks(this.sessionManager));
+			if (this._extensionMode === "tui") this._extensionUIContext?.notify(text, "info");
+			this._emit({ type: "ciel_status", text });
+			return true;
+		}
+
 		if (commandName === "ciel" && args.trim() === "mudancas") {
 			if (
 				this._ciel.mode !== "build" ||
@@ -2760,7 +2775,7 @@ export class AgentSession {
 		const commandName = spaceIndex === -1 ? text.slice(1) : text.slice(1, spaceIndex);
 		const command = this._extensionRunner.getCommand(commandName);
 
-		if (command || commandName === "ciel") {
+		if (command || commandName === "ciel" || commandName === "digest") {
 			throw new Error(
 				`Extension command "/${commandName}" cannot be queued. Use prompt() or execute the command when not streaming.`,
 			);
@@ -3738,7 +3753,46 @@ export class AgentSession {
 	private _restoreCiel(): void {
 		this._ciel.restore(this.sessionManager);
 		this._setActiveTools(this.getActiveToolNames());
+		this._showTasks();
 		this._showCielMode();
+	}
+
+	private _showTasks(): void {
+		if (this._extensionMode === "tui" && this._extensionUIContext)
+			showTasks(this._extensionUIContext, this.sessionManager);
+	}
+
+	private _addConversationDefaults(names: string[], mentioned?: ReadonlySet<string>): void {
+		if (
+			this._baseToolsOverride ||
+			!this._usesDefaultTools ||
+			this.settingsManager.getDefaultTools() !== undefined ||
+			!names.includes("read")
+		)
+			return;
+		for (const { name } of [askQuestion, tasklist]) {
+			if (!mentioned?.has(name) && !names.includes(name) && !this._defaultToolModifiers.includes(`-${name}`))
+				names.push(name);
+		}
+	}
+
+	// A client binds after the initial tool selection. Only tasklist can run without dialogs.
+	private _registerConversationTools(): boolean {
+		if (this._baseToolsOverride) return false;
+		const interactive = this._approvalUI && (this._extensionMode !== "rpc" || process.env.CIEL_RPC_WEB !== "1");
+		let changed = false;
+		for (const tool of [askQuestion, tasklist]) {
+			const name = tool.name;
+			const explicit = this._initialActiveToolNames?.includes(name) || this._allowedTools?.(name);
+			if (!interactive && !(tool === tasklist && explicit)) {
+				if (this._baseToolDefinitions.delete(name)) changed = true;
+				continue;
+			}
+			if (this._baseToolDefinitions.has(name) || !this._isAllowedTool(name)) continue;
+			this._baseToolDefinitions.set(name, tool);
+			changed = true;
+		}
+		return changed;
 	}
 
 	private _showCielMode(): void {
@@ -3771,6 +3825,8 @@ export class AgentSession {
 
 		this._extensionsBound = true;
 		this._applyExtensionBindings(this._extensionRunner);
+		if (this._registerConversationTools()) this._refreshToolRegistry({ activeToolNames: this.getActiveToolNames() });
+		this._showTasks();
 		this._showCielMode();
 		await this._extensionRunner.emit(this._sessionStartEvent);
 		this._extensionRunner.reportUnhandledMcpServers();
@@ -4226,6 +4282,14 @@ export class AgentSession {
 			? Object.keys(this._baseToolsOverride)
 			: ["read", "bash", "edit", "write"];
 		const baseActiveToolNames = [...(options.activeToolNames ?? defaultActiveToolNames)];
+		this._registerConversationTools();
+		if (!this._extensionsBound) {
+			this._addConversationDefaults(baseActiveToolNames);
+			// Defer activation until bindExtensions knows whether the client has dialogs.
+			for (const { name } of [askQuestion, tasklist]) {
+				if (baseActiveToolNames.includes(name) && this._isAllowedTool(name)) this._pendingToolNames.add(name);
+			}
+		}
 		this._addDefaultSkillSearch(baseActiveToolNames);
 		this._addDefaultMap(baseActiveToolNames);
 		this._refreshToolRegistry({
@@ -4274,6 +4338,7 @@ export class AgentSession {
 
 		if (this._extensionsBound) {
 			await options?.beforeSessionStart?.();
+			this._showTasks();
 			this._showCielMode();
 			await this._extensionRunner.emit({ type: "session_start", reason: "reload" });
 			this._extensionRunner.reportUnhandledMcpServers();
@@ -4724,6 +4789,9 @@ export class AgentSession {
 			// Update finalized context from the canonical session projection.
 			this._refreshFinalizedContext();
 			this._restoreCiel();
+			// A branch without a recorded loadout must not inherit pending registrations from the old branch.
+			this._pendingToolNames.clear();
+			this._restoredToolNames.clear();
 			this._restoreToolsFromTranscript();
 
 			// The selected context is installed; session_tree handlers may now prompt or navigate again.

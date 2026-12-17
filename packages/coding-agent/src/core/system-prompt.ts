@@ -125,7 +125,7 @@ function buildRules(
 	if (hasLs) addRule("Use ls to inspect a directory when its layout matters.");
 	if (selectedTools.includes("ciel_consulta")) {
 		addRule(
-			"Use ciel_consulta to combine active readers in JavaScript. Await calls and return only the relevant data. No model access or persistent storage.",
+			"Consider ciel_consulta to compare files or filter search results in read-only JavaScript. A single lookup may be simpler directly. Await active readers with Promise.allSettled for independent calls; return relevant evidence and any gaps. No shell, model access or persistent storage.",
 		);
 	}
 	if (hasPowerShell) addRule("PowerShell requires interactive review.");

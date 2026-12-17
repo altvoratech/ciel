@@ -256,7 +256,7 @@ describe("buildSystemPrompt", () => {
 		});
 
 		test("keeps skills without naming a hidden reader", () => {
-			expect(build(["read", "bash"])).toContain("\nLoad a skill's file when the task matches its description.");
+			expect(build(["read", "bash"])).toContain("\nLoad a skill's file if you choose to apply it.");
 			expect(build(["read"])).toContain("Use bash to load a skill's file");
 			expect(build([])).toContain("Use the read tool to load a skill's file");
 		});

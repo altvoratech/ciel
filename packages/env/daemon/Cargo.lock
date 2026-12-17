@@ -474,6 +474,7 @@ dependencies = [
  "httparse",
  "ignore",
  "libc",
+ "memchr",
  "miniz_oxide",
  "notify",
  "nucleo-matcher",

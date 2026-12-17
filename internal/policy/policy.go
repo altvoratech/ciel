@@ -69,7 +69,7 @@ func (i *inspection) inspect() error {
 	case "build":
 		// Apply the regular policy below.
 	case "ask", "plan":
-		if !i.Builtin || i.Destructive || !slices.Contains([]string{"read", "ls", "find", "grep", "ciel_map", "ciel_consulta", "ciel_skill_search"}, tool) {
+		if !i.Builtin || i.Destructive || !slices.Contains([]string{"read", "ls", "find", "grep", "ciel_map", "ciel_consulta", "ciel_skill_search", "ask_question", "tasklist"}, tool) {
 			i.add(Deny, "modo", "Read-only mode blocks this tool. Leave implementation to Build.", tool, i.Mode, tool)
 		}
 		return nil

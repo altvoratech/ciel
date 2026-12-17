@@ -127,6 +127,38 @@ func TestBranchesRecoveryAndPrivacy(t *testing.T) {
 	}
 }
 
+func TestWalkRequiresIndexedRevision(t *testing.T) {
+	idx, path, header := fixture(t)
+	ctx := t.Context()
+	write(t, path, header+fork)
+	if err := idx.Refresh(ctx, false); err != nil {
+		t.Fatal(err)
+	}
+	tree, err := idx.Branch(ctx, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var visited []string
+	visit := func(e Entry, raw []byte) error {
+		if !json.Valid(raw) {
+			t.Fatal("registro inválido")
+		}
+		visited = append(visited, e.ID)
+		return nil
+	}
+	if err := idx.Walk(ctx, tree, visit); err != nil || !reflect.DeepEqual(visited, []string{"a", "h", "i"}) {
+		t.Fatalf("ramo incorreto: %v, %v", visited, err)
+	}
+	write(t, path, header+fork+"\n")
+	if err := idx.Refresh(ctx, false); err != nil {
+		t.Fatal(err)
+	}
+	visited = nil
+	if err := idx.Walk(ctx, tree, visit); err == nil || len(visited) > 0 {
+		t.Fatal("misturou revisões da sessão")
+	}
+}
+
 func TestInterruptedAppendAndCorruption(t *testing.T) {
 	idx, path, header := fixture(t)
 	ctx := t.Context()

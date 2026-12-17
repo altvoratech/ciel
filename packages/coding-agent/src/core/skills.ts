@@ -350,6 +350,23 @@ function copyString(value: string): string {
 	return ` ${value}`.slice(1);
 }
 
+const skillGuidance =
+	"Skill descriptions suggest what each skill helps with and when it may be useful. They are not requirements. Consider the requested outcome, not just matching keywords. If no skill adds useful guidance, proceed directly.";
+
+/** Keep the index stable across turns; the search tool supplies paths on demand. */
+export function formatSkillIndex(catalog: readonly Skill[]): string {
+	const lines = [
+		skillGuidance,
+		"If you choose a skill, ciel_skill_search can locate its file by name or task. Read it before applying it and reuse it on follow-ups.",
+		"Resolve relative paths from the skill's directory.",
+		"",
+	];
+	for (const { name, description } of catalog) {
+		lines.push(`- ${escapeXml(name)}: ${escapeXml(description)}`.replace(/\s+/g, " ").trimEnd());
+	}
+	return lines.join("\n");
+}
+
 /**
  * Format skills for inclusion in a system prompt.
  * Uses XML format per Agent Skills standard.
@@ -370,11 +387,12 @@ export function formatSkillsForPrompt(skills: Skill[], fileReadTool: "read" | "b
 
 	const lines = [
 		"\n\nThe following skills provide specialized instructions for specific tasks.",
+		skillGuidance,
 		fileReadTool === "read"
-			? "Use the read tool to load a skill's file when the task matches its description."
+			? "Use the read tool to load a skill's file if you choose to apply it."
 			: fileReadTool === "bash"
-				? "Use bash to load a skill's file when the task matches its description."
-				: "Load a skill's file when the task matches its description.",
+				? "Use bash to load a skill's file if you choose to apply it."
+				: "Load a skill's file if you choose to apply it.",
 		"Resolve relative paths against the skill's directory (parent of SKILL.md). Use absolute paths in tool calls.",
 		"",
 		"<available_skills>",

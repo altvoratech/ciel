@@ -55,7 +55,7 @@ contents and output travel as raw payload bytes.
 
 A cancel names one request. The daemon registers each request before running it, so a cancel sent right after its
 request is never lost. `exec`, `pty` and `process` kill the command's process group and finish with `aborted`; `{ mode: "kill" }` kills
-without aborting, so the command finishes with the killed process's status, as `cleanup()` does. `scanLines` stops
+without aborting, so the command finishes with the killed process's status, as `cleanup()` does. `scanLines` and `readText` stop
 between chunks and `listFiles` between entries, with `aborted`. `watch` stops and finishes with `{}`. Other operations
 are short and finish normally. Cancelling `ptyAttach` or a `pty` with `keep`, in either mode, only detaches: the
 request finishes with `aborted` and the program keeps running.
@@ -91,7 +91,7 @@ places Pi's folders there ([paths.md](paths.md)); `tmpdir` follows the remote No
 `driveCwds` (Windows' `=C:` variables) are what Node's `path.resolve` falls back to for drive-relative paths. `exe` is
 the full path of the running binary, which a client runs to start its other modes (`pi-env http`); older daemons omit
 it, and so does a system that cannot tell. `features` lists operations added to protocol 1 after its first release
-(`listFiles`, `process`, `fsyncdir`, `search`, `pty`, `keptPty`); older daemons omit the field and refuse those operations as
+(`listFiles`, `readText`, `process`, `fsyncdir`, `search`, `pty`, `keptPty`); older daemons omit the field and refuse those operations as
 unknown, so clients check it first. `pty` marks a daemon that runs terminals on every system: Unix daemons always did,
 Windows daemons before it answered `pty` with `ENOTSUP`. Sessions of `pi-env agent` also list `forwards`; `serve` never does.
 
@@ -114,9 +114,15 @@ File operations take `{ path }` (and the listed fields) and return `{}` unless n
 | `pread` | `handle`, `offset?`, `length` | payload; without `offset`, one read at the current position |
 | `fstat` | `handle` | `info` |
 | `scanLines` | `handle`, `startLine`, `endLine?` | `LineScan` |
+| `readText` | `startLine`, `endLine?`, `length` | feature `readText`: `{totalFileLines, totalLines, totalBytes, firstLineBytes}` and a byte prefix |
 | `opendir` | | `{ handle }` |
 | `readdir` | `handle`, `max` | `{ entries, done }` |
 | `close` | `handle` | |
+
+`readText` selects zero-based lines `[startLine, endLine)` from a regular file in one pass. It decodes UTF-8
+with replacement, preserving the BOM. `totalFileLines` counts LF plus one. Other counts refer to the selected
+lines joined by LF; `totalLines` excludes a trailing empty line. The payload is the first `length` bytes of that
+selection (up to the frame payload limit), possibly ending inside a character. A positive size at open bounds the scan.
 
 `listFiles { path, hidden?, gitignore?, exclude?, maxEntries?, maxBytes?, timeoutMs? }` lists the tree below the
 directory `path` (feature `listFiles`): files, directories and symbolic links, which are not followed; other kinds of

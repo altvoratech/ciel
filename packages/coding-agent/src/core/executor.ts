@@ -16,6 +16,7 @@ import { type BashOperations, createLocalBashOperations, resolveTimeoutMs } from
 import type { ToolsOptions } from "./tools/index.ts";
 import { pathExists } from "./tools/path-utils.ts";
 import { createLocalPowerShellOperations } from "./tools/powershell.ts";
+import { DEFAULT_MAX_BYTES, truncateHead } from "./tools/truncate.ts";
 
 const chunkSize = 256 * 1024;
 
@@ -267,6 +268,28 @@ export class Executor {
 					readFile,
 					detectImageMimeType: async (path) => detectSupportedImageMimeType(await this.readFile(path, 4100)),
 					createReadStream: (path, opts) => this.chunks(path, opts),
+					selectLines: async (path, startLine, endLine, signal) => {
+						// Include the first byte over the cap and one more: a final LF alone is not a new line.
+						const length = DEFAULT_MAX_BYTES + 2;
+						const { json, payload } = await this.connection().request(
+							{ op: "readText", path, startLine, endLine, length },
+							{ signal },
+						);
+						const { totalFileLines, totalBytes, totalLines, firstLineBytes } = json;
+						if (
+							typeof totalFileLines !== "number" ||
+							typeof totalBytes !== "number" ||
+							typeof totalLines !== "number" ||
+							typeof firstLineBytes !== "number" ||
+							payload.length !== Math.min(length, totalBytes)
+						)
+							throw new Error("Invalid executor text result");
+						return {
+							totalFileLines,
+							firstLineBytes,
+							truncation: { ...truncateHead(payload.toString()), totalBytes, totalLines },
+						};
+					},
 				},
 			};
 		if (use("write"))
