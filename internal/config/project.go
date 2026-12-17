@@ -25,12 +25,18 @@ func CurrentProject() (Project, error) {
 	if err != nil {
 		return Project{}, err
 	}
-	profile := os.Getenv("CIEL_CODING_AGENT_DIR")
-	if profile == "" {
-		profile = "~/.ciel/agent"
+	var profile string
+	if override := os.Getenv("CIEL_CODING_AGENT_DIR"); override != "" {
+		profile, err = absolute(override)
+	} else {
+		profile, err = DefaultProfile()
 	}
-	profile, err = absolute(profile)
 	return Project{CWD: cwd, Profile: profile}, err
+}
+
+// DefaultProfile locates the user's profile even when this process uses a different one.
+func DefaultProfile() (string, error) {
+	return absolute("~/.ciel/agent")
 }
 
 func absolute(path string) (string, error) {

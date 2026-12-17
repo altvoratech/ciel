@@ -53,6 +53,8 @@ versão do pacote interno, não uma versão publicada do fork.
 - `ask_question` para oferecer opções, receber texto livre ou pular uma
   pergunta sem conceder aprovação. `tasklist` mostra o progresso no terminal
   e `/ciel tarefas` consulta a lista do ramo, inclusive após compactação.
+- Visualização do Bash em Rust com duração, códigos de saída por etapa e
+  acesso ao comando original com **Ctrl+O**. `make build` requer Cargo.
 
 ### Changed
 
@@ -74,14 +76,21 @@ versão do pacote interno, não uma versão publicada do fork.
 - O executor Go/Rust conta e seleciona texto no daemon com `readText`. No
   [ensaio de 8 MiB](TESTING.md#leitura-e-executor-rust), a mediana caiu de
   25,3 ms para 2,7–3,5 ms. Node continua sendo o padrão.
-- O prompt apresenta as descrições das skills elegíveis e sugere quando
-  combinar CodeMode, mapa e buscas diretas. `CIEL_SKILLS_MODE=compact`
-  permite reduzir o catálogo.
+- O terminal resume as skills em uma linha e o modelo pode buscá-las sob
+  demanda por padrão. `CIEL_SKILLS_MODE=index` inclui nomes e descrições;
+  `native` também inclui os caminhos.
 - `ciel metrics` identifica `ciel_map`, `ask_question` e `tasklist` pelo nome
   sem incluir argumentos ou respostas.
+- A TUI mostra o turno, a fase da resposta, o tempo, a estimativa de tokens,
+  as ferramentas em andamento e a espera por aprovação. O rodapé avisa
+  quando o modelo passa 45 s sem enviar atualizações.
+- O HTML do digest compartilha os estilos e o painel lateral do `/export`,
+  com navegação por turno e filtros de falhas e alertas do Guardian.
 
 ### Fixed
 
 - A política Bash agora pede aprovação em 14 casos antes liberados, incluindo
   execução indireta, alterações em árvores de trabalho Git e operações com
   `find -exec`, `rsync --delete` e extração de arquivos.
+- A política protege o perfil padrão `~/.ciel/agent/` mesmo quando a sessão
+  usa outro perfil via `--agent-dir` ou `CIEL_CODING_AGENT_DIR`.

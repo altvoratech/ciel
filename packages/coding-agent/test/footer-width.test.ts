@@ -1,10 +1,11 @@
 import { fauxAssistantMessage } from "@earendil-works/pi-ai";
 import { visibleWidth } from "@earendil-works/pi-tui";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { AgentSession } from "../src/core/agent-session.ts";
 import type { ReadonlyFooterDataProvider } from "../src/core/footer-data-provider.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
 import { FooterComponent, formatCwdForFooter } from "../src/modes/interactive/components/footer.ts";
+import { LiveRun } from "../src/modes/interactive/live-run.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 import { stripAnsi } from "../src/utils/ansi.ts";
 
@@ -156,13 +157,75 @@ describe("FooterComponent width handling", () => {
 		const lines = footer.render(120).map((line) => stripAnsi(line));
 		expect(lines[0]).toContain("modo: Plan");
 		expect(lines[1]).toContain("$0.369");
-		expect(lines[2]).toMatch(/Pedido: 2 chamadas · 1 erro .*~\$0.123 · read ×2/);
-		expect(lines[3]).toBe("connected");
+		expect(lines[0]).toMatch(/Pedido: 2 chamadas · 1 erro .*~\$0.123 · read ×2/);
+		expect(lines[2]).toBe("connected");
 		for (const line of footer.render(26)) expect(visibleWidth(line)).toBeLessThanOrEqual(26);
 		manager.branch(sibling);
-		expect(stripAnsi(footer.render(120)[2])).toMatch(/Pedido: 1 chamada .*bash/);
+		expect(stripAnsi(footer.render(120)[0])).toMatch(/Pedido: 1 chamada .*bash/);
 		manager.appendMessage(user);
 		expect(footer.render(120).join("\n")).not.toContain("Pedido:");
+	});
+
+	it("keeps live progress, mode and context visible without rescanning history on each frame", () => {
+		vi.stubEnv("CIEL_STALL_WARN_MS", "45000");
+		vi.useFakeTimers();
+		const session = createSession({ sessionName: "한글".repeat(30) });
+		const entries = vi.spyOn(session.sessionManager, "getEntries");
+		const provider = createFooterData(1);
+		provider.getExtensionStatuses = () => new Map([["ciel-modo", "modo: Análise · instruções: qwen"]]);
+		const live = new LiveRun();
+		const footer = new FooterComponent(session, provider, live);
+		const message = fauxAssistantMessage("");
+		live.handleEvent({ type: "agent_start" });
+		live.handleEvent({ type: "turn_start" });
+		live.handleEvent({
+			type: "message_update",
+			message,
+			assistantMessageEvent: { type: "thinking_delta", partial: message, contentIndex: 0, delta: "a".repeat(2200) },
+		});
+		vi.advanceTimersByTime(28_000);
+		for (const width of [140, 60, 36, 24, 12, 4, 1]) {
+			const lines = footer.render(width);
+			expect(lines).toHaveLength(2);
+			for (const line of lines) expect(visibleWidth(line)).toBeLessThanOrEqual(width);
+			if (width >= 36) {
+				expect(stripAnsi(lines[0])).toMatch(/modo: Análise .*Pensando 2.2k · 28s$/);
+				expect(stripAnsi(lines[1])).toContain("ctx 12.3%/200k (auto) +~550");
+			}
+		}
+		expect(entries).toHaveBeenCalledTimes(1);
+		vi.useRealTimers();
+	});
+
+	it("refreshes a quiet footer without an animated spinner and stops after settling or disposal", () => {
+		vi.useFakeTimers();
+		const live = new LiveRun();
+		const session = createSession({
+			sessionName: "",
+			modelId: "qwen-3.8-max",
+			reasoning: true,
+			thinkingLevel: "xhigh",
+			usage: { input: 12345, output: 12345, cacheRead: 85000, cacheWrite: 0, cost: { total: 2 } },
+		});
+		const draw = vi.fn();
+		const footer = new FooterComponent(session, createFooterData(1), live, draw);
+		live.handleEvent({ type: "agent_start" });
+		expect(stripAnsi(footer.render(52)[1])).toMatch(/^ctx .*qwen-3.8-max • xhigh$/);
+		vi.advanceTimersByTime(1000);
+		expect(draw).toHaveBeenCalledTimes(1);
+		footer.render(52);
+		vi.advanceTimersByTime(1000);
+		expect(draw).toHaveBeenCalledTimes(2);
+		footer.render(52);
+		live.handleEvent({ type: "agent_settled", aborted: false });
+		footer.render(52);
+		vi.advanceTimersByTime(1000);
+		live.handleEvent({ type: "agent_start" });
+		footer.render(52);
+		footer.dispose();
+		vi.advanceTimersByTime(1000);
+		expect(draw).toHaveBeenCalledTimes(2);
+		vi.useRealTimers();
 	});
 
 	it("keeps all lines within width for wide session names", () => {

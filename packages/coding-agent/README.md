@@ -1,7 +1,10 @@
 # Ciel CLI
 
-Compile o [monorepo](../../README.md) e execute `node packages/coding-agent/dist/bundle/cli.js`
-a partir da raiz. Os exemplos abaixo presumem que `node_modules/.bin` está no `PATH`.
+Siga os [primeiros passos](../../README.md#primeiros-passos) e execute
+`./.artifacts/ciel` na raiz do checkout. Os exemplos abaixo usam o
+[comando `ciel` no `PATH`](../../README.md#usar-ciel-de-qualquer-diretório).
+Para iniciar a interface TypeScript diretamente, use
+`node packages/coding-agent/dist/bundle/cli.js`.
 
 ```sh
 ciel --help
@@ -35,7 +38,10 @@ completo. O provedor Google via `GEMINI_API_KEY` é independente.
 
 ## Atualização
 
-Atualize o checkout do Ciel, execute `npm ci --ignore-scripts` e `npm run build`.
+Atualize o checkout do Ciel e execute `npm ci --ignore-scripts`, `npm run build`
+e `make build` na raiz. Se usa o mapa ou o executor nativo, substitua o último
+comando por `make build-executor`. Reabra `ciel` para carregar a nova versão.
+
 Sem `CIEL_VERSION_URL`, não há consulta de versão e `ciel update --self`
 mostra as instruções de atualização. `ciel update --extensions` e
 `ciel update --models` têm destinos próprios.

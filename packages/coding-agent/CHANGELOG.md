@@ -11,6 +11,8 @@
 - Added `ToolDefinition.directCallError(name, loadout)`: while the tool is active, it gives the error text of the model's direct call of a tool the turn does not have, instead of `Tool <name> not found`
 - Added Ciel's `ask_question` and `tasklist` tools, the branch progress widget and `/ciel tarefas` to review tasks after navigation, compaction or resume
 - Added `/digest` to save an offline HTML, JSON or filtered Markdown report of the active branch through the local Go CLI
+- Added live turn, streaming, tool and approval progress to the terminal, with a warning after 45 seconds of provider silence
+- Added Rust-based Bash summaries with command timings, pipeline stage exit codes and the original script in expanded output and approvals
 
 ### Changed
 
@@ -19,8 +21,9 @@
 - Extension and resource paths (settings, `--extension`, package manifests) no longer have their Unicode spaces replaced with ASCII spaces, so `my　extension.ts` (U+3000) loads; leading and trailing whitespace is still trimmed as before. The `normalizeUnicodeSpaces` option of the internal path helpers is removed
 - While `codemode` is active, the model's direct call of a tool only scripts reach (an MCP tool behind code mode, a `codemode` or `deferred` tool not loaded) fails with "Tool X is not available as a direct tool call: call it from a codemode script, as `await tools.X(args)`" instead of "Tool X not found"
 - pi's `User-Agent`, to providers and in its own requests, ends in `pi-coding-agent`: `pi/<version> (<platform>; <runtime>; <arch>) pi-coding-agent`
-- Ciel shows eligible skill descriptions by default and suggests when to combine the project map with CodeMode or direct searches
+- Ciel shows a skill count at startup and defaults to on-demand discovery when search and a reader are available. Set `CIEL_SKILLS_MODE=index` for descriptions or `native` for descriptions and paths
 - The native `read` adapter can select lines at the source while sharing formatting and truncation with the Node adapter
+- The offline digest shares the `/export` viewer's styles and resizable sidebar, with search and filters for tool failures and Guardian alerts
 
 ### Fixed
 

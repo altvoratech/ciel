@@ -315,8 +315,12 @@ export class Governance {
 				}
 				const dialog = AbortSignal.any([signal, worker.closed.signal, AbortSignal.timeout(120000)]);
 				const title = [tool, op.cwd, op.command, op.path, ...findings.map((f) => `${f.reason} ${f.detail}`)]
+					.map((s, index) => {
+						if (!s) return "";
+						const quoted = JSON.stringify(s).replace(/\p{Cf}/gu, (c) => `\\u{${c.codePointAt(0)?.toString(16)}}`);
+						return tool === "bash" && index === 2 ? `Bash original: ${quoted}` : quoted;
+					})
 					.filter(Boolean)
-					.map((s) => JSON.stringify(s))
 					.join("\n");
 				const choice = await interruptible(
 					ui.select(title, ["Negar", "Permitir"], {

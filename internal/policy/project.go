@@ -9,6 +9,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/altvoratech/ciel/internal/config"
 )
 
 var errTarget = errors.New("unverified target")
@@ -146,13 +148,28 @@ func (i *inspection) target(path string, deleting bool) (root string, outside bo
 		if err != nil {
 			return
 		}
-		i.Profile, err = canonical(i.Cwd, i.Profile)
+		// A temporary --agent-dir must not turn the user's default profile into scratch space.
+		home, e := config.DefaultProfile()
+		if e != nil {
+			return "", false, e
+		}
+		active := i.Profile
+		i.Profile, err = canonical(i.Cwd, active)
 		if err != nil {
 			return
 		}
+		i.homeProfile = i.Profile
+		if home != active {
+			i.homeProfile, err = canonical(i.Cwd, home)
+			if err != nil {
+				return
+			}
+		}
 	}
-	if inside(path, i.Profile) || deleting && inside(i.Profile, path) ||
-		i.project != i.Root && (inside(path, i.Root) || deleting && inside(i.Root, path)) {
+	affects := func(dir string) bool {
+		return inside(path, dir) || deleting && inside(dir, path)
+	}
+	if affects(i.Profile) || i.homeProfile != i.Profile && affects(i.homeProfile) || i.project != i.Root && affects(i.Root) {
 		i.add(Deny, "autodefesa", "Ciel profile and source files are protected.", path, path)
 		return
 	}

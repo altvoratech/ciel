@@ -22,7 +22,8 @@ os eventos em tempo real. A CLI funciona sem servidor HTTP e sem instalar o Pi.
 
 ## Primeiros passos
 
-Você precisa de **Go 1.27.5+** com CGO e compilador C, **Node.js 22.19+**, Git, npm e GNU Make.
+Você precisa de **Go 1.27.5+** com CGO e compilador C, **Node.js 22.19+**,
+[Rust e Cargo](TESTING.md#preparar-o-checkout), Git, npm e GNU Make.
 O primeiro build baixa os catálogos de modelos.
 
 ```sh
@@ -44,6 +45,33 @@ O `export` vale para o terminal atual. Para abrir direto da raiz, use `./.artifa
 Para escolher um modelo só nesta execução, use, por exemplo,
 `ciel --model google/gemini-2.5-flash`. Ao retomar uma conversa, o Ciel recupera
 o modelo dela. Use `--continue --model provedor/id` para escolher outro.
+
+### Usar `ciel` de qualquer diretório
+
+Se `~/.local/bin` já está no `PATH`, você pode criar um link para o executável
+uma vez, na raiz do checkout:
+
+```sh
+mkdir -p "$HOME/.local/bin"
+ln -s "$PWD/.artifacts/ciel" "$HOME/.local/bin/ciel"
+```
+
+Se o comando já existe, confira primeiro qual versão o terminal abre:
+
+```sh
+command -v ciel
+realpath "$(command -v ciel)"
+```
+
+Se o segundo comando mostrar o caminho deste checkout seguido de
+`/.artifacts/ciel`, basta recompilar e reabrir `ciel`. O link continua válido.
+Para retomar a conversa, use `ciel --continue` no diretório do projeto.
+
+Após mudanças locais, rode `npm run build:offline` e `make build` na raiz
+do Ciel. O primeiro atualiza a interface e a sessão com os catálogos locais;
+o segundo compila a CLI Go, a política e o visualizador Bash em Rust.
+Se também precisar do daemon Rust, use `make build-executor` no lugar de
+`make build`.
 
 ## Comandos
 
@@ -71,6 +99,10 @@ o modelo dela. Use `--continue --model provedor/id` para escolher outro.
 
 ### Acompanhar o trabalho no terminal
 
+Na inicialização, `[Skills] 78 · sob demanda` indica quantas skills foram
+descobertas. **Ctrl+O** abre a lista. O modelo pode buscar uma skill pela
+tarefa ou pelo nome. Para escolher uma diretamente, use `/skill:nome`.
+
 Cada chamada nativa mostra o comando ou alvo e o estado da execução. Quando o
 modelo informa uma finalidade, ela aparece acima da operação. **OK** indica
 que a ferramenta terminou sem erro. Uma busca com zero resultados também pode
@@ -80,9 +112,20 @@ terminar com **OK**.
 mostra os totais do projeto ou uma prévia dos resultados. Clique em uma chamada
 ou use **Ctrl+O** para expandir os detalhes, inclusive após `ciel --continue`.
 
-No rodapé, **Pedido** conta as chamadas com resultado no ramo atual desde a
-última mensagem do usuário. Mostra erros, duração ao terminar e custo estimado
-quando disponível. A linha de tokens e custo acima acumula a sessão inteira.
+No Bash do modelo, `echo 'ok' | tail -1` aparece como `print('ok') → últimas 1`,
+com o resultado de cada etapa e o tempo do pipeline inteiro. **Ctrl+O** mostra
+o Bash original, incluindo o prefixo configurado. O diálogo de aprovação
+sempre usa o comando original. [Veja quais scripts têm medição por comando](docs/ciel.md#visualização-do-bash).
+
+O rodapé acompanha o turno, a resposta do modelo, as ferramentas em execução
+e a espera por aprovação. `+~` indica uma estimativa de tokens durante a
+resposta. Após 45 segundos sem atualização do modelo, o terminal avisa e
+continua aguardando. Ajuste o intervalo com `CIEL_STALL_WARN_MS` ou use `0`
+para desativar o aviso.
+
+**Pedido** conta as chamadas com resultado no ramo atual desde a última
+mensagem do usuário. Mostra erros, duração ao terminar e custo estimado
+quando disponível. Os totais de tokens e custo acumulam a sessão inteira.
 
 Em trabalhos com várias etapas, o modelo pode usar `tasklist`. O terminal
 mostra o progresso e a tarefa atual, por exemplo **Tarefas: 1/3 · Em andamento ·
@@ -124,6 +167,11 @@ Abra o Ciel na raiz do projeto e pergunte, por exemplo: “Quem depende de
 `src/parser.ts`? Mostre o caminho até os testes.” Em Análise, Plan e Build,
 o agente pode consultar `ciel_map` para localizar símbolos, seguir imports e
 estimar o impacto de uma mudança. O índice só é criado na primeira consulta.
+
+`ciel_map` atualiza o índice interno do Ciel sob demanda. Para atualizar os
+relatórios em `project-map/out/`, use o gerador do próprio projeto. O arquivo
+`map.sqlite` do perfil guarda também o histórico das últimas dez varreduras
+com mudanças. Recriar o índice não recupera esse histórico.
 
 O mapa é estático. Confirme as relações no código antes de remover um arquivo
 sem consumidores conhecidos. Veja as [consultas e os limites](contracts/README.md#mapa-do-projeto).

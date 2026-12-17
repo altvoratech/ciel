@@ -9,7 +9,10 @@ isola o processo do sistema operacional. O [avaliador Go](internal/policy/)
 
 O Ciel verifica ferramentas diretas, chamadas filhas (inclusive CodeMode),
 operações MCP reconhecidas e Bash da sessão. O avaliador bloqueia elevação
-de privilégio pelo Bash e alterações no perfil. Protege o código do próprio
+de privilégio pelo Bash e alterações reconhecidas no perfil ativo e no
+padrão (`~/.ciel/agent/`), mesmo com `--agent-dir`. Por exemplo, uma tentativa
+de excluir `projects/<id>/map.sqlite` com `rm` é bloqueada antes da execução,
+sem opção de aprovar. Protege o código do próprio
 Ciel quando o projeto aberto é outro. Se faltar o avaliador ou a inspeção
 de um alvo falhar, a chamada é bloqueada.
 

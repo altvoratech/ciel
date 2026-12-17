@@ -9,7 +9,7 @@ temporário. O teste cria suas próprias credenciais e não consome tokens.
 
 Execute os comandos na raiz. Use Go 1.27.5+, Node.js 22.19+, Git, npm, GNU Make e
 um shell POSIX. As gramáticas do mapa exigem CGO e compilador C.
-Para o executor, instale Cargo e a [versão de Rust fixada no projeto](packages/env/daemon/rust-toolchain.toml).
+Para o visualizador Bash e o executor, instale Cargo e a [versão de Rust fixada no projeto](packages/env/daemon/rust-toolchain.toml).
 Para comparar as buscas, disponibilize `rg` e `fd` (ou `fdfind`) no `PATH`.
 
 ```sh
@@ -21,7 +21,8 @@ make verify
 
 A primeira instalação, a obtenção dos catálogos e a compilação do daemon podem
 precisar de rede. Após mudar TypeScript, rode `npm run build:offline` para
-atualizar `dist/` com os dados locais. `make build` recompila apenas Go.
+atualizar `dist/` com os dados locais. `make build` compila os binários Go e
+o visualizador Bash em Rust. `make build-executor` inclui também o daemon.
 
 ## Mapa do projeto
 
@@ -86,7 +87,7 @@ provedor pode aparecer como zero. A simulação local não mede escolha do model
 | `make test-race` | Mudanças em concorrência, cancelamento ou encerramento de processos Go. |
 | `make test-integration` | Conversa, ferramentas, aprovações, seleção de modelo e retomada entre Go e TypeScript. |
 | `make test-web` | Build React, tipos, replay SSE, componentes e integração HTTP/RPC com o terminal. |
-| `make test-rust` | Testes do daemon via `cargo test --locked`. |
+| `make test-rust` | Testes do visualizador Bash e do daemon via `cargo test --locked`. |
 | `make test-contract` | Compilação do daemon, comparação de `read` e quatro suítes de `packages/env`. |
 | `make test` | Go, Rust, contratos e integração. |
 | `make check` | Formatação Go, `go vet` e `npm run check`. |
@@ -140,6 +141,11 @@ cd packages/coding-agent
 Os testes simulam argumentos parciais, erro de comando, leitura limitada,
 paginação do mapa e retomada sem o processo do mapa. O rodapé deve separar
 o custo acumulado da sessão do pedido atual, inclusive ao trocar de ramo.
+
+Em Linux com Bash 5+, `make test-integration` também executa os
+[testes de visualização do Bash](packages/coding-agent/test/bash-view.test.ts).
+Eles comparam Node e Rust com escrita única, `pipefail`, `errexit`, comandos
+pulados, prefixos, expansão do original e execução sem o visualizador.
 
 Validação manual em Linux com `tmux`, perfil temporário e provedor local:
 `overview`, `impact` de `lib.ts`, leitura parcial de `main.ts`, um comando

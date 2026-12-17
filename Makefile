@@ -1,7 +1,10 @@
 .PHONY: build build-executor build-web check test test-go test-rust test-race test-contract test-integration test-web coverage verify
 
+BASH_VIEW = --locked --manifest-path cmd/ciel-bash-view/Cargo.toml --target-dir .artifacts/bash-view
+
 build:
 	go build -o .artifacts/ ./cmd/...
+	cargo build $(BASH_VIEW) --release
 
 check:
 	@files="$$(gofmt -l cmd internal)" && { test -z "$$files" || { echo "$$files"; exit 1; }; }
@@ -25,6 +28,7 @@ test-race:
 	go test -race ./...
 
 test-rust:
+	cargo test $(BASH_VIEW)
 	cd packages/env/daemon && cargo test --locked
 
 build-executor: build
@@ -36,7 +40,7 @@ test-contract: build-executor
 
 test-integration: build-executor
 	CIEL_EXECUTOR=rust node scripts/ciel-smoke.mjs .artifacts/ciel
-	cd packages/coding-agent && CIEL_EXECUTOR=rust node ../../node_modules/vitest/dist/cli.js --run test/suite/agent-session-governance.test.ts test/suite/agent-session-executor.test.ts test/suite/agent-session-bash-persistence.test.ts test/suite/agent-session-modes.test.ts test/qwen-levels.test.ts test/system-prompt-updates.test.ts
+	cd packages/coding-agent && CIEL_EXECUTOR=rust node ../../node_modules/vitest/dist/cli.js --run test/bash-view.test.ts test/suite/agent-session-governance.test.ts test/suite/agent-session-executor.test.ts test/suite/agent-session-bash-persistence.test.ts test/suite/agent-session-modes.test.ts test/qwen-levels.test.ts test/system-prompt-updates.test.ts
 
 coverage: build-web
 	mkdir -p coverage

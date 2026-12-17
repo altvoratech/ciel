@@ -44,8 +44,9 @@ type Finding struct {
 type inspection struct {
 	ctx context.Context
 	Call
-	project string
-	found   []Finding
+	project     string
+	homeProfile string
+	found       []Finding
 }
 
 // Evaluate returns all applicable rules, strongest first. No findings means allow.

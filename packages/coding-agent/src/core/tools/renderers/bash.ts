@@ -6,22 +6,63 @@
  * tool definition, so the tool's public shape is unchanged.
  */
 
-import { Container, Spacer, Text } from "@earendil-works/pi-tui";
+import { Container, Spacer, Text, truncateToWidth } from "@earendil-works/pi-tui";
 import { keyHint } from "../../../modes/interactive/components/keybinding-hints.ts";
 import { VisualLinePreview } from "../../../modes/interactive/components/visual-truncate.ts";
 import { theme } from "../../../modes/interactive/theme/theme.ts";
+import type { BashRow } from "../../bash-view.ts";
 import type { ToolDefinition, ToolRenderResultOptions } from "../../extensions/types.ts";
-import type { BashToolDetails } from "../bash.ts";
-import { getTextOutput, invalidArgText, startToolTimer, str, toolActivity, toolTimerText } from "../render-utils.ts";
+import type { BashRenderState, BashToolDetails } from "../bash.ts";
+import {
+	formatToolDuration,
+	getTextOutput,
+	invalidArgText,
+	startToolTimer,
+	str,
+	toolActivity,
+	toolTimerText,
+} from "../render-utils.ts";
 import { DEFAULT_MAX_BYTES, formatSize } from "../truncate.ts";
 
 const BASH_PREVIEW_LINES = 5;
 export const BASH_UPDATE_THROTTLE_MS = 100;
+
+function visibleCommand(text: string): string {
+	return text.replace(/[^\S\n ]|[\p{Cf}\p{Cc}]/gu, (c) => (c === "\n" ? c : `\\u{${c.codePointAt(0)?.toString(16)}}`));
+}
+
+function renderRows(rows: BashRow[], expanded: boolean): string {
+	const lines: string[] = [];
+	const hidden = expanded ? 0 : Math.max(0, rows.length - 10);
+	if (hidden) lines.push(theme.fg("muted", `… ${hidden} anteriores`));
+	for (const { condition, commands, result } of rows.slice(hidden)) {
+		const stages = commands.map((command, i) => {
+			const code = result.kind === "done" ? result.codes[i] : undefined;
+			const text = visibleCommand(command);
+			const label = expanded ? text : truncateToWidth(text.replaceAll("\n", " ↵ "), 100, "…");
+			const status =
+				code === undefined ? "" : code === 0 ? theme.fg("success", " ✓") : theme.fg("error", ` saída ${code}`);
+			return theme.fg(code === undefined ? "dim" : "toolTitle", label) + status;
+		});
+		const time =
+			result.kind === "done"
+				? `  ${result.ms < 1000 ? `${result.ms || "<1"} ms` : formatToolDuration(result.ms)}`
+				: "  não executado";
+		lines.push(
+			(condition ? theme.fg("accent", `${condition} `) : "") +
+				stages.join(theme.fg("accent", " → ")) +
+				theme.fg("muted", time),
+		);
+	}
+	return lines.join("\n");
+}
+
 function formatShellCall(args: { command?: string; timeout?: number } | undefined, prompt: string): string {
 	const command = str(args?.command);
 	const timeout = args?.timeout as number | undefined;
 	const timeoutSuffix = timeout ? theme.fg("muted", ` (timeout ${timeout}s)`) : "";
-	const commandDisplay = command === null ? invalidArgText(theme) : command ? command : theme.fg("toolOutput", "...");
+	const commandDisplay =
+		command === null ? invalidArgText(theme) : command ? visibleCommand(command) : theme.fg("toolOutput", "...");
 	return theme.fg("toolTitle", theme.bold(`${prompt} ${commandDisplay}`)) + timeoutSuffix;
 }
 function rebuildBashResultRenderComponent(
@@ -100,6 +141,7 @@ export function createShellRenderers(prompt: string): Pick<ToolDefinition<any, a
 		renderCall(args, _theme, context) {
 			startToolTimer(context);
 			const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
+			context.state.header = text;
 			const command = formatShellCall(args as Parameters<typeof formatShellCall>[0], prompt);
 			text.setText(toolActivity(context, theme) + command);
 			return text;
@@ -110,6 +152,25 @@ export function createShellRenderers(prompt: string): Pick<ToolDefinition<any, a
 			const timerText = context.durationMs === undefined ? timer : undefined;
 			const component = (context.lastComponent as Container | undefined) ?? new Container();
 			rebuildBashResultRenderComponent(component, result, options, context.showImages, timerText);
+			const details: BashToolDetails | undefined = result.details;
+			const state: BashRenderState = context.state;
+			if (prompt === "$" && state.header && details && (details.rows?.length || details.commandPrefix)) {
+				const args = context.args as { command: string; timeout?: number };
+				const command = details.commandPrefix ? `${details.commandPrefix}\n${args.command}` : args.command;
+				if (!details.rows?.length) {
+					state.header.setText(toolActivity(context, theme) + formatShellCall({ ...args, command }, prompt));
+					component.invalidate();
+					return component;
+				}
+				const timeout = args.timeout ? ` · timeout ${args.timeout}s` : "";
+				const original = options.expanded
+					? `\n${theme.fg("muted", "Bash original")}\n${theme.fg("toolTitle", `$ ${visibleCommand(command)}`)}`
+					: "";
+				const hint = options.expanded ? "" : ` · ${keyHint("app.tools.expand", "ver original")}`;
+				state.header.setText(
+					`${toolActivity(context, theme)}${theme.bold("Bash")}${timeout}${hint}\n${renderRows(details.rows, options.expanded)}${original}`,
+				);
+			}
 			component.invalidate();
 			return component;
 		},

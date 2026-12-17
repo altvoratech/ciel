@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/altvoratech/ciel/internal/history"
+	exporthtml "github.com/altvoratech/ciel/packages/coding-agent/src/core/export-html"
 )
 
 type Options struct {
@@ -70,12 +71,26 @@ func Session(ctx context.Context, index *history.Index, id, leaf string, opts Op
 //go:embed viewer.html
 var viewer string
 
+// Only compile embedded assets into the template. All report fields pass through html/template.
+func viewerTemplate() (*template.Template, error) {
+	css := strings.NewReplacer(
+		"{{THEME_VARS}}", "",
+		"{{BODY_BG}}", "#21252c",
+		"{{CONTAINER_BG}}", "#282c34",
+		"{{INFO_BG}}", "#4e2f1b",
+	).Replace(exporthtml.CSS)
+	source := strings.NewReplacer("{{CSS}}", css, "{{SIDEBAR_JS}}", exporthtml.Sidebar).Replace(viewer)
+	return template.New("digest").Funcs(template.FuncMap{"turn": func(i int) string {
+		return fmt.Sprintf("%02d", i+1)
+	}}).Parse(source)
+}
+
 func (r report) render(out io.Writer, tree history.Tree, opts Options) error {
 	switch {
 	case opts.JSON:
 		return json.NewEncoder(out).Encode(r)
 	case opts.HTML:
-		t, err := template.New("digest").Parse(viewer)
+		t, err := viewerTemplate()
 		if err != nil {
 			return err
 		}

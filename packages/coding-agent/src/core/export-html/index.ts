@@ -144,6 +144,7 @@ function generateHtml(sessionData: SessionData, themeName?: string): string {
 	const templateDir = getExportTemplateDir();
 	const template = readFileSync(join(templateDir, "template.html"), "utf-8");
 	const templateCss = readFileSync(join(templateDir, "template.css"), "utf-8");
+	const sidebarJs = readFileSync(join(templateDir, "sidebar.js"), "utf-8");
 	const templateJs = readFileSync(join(templateDir, "template.js"), "utf-8");
 	const markedJs = readFileSync(join(templateDir, "vendor", "marked.min.js"), "utf-8");
 	const markedCjkFriendlyJs = readFileSync(join(templateDir, "vendor", "marked-cjk-friendly.min.js"), "utf-8");
@@ -172,7 +173,7 @@ function generateHtml(sessionData: SessionData, themeName?: string): string {
 
 	return template
 		.replace("{{CSS}}", () => css)
-		.replace("{{JS}}", () => templateJs)
+		.replace("{{JS}}", () => `${sidebarJs}\n${templateJs}`)
 		.replace("{{SESSION_DATA}}", () => sessionDataBase64)
 		.replace("{{MARKED_JS}}", () => markedJs)
 		.replace("{{MARKED_CJK_FRIENDLY_JS}}", () => markedCjkFriendlyJs)

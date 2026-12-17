@@ -1,6 +1,7 @@
 import type { ProgramStatus, Terminal } from "@earendil-works/pi-tui";
 import { APP_NAME } from "../../config.ts";
 import type { AgentSessionEvent } from "../../core/agent-session.ts";
+import { LiveRun } from "./live-run.ts";
 
 export type BlockedStatus = { kind: NonNullable<ProgramStatus["kind"]>; message: string };
 
@@ -20,6 +21,7 @@ function firstLine(text: string | undefined): string {
  * and assistant output are never reported.
  */
 export class ProgramStatusReporter {
+	readonly live = new LiveRun();
 	private readonly getTerminal: () => Terminal;
 	private readonly getSessionName: () => string | undefined;
 	private runActive = false;
@@ -38,6 +40,7 @@ export class ProgramStatusReporter {
 	}
 
 	handleEvent(event: AgentSessionEvent): void {
+		this.live.handleEvent(event);
 		switch (event.type) {
 			case "agent_start":
 				this.runActive = true;
@@ -90,6 +93,7 @@ export class ProgramStatusReporter {
 
 	/** Forget the previous session's run, for example after switching sessions. */
 	reset(): void {
+		this.live.reset();
 		this.runActive = false;
 		this.compacting = false;
 		this.runResult = { state: "done" };
@@ -99,6 +103,7 @@ export class ProgramStatusReporter {
 
 	report(): void {
 		const status: ProgramStatus = { ...this.currentStatus(), app: APP_NAME };
+		this.live.setBlocked(status.kind);
 		const key = JSON.stringify(status);
 		if (key === this.lastReport) return;
 		this.lastReport = key;

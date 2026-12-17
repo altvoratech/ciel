@@ -11,6 +11,7 @@ import {
 	SHELL_COMMAND_ENV_VAR,
 	type ShellConfig,
 } from "../utils/shell.ts";
+import { runBashWithView } from "./bash-view.ts";
 import { ExecutorConnection } from "./executor-connection.ts";
 import { type BashOperations, createLocalBashOperations, resolveTimeoutMs } from "./tools/bash.ts";
 import type { ToolsOptions } from "./tools/index.ts";
@@ -251,8 +252,12 @@ export class Executor {
 				commandPrefix,
 				shellPath,
 				operations: {
-					exec: (command, cwd, opts) =>
-						bash.exec(command, cwd, { ...opts, timeout: opts.timeout ?? bashTimeoutSeconds() }),
+					exec: (command, cwd, opts) => {
+						const options = { ...opts, timeout: opts.timeout ?? bashTimeoutSeconds() };
+						return process.platform === "win32" || shellPath || getShellConfig().shell !== "/bin/bash"
+							? bash.exec(command, cwd, options)
+							: runBashWithView(bash, command, cwd, options);
+					},
 				},
 			},
 			read: { autoResizeImages },

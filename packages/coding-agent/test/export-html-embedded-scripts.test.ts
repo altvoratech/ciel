@@ -37,10 +37,13 @@ describe("HTML export embedded scripts", () => {
 		expect(html).toContain("$${totalCost.toFixed(3)}");
 	});
 
-	it.each(["template.js", "vendor/marked.min.js", "vendor/marked-cjk-friendly.min.js", "vendor/highlight.min.js"])(
-		"embeds %s unchanged",
-		(path) => {
-			expect(html).toContain(readTemplateFile(path));
-		},
-	);
+	it.each([
+		"sidebar.js",
+		"template.js",
+		"vendor/marked.min.js",
+		"vendor/marked-cjk-friendly.min.js",
+		"vendor/highlight.min.js",
+	])("embeds %s unchanged", (path) => {
+		expect(html).toContain(readTemplateFile(path));
+	});
 });

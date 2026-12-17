@@ -7,6 +7,7 @@ import type { ContextUsage } from "../../../core/extensions/types.ts";
 import type { ReadonlyFooterDataProvider } from "../../../core/footer-data-provider.ts";
 import { formatToolDuration } from "../../../core/tools/render-utils.ts";
 import { addUsageToTotals, createUsageTotals, type UsageTotals } from "../../../core/usage-totals.ts";
+import type { LiveRun } from "../live-run.ts";
 import { theme } from "../theme/theme.ts";
 
 /**
@@ -110,10 +111,20 @@ export class FooterComponent implements Component {
 	private session: AgentSession;
 	private footerData: ReadonlyFooterDataProvider;
 	private sessionStats?: SessionStats;
+	private readonly live?: LiveRun;
+	private readonly requestRender?: () => void;
+	private clock?: NodeJS.Timeout;
 
-	constructor(session: AgentSession, footerData: ReadonlyFooterDataProvider) {
+	constructor(
+		session: AgentSession,
+		footerData: ReadonlyFooterDataProvider,
+		live?: LiveRun,
+		requestRender?: () => void,
+	) {
 		this.session = session;
 		this.footerData = footerData;
+		this.live = live;
+		this.requestRender = requestRender;
 	}
 
 	setSession(session: AgentSession): void {
@@ -132,12 +143,9 @@ export class FooterComponent implements Component {
 		// No-op: git branch is cached/invalidated by provider
 	}
 
-	/**
-	 * Clean up resources.
-	 * Git watcher cleanup now handled by provider.
-	 */
 	dispose(): void {
-		// Git watcher cleanup handled by provider
+		clearTimeout(this.clock);
+		this.clock = undefined;
 	}
 
 	/**
@@ -225,6 +233,7 @@ export class FooterComponent implements Component {
 
 		// Build stats line
 		const statsParts = [];
+		const estimate = this.live?.estimatedTokens;
 		if (usageTotals.input) statsParts.push(`↑${formatTokens(usageTotals.input)}`);
 		if (usageTotals.output) statsParts.push(`↓${formatTokens(usageTotals.output)}`);
 		if (usageTotals.cacheRead) statsParts.push(`R${formatTokens(usageTotals.cacheRead)}`);
@@ -256,23 +265,14 @@ export class FooterComponent implements Component {
 		} else {
 			contextPercentStr = contextPercentDisplay;
 		}
-		statsParts.push(contextPercentStr);
+		let statsLeft = `ctx ${contextPercentStr}`;
+		if (estimate) statsLeft += ` ${theme.fg("accent", `+~${formatTokens(estimate)}`)}`;
 		if (areExperimentalFeaturesEnabled()) {
 			statsParts.push(`${theme.fg("dim", "•")} ${theme.bold(theme.fg("warning", "xp"))}`);
 		}
 
-		let statsLeft = statsParts.join(" ");
-
 		// Add model name on the right side, plus thinking level if model supports it
 		const modelName = state.model?.id || "no-model";
-
-		let statsLeftWidth = visibleWidth(statsLeft);
-
-		// If statsLeft is too wide, truncate it
-		if (statsLeftWidth > width) {
-			statsLeft = truncateToWidth(statsLeft, width, "...");
-			statsLeftWidth = visibleWidth(statsLeft);
-		}
 
 		// Calculate available space for padding (minimum 2 spaces between stats and model)
 		const minPadding = 2;
@@ -291,50 +291,51 @@ export class FooterComponent implements Component {
 			rightSideWithoutProvider += ` → ${routed.model.id}${level}`;
 		}
 
+		// Keep context and the streaming estimate, then fit complete counters alongside the model.
+		const room = width - minPadding - visibleWidth(rightSideWithoutProvider);
+		let statsLeftWidth = visibleWidth(statsLeft);
+		for (const field of statsParts) {
+			const fieldWidth = 1 + visibleWidth(field);
+			if (statsLeftWidth + fieldWidth > room) break;
+			statsLeft += ` ${field}`;
+			statsLeftWidth += fieldWidth;
+		}
+		if (statsLeftWidth > width) {
+			statsLeft = truncateToWidth(statsLeft, width, "…");
+			statsLeftWidth = visibleWidth(statsLeft);
+		}
+
 		// Prepend the provider in parentheses if there are multiple providers and there's enough room
 		let rightSide = rightSideWithoutProvider;
 		if (this.footerData.getAvailableProviderCount() > 1 && state.model) {
-			rightSide = `(${state.model!.provider}) ${rightSideWithoutProvider}`;
+			rightSide = `(${state.model.provider}) ${rightSideWithoutProvider}`;
 			if (statsLeftWidth + minPadding + visibleWidth(rightSide) > width) {
 				// Too wide, fall back
 				rightSide = rightSideWithoutProvider;
 			}
 		}
 
-		const rightSideWidth = visibleWidth(rightSide);
-		const totalNeeded = statsLeftWidth + minPadding + rightSideWidth;
-
-		let statsLine: string;
-		if (totalNeeded <= width) {
-			// Both fit - add padding to right-align model
-			const padding = " ".repeat(width - statsLeftWidth - rightSideWidth);
-			statsLine = statsLeft + padding + rightSide;
-		} else {
-			// Need to truncate right side
-			const availableForRight = width - statsLeftWidth - minPadding;
-			if (availableForRight > 0) {
-				const truncatedRight = truncateToWidth(rightSide, availableForRight, "");
-				const truncatedRightWidth = visibleWidth(truncatedRight);
-				const padding = " ".repeat(Math.max(0, width - statsLeftWidth - truncatedRightWidth));
-				statsLine = statsLeft + padding + truncatedRight;
-			} else {
-				// Not enough space for right side at all
-				statsLine = statsLeft;
-			}
-		}
-
-		// Apply dim to each part separately. statsLeft may contain color codes (for context %)
-		// that end with a reset, which would clear an outer dim wrapper. So we dim the parts
-		// before and after the colored section independently.
-		const dimStatsLeft = theme.fg("dim", statsLeft);
-		const remainder = statsLine.slice(statsLeft.length); // padding + rightSide
-		const dimRemainder = theme.fg("dim", remainder);
+		const model = truncateToWidth(rightSide, Math.max(0, width - statsLeftWidth - minPadding), "…");
+		const gap = " ".repeat(Math.max(0, width - statsLeftWidth - visibleWidth(model)));
+		const statsLine = theme.fg("dim", statsLeft) + gap + theme.fg("dim", model);
 
 		const extensionStatuses = this.footerData.getExtensionStatuses();
 		const mode = extensionStatuses.get(modeEntry);
-		const prefix = mode ? `${theme.fg("accent", sanitizeStatusText(mode))}  ` : "";
-		const pwdLine = truncateToWidth(prefix + theme.fg("dim", pwd), width, theme.fg("dim", "..."));
-		const lines = [pwdLine, dimStatsLeft + dimRemainder];
+		const status = this.live?.status();
+		// Animated spinners already redraw frequently. Fall back to one tick after a quiet second.
+		if (status?.timed && this.requestRender) {
+			if (this.clock) this.clock.refresh();
+			else this.clock = setTimeout(this.requestRender, 1000).unref();
+		} else if (this.clock) {
+			clearTimeout(this.clock);
+			this.clock = undefined;
+		}
+		const modeText = mode ? sanitizeStatusText(mode) : "";
+		const shortMode = modeText.split(" · ", 1)[0];
+		const reserve = shortMode && width >= visibleWidth(shortMode) + 10 ? visibleWidth(shortMode) + 2 : 0;
+		const right = status ? truncateToWidth(theme.fg(status.color, status.text), width - reserve, "…") : "";
+		const available = Math.max(0, width - visibleWidth(right) - (right ? 2 : 0));
+		let summary = "";
 		if (request) {
 			const { calls, errors, tools, durationMs, cost } = request;
 			const parts = [`Pedido: ${calls} ${calls === 1 ? "chamada" : "chamadas"}`];
@@ -342,8 +343,14 @@ export class FooterComponent implements Component {
 			if (this.session.isIdle && durationMs >= 0) parts.push(formatToolDuration(durationMs));
 			if (cost > 0) parts.push(`~$${cost.toFixed(3)}`);
 			parts.push(theme.fg("dim", tools.replace(/[\p{Cc}\p{Cf}]/gu, "")));
-			lines.push(truncateToWidth(parts.join(" · "), width, "…"));
+			summary = parts.join(" · ");
 		}
+		const prefix =
+			visibleWidth(modeText) + Math.min(30, visibleWidth(summary)) + 2 > available ? shortMode : modeText;
+		const fields = [theme.fg("accent", prefix), summary, theme.fg("dim", pwd)].filter((field) => visibleWidth(field));
+		const left = truncateToWidth(fields.join("  "), available, "…");
+		const padding = right ? " ".repeat(Math.max(0, width - visibleWidth(left) - visibleWidth(right))) : "";
+		const lines = [left + padding + right, statsLine];
 
 		// Add extension statuses on a single line, sorted by key alphabetically
 		if (extensionStatuses.size > Number(extensionStatuses.has(modeEntry))) {

@@ -529,10 +529,10 @@ describe("Ciel modes", () => {
 		expect(observed[2]).toBe(observed[0]);
 	});
 
-	it("shows optional guidance for eligible skills and resolves paths only on demand", async () => {
+	it.each([7, 15])("resolves paths on demand with a catalog of %i skills", async (size) => {
 		vi.stubEnv("CIEL_SKILLS_MODE", undefined);
 		const loader = createTestResourceLoader();
-		const skills = Array.from({ length: 15 }, (_, i) => ({
+		const skills = Array.from({ length: size }, (_, i) => ({
 			name: i === 0 ? "private" : i === 1 ? "security" : `guide-${i}`,
 			description: i === 3 ? "Compare wrappers.\nUseful for <Button> migrations." : "security guidelines",
 			filePath: join(home, `${i}.md`),
@@ -549,11 +549,24 @@ describe("Ciel modes", () => {
 		expect(found).toHaveLength(5);
 		expect(found[0]).toMatchObject({ name: "security", path: skills[1].filePath });
 		expect(getMessageText(result)).not.toContain("private");
+		const compact = getCurrentSystemMessage(h.session.messages)?.sections;
+		expect(compact?.skills).toBeFalsy();
+		expect(compact?.["ciel-skills"]).toContain("ciel_skill_search");
+		expect(compact?.["ciel-skills"]).not.toContain("guide-3");
+		h.setResponses([fauxAssistantMessage("done")]);
+		await h.session.prompt("guide-2");
+		const mentioned = getCurrentSystemMessage(h.session.messages)?.sections;
+		expect(mentioned?.skills).toContain("guide-2");
+		expect(mentioned?.skills).not.toContain("guide-3");
+
+		vi.stubEnv("CIEL_SKILLS_MODE", "index");
+		h.setResponses([fauxAssistantMessage("done")]);
+		await h.session.prompt("go");
 		const sections = getCurrentSystemMessage(h.session.messages)?.sections;
 		const index = sections?.["ciel-skills"];
 		expect(index).toContain("not requirements");
 		expect(index).toContain("- guide-3: Compare wrappers. Useful for &lt;Button&gt; migrations.");
-		expect(index).toContain("- guide-14: security guidelines");
+		expect(index).toContain(`- guide-${size - 1}: security guidelines`);
 		expect(index).not.toContain("private");
 		expect(index).not.toContain(home);
 		expect(sections?.skills).toBeFalsy();
@@ -562,14 +575,6 @@ describe("Ciel modes", () => {
 		await h.session.prompt("guide-2");
 		expect(getCurrentSystemMessage(h.session.messages)?.sections?.["ciel-skills"]).toBe(index);
 
-		vi.stubEnv("CIEL_SKILLS_MODE", "compact");
-		h.setResponses([fauxAssistantMessage("done")]);
-		await h.session.prompt("guide-2");
-		const compact = getCurrentSystemMessage(h.session.messages)?.sections;
-		expect(compact?.skills).toContain("guide-2");
-		expect(compact?.skills).not.toContain("guide-3");
-		expect(compact?.["ciel-skills"]).toContain("ciel_skill_search");
-		expect(compact?.["ciel-skills"]).not.toContain("guide-3");
 		vi.stubEnv("CIEL_SKILLS_MODE", "native");
 		h.setResponses([fauxAssistantMessage("done")]);
 		await h.session.prompt("go");

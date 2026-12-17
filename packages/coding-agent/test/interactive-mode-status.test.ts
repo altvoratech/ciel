@@ -979,20 +979,17 @@ describe("InteractiveMode.showLoadedResources", () => {
 		];
 	}
 
-	test("shows a compact resource listing by default", () => {
+	test("shows only a count for a large skill catalog by default", () => {
 		const fakeThis = createShowLoadedResourcesThis({
 			quietStartup: false,
-			skills: [{ filePath: "/tmp/skill/SKILL.md", name: "commit" }],
+			skills: Array.from({ length: 78 }, (_, i) => ({ filePath: `/tmp/${i}/SKILL.md`, name: `guide-${i}` })),
 		});
 
 		(InteractiveMode as any).prototype.showLoadedResources.call(fakeThis, {
 			force: false,
 		});
 
-		const output = renderAll(fakeThis.loadedResourcesContainer);
-		expect(output).toContain("[Skills]");
-		expect(output).toContain("commit");
-		expect(output).not.toContain("resource-list");
+		expect(normalizeRenderedOutput(fakeThis.loadedResourcesContainer, 40)).toBe("[Skills] 78 · sob demanda");
 	});
 
 	test("shows full resource listing when expanded", () => {

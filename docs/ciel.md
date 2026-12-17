@@ -108,6 +108,14 @@ grava aprovações.
 raiz contém o estado, mesmo antes de uma compactação. `/ciel tarefas` consulta
 esse histórico localmente.
 
+O rodapé acompanha cada turno: mostra a fase, os caracteres de raciocínio
+ou escrita recebidos e o tempo desde o início da execução. `+~` estima um
+token a cada quatro caracteres até chegar o consumo registrado. Com ferramentas
+em paralelo, mostra a mais recente ainda ativa e quantas outras estão abertas.
+O relógio do Bash desconta a espera por aprovação. Após 45 s sem atualização
+do modelo, o terminal avisa sem cancelar o pedido. `CIEL_STALL_WARN_MS` ajusta
+esse intervalo em milissegundos; `0` desativa o aviso.
+
 `/ciel instrucoes on|off|status` controla os perfis de GPT, Claude e das
 famílias Qwen, GLM e DeepSeek, inclusive em IDs com prefixo de gateway.
 Os [textos](../packages/coding-agent/docs/ciel/) são relidos a cada pedido.
@@ -118,19 +126,17 @@ Com `ciel_map` disponível, um exemplo mostra como consultar consumidores e
 continuar a paginação em `codemode` (Build) ou `ciel_consulta` (Análise e Plan).
 O modelo escolhe a estratégia. `CIEL_CODEMODE_PROMPT=0` desliga o complemento.
 
-O terminal lista as skills descobertas. O modelo recebe o nome e a descrição
-das elegíveis, sem o corpo dos arquivos. A descrição orienta a escolha, sem
-exigir uma leitura por coincidência de palavras. Por exemplo, uma skill de
-migração de React pode ajudar numa atualização de versão, mas pouco acrescenta
-a uma correção de texto em um componente. `disable-model-invocation: true`
-reserva a skill para uso explícito com `/skill:nome`.
+O terminal resume as skills descobertas em uma linha. Expanda com **Ctrl+O**
+ou use `--verbose` para ver os caminhos. Com `ciel_skill_search` disponível
+diretamente e `read` ou `bash` ativo, o prompt padrão inclui a orientação de
+busca e até três skills mencionadas pelo nome no pedido, mesmo em catálogos
+pequenos. A busca ignora acentos, reconhece termos como “segurança” e devolve
+até cinco resultados com descrição e caminho. A escolha depende da tarefa.
+`disable-model-invocation: true` reserva a skill para uso explícito com `/skill:nome`.
 
-Com mais de 12 skills elegíveis e `ciel_skill_search` disponível diretamente,
-o prompt padrão usa uma linha por skill. A busca fornece os caminhos sob
-demanda, ignora acentos, reconhece termos como “segurança” e devolve até cinco
-resultados. `CIEL_SKILLS_MODE=compact` reduz esse catálogo à orientação de
-busca e até três skills mencionadas pelo nome. `CIEL_SKILLS_MODE=native`
-inclui todos os caminhos, como nos catálogos menores.
+`CIEL_SKILLS_MODE=index` inclui nomes e descrições das skills elegíveis no
+prompt. `CIEL_SKILLS_MODE=native` inclui também os caminhos. O catálogo nativo
+é usado quando a busca direta não está disponível no prompt padrão.
 
 Nos quatro provedores Qwen Token Plan, o runtime [ajusta os níveis](../packages/coding-agent/src/core/qwen-levels.ts)
 após combinar os catálogos e antes dos ajustes do usuário. O Qwen 3.8 recebe
@@ -178,7 +184,10 @@ O índice fornece o caminho até a raiz e as métricas. O Go relê o JSONL da
 mesma revisão, inclusive os ancestrais anteriores a uma compactação. As
 mensagens não entram no SQLite. O relatório conta os pedidos, identifica
 o resultado de cada turno e soma uso, custo, ferramentas, erros e decisões.
-O [HTML offline](../internal/digest/viewer.html) recebe apenas o relatório.
+O [HTML offline](../internal/digest/viewer.html) usa os estilos e a barra
+lateral redimensionável de `/export`. A busca e os filtros de falhas e do
+Guardian atuam na lista e nos turnos. O arquivo contém apenas o relatório,
+sem o JSONL da sessão.
 
 O Guardian, adaptado do `ciel-export`, sinaliza três falhas consecutivas da
 mesma ferramenta conhecida. `--excerpts` também compara os argumentos das
@@ -242,6 +251,11 @@ serve de referência para comparar os resultados.
 
 ### Mapa do projeto
 
+`ciel_map` consulta o índice interno do Ciel. Ele se atualiza sob demanda e
+não gera os relatórios do Project Map em `project-map/out/`. O `map.sqlite`
+do perfil guarda também as dez últimas varreduras com mudança de conteúdo.
+Reindexar o estado atual não restaura esse histórico de `history` e `diff`.
+
 O [cliente da sessão](../packages/coding-agent/src/core/ciel-map.ts) enfileira
 consultas e inicia um processo persistente na primeira chamada. O Rust lista
 arquivos e monitora mudanças. O [índice Go](../internal/projectmap/) guarda
@@ -253,6 +267,30 @@ Por exemplo, mover `lib.ts` pode quebrar um import em `main.ts` sem que
 de novo sobre o inventário atual. No Linux, com monitoramento ativo, compara
 identidade, tamanho, mtime e ctime antes de reutilizar dados. Sem monitoramento
 confiável, volta a conferir o conteúdo. A sessão recebe só a página solicitada.
+
+### Visualização do Bash
+
+`make build` compila o [analisador Rust](../cmd/ciel-bash-view/src/main.rs).
+A política Go avalia o script original com `shellCommandPrefix` antes da
+execução. A aprovação mostra esse mesmo texto com caracteres de controle
+escapados. A representação semântica serve só para exibição.
+
+Por exemplo, `echo 'ok' | grep outro | tail -1` pode terminar com código 0.
+O terminal mostra que `grep` retornou 1 e que as outras duas etapas retornaram
+0. Como elas rodam em paralelo, há uma duração para o pipeline. Comandos em
+sequência recebem durações próprias. `&&` e `||` identificam comandos pulados.
+Laços e blocos `if` são medidos como uma unidade.
+
+O [adaptador da sessão](../packages/coding-agent/src/core/bash-view.ts) envia
+o script uma única vez ao executor Node ou Rust. Para várias etapas no Bash
+padrão com `EPOCHREALTIME` (Bash 5+), um `BASH_ENV` temporário instala
+`DEBUG` e `EXIT`. O registro privado contém horários, linhas e códigos de
+saída, sem argumentos expandidos. A sessão salva a visualização em `details.rows`;
+**Ctrl+O** revela o original mesmo depois de retomar a conversa.
+
+Se já houver `BASH_ENV`, shell personalizado, sintaxe não suportada, processo
+em segundo plano ou medição ambígua, o terminal usa o texto e o resultado
+geral do Bash. A ausência do analisador também usa essa apresentação.
 
 ### Executor nativo
 

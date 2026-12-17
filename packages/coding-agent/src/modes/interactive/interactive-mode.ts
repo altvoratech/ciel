@@ -614,7 +614,9 @@ export class InteractiveMode {
 	private workingMessage: string | undefined = undefined;
 	private workingVisible = true;
 	private workingIndicatorOptions: WorkingIndicatorOptions | undefined = undefined;
-	private readonly defaultWorkingMessage = "Working";
+	private get defaultWorkingMessage(): string {
+		return `Turno ${this.programStatus.live.turn}`;
+	}
 	private readonly defaultHiddenThinkingLabel = "Thinking...";
 	private hiddenThinkingLabel = this.defaultHiddenThinkingLabel;
 
@@ -805,7 +807,9 @@ export class InteractiveMode {
 		this.editorContainer = new Container();
 		this.editorContainer.addChild(this.editor as Component);
 		this.footerDataProvider = new FooterDataProvider(this.sessionManager.getCwd());
-		this.footer = new FooterComponent(this.session, this.footerDataProvider);
+		this.footer = new FooterComponent(this.session, this.footerDataProvider, this.programStatus.live, () =>
+			this.ui.requestRender(),
+		);
 		this.footer.setAutoCompactEnabled(this.session.autoCompactionEnabled);
 		this.footerContainer = new Container();
 		this.footerContainer.addChild(this.footer);
@@ -1227,12 +1231,12 @@ export class InteractiveMode {
 			const compactOnboarding = () =>
 				theme.fg(
 					"dim",
-					`Press ${keyText("app.tools.expand")} to show full startup help${showDetails ? " and loaded resources" : ""}.`,
+					`${keyText("app.tools.expand")} para ver a ajuda completa${showDetails ? " e os recursos carregados" : ""}.`,
 				);
 			const onboarding = () =>
-				theme.fg("dim", `Pi can explain its own features and look up its docs. Ask it how to use or extend Pi.`);
+				theme.fg("dim", `Pergunte ao ${APP_TITLE} como usar ou estender a CLI. Ele pode consultar a documentação.`);
 			const header = new BuiltInHeader(
-				() => `${withLogo(compactInstructions())}\n${compactOnboarding()}\n\n${onboarding()}`,
+				() => `${withLogo(compactInstructions())}\n${compactOnboarding()}`,
 				() => `${withLogo(expandedInstructions())}\n\n${onboarding()}`,
 				this.getStartupExpansionState(),
 				1,
@@ -2026,9 +2030,10 @@ export class InteractiveMode {
 			collapsedBody: () => string,
 			expandedBody = collapsedBody,
 			color: ThemeColor = "mdHeading",
+			separator = "\n",
 		): void => {
 			const section = new ExpandableText(
-				() => `${sectionHeader(name, color)}\n${collapsedBody()}`,
+				() => `${sectionHeader(name, color)}${separator}${collapsedBody()}`,
 				() => `${sectionHeader(name, color)}\n${expandedBody()}`,
 				this.getStartupExpansionState(),
 				0,
@@ -2101,8 +2106,13 @@ export class InteractiveMode {
 						formatPath: (item) => this.formatDisplayPath(item.path),
 						formatPackagePath: (item) => this.getShortPath(item.path, item.sourceInfo),
 					});
-				const skillCompactList = () => formatCompactList(skills.map((skill) => skill.name));
-				addLoadedSection("Skills", skillCompactList, skillList);
+				addLoadedSection(
+					"Skills",
+					() => theme.fg("dim", `${skills.length} · sob demanda`),
+					skillList,
+					"mdHeading",
+					" ",
+				);
 			}
 
 			const templates = this.session.promptTemplates;
@@ -3688,6 +3698,8 @@ export class InteractiveMode {
 				if (this.workingVisible) {
 					if (this.activeStatusIndicator?.kind !== "working") {
 						this.showWorkingStatusIndicator();
+					} else if (this.workingMessage === undefined) {
+						this.activeStatusIndicator.setMessage(this.defaultWorkingMessage);
 					}
 				} else {
 					this.clearStatusIndicator();

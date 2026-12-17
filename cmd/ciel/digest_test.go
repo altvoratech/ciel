@@ -80,7 +80,9 @@ func TestSessionDigest(t *testing.T) {
 	entry("i", "h", `"type":"context_edit","targetId":"g","replacement":null`)
 	src.WriteString(`{"type":"message"`)
 	path := filepath.Join(dir, "private-session.jsonl")
-	if err := os.WriteFile(path, []byte(src.String()), 0600); err != nil {
+	// Use a unique canary: the shared export stylesheet itself contains "show-hidden-messages".
+	const canary = "digest-secret-"
+	if err := os.WriteFile(path, []byte(strings.ReplaceAll(src.String(), "hidden-", canary)), 0600); err != nil {
 		t.Fatal(err)
 	}
 	command := func(args ...string) string {
@@ -95,7 +97,7 @@ func TestSessionDigest(t *testing.T) {
 		t.Fatal(plain)
 	}
 	for _, data := range []string{command(), command("--json"), command("--html")} {
-		for _, private := range []string{"private-", "hidden-", "Outro ramo", "bad()", "Resposta final", "Corrigido", "person"} {
+		for _, private := range []string{"private-", canary, "Outro ramo", "bad()", "Resposta final", "Corrigido", "person"} {
 			if strings.Contains(data, private) {
 				t.Fatalf("texto privado no resumo: %s", private)
 			}
@@ -122,12 +124,20 @@ func TestSessionDigest(t *testing.T) {
 		t.Fatal(private)
 	}
 	html := command("--html", "--excerpts")
+	for _, part := range []string{`href="#turno-02"`, `id="turno-02"`, `data-filter="alert"`, "pi-share:v1:sidebar-width", "Corrigido"} {
+		if !strings.Contains(html, part) {
+			t.Fatalf("visualizador incompleto: %s", part)
+		}
+	}
+	if strings.Contains(html, `id="session-data"`) || strings.Contains(html, "downloadSessionJson") {
+		t.Fatal("digest incorporou a transcrição do export")
+	}
 	if strings.Contains(html, "<script>bad()") || !strings.Contains(html, "&lt;script&gt;bad()") {
 		t.Fatal("HTML não escapado")
 	}
 	md := command("--markdown")
 	for _, data := range []string{private, html, md} {
-		if strings.Contains(data, "hidden-") || strings.Contains(data, "Outro ramo") || strings.Contains(data, "person") {
+		if strings.Contains(data, canary) || strings.Contains(data, "Outro ramo") || strings.Contains(data, "person") {
 			t.Fatal("conteúdo excluído no diálogo")
 		}
 	}

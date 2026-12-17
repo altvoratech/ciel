@@ -77,7 +77,7 @@ export class CielSkills {
 		const catalog = options.skills.filter((skill) => !skill.disableModelInvocation);
 		if (prompt !== undefined) this.catalog = catalog;
 		if (
-			catalog.length <= 12 ||
+			catalog.length === 0 ||
 			process.env.CIEL_SKILLS_MODE === "native" ||
 			options.customPrompt ||
 			!options.selectedTools.includes(this.tool.name) ||
@@ -85,7 +85,7 @@ export class CielSkills {
 			!options.selectedTools.some((name) => name === "read" || name === "bash")
 		)
 			return;
-		if (process.env.CIEL_SKILLS_MODE !== "compact") {
+		if (process.env.CIEL_SKILLS_MODE === "index") {
 			options.skills = [];
 			options.sections["ciel-skills"] = formatSkillIndex(catalog);
 			return;

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ENV_AGENT_DIR } from "../../src/config.ts";
+import { CONFIG_DIR_NAME, ENV_AGENT_DIR } from "../../src/config.ts";
 import { SessionManager } from "../../src/core/session-manager.ts";
 import { createCodemodeExtension } from "../../src/extensions/codemode/index.ts";
 import { createMcpToolDefinition } from "../../src/extensions/mcp/tools.ts";
@@ -56,6 +56,25 @@ describe("Ciel governance", () => {
 		expect(existsSync(target)).toBe(false);
 	});
 
+	it("keeps the default map intact when the model confuses a project scan with deleting the index", async () => {
+		vi.stubEnv("HOME", home);
+		vi.stubEnv("USERPROFILE", home);
+		const indexDir = join(home, CONFIG_DIR_NAME, "agent", "projects", "checkout");
+		mkdirSync(indexDir, { recursive: true });
+		const index = join(indexDir, "map.sqlite");
+		writeFileSync(index, "original");
+		harness = await createHarness();
+		const select = vi.fn().mockResolvedValue("Permitir");
+		await harness.session.bindExtensions({ mode: "tui", uiContext: createTestUiContext({ select }) });
+		const result = await invoke("bash", { command: `rm -f -- "${index}"` });
+		expect(result.content).toMatchObject([{ text: expect.stringContaining("Ciel profile") }]);
+		expect(select).not.toHaveBeenCalled();
+		expect(readFileSync(index, "utf8")).toBe("original");
+		const output = join(harness.tempDir, "project-map", "out", "project-map.json");
+		expect((await invoke("write", { path: output, content: "updated" })).isError).toBe(false);
+		expect(readFileSync(output, "utf8")).toBe("updated");
+	});
+
 	it("reviews a generated file once, never treating dismissal or prior approval as consent", async () => {
 		harness = await createHarness();
 		const cwd = harness.tempDir;
@@ -77,7 +96,8 @@ describe("Ciel governance", () => {
 	});
 
 	it("aborts the model's pending deletion and leaves tracked bytes intact", async () => {
-		harness = await createHarness();
+		const shellCommandPrefix = "set -o pipefail";
+		harness = await createHarness({ settings: { shellCommandPrefix } });
 		const cwd = harness.tempDir;
 		const path = join(cwd, "tracked");
 		writeFileSync(path, "original");
@@ -94,11 +114,10 @@ describe("Ciel governance", () => {
 				},
 			}),
 		});
-		harness.setResponses([
-			fauxAssistantMessage([fauxToolCall("bash", { command: "rm tracked" })], { stopReason: "toolUse" }),
-		]);
+		const command = "echo 'limpeza' | tail -1\nrm tracked";
+		harness.setResponses([fauxAssistantMessage([fauxToolCall("bash", { command })], { stopReason: "toolUse" })]);
 		const turn = harness.session.prompt("go");
-		expect(await shown.promise).toContain("tracked");
+		expect(await shown.promise).toContain(`Bash original: ${JSON.stringify(`${shellCommandPrefix}\n${command}`)}`);
 		await harness.session.abort();
 		late.resolve("Permitir");
 		await turn;

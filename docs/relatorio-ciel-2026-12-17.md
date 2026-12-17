@@ -1,6 +1,6 @@
 # Ciel — Relatório de implementação de 17/12/2026
 
-**Skills, CodeMode e Project Map · CLI e sessão compartilhada**
+**Skills, CodeMode e índice interno do Ciel · CLI e sessão compartilhada**
 
 O Ciel passou a explicar ao modelo quais recursos podem ajudar em cada tarefa e
 como combiná-los. A escolha continua com o modelo. As verificações estáticas, o
@@ -21,25 +21,20 @@ de aprovação e recusa já existia antes desta entrega.
 
 ## 1. Descoberta de skills
 
-A lista de inicialização do terminal mostra as skills encontradas no disco.
-Antes, com mais de 12 skills elegíveis e busca disponível, o modelo recebia
-uma instrução de busca e até três skills citadas pelo nome. Sem uma menção
-explícita, ele podia desconhecer todas as especialidades disponíveis.
+Na primeira versão desta entrega, o prompt incluía nome e descrição de cada
+skill elegível. A revisão posterior adotou a **busca sob demanda** como padrão
+para catálogos de qualquer tamanho. A listagem anterior continua disponível
+com `CIEL_SKILLS_MODE=index`.
 
-Agora o prompt padrão apresenta **nome e descrição de cada skill elegível**.
-O modelo pode avaliar se ela ajuda a tomar uma decisão ou verificar algo
-específico. Uma palavra em comum com o pedido não obriga a leitura.
+Com `ciel_skill_search` diretamente disponível e `read` ou `bash` ativo, o
+modelo recebe uma orientação de busca e até três skills citadas pelo nome
+no pedido. A busca devolve até cinco sugestões com descrição e caminho.
+Uma palavra em comum com o pedido não obriga a leitura. Skills com
+`disable-model-invocation: true` ficam reservadas ao comando `/skill:nome`.
 
-- Em catálogos grandes, com busca direta disponível, cada skill ocupa uma linha.
-  `ciel_skill_search` fornece o caminho sob demanda. O catálogo permanece
-  estável entre pedidos mesmo quando o usuário menciona uma skill pelo nome.
-- Em catálogos menores, os caminhos já aparecem junto das descrições.
-- O catálogo não inclui o corpo dos arquivos. Skills com
-  `disable-model-invocation: true` ficam reservadas ao comando `/skill:nome`.
-
-A descrição vem do próprio arquivo da skill. Se ela não explicar quando a
-skill é útil, o Ciel não inventa critérios. Exibir todas as descrições pode
-aumentar o contexto inicial em relação ao modo compacto.
+No teste com 78 skills em um perfil temporário, o terminal mostrou
+`[Skills] 78 · sob demanda`. O pedido capturado pelo provedor local incluiu
+a ferramenta de busca sem listar os 78 nomes. **Ctrl+O** revelou os caminhos.
 
 ## 2. Escolha de ferramentas
 
@@ -51,9 +46,13 @@ aumentar o contexto inicial em relação ao modo compacto.
 | Uma leitura falhou ou voltou incompleta | Registrar a lacuna junto dos resultados obtidos. `Promise.allSettled` permite aproveitar as leituras que deram certo. |
 | O mapa não encontrou consumidores | Conferir as páginas restantes e verificar o código. Imports dinâmicos podem escapar à análise estática. |
 
-## 3. Project Map dentro do CodeMode
+## 3. Índice interno do Ciel dentro do CodeMode
 
-Quando os dois recursos estão disponíveis, o prompt inclui um exemplo de
+`ciel_map` consulta o índice interno, atualizado sob demanda. O gerador do
+Project Map grava os relatórios em `project-map/out/`. A política Go
+protege o índice do perfil padrão mesmo quando a sessão usa `--agent-dir`.
+
+Quando CodeMode e `ciel_map` estão disponíveis, o prompt inclui um exemplo de
 consulta a `tools.ciel_map`. Ele mostra como interpretar a resposta em JSON
 e usar `nextOffset` como `offset` para buscar a página seguinte.
 
@@ -80,14 +79,14 @@ do CodeMode em todas as sessões não faz parte desta entrega.
 
 | Configuração | Efeito |
 | --- | --- |
-| Sem configuração adicional de skills | Mostra nome e descrição das skills elegíveis. |
-| `CIEL_SKILLS_MODE=compact` | Para catálogos grandes com busca direta, mostra a orientação de busca e até três skills mencionadas. |
+| Sem configuração adicional de skills | Usa a busca sob demanda quando há busca direta e uma ferramenta de leitura. |
+| `CIEL_SKILLS_MODE=index` | Inclui o nome e a descrição das skills elegíveis no prompt quando a busca está disponível. |
 | `CIEL_SKILLS_MODE=native` | Inclui os caminhos de todas as skills elegíveis. |
 | `CIEL_CODEMODE_PROMPT=0` | Desliga o complemento de orientação do Ciel, sem desativar a ferramenta. |
 
 ## 5. Verificação técnica
 
-Os testes usaram perfis temporários e provedores simulados, sem chamadas
+Os testes da primeira versão usaram perfis temporários e provedores simulados, sem chamadas
 pagas. Foram executadas as verificações aplicáveis do `AGENTS.md`.
 
 | Verificação | Resultado |
@@ -98,6 +97,12 @@ pagas. Foram executadas as verificações aplicáveis do `AGENTS.md`.
 | `npm --prefix packages/coding-agent run build` | Build concluído |
 | `node scripts/ciel-smoke.mjs .artifacts/ciel` | Passaram os cenários de CLI, RPC, retomada, memória, credenciais e aprovações |
 | `git diff --check` | Passou |
+
+Na revisão posterior, os testes de modos cobriram catálogos de 7 e 15 skills.
+Os 14 [testes de Bash](../packages/coding-agent/test/bash-view.test.ts)
+passaram com os executores Node e Rust em Linux. No terminal, `ciel --continue`
+restaurou os resultados e as durações. **Ctrl+O** revelou o script original
+com o prefixo configurado. Veja a [visualização do Bash](ciel.md#visualização-do-bash).
 
 Os testes comprovam que o modelo recebe as orientações e que as ferramentas
 funcionam juntas. Para avaliar a escolha espontânea do modelo, vale observar
