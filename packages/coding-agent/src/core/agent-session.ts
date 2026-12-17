@@ -69,7 +69,7 @@ import { type BashResult, executeBashWithOperations } from "./bash-executor.ts";
 import { generateBugReportSummary } from "./bug-report.ts";
 import type { CacheWarmer, CacheWarmingStatus } from "./cache-warmer.ts";
 import { inventory } from "./changes.ts";
-import { CielPreferences, modeEntry, readerNames } from "./ciel-mode.ts";
+import { CielPreferences, listerNames, modeEntry, readerNames } from "./ciel-mode.ts";
 import { CielSkills } from "./ciel-skills.ts";
 import {
 	type CompactionPreparation,
@@ -1848,6 +1848,12 @@ export class AgentSession {
 		} else {
 			requested.delete("ciel_consulta");
 		}
+		// Without bash, read-only modes need the native listers to explore the project.
+		if (this._ciel.mode !== "build") {
+			for (const name of listerNames) {
+				if (this._toolRegistry.has(name) && this._isBuiltin(name) && this._isDeclarable(name)) requested.add(name);
+			}
+		}
 		const kept = this.getActiveToolNames().filter((name) => requested.has(name));
 		const tools = [...new Set([...kept, ...requested])].flatMap((name) => {
 			const tool = this._toolRegistry.get(name);
@@ -2546,14 +2552,24 @@ export class AgentSession {
 		}
 
 		if (commandName === "ciel") {
-			const text = this._ciel.command(args, this.model?.id ?? "", (type, data) => {
-				if (!this.isIdle || this._promptPreflightCount || this.isBashRunning || this._inventory) {
-					throw new Error("Aguarde a sessão ficar ociosa antes de alterar o modo ou as instruções.");
-				}
-				const id = this.sessionManager.appendCustomEntry(type, data);
-				this._restoreCiel();
-				this._emit({ type: "entry_appended", entry: this.sessionManager.getEntry(id)! });
-			});
+			const active = this.getActiveToolNames();
+			const text = this._ciel.command(
+				args,
+				this.model?.id ?? "",
+				(type, data) => {
+					if (!this.isIdle || this._promptPreflightCount || this.isBashRunning || this._inventory) {
+						throw new Error("Aguarde a sessão ficar ociosa antes de alterar o modo ou as instruções.");
+					}
+					const added = this._ciel.mode === "build" ? [] : this._ciel.listers;
+					const id = this.sessionManager.appendCustomEntry(type, data);
+					this._restoreCiel();
+					if (this._ciel.mode === "build" && added.length > 0) {
+						this._setActiveTools(this.getActiveToolNames().filter((name) => !added.includes(name)));
+					}
+					this._emit({ type: "entry_appended", entry: this.sessionManager.getEntry(id)! });
+				},
+				active,
+			);
 			if (this._extensionMode === "tui") this._extensionUIContext?.notify(text, "info");
 			this._emit({ type: "ciel_status", text });
 			return true;

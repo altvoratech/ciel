@@ -10,6 +10,7 @@ export const modeEntry = "ciel-modo";
 export const instructionsEntry = "ciel-instrucoes-do-modelo";
 export const modeLabels = { ask: "Análise", plan: "Plan", build: "Build" };
 export const readerNames = new Set(["read", "ls", "find", "grep", "ciel_consulta", "ciel_skill_search"]);
+export const listerNames = ["ls", "find", "grep"];
 
 function familyOf(id: string) {
 	return /(?:^|\/)(qwen|glm|deepseek|gpt|claude)(?=$|[\d.-])/i.exec(id)?.[1].toLowerCase();
@@ -18,6 +19,8 @@ function familyOf(id: string) {
 export class CielPreferences {
 	mode: CielMode = "build";
 	enabled = true;
+	/** Listers the current read-only mode activated; the return to Build deactivates them. */
+	listers: string[] = [];
 	private readonly profiles = new Map<string, string>();
 
 	beginRun(): void {
@@ -50,6 +53,7 @@ export class CielPreferences {
 	restore(manager: SessionManager): void {
 		this.mode = "build";
 		this.enabled = true;
+		this.listers = [];
 		for (const entry of manager.getBranch()) {
 			if (entry.type !== "custom") continue;
 			const data = entry.data;
@@ -57,6 +61,11 @@ export class CielPreferences {
 			if (entry.customType === modeEntry) {
 				const mode = data && typeof data === "object" && "mode" in data && data.mode;
 				this.mode = mode === "build" || mode === "plan" ? mode : "ask";
+				const listers = data && typeof data === "object" && "listers" in data && data.listers;
+				this.listers =
+					this.mode !== "build" && Array.isArray(listers)
+						? listerNames.filter((name) => listers.includes(name))
+						: [];
 			} else if (
 				entry.customType === instructionsEntry &&
 				data &&
@@ -69,7 +78,12 @@ export class CielPreferences {
 		}
 	}
 
-	command(args: string, model: string, save: (type: string, data: object) => void): string {
+	command(
+		args: string,
+		model: string,
+		save: (type: string, data: object) => void,
+		activeTools: readonly string[],
+	): string {
 		const [command, ...parts] = args.trim().toLowerCase().split(/\s+/);
 		const value = parts.join(" ");
 		if (command === "modo") {
@@ -77,7 +91,10 @@ export class CielPreferences {
 			if (mode && mode !== "status") {
 				if (mode !== "ask" && mode !== "plan" && mode !== "build")
 					throw new Error("Uso: /ciel modo analise|plan|build|status");
-				save(modeEntry, { mode });
+				// Record which listers the mode adds, so a resumed session still removes only those.
+				const listers =
+					this.mode === "build" ? listerNames.filter((name) => !activeTools.includes(name)) : this.listers;
+				save(modeEntry, mode === "build" ? { mode } : { mode, listers });
 			}
 			return `Modo Ciel: ${modeLabels[this.mode]}`;
 		}

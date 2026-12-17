@@ -62,9 +62,10 @@ describe("Ciel modes", () => {
 			expect(h.session.messages).toEqual([]);
 			const path = join(h.tempDir, "file");
 			const { tools, result } = await invoke("write", { path, content: "no" });
-			expect(tools).toEqual(["read"]);
+			expect(tools).toEqual(["read", "ls", "find", "grep"]);
 			const readOnly = getCurrentSystemMessage(h.session.messages)?.sections;
 			expect(readOnly?.tools).toContain("- read:");
+			expect(readOnly?.tools).toContain("- grep:");
 			expect(readOnly?.tools).not.toMatch(/- (bash|edit|write):/);
 			expect(readOnly?.rules).toContain("1-based offset");
 			expect(readOnly?.rules).not.toContain("Use bash");
@@ -86,7 +87,7 @@ describe("Ciel modes", () => {
 			);
 			await h.session.prompt("/ciel modo build");
 			const build = await invoke("write", { path, content: "yes" });
-			expect(build.tools).toContain("write");
+			expect(build.tools).toEqual(["read", "bash", "edit", "write"]);
 			const restored = getCurrentSystemMessage(h.session.messages)?.sections;
 			expect(restored?.tools).toContain("- write:");
 			expect(restored?.ciel).toContain("A aprovação do Ciel vale para uma chamada");
@@ -119,7 +120,7 @@ describe("Ciel modes", () => {
 		manager.appendCompaction("short", null, 10);
 		h.cleanup();
 		h = await createHarness({ sessionManager: SessionManager.continueRecent(home, join(home, "sessions")), models });
-		expect(h.session.getCallableToolNames()).toEqual(["read"]);
+		expect(h.session.getCallableToolNames().sort()).toEqual(["find", "grep", "ls", "read"]);
 		await h.session.setModel(h.models[1]);
 		expect(h.session.systemPrompt).toContain("surrounding code");
 		await h.session.setModel(h.models[2]);
@@ -173,7 +174,7 @@ describe("Ciel modes", () => {
 		await expect(h.session.prompt("/ciel modo build")).rejects.toThrow("disk full");
 		await h.session.prompt("/ciel modo status");
 		expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("Modo Ciel: Plan");
-		expect(h.session.getCallableToolNames()).toEqual(["read"]);
+		expect(h.session.getCallableToolNames().sort()).toEqual(["find", "grep", "ls", "read"]);
 		expect(h.session.messages).toEqual([]);
 	});
 
@@ -187,7 +188,7 @@ describe("Ciel modes", () => {
 		writeFileSync(join(h.tempDir, "note"), "evidence");
 		const { tools, result } = await invoke("read", { path: "note" });
 		expect(getMessageText(result)).toContain("evidence");
-		expect(tools).toEqual(["read", "grep"]);
+		expect(tools).toEqual(["read", "grep", "ls", "find"]);
 		const sections = getCurrentSystemMessage(h.session.messages)?.sections;
 		expect(sections?.preamble).toBe("Project instructions.");
 		expect(sections?.ciel).toBeUndefined();
@@ -195,10 +196,10 @@ describe("Ciel modes", () => {
 		expect(sections?.["ciel-modo"]).toContain("actionable plan");
 		await h.session.reload();
 		expect(h.session.systemPrompt).toContain("actionable plan");
-		expect(h.session.getCallableToolNames().sort()).toEqual(["grep", "read"]);
+		expect(h.session.getCallableToolNames().sort()).toEqual(["find", "grep", "ls", "read"]);
 		h.cleanup();
 		h = await createHarness({ sessionManager: SessionManager.open(manager.getSessionFile()!) });
-		expect(h.session.getCallableToolNames().sort()).toEqual(["grep", "read"]);
+		expect(h.session.getCallableToolNames().sort()).toEqual(["find", "grep", "ls", "read"]);
 		await h.session.prompt("/ciel modo build");
 		expect(h.session.getActiveToolNames().sort()).toEqual(["edit", "grep", "read"]);
 	});
@@ -221,8 +222,9 @@ describe("Ciel modes", () => {
 			],
 		});
 		const { tools, result } = await invoke("read", {});
-		expect(tools).toEqual([]);
-		expect(getCurrentSystemMessage(h.session.messages)?.sections?.tools).toContain("No direct tools");
+		// The overridden read is hidden; the native listers stay available.
+		expect(tools).toEqual(["ls", "find", "grep"]);
+		expect(getCurrentSystemMessage(h.session.messages)?.sections?.tools).not.toContain("- read:");
 		expect(result.isError).toBe(true);
 		expect(execute).not.toHaveBeenCalled();
 	});
@@ -300,7 +302,7 @@ describe("Ciel modes", () => {
 		h = await createHarness({ resourceLoader: loader });
 		await h.session.prompt("/ciel modo plan");
 		const { result, tools } = await invoke("ciel_skill_search", { query: "segurança" }, "guide-2");
-		expect(tools).toEqual(["read", "ciel_skill_search"]);
+		expect(tools).toEqual(["read", "ciel_skill_search", "ls", "find", "grep"]);
 		const found = JSON.parse(getMessageText(result));
 		expect(found).toHaveLength(5);
 		expect(found[0]).toMatchObject({ name: "security", path: skills[1].filePath });

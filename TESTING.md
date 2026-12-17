@@ -99,6 +99,9 @@ Os [testes de modos](packages/coding-agent/test/suite/agent-session-modes.test.t
 comparam as declarações recebidas pelo modelo simulado com as operações
 realmente executadas. Cobrem ferramentas substituídas, chamadas aninhadas,
 recarga, compactação, retomada, troca de ramo e falha de gravação da escolha.
+Conferem que Análise e Plan declaram `ls`, `find` e `grep` e que a volta a
+Build, inclusive após retomar a sessão, desativa só as ferramentas que o modo
+ativou.
 Também verificam o prompt personalizado, a mudança de família e a busca
 de skills sem expor itens desabilitados.
 

@@ -51,3 +51,5 @@ versão do pacote interno, não uma versão publicada do fork.
   provedores Qwen Token Plan.
 - Prompt padrão inspirado no OMP, com inventário de ferramentas por pedido,
   orientações de investigação e instruções de edição e aprovação em Build.
+- Análise e Plan ativam `ls`, `find` e `grep`. Antes, sem o shell, o agente
+  ficava só com `read` e não conseguia listar pastas nem buscar no projeto.

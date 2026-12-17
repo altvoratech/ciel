@@ -80,7 +80,9 @@ ciel prompt --continue "/ciel modo build" "Implemente o primeiro passo"
 
 Os comandos de modo e instruções são locais. A escolha acompanha o ramo ao
 retomar a sessão ou navegar com `/tree`. Mude de modo com a sessão ociosa.
-Em Análise e Plan, o agente usa apenas os leitores nativos ativos. Se CodeMode
+Em Análise e Plan, o agente usa apenas leitores nativos: `read` e, mesmo que
+estejam desativados no Build, `ls`, `find` e `grep`. Ao voltar ao Build, só as
+ferramentas que o modo ativou são desativadas. Se CodeMode
 estiver ativo, `ciel_consulta` permite combinar leituras em JavaScript.
 O shell, inclusive `!`, fica bloqueado.
 

@@ -84,7 +84,10 @@ o estado:
 
 - `ciel-modo`: `{"mode":"ask"}`, `{"mode":"plan"}` ou `{"mode":"build"}`.
   `ask`, `analise` e `análise` selecionam Análise. O padrão é Build; uma
-  entrada de modo corrompida seleciona Análise.
+  entrada de modo corrompida seleciona Análise. Em `ask` e `plan`, o campo
+  opcional `listers` (por exemplo `{"mode":"plan","listers":["ls","find"]}`)
+  guarda quais de `ls`, `find` e `grep` o modo ativou. Ao voltar a Build, só
+  essas são desativadas; as que já estavam ativas continuam.
 - `ciel-instrucoes-do-modelo`: `{"enabled":true}` ou `{"enabled":false}`.
   O padrão é ligado. O modelo selecionado determina o perfil.
 
