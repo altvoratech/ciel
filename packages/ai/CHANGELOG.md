@@ -15,6 +15,7 @@
 - Added optional `chatApis`, `classifierApis` and `imageApis` to `Provider`: the APIs it implements per model type, also before it lists a model on them. `createProvider()` fills them from its `api`, `classifiers` and `images` maps; a single `api` implementation lists the APIs of the models the provider was created with. The Radius provider sets them. Unset changes nothing: callers also count an API on which the provider lists a model
 - Added a classifier API registry to `@earendil-works/pi-ai/compat` (`registerClassifierApiProvider()`, `getClassifierApiProvider()`), next to the chat and image ones, with every built-in classifier API registered. The image registry now also holds `pi-image`
 - Added `ClientIdentity.client`: a product token appended to `"detailed"` and `"short"` `User-Agent` values (default `pi-ai`; an empty string appends none); `getClientName()` returns it. `mergeClientIdentity` merges it field by field, and custom `User-Agent` values are sent unchanged
+- Added `Model.responsesAlias` for OpenAI Responses and Codex to select a service tier and API model while retaining the selected catalog ID in assistant messages.
 
 ### Changed
 

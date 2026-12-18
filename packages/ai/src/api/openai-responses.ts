@@ -152,6 +152,9 @@ export const stream: StreamFunction<"openai-responses", OpenAIResponsesOptions> 
 	context: TranscriptContext,
 	options?: OpenAIResponsesOptions,
 ): AssistantMessageEventStream => {
+	if (model.responsesAlias && options?.serviceTier === undefined) {
+		options = { ...options, serviceTier: model.responsesAlias.serviceTier };
+	}
 	const stream = new AssistantMessageEventStream();
 	const normalizedContext = resolveTranscript(context, getCompat(model).supportsMidConvoSystemMessages);
 
@@ -358,7 +361,7 @@ function buildParams(
 	// Sign in with ChatGPT rejects these request fields.
 	const omitUnsupportedFields = isChatGPTSignIn(model, options?.apiKey);
 	const params: ResponseCreateParamsStreaming = {
-		model: model.id,
+		model: model.responsesAlias?.model ?? model.id,
 		input,
 		stream: true,
 		prompt_cache_key: sendPromptCacheKey ? clampOpenAIPromptCacheKey(options?.sessionId) : undefined,

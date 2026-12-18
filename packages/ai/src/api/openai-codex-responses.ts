@@ -239,6 +239,9 @@ export const stream: StreamFunction<"openai-codex-responses", OpenAICodexRespons
 	context: TranscriptContext,
 	options?: OpenAICodexResponsesOptions,
 ): AssistantMessageEventStream => {
+	if (model.responsesAlias && options?.serviceTier === undefined) {
+		options = { ...options, serviceTier: model.responsesAlias.serviceTier };
+	}
 	const stream = new AssistantMessageEventStream();
 	const normalizedContext = resolveTranscript(context, model.compat?.supportsMidConvoSystemMessages);
 
@@ -591,7 +594,7 @@ function buildRequestBody(
 	);
 
 	const body: RequestBody = {
-		model: model.id,
+		model: model.responsesAlias?.model ?? model.id,
 		store: false,
 		stream: true,
 		input,

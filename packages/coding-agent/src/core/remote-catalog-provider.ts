@@ -111,15 +111,30 @@ export function withRemoteCatalog(
 ): Provider {
 	let dynamicModels: readonly AnyModel[] = [];
 	const adjustLevels = qwenPlans.has(provider.id) && process.env.CIEL_QWEN !== "0";
+	const offerAstraFast = provider.id === "openai" || provider.id === "openai-codex";
 	const getAllModels = () => {
 		const models = mergeModels(provider.getAllModels?.() ?? provider.getModels(), dynamicModels);
+		if (offerAstraFast) {
+			const astra = models.find((m) => m.id === "gpt-6.3-astra");
+			const id = "gpt-6.3-astra-fast";
+			if (astra && isModelType(astra, "chat") && !models.some((m) => m.id === id && isModelType(m, "chat"))) {
+				models.push({
+					...astra,
+					id,
+					name: "GPT-6.3 Astra Fast",
+					// A fuzzy lookup for Astra must not opt into priority processing.
+					rank: (astra.rank ?? 0) + 1,
+					responsesAlias: { model: astra.id, serviceTier: "priority" },
+				});
+			}
+		}
 		return adjustLevels ? models.map(qwenLevels) : models;
 	};
 
 	return {
 		...provider,
 		getModels: () =>
-			adjustLevels
+			adjustLevels || offerAstraFast
 				? getAllModels().filter((model) => isModelType(model, "chat"))
 				: mergeModels(
 						provider.getModels(),

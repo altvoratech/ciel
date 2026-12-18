@@ -906,6 +906,8 @@ export interface Model<TApi extends Api> extends BaseModel<TApi> {
 	 */
 	type?: "chat";
 	reasoning: boolean;
+	/** OpenAI Responses and Codex: send this model and tier while keeping the catalog id in session history. */
+	responsesAlias?: { model: string; serviceTier: NonNullable<OpenAIResponsesOptions["serviceTier"]> };
 	/**
 	 * Maps pi thinking levels to provider/model-specific values.
 	 * Missing keys use provider defaults. null marks a level as unsupported.
