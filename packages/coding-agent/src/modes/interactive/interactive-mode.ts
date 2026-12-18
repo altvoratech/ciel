@@ -84,6 +84,15 @@ import {
 	detectCacheMiss,
 } from "../../core/cache-stats.ts";
 import { formatCacheWarmingStatus, formatCacheWarmingUsage } from "../../core/cache-warmer.ts";
+import {
+	exportPlan,
+	isPlanMarkdown,
+	listPlans,
+	readPlanFile,
+	resolveSavedPlan,
+	savePlan,
+	transformPlanMarkdown,
+} from "../../core/ciel-plans.ts";
 import { type CrashRecord, findExtensionStackMatches, recordCrash, takeUnnotifiedCrash } from "../../core/crash-log.ts";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "../../core/defaults.ts";
 import type {
@@ -115,6 +124,12 @@ import { compareProviders } from "../../core/preferred-providers.ts";
 import { findMatchingProviders } from "../../core/provider-matching.ts";
 import { RADIUS_PROVIDER_ID } from "../../core/radius.ts";
 import { planRadiusMcpServer } from "../../core/radius-mcp.ts";
+import {
+	collectTurnMetrics,
+	formatRequestMetrics,
+	latestTurnMetrics,
+	type RequestMetrics,
+} from "../../core/request-metrics.ts";
 import type { ResourceDiagnostic } from "../../core/resource-loader.ts";
 import {
 	formatMissingSessionCwdPrompt,
@@ -194,6 +209,7 @@ import {
 import { ThemedText } from "./components/themed-text.ts";
 import { ThinkingSelectorComponent } from "./components/thinking-selector.ts";
 import { ToolExecutionComponent } from "./components/tool-execution.ts";
+import { ToolGroupComponent, toolGroupKind } from "./components/tool-group.ts";
 import { TreeSelectorComponent } from "./components/tree-selector.ts";
 import { TrustSelectorComponent } from "./components/trust-selector.ts";
 import { UserMessageComponent } from "./components/user-message.ts";
@@ -642,9 +658,16 @@ export class InteractiveMode {
 
 	// Tool execution tracking: toolCallId -> component
 	private pendingTools = new Map<string, ToolExecutionComponent>();
+	private readonly toolGroups = new Map<ToolExecutionComponent, ToolGroupComponent>();
+	private activeToolGroup: ToolGroupComponent | undefined;
+	private renderedLiveMetricsEntry?: string;
 
 	// Tool output expansion state
 	private toolOutputExpanded = false;
+	// Plan opened from the saved library during this session/branch.
+	private loadedPlan:
+		| { path: string; text: string; title: string; sessionId: string; leafId: string | null }
+		| undefined;
 
 	// Thinking block visibility state
 	private hideThinkingBlock = false;
@@ -813,6 +836,7 @@ export class InteractiveMode {
 		this.footer.setAutoCompactEnabled(this.session.autoCompactionEnabled);
 		this.footerContainer = new Container();
 		this.footerContainer.addChild(this.footer);
+		this.defaultEditor.setStatusLine(this.footerContainer);
 
 		// Load hide thinking block setting
 		this.hideThinkingBlock = this.settingsManager.getHideThinkingBlock();
@@ -1136,7 +1160,6 @@ export class InteractiveMode {
 			widgetsAbove: this.widgetContainerAbove,
 			editor: this.editorContainer,
 			widgetsBelow: this.widgetContainerBelow,
-			footer: this.footerContainer,
 			scrollbar: this.settingsManager.getFullscreenScrollbar(),
 			scrollbarTrackStyle: (text) => theme.fg("scrollbarTrack", text),
 			scrollbarThumbStyle: (text) => theme.fg("scrollbarThumb", text),
@@ -1150,7 +1173,6 @@ export class InteractiveMode {
 			this.widgetContainerAbove,
 			this.editorContainer,
 			this.widgetContainerBelow,
-			this.footerContainer,
 		]);
 		// Accept text while startup completes, but only enable interrupt, exit, and submission feedback.
 		this.defaultEditor.onAction("app.clear", () => this.handleCtrlC());
@@ -1163,6 +1185,7 @@ export class InteractiveMode {
 		// Before extensions initialize: a session_start dialog may be open when the theme file changes, and cached
 		// output (such as Box backgrounds) only follows a theme change through invalidate().
 		onThemeChange(() => {
+			this.footerContainer.invalidate();
 			this.ui.invalidate();
 			this.updateEditorBorderColor();
 			this.ui.requestRender();
@@ -2248,7 +2271,7 @@ export class InteractiveMode {
 						return { cancelled: true };
 					}
 
-					this.chatContainer.clear();
+					this.clearChat();
 					this.renderInitialMessages();
 					if (result.editorText && !this.editor.getText().trim()) {
 						this.editor.setText(result.editorText);
@@ -2461,9 +2484,16 @@ export class InteractiveMode {
 		return true;
 	}
 
+	private clearChat(): void {
+		this.chatContainer.clear();
+		this.activeToolGroup = undefined;
+		this.renderedLiveMetricsEntry = undefined;
+		this.toolGroups.clear();
+	}
+
 	private renderCurrentSessionState(): void {
 		this.loadedResourcesContainer.clear();
-		this.chatContainer.clear();
+		this.clearChat();
 		this.pendingMessagesContainer.clear();
 		this.pendingBashComponents = [];
 		this.compactionQueuedMessages = [];
@@ -2808,7 +2838,8 @@ export class InteractiveMode {
 			this.customFooter = undefined;
 			this.footerContainer.addChild(this.footer);
 		}
-
+		this.footerContainer.invalidate();
+		this.defaultEditor.invalidate();
 		this.ui.requestRender();
 	}
 
@@ -3155,6 +3186,12 @@ export class InteractiveMode {
 			if (newEditor.setAutocompleteProvider && this.autocompleteProvider) {
 				newEditor.setAutocompleteProvider(this.autocompleteProvider);
 			}
+
+			// Keep the status bar inside editors that render the Ciel chrome.
+			const statusEditor = newEditor as ActiveEditor & {
+				setStatusLine?: (component: Component | undefined) => void;
+			};
+			if (typeof statusEditor.setStatusLine === "function") statusEditor.setStatusLine(this.footerContainer);
 
 			// If extending CustomEditor, copy app-level handlers
 			// Use duck typing since instanceof fails across jiti module boundaries
@@ -3515,6 +3552,16 @@ export class InteractiveMode {
 				this.editor.setText("");
 				return;
 			}
+			if (text === "/plano" || text.startsWith("/plano ")) {
+				this.editor.setText("");
+				await this.handlePlanCommand(text);
+				return;
+			}
+			if (text === "/planos") {
+				this.editor.setText("");
+				await this.showPlanSelector();
+				return;
+			}
 			if (text === "/name" || text.startsWith("/name ")) {
 				this.handleNameCommand(text);
 				this.editor.setText("");
@@ -3741,7 +3788,7 @@ export class InteractiveMode {
 				} else if (event.entry.type === "compaction") {
 					const entries = this.sessionManager.buildContextEntries();
 					if (entries[0]?.id !== event.entry.id) break;
-					this.chatContainer.clear();
+					this.clearChat();
 					const branch = this.sessionManager.getBranch();
 					const compactionIndex = branch.findIndex((entry) => entry.id === event.entry.id);
 					const entriesAfterCompaction = new Set(branch.slice(compactionIndex + 1).map((entry) => entry.id));
@@ -3791,6 +3838,9 @@ export class InteractiveMode {
 						this.hiddenThinkingLabel,
 						this.outputPad,
 						this.getMarkdownTransformers(),
+						undefined,
+						undefined,
+						() => this.session.cielMode === "plan",
 					);
 					this.streamingMessage = event.message;
 					this.chatContainer.addChild(this.streamingComponent);
@@ -3821,7 +3871,7 @@ export class InteractiveMode {
 									this.sessionManager.getCwd(),
 								);
 								component.setExpanded(this.toolOutputExpanded);
-								this.chatContainer.addChild(component);
+								this.addToolComponent(component);
 								this.pendingTools.set(content.id, component);
 							} else {
 								const component = this.pendingTools.get(content.id);
@@ -3859,6 +3909,7 @@ export class InteractiveMode {
 								content: [{ type: "text", text: errorMessage }],
 								isError: true,
 							});
+							this.detachFailedToolComponent(component);
 						}
 						this.pendingTools.clear();
 						this.maybeSuggestBugReport(this.streamingMessage);
@@ -3900,7 +3951,7 @@ export class InteractiveMode {
 						this.sessionManager.getCwd(),
 					);
 					component.setExpanded(this.toolOutputExpanded);
-					this.chatContainer.addChild(component);
+					this.addToolComponent(component);
 					this.pendingTools.set(event.toolCallId, component);
 				}
 				component.markExecutionStarted();
@@ -3922,6 +3973,7 @@ export class InteractiveMode {
 				const component = this.pendingTools.get(event.toolCallId);
 				if (component) {
 					component.updateResult({ ...event.result, isError: event.isError, durationMs: event.durationMs });
+					if (event.isError) this.detachFailedToolComponent(component);
 					this.pendingTools.delete(event.toolCallId);
 					this.ui.requestRender();
 				}
@@ -3943,12 +3995,19 @@ export class InteractiveMode {
 				this.ui.requestRender();
 				break;
 
-			case "agent_settled":
+			case "agent_settled": {
 				// The session records deferred user bash results when the run settles; show them there too.
 				this.flushPendingBashComponents();
+				const metrics = latestTurnMetrics(this.sessionManager.getBranch());
+				if (metrics && metrics.entryId !== this.renderedLiveMetricsEntry) {
+					this.renderedLiveMetricsEntry = metrics.entryId;
+					this.addRequestMetricsComponent(metrics);
+				}
+				this.footer.invalidate();
 				this.ui.requestRender();
 				await this.checkShutdownRequested();
 				break;
+			}
 
 			case "compaction_start": {
 				if (this.settingsManager.getShowTerminalProgress()) {
@@ -3990,7 +4049,7 @@ export class InteractiveMode {
 					if (entries[0]?.type !== "compaction") {
 						throw new Error("Completed compaction is missing from the session context");
 					}
-					this.chatContainer.clear();
+					this.clearChat();
 					// The latest compaction is prepended for model context; append it below at its chronological position.
 					this.renderSessionEntries(entries.slice(1));
 					this.addMessageToChat(
@@ -4290,6 +4349,7 @@ export class InteractiveMode {
 					this.getMarkdownTransformers(),
 					options?.messageId,
 					options?.timestamp,
+					() => this.session.cielMode === "plan",
 				);
 				this.chatContainer.addChild(assistantComponent);
 				break;
@@ -4304,10 +4364,60 @@ export class InteractiveMode {
 		}
 	}
 
+	private addToolComponent(component: ToolExecutionComponent): void {
+		const kind = toolGroupKind(component.getToolName());
+		const previous = this.chatContainer.children.at(-1);
+		if (kind && this.activeToolGroup?.kind === kind && previous === this.activeToolGroup) {
+			component.setGrouped();
+			this.activeToolGroup.addTool(component);
+			this.toolGroups.set(component, this.activeToolGroup);
+			return;
+		}
+		if (kind) {
+			const group = new ToolGroupComponent(kind);
+			component.setGrouped();
+			group.addTool(component);
+			this.toolGroups.set(component, group);
+			this.chatContainer.addChild(group);
+			this.activeToolGroup = group;
+			return;
+		}
+		this.activeToolGroup = undefined;
+		this.chatContainer.addChild(component);
+	}
+
+	private detachFailedToolComponent(component: ToolExecutionComponent): void {
+		const group = this.toolGroups.get(component);
+		if (!group) return;
+		this.toolGroups.delete(component);
+		group.removeTool(component);
+		component.setGrouped(false);
+		const groupIndex = this.chatContainer.children.indexOf(group);
+		if (group.children.length === 0) {
+			if (groupIndex !== -1) {
+				this.chatContainer.children.splice(groupIndex, 1, component);
+			} else {
+				this.chatContainer.addChild(component);
+			}
+		} else if (groupIndex !== -1) {
+			this.chatContainer.children.splice(groupIndex + 1, 0, component);
+		} else {
+			this.chatContainer.addChild(component);
+		}
+		if (this.activeToolGroup === group) {
+			this.activeToolGroup = undefined;
+		}
+		this.chatContainer.invalidate();
+	}
+
 	private renderSessionItems(
 		items: readonly RenderSessionItem[],
 		messageMeta?: Map<AgentMessage, { id: string; timestamp: string }>,
-		options: { updateFooter?: boolean; populateHistory?: boolean } = {},
+		options: {
+			updateFooter?: boolean;
+			populateHistory?: boolean;
+			metricsByEntry?: ReadonlyMap<string, RequestMetrics>;
+		} = {},
 	): void {
 		this.pendingTools.clear();
 		const renderedPendingTools = new Map<string, ToolExecutionComponent>();
@@ -4344,6 +4454,10 @@ export class InteractiveMode {
 					messageId: meta?.id,
 					timestamp: meta?.timestamp,
 				});
+				if (!message.content.some((content) => content.type === "toolCall")) {
+					const metrics = meta?.id ? options.metricsByEntry?.get(meta.id) : undefined;
+					if (metrics) this.addRequestMetricsComponent(metrics);
+				}
 				// Render tool call components
 				for (const content of message.content) {
 					if (content.type === "toolCall") {
@@ -4361,7 +4475,7 @@ export class InteractiveMode {
 							this.sessionManager.getCwd(),
 						);
 						component.setExpanded(this.toolOutputExpanded);
-						this.chatContainer.addChild(component);
+						this.addToolComponent(component);
 
 						if (message.stopReason === "aborted" || message.stopReason === "error") {
 							let errorMessage: string;
@@ -4375,6 +4489,7 @@ export class InteractiveMode {
 								errorMessage = message.errorMessage || "Error";
 							}
 							component.updateResult({ content: [{ type: "text", text: errorMessage }], isError: true });
+							this.detachFailedToolComponent(component);
 						} else {
 							renderedPendingTools.set(content.id, component);
 						}
@@ -4389,6 +4504,7 @@ export class InteractiveMode {
 				const component = renderedPendingTools.get(message.toolCallId);
 				if (component) {
 					component.updateResult(message);
+					if (message.isError) this.detachFailedToolComponent(component);
 					renderedPendingTools.delete(message.toolCallId);
 				}
 			} else {
@@ -4434,7 +4550,16 @@ export class InteractiveMode {
 			}
 			return messages;
 		});
-		this.renderSessionItems(items, messageMeta, options);
+		this.renderSessionItems(items, messageMeta, {
+			...options,
+			metricsByEntry: collectTurnMetrics(entries),
+		});
+	}
+
+	private addRequestMetricsComponent(metrics: RequestMetrics): void {
+		const line = formatRequestMetrics(metrics);
+		if (!line) return;
+		this.chatContainer.addChild(new ThemedText(() => theme.fg("dim", line), this.outputPad, 0));
 	}
 
 	private addCacheWarmingUsage(entry: UsageEntry): void {
@@ -4583,7 +4708,7 @@ export class InteractiveMode {
 	}
 
 	private rebuildChatFromMessages(): void {
-		this.chatContainer.clear();
+		this.clearChat();
 		this.renderSessionEntries(this.sessionManager.buildContextEntries());
 	}
 
@@ -6039,7 +6164,7 @@ export class InteractiveMode {
 						}
 
 						// Update UI
-						this.chatContainer.clear();
+						this.clearChat();
 						this.renderInitialMessages();
 						if (result.editorText && !this.editor.getText().trim()) {
 							this.editor.setText(result.editorText);
@@ -7065,6 +7190,188 @@ export class InteractiveMode {
 		} catch (error) {
 			this.showError(error instanceof Error ? error.message : String(error));
 		}
+	}
+
+	private setLoadedPlan(path: string, text: string, title: string): void {
+		this.loadedPlan = {
+			path,
+			text,
+			title,
+			sessionId: this.sessionManager.getSessionId(),
+			leafId: this.sessionManager.getLeafId(),
+		};
+	}
+
+	private getActiveLoadedPlan(): { path: string; text: string; title: string } | undefined {
+		if (!this.loadedPlan) return undefined;
+		if (
+			this.loadedPlan.sessionId !== this.sessionManager.getSessionId() ||
+			this.loadedPlan.leafId !== this.sessionManager.getLeafId()
+		) {
+			this.loadedPlan = undefined;
+			return undefined;
+		}
+		return this.loadedPlan;
+	}
+
+	private getPlanText(): string | undefined {
+		return this.getActiveLoadedPlan()?.text ?? this.session.getLastAssistantText();
+	}
+
+	private showPlanDocument(text: string, title?: string): void {
+		this.chatContainer.addChild(new Spacer(1));
+		this.chatContainer.addChild(
+			new ThemedText(
+				() =>
+					`${theme.fg("accent", ">_")} ${theme.bold(theme.fg("text", APP_TITLE))}  ${theme.fg("dim", "PLANEJAMENTO")}${title ? theme.fg("muted", ` · ${title}`) : ""}`,
+				1,
+				0,
+			),
+		);
+		this.chatContainer.addChild(
+			new Markdown(text.trim(), this.outputPad, 0, this.getMarkdownThemeWithSettings(), undefined, {
+				transform: (markdown, width) => transformPlanMarkdown(markdown, width),
+			}),
+		);
+		this.ui.requestRender();
+	}
+
+	private async showPlanSelector(): Promise<void> {
+		const plans = listPlans(this.sessionManager.getCwd());
+		if (plans.length === 0) {
+			this.showStatus("Nenhum plano salvo. Use /plano salvar para guardar o plano atual.");
+			return;
+		}
+		const labels = plans.map(
+			(plan, index) =>
+				`${index + 1}. ${plan.title} · ${plan.scope === "project" ? "projeto" : "pessoal"} · ${new Date(plan.updatedAt).toLocaleDateString("pt-BR")}`,
+		);
+		const selected = await this.showExtensionSelector("Planos salvos\nEscolha um plano para abrir", labels);
+		const index = selected ? labels.indexOf(selected) : -1;
+		const plan = index >= 0 ? plans[index] : undefined;
+		if (!plan) return;
+		try {
+			const text = readPlanFile(plan.path);
+			this.setLoadedPlan(plan.path, text, plan.title);
+			this.showPlanDocument(text, plan.title);
+			this.showStatus(`Plano aberto: ${plan.path} · use /plano executar para implementar.`);
+		} catch (error) {
+			this.showError(`Falha ao abrir o plano: ${error instanceof Error ? error.message : String(error)}`);
+		}
+	}
+
+	private async handlePlanCommand(text: string): Promise<void> {
+		const match = text.match(/^\/plano(?:\s+(\S+))?(?:\s+([\s\S]*))?$/);
+		const action = (match?.[1] ?? "abrir").toLowerCase();
+		const argument = match?.[2]?.trim() ?? "";
+		const cwd = this.sessionManager.getCwd();
+		if (action === "abrir" || action === "mostrar") {
+			if (argument) {
+				try {
+					const found = resolveSavedPlan(argument, cwd);
+					if (!found) {
+						this.showError(`Plano não encontrado: ${argument}`);
+						return;
+					}
+					this.setLoadedPlan(found.path, found.text, found.title);
+					this.showPlanDocument(found.text, found.title);
+					this.showStatus(`Plano aberto: ${found.path} · use /plano executar para implementar.`);
+				} catch (error) {
+					this.showError(`Falha ao abrir o plano: ${error instanceof Error ? error.message : String(error)}`);
+				}
+				return;
+			}
+			const activePlan = this.getActiveLoadedPlan();
+			const planText = activePlan?.text ?? this.session.getLastAssistantText();
+			if (planText && (isPlanMarkdown(planText) || this.session.cielMode === "plan")) {
+				const title = activePlan?.title ?? planText.match(/^#\s+(.+)$/m)?.[1];
+				this.showPlanDocument(planText, title);
+				return;
+			}
+			await this.showPlanSelector();
+			return;
+		}
+		if (action === "salvar" || action === "exportar") {
+			const planText = this.getPlanText();
+			if (!planText || (!isPlanMarkdown(planText) && this.session.cielMode !== "plan")) {
+				this.showError("Nenhum plano atual para salvar. Gere um plano em Planejamento primeiro.");
+				return;
+			}
+			try {
+				const saved =
+					action === "salvar"
+						? savePlan(planText, { cwd, name: argument || undefined })
+						: exportPlan(planText, { cwd, name: argument || undefined });
+				this.setLoadedPlan(saved.path, planText, saved.title);
+				this.showStatus(
+					action === "salvar" ? `Plano salvo em: ${saved.path}` : `Plano exportado para: ${saved.path}`,
+				);
+			} catch (error) {
+				this.showError(`Falha ao salvar o plano: ${error instanceof Error ? error.message : String(error)}`);
+			}
+			return;
+		}
+		if (action === "revisar") {
+			const activePlan = this.getActiveLoadedPlan();
+			const planText = activePlan?.text ?? this.session.getLastAssistantText();
+			if (!planText) {
+				this.showError("Nenhum plano para revisar.");
+				return;
+			}
+			const source = activePlan ? `o plano salvo em ${activePlan.path}` : "o plano acima na conversa";
+			if (this.session.cielMode !== "plan") await this.session.prompt("/ciel modo plan");
+			if (activePlan) this.setLoadedPlan(activePlan.path, activePlan.text, activePlan.title);
+			const request = argument
+				? `Revise ${source}: ${argument}. Mantenha o formato de plano e apresente o plano revisado.`
+				: `Revise ${source}, mantendo o objetivo e a estrutura por fases, e apresente o plano revisado.`;
+			await this.session.prompt(request);
+			return;
+		}
+		if (action === "executar") {
+			const activePlan = this.getActiveLoadedPlan();
+			let planText = activePlan?.text ?? this.session.getLastAssistantText();
+			let sourcePath = activePlan?.path;
+			let sourceTitle = activePlan?.title;
+			if (argument) {
+				try {
+					const found = resolveSavedPlan(argument, cwd);
+					if (!found) {
+						this.showError(`Plano não encontrado: ${argument}`);
+						return;
+					}
+					sourcePath = found.path;
+					planText = found.text;
+					sourceTitle = found.title;
+				} catch (error) {
+					this.showError(`Falha ao abrir o plano: ${error instanceof Error ? error.message : String(error)}`);
+					return;
+				}
+			}
+			if (!planText) {
+				this.showError("Nenhum plano para executar. Use /planos para escolher um plano salvo.");
+				return;
+			}
+			const confirmed = await this.showExtensionConfirm(
+				"Executar plano",
+				`Iniciar a implementação em modo Implementação?${sourcePath ? `\n${sourcePath}` : ""}`,
+			);
+			if (!confirmed) {
+				this.showStatus("Execução do plano cancelada.");
+				return;
+			}
+			if (!sourcePath) {
+				const saved = savePlan(planText, { cwd });
+				sourcePath = saved.path;
+				sourceTitle = saved.title;
+			}
+			if (this.session.cielMode !== "build") await this.session.prompt("/ciel modo build");
+			this.setLoadedPlan(sourcePath, planText, sourceTitle ?? "Plano");
+			await this.session.prompt(
+				`Leia e execute o plano salvo em ${sourcePath}. Antes de editar, confira arquivos e premissas atuais; use tasklist para acompanhar as etapas e verifique cada fase antes de concluir.`,
+			);
+			return;
+		}
+		this.showWarning(`Uso: /plano [abrir|salvar|exportar|revisar|executar] [nome ou instrução] · /planos`);
 	}
 
 	private handleNameCommand(text: string): void {

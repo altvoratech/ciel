@@ -18,6 +18,9 @@ const aliases = new Map(
 		banco: "database",
 		preco: "pricing",
 		precos: "pricing",
+		teste: "test",
+		testes: "test",
+		testar: "test",
 	}),
 );
 const stop = new Set(
@@ -32,6 +35,11 @@ function words(text: string): string[] {
 	return normalize(text).match(/[\p{L}\p{N}]+/gu) ?? [];
 }
 
+// "test" finds "testing" and "test-driven"; shorter words would match too much.
+function related(a: string, b: string): boolean {
+	return a === b || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a)));
+}
+
 function search(catalog: readonly Skill[], query: string) {
 	const tokens = new Set<string>();
 	for (const token of words(query)) {
@@ -41,15 +49,23 @@ function search(catalog: readonly Skill[], query: string) {
 		if (alias) tokens.add(alias);
 	}
 	const exact = normalize(query.trim());
-	return catalog
+	const hits = catalog
 		.map((skill) => {
-			const name = new Set(words(skill.name));
+			const name = words(skill.name);
 			const description = new Set(words(skill.description));
 			let score = exact === normalize(skill.name) ? 1000 : 0;
-			for (const token of tokens) score += name.has(token) ? 5 : description.has(token) ? 1 : 0;
+			for (const token of tokens) {
+				if (name.includes(token)) score += 5;
+				else if (name.some((word) => related(word, token))) score += 3;
+				else if (description.has(token)) score += 1;
+			}
 			return { skill, score };
 		})
-		.filter((hit) => hit.score > 0)
+		.filter((hit) => hit.score > 0);
+	// Once a name matches, a lone word in another skill's description is noise.
+	const named = hits.some((hit) => hit.score >= 3);
+	return hits
+		.filter((hit) => !named || hit.score >= 2)
 		.sort((a, b) => b.score - a.score || a.skill.name.localeCompare(b.skill.name))
 		.slice(0, 5)
 		.map(({ skill }) => ({ name: skill.name, description: skill.description.slice(0, 220), path: skill.filePath }));

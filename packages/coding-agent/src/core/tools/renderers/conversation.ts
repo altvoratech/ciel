@@ -5,26 +5,45 @@ import { branchTasks, storedTasks, type Tasks } from "../conversation.ts";
 import { getTextOutput, toolActivity } from "../render-utils.ts";
 
 const labels = { pending: "Pendente", in_progress: "Em andamento", completed: "Concluída", blocked: "Bloqueada" };
+const markers = { pending: "[ ]", in_progress: "[>]", completed: "[x]", blocked: "[!]" };
 
 function progress(tasks: Tasks): string {
 	return `Tarefas: ${tasks.filter((task) => task.status === "completed").length}/${tasks.length}`;
 }
 
+/** Tree rows shared by the transcript list and the persistent todo dock above the editor. */
+export function taskTree(tasks: Tasks, limit = tasks.length, start = 0, withLabels = false): string[] {
+	const visible = tasks.slice(start, start + limit);
+	const lines: string[] = [];
+	if (start > 0) lines.push(`   … ${start} ${start === 1 ? "anterior" : "anteriores"}`);
+	for (const [index, task] of visible.entries()) {
+		const last = index === visible.length - 1 && start + visible.length >= tasks.length;
+		const text = truncateToWidth(task.content, 76, "…");
+		const row = withLabels ? `${labels[task.status]} · ${text}` : text;
+		lines.push(`   ${last ? "└─" : "├─"} ${markers[task.status]} ${row}`);
+	}
+	const remaining = tasks.length - start - visible.length;
+	if (remaining > 0) lines.push(`   … mais ${remaining} ${remaining === 1 ? "tarefa" : "tarefas"}`);
+	return lines;
+}
+
 export function formatTasks(tasks: Tasks): string {
 	if (!tasks.length) return "Nenhuma tarefa neste ramo.";
-	return [progress(tasks), ...tasks.map((task) => `${labels[task.status]} · ${task.content}`)].join("\n");
+	return [progress(tasks), ...taskTree(tasks, Math.min(tasks.length, 30), 0, true)].join("\n");
 }
 
 export function showTasks(ui: ExtensionUIContext, manager: ReadonlySessionManager): void {
 	const tasks = branchTasks(manager);
-	const current =
-		tasks.find((task) => task.status === "in_progress") ?? tasks.find((task) => task.status !== "completed");
-	ui.setWidget(
-		"ciel-tarefas",
-		current
-			? [truncateToWidth(`${progress(tasks)} · ${labels[current.status]} · ${current.content}`, 90, "…")]
-			: undefined,
-	);
+	const firstOpen = tasks.findIndex((task) => task.status !== "completed");
+	// Keep finished plans in the transcript; only the live dock disappears once everything is done.
+	if (firstOpen < 0) {
+		ui.setWidget("ciel-tarefas", undefined);
+		return;
+	}
+	const limit = 5;
+	const maxStart = Math.max(0, tasks.length - limit);
+	const start = Math.max(0, Math.min(firstOpen - 1, maxStart));
+	ui.setWidget("ciel-tarefas", [progress(tasks), ...taskTree(tasks, limit, start)]);
 }
 
 function renderers(title: string, format: (details: unknown) => string | undefined): ToolRenderers {

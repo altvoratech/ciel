@@ -529,6 +529,8 @@ export interface ToolRenderContext<TState = any, TArgs = any> extends Keybinding
 	durationMs: number | undefined;
 	/** Horizontal padding configured by the outputPad setting. Renderers with `renderShell: "self"` apply it themselves. */
 	outputPad: number;
+	/** The row is nested inside a grouped tool run; omit the standalone divider. */
+	grouped?: boolean;
 }
 
 /**

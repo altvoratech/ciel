@@ -1,3 +1,4 @@
+import { isPlanMarkdown, transformPlanMarkdown } from "../../../core/ciel-plans.ts";
 import type { MarkdownTransformContext, MarkdownTransformer } from "../../../core/extensions/types.ts";
 
 /** Applies extension Markdown transformers. `isStreaming` is read per transform, so a reused component sees a stream end. */
@@ -7,13 +8,19 @@ export function createMarkdownTransform(
 	transformers: readonly MarkdownTransformer[],
 	messageId?: string,
 	timestamp?: string,
+	isPlanContext?: () => boolean,
 ): (markdown: string, availableWidth: number) => string {
-	return (markdown, availableWidth) =>
-		applyMarkdownTransformers(
-			markdown,
+	return (markdown, availableWidth) => {
+		const source =
+			messageType === "assistant" && (isPlanContext ? isPlanContext() : true) && isPlanMarkdown(markdown)
+				? transformPlanMarkdown(markdown, availableWidth)
+				: markdown;
+		return applyMarkdownTransformers(
+			source,
 			{ messageType, isStreaming: isStreaming(), availableWidth, messageId, timestamp },
 			transformers,
 		);
+	};
 }
 
 function applyMarkdownTransformers(

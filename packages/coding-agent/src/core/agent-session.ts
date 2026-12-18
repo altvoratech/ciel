@@ -72,6 +72,7 @@ import { inventory } from "./changes.ts";
 import { exportDigest } from "./ciel-digest.ts";
 import { CielMap } from "./ciel-map.ts";
 import { CielPreferences, listerNames, modeEntry, modeLabels, readerNames } from "./ciel-mode.ts";
+import { exportPlan, formatPlansList, isPlanMarkdown, listPlans, resolveSavedPlan, savePlan } from "./ciel-plans.ts";
 import { CielSkills } from "./ciel-skills.ts";
 import {
 	type CompactionPreparation,
@@ -146,6 +147,7 @@ import {
 	applyToolModifiers,
 	type CacheWarmingMode,
 	DEFAULT_TOOL_NAMES,
+	isToolModifier,
 	type SettingsManager,
 } from "./settings-manager.ts";
 import type { SlashCommandInfo } from "./slash-commands.ts";
@@ -2155,6 +2157,7 @@ export class AgentSession {
 		);
 		if (!mentioned.has(this._skills.tool.name)) this._addDefaultSkillSearch(names);
 		if (!mentioned.has(this._map.tool.name)) this._addDefaultMap(names);
+		if (!mentioned.has("codemode")) this._addDefaultCodemode(names);
 		this._addConversationDefaults(names, mentioned);
 		// Recorded tools that are not registered yet, such as MCP tools of servers still connecting, are
 		// activated when they register. Excluded tools never register, so they are not kept pending.
@@ -2554,6 +2557,53 @@ export class AgentSession {
 					: formatTasks(branchTasks(this.sessionManager));
 			if (this._extensionMode === "tui") this._extensionUIContext?.notify(text, "info");
 			this._emit({ type: "ciel_status", text });
+			return true;
+		}
+
+		if (commandName === "planos") {
+			const statusText = formatPlansList(listPlans(this._cwd));
+			if (this._extensionMode === "tui") this._extensionUIContext?.notify(statusText, "info");
+			this._emit({ type: "ciel_status", text: statusText });
+			return true;
+		}
+
+		if (commandName === "plano") {
+			const trimmed = args.trim();
+			const match = trimmed.match(/^(\S+)(?:\s+([\s\S]*))?$/);
+			const action = (match?.[1] ?? "abrir").toLowerCase();
+			const argument = match?.[2]?.trim() ?? "";
+			let statusText: string;
+			if (action === "abrir" || action === "mostrar") {
+				if (argument) {
+					const found = resolveSavedPlan(argument, this._cwd);
+					if (!found) {
+						throw new Error(`Plano não encontrado: ${argument}`);
+					}
+					statusText = found.text;
+				} else {
+					const planText = this.getLastAssistantText();
+					statusText =
+						planText && (isPlanMarkdown(planText) || this._ciel.mode === "plan")
+							? planText
+							: formatPlansList(listPlans(this._cwd));
+				}
+			} else if (action === "salvar" || action === "exportar") {
+				const planText = this.getLastAssistantText();
+				if (!planText || (!isPlanMarkdown(planText) && this._ciel.mode !== "plan")) {
+					throw new Error("Nenhum plano atual para salvar. Gere um plano em Planejamento primeiro.");
+				}
+				const saved =
+					action === "salvar"
+						? savePlan(planText, { cwd: this._cwd, name: argument || undefined })
+						: exportPlan(planText, { cwd: this._cwd, name: argument || undefined });
+				statusText = action === "salvar" ? `Plano salvo em: ${saved.path}` : `Plano exportado para: ${saved.path}`;
+			} else if (action === "revisar" || action === "executar") {
+				throw new Error("Use /plano revisar ou /plano executar no terminal interativo.");
+			} else {
+				throw new Error("Uso: /plano [abrir|salvar|exportar|revisar|executar] [nome ou instrução] · /planos");
+			}
+			if (this._extensionMode === "tui") this._extensionUIContext?.notify(statusText, "info");
+			this._emit({ type: "ciel_status", text: statusText });
 			return true;
 		}
 
@@ -3783,18 +3833,39 @@ export class AgentSession {
 			showTasks(this._extensionUIContext, this.sessionManager);
 	}
 
+	/**
+	 * Whether Ciel adds one of its own tools to the default selection. Settings that name an exact tool list
+	 * keep it out; a list of only `+name`/`-name` entries modifies the defaults, so `-name` there or in
+	 * `--tools` removes the tool.
+	 */
+	private _addsCielDefault(name: string, names: readonly string[], allowBash = false): boolean {
+		const entries = this.settingsManager.getDefaultToolEntries();
+		const exact = entries !== undefined && (entries.length === 0 || !entries.every(isToolModifier));
+		return (
+			this._usesDefaultTools &&
+			!this._baseToolsOverride &&
+			!exact &&
+			(names.includes("read") || (allowBash && names.includes("bash"))) &&
+			!names.includes(name) &&
+			!this._defaultToolModifiers.includes(`-${name}`) &&
+			!entries?.includes(`-${name}`)
+		);
+	}
+
 	private _addConversationDefaults(names: string[], mentioned?: ReadonlySet<string>): void {
-		if (
-			this._baseToolsOverride ||
-			!this._usesDefaultTools ||
-			this.settingsManager.getDefaultTools() !== undefined ||
-			!names.includes("read")
-		)
-			return;
 		for (const { name } of [askQuestion, tasklist]) {
-			if (!mentioned?.has(name) && !names.includes(name) && !this._defaultToolModifiers.includes(`-${name}`))
-				names.push(name);
+			if (!mentioned?.has(name) && this._addsCielDefault(name, names)) names.push(name);
 		}
+	}
+
+	/** Scripts combine reads and filter results before they reach the context; the built-in extension registers it. */
+	private _addDefaultCodemode(names: string[]): void {
+		const name = "codemode";
+		if (
+			this._addsCielDefault(name, names) &&
+			this._resourceLoader.getExtensions().extensions.some((ext) => ext.tools.has(name))
+		)
+			names.push(name);
 	}
 
 	// A client binds after the initial tool selection. Only tasklist can run without dialogs.
@@ -4188,15 +4259,7 @@ export class AgentSession {
 
 	private _addDefaultMap(names: string[]): void {
 		const name = this._map.tool.name;
-		if (
-			this._usesDefaultTools &&
-			this.settingsManager.getDefaultTools() === undefined &&
-			this._baseToolDefinitions.has(name) &&
-			names.includes("read") &&
-			!names.includes(name) &&
-			!this._defaultToolModifiers.includes(`-${name}`)
-		)
-			names.push(name);
+		if (this._baseToolDefinitions.has(name) && this._addsCielDefault(name, names)) names.push(name);
 	}
 
 	private _registerSkillSearch(): boolean {
@@ -4213,15 +4276,7 @@ export class AgentSession {
 
 	private _addDefaultSkillSearch(names: string[]): void {
 		const name = this._skills.tool.name;
-		if (
-			this._usesDefaultTools &&
-			!this._defaultToolModifiers.includes(`-${name}`) &&
-			(names.includes("read") || names.includes("bash")) &&
-			this._baseToolDefinitions.has(name) &&
-			!names.includes(name)
-		) {
-			names.push(name);
-		}
+		if (this._baseToolDefinitions.has(name) && this._addsCielDefault(name, names, true)) names.push(name);
 	}
 
 	private _buildRuntime(options: {
@@ -4313,6 +4368,7 @@ export class AgentSession {
 		}
 		this._addDefaultSkillSearch(baseActiveToolNames);
 		this._addDefaultMap(baseActiveToolNames);
+		this._addDefaultCodemode(baseActiveToolNames);
 		this._refreshToolRegistry({
 			activeToolNames: baseActiveToolNames,
 			includeAllExtensionTools: options.includeAllExtensionTools,

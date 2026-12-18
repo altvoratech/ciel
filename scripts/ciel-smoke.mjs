@@ -190,7 +190,7 @@ try {
 	assert.equal(requests.length, 3);
 	assert.equal(requests[0].headers.authorization, "Bearer ciel-only");
 	assert.match(requests[0].headers["user-agent"], /^ciel\//);
-	assert.match(requests[0].messages[0].content, /inside Ciel/);
+	assert.match(requests[0].messages[0].content, /You are Ciel's coding assistant/);
 	assert.match(requests[2].messages.at(-1).content, /ciel-local/);
 	assert.equal(readFileSync(join(cwd, "sample.txt"), "utf8"), "ciel-local");
 	const sessions = readdirSync(join(profile, "sessions"), { recursive: true }).filter((file) => file.endsWith(".jsonl"));

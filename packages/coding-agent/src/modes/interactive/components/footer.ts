@@ -5,7 +5,7 @@ import { modeEntry } from "../../../core/ciel-mode.ts";
 import { areExperimentalFeaturesEnabled } from "../../../core/experimental.ts";
 import type { ContextUsage } from "../../../core/extensions/types.ts";
 import type { ReadonlyFooterDataProvider } from "../../../core/footer-data-provider.ts";
-import { formatToolDuration } from "../../../core/tools/render-utils.ts";
+import { formatTokens, formatToolDuration } from "../../../core/tools/render-utils.ts";
 import { addUsageToTotals, createUsageTotals, type UsageTotals } from "../../../core/usage-totals.ts";
 import type { LiveRun } from "../live-run.ts";
 import { theme } from "../theme/theme.ts";
@@ -22,15 +22,21 @@ function sanitizeStatusText(text: string): string {
 		.trim();
 }
 
-/**
- * Format token counts for compact footer display.
- */
-export function formatTokens(count: number): string {
-	if (count < 1000) return count.toString();
-	if (count < 10000) return `${(count / 1000).toFixed(1)}k`;
-	if (count < 1000000) return `${Math.round(count / 1000)}k`;
-	if (count < 10000000) return `${(count / 1000000).toFixed(1)}M`;
-	return `${Math.round(count / 1000000)}M`;
+export { formatTokens };
+
+/** A compact Ciel context gauge: filled cells follow usage, the rest stays as a quiet rule. */
+export function formatContextMeter(percent: number | null | undefined, cells: number): string {
+	const width = Math.max(1, Math.floor(cells));
+	const clamped = percent === null || percent === undefined ? 0 : Math.max(0, Math.min(100, percent));
+	let filled = Math.round((clamped / 100) * width);
+	if (percent !== null && percent !== undefined && percent > 0 && filled === 0) filled = 1;
+	const tone =
+		percent !== null && percent !== undefined && percent > 90
+			? "error"
+			: percent !== null && percent !== undefined && percent > 70
+				? "warning"
+				: "accent";
+	return theme.fg(tone, "━".repeat(filled)) + theme.fg("borderMuted", "─".repeat(Math.max(0, width - filled)));
 }
 
 export function formatCwdForFooter(cwd: string, home: string | undefined): string {
@@ -315,9 +321,16 @@ export class FooterComponent implements Component {
 			}
 		}
 
-		const model = truncateToWidth(rightSide, Math.max(0, width - statsLeftWidth - minPadding), "…");
-		const gap = " ".repeat(Math.max(0, width - statsLeftWidth - visibleWidth(model)));
-		const statsLine = theme.fg("dim", statsLeft) + gap + theme.fg("dim", model);
+		let gauge = "";
+		const roomForGauge = width - statsLeftWidth - minPadding - visibleWidth(rightSide) - 2;
+		if (roomForGauge >= 6) {
+			const cells = Math.min(16, roomForGauge);
+			gauge = ` ${formatContextMeter(contextUsage?.percent, cells)} `;
+		}
+		const gaugeWidth = visibleWidth(gauge);
+		const model = truncateToWidth(rightSide, Math.max(0, width - statsLeftWidth - gaugeWidth - minPadding), "…");
+		const gap = " ".repeat(Math.max(0, width - statsLeftWidth - gaugeWidth - visibleWidth(model)));
+		const statsLine = theme.fg("dim", statsLeft) + gauge + gap + theme.fg("dim", model);
 
 		const extensionStatuses = this.footerData.getExtensionStatuses();
 		const mode = extensionStatuses.get(modeEntry);
@@ -347,8 +360,9 @@ export class FooterComponent implements Component {
 		}
 		const prefix =
 			visibleWidth(modeText) + Math.min(30, visibleWidth(summary)) + 2 > available ? shortMode : modeText;
+		const brand = width >= 78 ? `${theme.fg("accent", " >_")} ${theme.bold(theme.fg("text", "Ciel"))}  ` : "";
 		const fields = [theme.fg("accent", prefix), summary, theme.fg("dim", pwd)].filter((field) => visibleWidth(field));
-		const left = truncateToWidth(fields.join("  "), available, "…");
+		const left = truncateToWidth(brand + fields.join("  "), available, "…");
 		const padding = right ? " ".repeat(Math.max(0, width - visibleWidth(left) - visibleWidth(right))) : "";
 		const lines = [left + padding + right, statsLine];
 

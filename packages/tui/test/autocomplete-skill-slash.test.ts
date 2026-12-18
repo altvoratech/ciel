@@ -8,6 +8,8 @@ describe("CombinedAutocompleteProvider slash-command filter", () => {
 		{ name: "skill:research-idea", description: "Refine a raw idea into a falsifiable seed" },
 		{ name: "skill:to-sidecar", description: "Route work to a sidecar" },
 		{ name: "skill:brainstorm", description: "Generate ideas" },
+		{ name: "skill:firecrawl-monitor" },
+		{ name: "skill:remotion" },
 		{ name: "model", description: "Select the active model" },
 	];
 
@@ -21,15 +23,27 @@ describe("CombinedAutocompleteProvider slash-command filter", () => {
 		return result.items.map((item) => item.value);
 	}
 
-	it("ranks skill:research-idea first for query 'idea'", async () => {
-		const items = await suggestionsFor("idea");
+	it("keeps bare skill names grouped and ranks matches inside the group", async () => {
+		assert.deepStrictEqual(await suggestionsFor("idea"), ["skill:"]);
+		const items = await suggestionsFor("skill:idea");
 		assert.equal(items[0], "skill:research-idea");
 		assert.ok(items.indexOf("skill:deep-research") > items.indexOf("skill:research-idea"));
 	});
 
-	it("keeps ordinary slash commands matching", async () => {
-		const items = await suggestionsFor("mod");
-		assert.ok(items.includes("model"));
+	it("offers /model first for /mo and opens the matching skills only on selection", async () => {
+		const provider = new CombinedAutocompleteProvider(commands, process.cwd());
+		const result = await provider.getSuggestions(["/mo"], 0, 3, { signal: new AbortController().signal });
+		assert.ok(result);
+		assert.deepStrictEqual(
+			result.items.map((item) => item.value),
+			["model", "skill:"],
+		);
+		assert.equal(result.items[1]?.description, "2 skills");
+		const applied = provider.applyCompletion(["/mo"], 0, 3, result.items[1]!, result.prefix);
+		assert.equal(applied.lines[0], "/skill:mo");
+		assert.equal(applied.cursorCol, "/skill:mo".length);
+		assert.deepStrictEqual((await suggestionsFor("skill:mo")).sort(), ["skill:firecrawl-monitor", "skill:remotion"]);
+		assert.deepStrictEqual(await suggestionsFor("mod"), ["model"]);
 	});
 
 	it("completes commands after leading whitespace and preserves it", async () => {
@@ -77,22 +91,33 @@ describe("CombinedAutocompleteProvider slash-command filter", () => {
 		assert.equal(applied.lines[0], "  /model sonnet");
 	});
 
-	it("keeps explicit skill: queries working", async () => {
+	it("collapses skills into one namespace row at the root menu", async () => {
+		const provider = new CombinedAutocompleteProvider(commands, process.cwd());
+		const result = await provider.getSuggestions(["/"], 0, 1, { signal: new AbortController().signal });
+		assert.ok(result);
+		assert.equal(result.items[0]?.value, "skill:");
+		assert.equal(result.items[0]?.description, "6 skills");
+		assert.ok(result.items.some((item) => item.value === "model"));
+		assert.ok(!result.items.some((item) => item.value.startsWith("skill:deep")));
+		const applied = provider.applyCompletion(["/"], 0, 1, result.items[0]!, result.prefix);
+		assert.equal(applied.lines[0], "/skill:");
+		assert.equal(applied.cursorCol, "/skill:".length);
+	});
+
+	it("expands all skills after the skill namespace and keeps explicit skill: queries working", async () => {
+		const all = await suggestionsFor("skill:");
+		assert.deepStrictEqual(
+			all,
+			commands.filter((command) => command.name.startsWith("skill:")).map((command) => command.name),
+		);
 		const items = await suggestionsFor("skill:side");
 		assert.ok(items.includes("skill:to-sidecar"));
 	});
 
-	// Regression test for #9944.
-	it("lists skills while typing the skill prefix", async () => {
-		const items = await suggestionsFor("skill");
-		assert.deepStrictEqual(
-			items.filter((item) => item.startsWith("skill:")),
-			commands.filter((command) => command.name.startsWith("skill:")).map((command) => command.name),
-		);
-	});
-
 	it("keeps fuzzy skill-prefix shorthand working", async () => {
-		const items = await suggestionsFor("skbra");
+		assert.deepStrictEqual(await suggestionsFor("sk"), ["skill:"]);
+		assert.deepStrictEqual(await suggestionsFor("skbra"), ["skill:"]);
+		const items = await suggestionsFor("skill:skbra");
 		assert.ok(items.includes("skill:brainstorm"));
 	});
 });

@@ -33,6 +33,12 @@ export const BUILTIN_SLASH_COMMANDS: ReadonlyArray<BuiltinSlashCommand> = [
 		description: "Salvar o visualizador do ramo atual (export + camada digest, com botões de Markdown e JSON)",
 	},
 	{ name: "import", description: "Import a JSONL session, preserving its ID and working directory" },
+	{
+		name: "plano",
+		description: "Abrir, salvar, exportar, revisar ou executar o plano",
+		argumentHint: "salvar|exportar|revisar|executar",
+	},
+	{ name: "planos", description: "Listar os planos salvos do projeto" },
 	{ name: "share", description: "Share session via a Radius artifact or a GitHub gist" },
 	{ name: "bug", description: "Report a bug to the Pi developers", argumentHint: "<description>" },
 	{ name: "copy", description: "Copy last agent message to clipboard" },

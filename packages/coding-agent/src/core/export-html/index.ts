@@ -2,7 +2,7 @@ import type { AgentState } from "@earendil-works/pi-agent-core";
 import { existsSync, readFileSync, writeFileSync } from "fs";
 import { basename, join } from "path";
 import { APP_NAME, getExportTemplateDir } from "../../config.ts";
-import { getResolvedThemeColors, getThemeExportColors } from "../../modes/interactive/theme/theme.ts";
+import { getResolvedThemeColors, getThemeExportColors, isLightTheme } from "../../modes/interactive/theme/theme.ts";
 import { normalizePath, resolvePath } from "../../utils/paths.ts";
 import type { ToolDefinition } from "../extensions/types.ts";
 import type { SessionEntry } from "../session-manager.ts";
@@ -110,15 +110,25 @@ function deriveExportColors(baseColor: string): { pageBg: string; cardBg: string
  */
 function generateThemeVars(themeName?: string): string {
 	const colors = getResolvedThemeColors(themeName);
-	const lines: string[] = [];
-	for (const [key, value] of Object.entries(colors)) {
-		lines.push(`--${key}: ${value};`);
-	}
-
 	// Use explicit theme export colors if available, otherwise derive from userMessageBg
 	const themeExport = getThemeExportColors(themeName);
 	const userMessageBg = colors.userMessageBg || "#343541";
 	const derivedColors = deriveExportColors(userMessageBg);
+	const fallbackToolBg = themeExport.infoBg ?? derivedColors.cardBg;
+	const fallbackErrorBg = isLightTheme(themeName) ? fallbackToolBg : "#2d1828";
+
+	const lines: string[] = [];
+	for (const [key, rawValue] of Object.entries(colors)) {
+		let value = rawValue;
+		if (value === "transparent") {
+			if (key === "toolErrorBg") {
+				value = fallbackErrorBg;
+			} else if (key === "toolPendingBg" || key === "toolSuccessBg") {
+				value = fallbackToolBg;
+			}
+		}
+		lines.push(`--${key}: ${value};`);
+	}
 
 	lines.push(`--exportPageBg: ${themeExport.pageBg ?? derivedColors.pageBg};`);
 	lines.push(`--exportCardBg: ${themeExport.cardBg ?? derivedColors.cardBg};`);

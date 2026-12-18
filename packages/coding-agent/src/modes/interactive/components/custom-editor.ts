@@ -1,4 +1,13 @@
-import { Editor, type EditorOptions, type EditorTheme, type TUI, visibleWidth } from "@earendil-works/pi-tui";
+import {
+	type Component,
+	Editor,
+	type EditorOptions,
+	type EditorTheme,
+	type TUI,
+	type TuiMouseEvent,
+	type TuiMouseEventResult,
+	visibleWidth,
+} from "@earendil-works/pi-tui";
 import type { AppKeybinding, KeybindingsManager } from "../../../core/keybindings.ts";
 import type { StatusIndicator } from "./status-indicator.ts";
 
@@ -13,6 +22,8 @@ export type CustomEditorOptions = EditorOptions & {
 export class CustomEditor extends Editor {
 	private keybindings: KeybindingsManager;
 	private workingStatusIndicator: StatusIndicator | undefined;
+	private statusLine: Component | undefined;
+	private renderedStatusHeight = 0;
 	public readonly embedWorkingStatus: boolean;
 	public actionHandlers: Map<AppKeybinding, () => void> = new Map();
 
@@ -31,6 +42,33 @@ export class CustomEditor extends Editor {
 
 	setWorkingStatusIndicator(indicator: StatusIndicator | undefined): void {
 		this.workingStatusIndicator = indicator;
+	}
+
+	/** Attach the status bar as the editor's own chrome, above its top border. */
+	setStatusLine(component: Component | undefined): void {
+		this.statusLine = component;
+		this.invalidate();
+	}
+
+	override invalidate(): void {
+		super.invalidate();
+		this.statusLine?.invalidate?.();
+	}
+
+	override render(width: number): string[] {
+		const editorLines = super.render(width);
+		const statusLines = width > 0 ? (this.statusLine?.render(width) ?? []) : [];
+		this.renderedStatusHeight = statusLines.length;
+		if (statusLines.length === 0) return editorLines;
+		return [...statusLines, ...editorLines];
+	}
+
+	override handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
+		if (this.renderedStatusHeight > 0) {
+			if (event.y < this.renderedStatusHeight) return { handled: true, focus: true };
+			return super.handleMouse({ ...event, y: event.y - this.renderedStatusHeight });
+		}
+		return super.handleMouse(event);
 	}
 
 	protected override renderTopBorder(width: number, hiddenLineCount: number): string {

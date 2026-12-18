@@ -252,7 +252,11 @@ func (h *hub) api(w http.ResponseWriter, r *http.Request) {
 		// A model selection alone is a setup entry. Materialize a new session
 		// with its existing mode so a restart retains the selection.
 		if c.revision == nil {
-			_, err = c.client.Prompt(ctx, "/ciel modo build", nil)
+			mode := c.mode
+			if mode == "" {
+				mode = "build"
+			}
+			_, err = c.client.Prompt(ctx, "/ciel modo "+mode, nil)
 		}
 	}
 	if err != nil || h.save(c, "") != nil {

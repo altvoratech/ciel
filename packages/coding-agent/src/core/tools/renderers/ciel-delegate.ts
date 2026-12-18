@@ -15,7 +15,8 @@ const labels = new Map([
 
 function progress(details: unknown): string[] {
 	if (!details || typeof details !== "object" || !("tasks" in details) || !Array.isArray(details.tasks)) return [];
-	return details.tasks.flatMap((task, index) => {
+	const tasks = details.tasks;
+	const rows = tasks.flatMap((task, index) => {
 		if (
 			!task ||
 			typeof task.status !== "string" ||
@@ -26,8 +27,13 @@ function progress(details: unknown): string[] {
 			return [];
 		const duration = task.durationMs ? ` · ${formatToolDuration(task.durationMs)}` : "";
 		const calls = task.calls === 1 ? "1 chamada" : `${task.calls} chamadas`;
-		return [`${index + 1}. ${labels.get(task.status) ?? "?"} · ${calls} · ${task.tokens} tokens${duration}`];
+		const marker = index === tasks.length - 1 ? "└─" : "├─";
+		return [
+			`   ${marker} ${index + 1}. ${labels.get(task.status) ?? "?"} · ${calls} · ${task.tokens} tokens${duration}`,
+		];
 	});
+	if (!rows.length) return [];
+	return [`Investigações: ${rows.length} em paralelo`, ...rows];
 }
 
 function answers(output: string): string {

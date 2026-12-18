@@ -63,6 +63,41 @@ describe("Ciel modes", () => {
 		expect(() => prompts.read("core/delivery")).toThrow(/Empty built-in prompt/);
 	});
 
+	it("activates codemode with the defaults, keeps it out on request and offers ciel_consulta in Análise", async () => {
+		const extensionFactories = [createCodemodeExtension()];
+		const tools = async (settings?: NonNullable<Parameters<typeof createHarness>[0]>["settings"]) => {
+			h?.cleanup();
+			h = await createHarness({ extensionFactories, settings });
+			await h.session.bindExtensions({ mode: "tui", uiContext: createTestUiContext({}) });
+			return h.session.getActiveToolNames();
+		};
+		expect(await tools()).toEqual(expect.arrayContaining(["codemode", "ask_question", "tasklist"]));
+		// A list of only modifiers changes the defaults instead of replacing Ciel's own tools.
+		const modified = await tools({ defaultTools: ["-codemode", "+grep"] });
+		expect(modified).not.toContain("codemode");
+		expect(modified).toEqual(expect.arrayContaining(["ask_question", "tasklist"]));
+		// An exact list is what the user chose: Ciel adds nothing to it (the SDK, not this harness, applies the list).
+		expect(await tools({ defaultTools: ["read", "bash"] })).toEqual(["read", "bash", "edit", "write"]);
+
+		await tools();
+		await h.session.prompt("/ciel modo analise");
+		const { tools: declared } = await invoke("read", { path: "missing" });
+		expect(declared).toContain("ciel_consulta");
+		expect(declared).not.toContain("codemode");
+	});
+
+	it("adds codemode on resume when the branch never mentioned it", async () => {
+		const sessionManager = SessionManager.inMemory(home);
+		const extensionFactories = [createCodemodeExtension()];
+		h = await createHarness({ extensionFactories, sessionManager, settings: { defaultTools: ["-codemode"] } });
+		h.setResponses([fauxAssistantMessage("done")]);
+		await h.session.prompt("first");
+		expect(h.session.getActiveToolNames()).not.toContain("codemode");
+		h.cleanup();
+		h = await createHarness({ extensionFactories, sessionManager });
+		expect(h.session.getActiveToolNames()).toContain("codemode");
+	});
+
 	it("accepts the interface labels as mode names", async () => {
 		h = await createHarness();
 		await h.session.prompt("/ciel modo planejamento");
@@ -229,14 +264,21 @@ describe("Ciel modes", () => {
 		expect(first.tools).toContain("tasklist");
 		expect(first.result.details).toEqual({ tasks });
 		expect(JSON.parse(getMessageText(first.result))).toEqual({ tasks });
-		expect(setWidget).toHaveBeenLastCalledWith("ciel-tarefas", ["Tarefas: 1/2 · Em andamento · Comparar"]);
+		expect(setWidget).toHaveBeenLastCalledWith("ciel-tarefas", [
+			"Tarefas: 1/2",
+			"   ├─ [x] Ler",
+			"   └─ [>] Comparar",
+		]);
 		const branch = manager.getLeafId()!;
 		await invoke("tasklist", { tasks: [] });
 		expect(setWidget).toHaveBeenLastCalledWith("ciel-tarefas", undefined);
 		await h.session.prompt("/ciel tarefas");
 		expect(h.eventsOfType("ciel_status").at(-1)?.text).toContain("Nenhuma tarefa");
 		await h.session.navigateTree(branch);
-		expect(setWidget).toHaveBeenLastCalledWith("ciel-tarefas", [expect.stringContaining("Comparar")]);
+		expect(setWidget).toHaveBeenLastCalledWith(
+			"ciel-tarefas",
+			expect.arrayContaining([expect.stringContaining("Comparar")]),
+		);
 		await invoke("tasklist", { tasks: [{ content: " ", status: "pending" }] });
 		manager.appendCompaction("short", null, 10);
 		h.cleanup();
@@ -641,9 +683,11 @@ describe("Ciel modes", () => {
 		await h.session.prompt("/ciel modo plan");
 		const { result, tools } = await invoke("ciel_skill_search", { query: "segurança" });
 		expect(tools).toEqual(["read", "ciel_skill_search", "ls", "find", "grep"]);
+		// The name match leaves out skills that only mention the word in their description.
 		const found = JSON.parse(getMessageText(result));
-		expect(found).toHaveLength(5);
-		expect(found[0]).toMatchObject({ name: "security", path: skills[1].filePath });
+		expect(found).toEqual([expect.objectContaining({ name: "security", path: skills[1].filePath })]);
+		const broad = JSON.parse(getMessageText((await invoke("ciel_skill_search", { query: "guidelines" })).result));
+		expect(broad).toHaveLength(5);
 		expect(getMessageText(result)).not.toContain("private");
 		const compact = getCurrentSystemMessage(h.session.messages)?.sections;
 		expect(compact?.skills).toBeFalsy();
@@ -679,5 +723,47 @@ describe("Ciel modes", () => {
 		expect(native?.skills).toContain(skills[3].filePath);
 		expect(native?.skills).not.toContain("private");
 		expect(native?.["ciel-skills"]).toBeFalsy();
+	});
+
+	it("handles /planos and /plano locally in AgentSession and respects defaultTools for ciel_skill_search", async () => {
+		const skillDir = join(home, "skills");
+		mkdirSync(skillDir, { recursive: true });
+		const skills = Array.from({ length: 10 }, (_, index) => {
+			const name = `guide-${index}`;
+			const filePath = join(skillDir, `${name}.md`);
+			writeFileSync(filePath, `# ${name}\n`);
+			return {
+				name,
+				description: `guide ${index}`,
+				filePath,
+				baseDir: skillDir,
+				sourceInfo: createSyntheticSourceInfo(filePath, { source: "local", scope: "project", origin: "top-level" }),
+				disableModelInvocation: false,
+			};
+		});
+		const resourceLoader = createTestResourceLoader();
+		resourceLoader.getSkills = () => ({ skills, diagnostics: [] });
+		h = await createHarness({ resourceLoader, settings: { defaultTools: ["read", "bash"] } });
+		expect(h.session.getActiveToolNames()).not.toContain("ciel_skill_search");
+		h.cleanup();
+		h = await createHarness({ resourceLoader, settings: { defaultTools: ["-ciel_skill_search"] } });
+		expect(h.session.getActiveToolNames()).not.toContain("ciel_skill_search");
+
+		const statuses: string[] = [];
+		h.session.subscribe((event) => {
+			if (event.type === "ciel_status") statuses.push(event.text);
+		});
+		await h.session.prompt("/planos");
+		expect(statuses.at(-1)).toContain("Nenhum plano salvo");
+		await expect(h.session.prompt("/plano executar")).rejects.toThrow("terminal interativo");
+
+		h.setResponses([fauxAssistantMessage("# Plano Local\n\n## Objetivo\n\nTestar.\n\n## Fase 1\n\nPasso 1.")]);
+		await h.session.prompt("crie um plano");
+		await h.session.prompt("/plano salvar local-plan");
+		expect(statuses.at(-1)).toContain("Plano salvo em:");
+		await h.session.prompt("/planos");
+		expect(statuses.at(-1)).toContain("Plano Local");
+		await h.session.prompt("/plano abrir local-plan");
+		expect(statuses.at(-1)).toContain("# Plano Local");
 	});
 });

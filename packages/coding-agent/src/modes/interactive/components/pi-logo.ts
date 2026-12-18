@@ -36,7 +36,9 @@ export function supportsPiLogo(): boolean {
 
 /** Use the distribution's wordmark when the Pi logo is not applicable. */
 export function piWordmark(): string {
-	if (APP_NAME !== "pi") return theme.bold(theme.fg("accent", APP_TITLE));
+	if (APP_NAME !== "pi") {
+		return `${theme.fg("accent", ">_")} ${theme.bold(theme.fg("text", APP_TITLE))}`;
+	}
 	const mode = theme.getColorMode();
 	return `${foregroundAnsi(CORAL, mode)}P${RESET}${foregroundAnsi(YELLOW, mode)}i${RESET}`;
 }

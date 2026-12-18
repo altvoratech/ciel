@@ -275,6 +275,10 @@ export class Theme {
 		return this.resolvedColors.colors;
 	}
 
+	isDefaultBackground(token: ThemeToken): boolean {
+		return this.defaultBackgroundTokens.includes(token);
+	}
+
 	style(text: string, options: ThemeStyle): string {
 		const { fg, bg } = options;
 		if (typeof fg === "string" && this.dimTokens.has(fg)) options = { ...options, dim: true };
@@ -381,12 +385,15 @@ let BUILTIN_THEMES: Record<string, ThemeJson> | undefined;
 function getBuiltinThemes(): Record<string, ThemeJson> {
 	if (!BUILTIN_THEMES) {
 		const themesDir = getThemesDir();
-		const darkPath = path.join(themesDir, "dark.json");
-		const lightPath = path.join(themesDir, "light.json");
-		BUILTIN_THEMES = {
-			dark: JSON.parse(stripBom(fs.readFileSync(darkPath, "utf-8"))) as ThemeJson,
-			light: JSON.parse(stripBom(fs.readFileSync(lightPath, "utf-8"))) as ThemeJson,
-		};
+		const themes: Record<string, ThemeJson> = {};
+		for (const file of fs
+			.readdirSync(themesDir)
+			.filter((name) => name.endsWith(".json"))
+			.sort()) {
+			const name = file.slice(0, -".json".length);
+			themes[name] = JSON.parse(stripBom(fs.readFileSync(path.join(themesDir, file), "utf-8"))) as ThemeJson;
+		}
+		BUILTIN_THEMES = themes;
 	}
 	return BUILTIN_THEMES;
 }
@@ -832,8 +839,13 @@ export function stopThemeWatcher(): void {
  * Used by HTML export to generate CSS custom properties.
  */
 export function getResolvedThemeColors(themeName?: string): Record<string, string> {
-	const colors = loadTheme(themeName ?? currentThemeName ?? SYSTEM_THEME_NAME).colors;
-	return Object.fromEntries(Object.entries(colors).map(([token, color]) => [token, colorToHex(color)]));
+	const loaded = loadTheme(themeName ?? currentThemeName ?? SYSTEM_THEME_NAME);
+	return Object.fromEntries(
+		(Object.entries(loaded.colors) as [ThemeToken, Color][]).map(([token, color]) => [
+			token,
+			loaded.isDefaultBackground(token) ? "transparent" : colorToHex(color),
+		]),
+	);
 }
 
 /**

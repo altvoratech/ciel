@@ -109,6 +109,15 @@ export function formatToolCallWithArgs(title: string, args: unknown, theme: Them
 	return `${header} ${theme.fg("muted", preview)}`;
 }
 
+/** Format token counts for compact footer and transcript metrics display. */
+export function formatTokens(count: number): string {
+	if (count < 1000) return count.toString();
+	if (count < 10000) return `${(count / 1000).toFixed(1)}k`;
+	if (count < 1000000) return `${Math.round(count / 1000)}k`;
+	if (count < 10000000) return `${(count / 1000000).toFixed(1)}M`;
+	return `${Math.round(count / 1000000)}M`;
+}
+
 /** Duration as `4.2s` below a minute, then `1m 30s` and `2h 3m 4s`. */
 export function formatToolDuration(ms: number): string {
 	const seconds = ms / 1000;
@@ -144,7 +153,8 @@ export function toolActivity(context: ToolRenderContext<unknown, unknown>, theme
 	const ms = context.durationMs;
 	const time =
 		ms === undefined ? "" : theme.fg("dim", ` ${ms < 1000 ? `${Math.round(ms)} ms` : formatToolDuration(ms)}`);
-	return `${state}${time}  ${intent ? `${theme.bold(intent)}\n` : ""}`;
+	const divider = context.grouped ? "" : theme.fg("border", "── ");
+	return `${divider}${state}${time}  ${intent ? `${theme.fg("accent", theme.bold(intent))}\n` : ""}`;
 }
 
 /** Renderer state of {@link startToolTimer} and {@link toolTimerText}, kept in `ToolRenderContext.state`. */

@@ -14,7 +14,7 @@ export const tasklist = {
 	description: "Omit tasks to read this branch's list, send the full list to replace it, or [] to clear.",
 	promptSnippet: "Track meaningful steps for nontrivial multi-step work",
 	promptGuidelines: [
-		"Keep tasks short and update them as work changes. Show blocked dependencies and mark outcomes completed only after verification.",
+		"Keep tasks short and update them as work changes. Show blocked dependencies and mark outcomes completed only after verification. Send an update together with the next real tool call; it never takes a turn of its own.",
 	],
 	parameters: taskSchema,
 	...taskRenderers,

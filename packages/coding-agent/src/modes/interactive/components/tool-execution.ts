@@ -65,6 +65,8 @@ export class ToolExecutionComponent extends Container {
 		durationMs?: number;
 	};
 	private hideComponent = false;
+	private leadingSpacer?: Spacer;
+	private grouped = false;
 
 	constructor(
 		toolName: string,
@@ -86,12 +88,13 @@ export class ToolExecutionComponent extends Container {
 		this.ui = ui;
 		this.cwd = cwd;
 
-		this.addChild(new Spacer(1));
+		this.leadingSpacer = new Spacer(1);
+		this.addChild(this.leadingSpacer);
 
 		// Always create all shell variants. contentBox is used for default renderer-based composition.
 		// selfRenderContainer is used when the tool renders its own framing.
 		// contentText is reserved for generic fallback rendering when no tool definition exists.
-		this.contentBox = new Box(1, 1, (text: string) => theme.bg("toolPendingBg", text));
+		this.contentBox = new Box(1, 0, (text: string) => theme.bg("toolPendingBg", text));
 		this.contentText = new Text("", 1, 1, (text: string) => theme.bg("toolPendingBg", text));
 		this.contentTextRegion = this.createResultRegion(this.contentText);
 		this.selfRenderContainer = new Container();
@@ -102,6 +105,32 @@ export class ToolExecutionComponent extends Container {
 			this.addChild(this.contentTextRegion);
 		}
 
+		this.updateDisplay();
+	}
+
+	getToolName(): string {
+		return this.toolName;
+	}
+
+	getDurationMs(): number | undefined {
+		return this.isPartial ? undefined : this.result?.durationMs;
+	}
+
+	isPending(): boolean {
+		return this.isPartial;
+	}
+
+	/** Nest this row under a shared read/search group; the group owns the surrounding spacing. */
+	setGrouped(grouped = true): void {
+		if (this.grouped === grouped) return;
+		this.grouped = grouped;
+		if (grouped && this.leadingSpacer) {
+			this.removeChild(this.leadingSpacer);
+			this.leadingSpacer = undefined;
+		} else if (!grouped && !this.leadingSpacer) {
+			this.leadingSpacer = new Spacer(1);
+			this.children.unshift(this.leadingSpacer);
+		}
 		this.updateDisplay();
 	}
 
@@ -140,6 +169,7 @@ export class ToolExecutionComponent extends Container {
 			isError: this.result?.isError ?? false,
 			durationMs: this.isPartial ? undefined : this.result?.durationMs,
 			outputPad: this.outputPad,
+			grouped: this.grouped,
 			keyText,
 			keyHint,
 		};

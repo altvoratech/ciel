@@ -1359,6 +1359,13 @@ export class SettingsManager {
 		return this.settings.enabledModels;
 	}
 
+	/** The merged `defaultTools` entries as written, `+name`/`-name` included, or undefined when no layer sets them. */
+	getDefaultToolEntries(): string[] | undefined {
+		const tools = this.settings.defaultTools;
+		if (tools === undefined) return undefined;
+		return Array.isArray(tools) ? tools.filter((tool) => typeof tool === "string") : [];
+	}
+
 	/** The resolved `defaultTools` selection, or undefined when no settings layer sets it. */
 	getDefaultTools(): string[] | undefined {
 		const tools = this.settings.defaultTools;

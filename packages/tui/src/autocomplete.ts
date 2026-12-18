@@ -129,6 +129,7 @@ function parsePathPrefix(prefix: string): { rawPrefix: string; isAtPrefix: boole
 // `@` only opens a file search, and models copy a leading `@` into tool paths (#12758): file items mark it as their
 // trigger, so the Editor keeps it out of the text.
 const AT_TRIGGER = "@";
+const SKILL_NAMESPACE = "skill:";
 
 // A file directly under `/` (`/export`): the only absolute path a slash command could take for its name.
 const singleSegmentAbsolutePathRegex = /^\/[^/]+$/;
@@ -365,26 +366,44 @@ export class CombinedAutocompleteProvider implements AutocompleteProvider {
 					const desc = cmd.description ?? "";
 					const fullDesc = hint ? (desc ? `${hint} — ${desc}` : hint) : desc;
 					return {
-						name,
+						value: name,
 						label: name,
-						description: fullDesc || undefined,
+						...(fullDesc && { description: fullDesc }),
 					};
 				});
 
-				const bareNameMatches = fuzzyFilter(commandItems, prefix, (item) =>
-					item.name.startsWith("skill:") ? item.name.slice("skill:".length) : item.name,
-				);
-				const bareNameMatchSet = new Set(bareNameMatches);
-				const fullNameOnlyMatches = fuzzyFilter(
-					commandItems.filter((item) => item.name.startsWith("skill:") && !bareNameMatchSet.has(item)),
-					prefix,
-					(item) => item.name,
-				);
-				const filtered = [...bareNameMatches, ...fullNameOnlyMatches].map((item) => ({
-					value: item.name,
-					label: item.label,
-					...(item.description && { description: item.description }),
-				}));
+				const expanded = prefix.toLowerCase().startsWith(SKILL_NAMESPACE);
+				const namespaceMatch = SKILL_NAMESPACE.startsWith(prefix.toLowerCase());
+				const skills = commandItems.filter((item) => item.value.startsWith(SKILL_NAMESPACE));
+				const query = expanded ? prefix.slice(SKILL_NAMESPACE.length) : namespaceMatch ? "" : prefix;
+				const matches = fuzzyFilter(skills, query, (item) => item.value.slice(SKILL_NAMESPACE.length));
+				// Rank bare names before shorthand like /skbra for skill:brainstorm.
+				if (!SKILL_NAMESPACE.startsWith(query.toLowerCase())) {
+					const bare = new Set(matches);
+					matches.push(
+						...fuzzyFilter(
+							skills.filter((item) => !bare.has(item)),
+							query,
+							(item) => item.value,
+						),
+					);
+				}
+				const filtered: AutocompleteItem[] = expanded
+					? matches
+					: fuzzyFilter(
+							commandItems.filter((item) => !item.value.startsWith(SKILL_NAMESPACE)),
+							prefix,
+							(item) => item.value,
+						);
+				if (!expanded && matches.length) {
+					const group = {
+						value: SKILL_NAMESPACE,
+						label: SKILL_NAMESPACE,
+						description: `${matches.length} ${matches.length === 1 ? "skill" : "skills"}`,
+					};
+					if (namespaceMatch) filtered.unshift(group);
+					else filtered.push(group);
+				}
 
 				if (filtered.length === 0) return null;
 
@@ -450,15 +469,21 @@ export class CombinedAutocompleteProvider implements AutocompleteProvider {
 		// Slash commands are at the start of the line and don't contain path separators after the first /
 		const isSlashCommand = prefix.startsWith("/") && beforePrefix.trim() === "" && !prefix.slice(1).includes("/");
 		if (isSlashCommand) {
-			// This is a command name completion
-			const newLine = `${beforePrefix}/${item.value} ${adjustedAfterCursor}`;
+			// A namespace row (`skill:`) completes without a space so the user can keep narrowing inside it.
+			const suffix = item.value.endsWith(":") ? "" : " ";
+			const query = prefix.slice(1);
+			const value =
+				item.value === SKILL_NAMESPACE && !SKILL_NAMESPACE.startsWith(query.toLowerCase())
+					? SKILL_NAMESPACE + query
+					: item.value;
+			const newLine = `${beforePrefix}/${value}${suffix}${adjustedAfterCursor}`;
 			const newLines = [...lines];
 			newLines[cursorLine] = newLine;
 
 			return {
 				lines: newLines,
 				cursorLine,
-				cursorCol: beforePrefix.length + item.value.length + 2, // +2 for "/" and space
+				cursorCol: beforePrefix.length + value.length + 1 + suffix.length,
 			};
 		}
 

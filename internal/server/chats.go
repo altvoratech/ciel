@@ -45,7 +45,7 @@ type hub struct {
 }
 
 type chat struct {
-	id, cwd, sid string
+	id, cwd, sid, mode string
 	// op serializes startup, changes to the session and turn admission.
 	op                         sync.Mutex
 	client                     *rpc.Client
@@ -119,7 +119,7 @@ func (h *hub) lookup(ctx context.Context, id string) (*chat, error) {
 		return c, nil
 	}
 	c := &chat{id: id, observers: make(map[chan event]bool)}
-	err := h.db.QueryRowContext(ctx, `SELECT cwd,session,saved FROM chats WHERE id=?`, id).Scan(&c.cwd, &c.sid, &c.saved)
+	err := h.db.QueryRowContext(ctx, `SELECT cwd,session,mode,saved FROM chats WHERE id=?`, id).Scan(&c.cwd, &c.sid, &c.mode, &c.saved)
 	if err != nil {
 		return nil, err
 	}
@@ -230,6 +230,7 @@ func (h *hub) save(c *chat, title string) error {
 		c.stop()
 		return err
 	}
+	c.mode = info.Mode
 	c.revision, _ = os.Stat(c.file)
 	c.saved = c.revision != nil
 	if c.saved {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -151,7 +151,8 @@ for (const entry of [
 	}
 }
 
-rmSync(bundleDir, { force: true, recursive: true });
+// Running sessions can still import their build's hashed provider chunks on first use.
+// Leave old chunks for the explicit package clean, not an in-place rebuild.
 mkdirSync(bundleDir, { recursive: true });
 
 const mainResult = await build({

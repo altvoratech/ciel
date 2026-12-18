@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { AgentSession } from "../src/core/agent-session.ts";
 import type { ReadonlyFooterDataProvider } from "../src/core/footer-data-provider.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
-import { FooterComponent, formatCwdForFooter } from "../src/modes/interactive/components/footer.ts";
+import { FooterComponent, formatContextMeter, formatCwdForFooter } from "../src/modes/interactive/components/footer.ts";
 import { LiveRun } from "../src/modes/interactive/live-run.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 import { stripAnsi } from "../src/utils/ansi.ts";
@@ -123,6 +123,12 @@ describe("formatCwdForFooter", () => {
 describe("FooterComponent width handling", () => {
 	beforeAll(() => {
 		initTheme(undefined, false);
+	});
+
+	it("renders a proportional context gauge", () => {
+		expect(stripAnsi(formatContextMeter(50, 10))).toBe("━━━━━─────");
+		expect(stripAnsi(formatContextMeter(0, 8))).toBe("────────");
+		expect(stripAnsi(formatContextMeter(12, 10))).toBe("━─────────");
 	});
 
 	it("counts completed tools and costs only since the active branch's last request", () => {

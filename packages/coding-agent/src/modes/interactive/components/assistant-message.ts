@@ -40,6 +40,7 @@ export class AssistantMessageComponent extends Container {
 	private isStreaming = false;
 	private messageId?: string;
 	private timestamp?: string;
+	private isPlanContext?: () => boolean;
 	private thinkingVisibilityOverrides = new Map<number, boolean>();
 	private markdownSlots: MarkdownSlot[] = [];
 	private zoneLines?: { source: readonly string[]; lines: string[] };
@@ -53,6 +54,7 @@ export class AssistantMessageComponent extends Container {
 		markdownTransformers: readonly MarkdownTransformer[] = [],
 		messageId?: string,
 		timestamp?: string,
+		isPlanContext?: () => boolean,
 	) {
 		super();
 
@@ -63,6 +65,7 @@ export class AssistantMessageComponent extends Container {
 		this.markdownTransformers = markdownTransformers;
 		this.messageId = messageId;
 		this.timestamp = timestamp;
+		this.isPlanContext = isPlanContext;
 
 		// Container for text/thinking content
 		this.contentContainer = new Container();
@@ -168,6 +171,7 @@ export class AssistantMessageComponent extends Container {
 									this.markdownTransformers,
 									this.messageId,
 									this.timestamp,
+									this.isPlanContext,
 								),
 							}),
 					),

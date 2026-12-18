@@ -2528,8 +2528,11 @@ export class Editor implements Component, Focusable {
 		// Enter runs a slash command only from the command-name menu. Path and argument menus can also have a
 		// "/" prefix ("look at /tmp/fi", "/open /tm"), so the prefix alone does not identify the menu. Read the
 		// context before applying the completion: the completed "/model " already contains a space.
+		const selectedItem = this.autocompleteList?.getSelectedItem();
 		const submitsCommand =
-			this.autocompletePrefix.startsWith("/") && this.isInSlashCommandNameContext(this.completionTextBeforeCursor());
+			this.autocompletePrefix.startsWith("/") &&
+			this.isInSlashCommandNameContext(this.completionTextBeforeCursor()) &&
+			!selectedItem?.value.endsWith(":");
 		const applied = this.applySelectedCompletion();
 		if (applied === "none") {
 			return "none";
@@ -2561,6 +2564,11 @@ export class Editor implements Component, Focusable {
 
 		const prefix = this.currentAutocompletePrefix();
 		if (prefix !== undefined) this.insertCompletion(selected, prefix);
+		if (prefix !== undefined && selected.value.endsWith(":")) {
+			// Keep the menu open as the namespace expands into its entries.
+			this.updateAutocomplete();
+			return "applied";
+		}
 		this.cancelAutocomplete();
 		return prefix === undefined ? "stale" : "applied";
 	}

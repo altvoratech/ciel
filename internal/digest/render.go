@@ -185,71 +185,71 @@ func (r report) viewer(ctx context.Context, index *history.Index, tree history.T
 	return viewerHTML(base64.StdEncoding.EncodeToString(encoded)), nil
 }
 
-// themeVars are the resolved colors of the Pi dark export theme, the same
-// values generateThemeVars() injects on the TypeScript side.
-const themeVars = `--accent: #a798d7;
---border: #5fa8cc;
---borderAccent: #a08ed5;
---borderMuted: #768186;
---success: #68b78d;
---error: #ea7f81;
---warning: #cd9a22;
---muted: #9da5a9;
---dim: #7e888e;
---text: #dee0e1;
---thinkingText: #96a0a4;
---scrollbarTrack: #484e52;
---scrollbarThumb: #97a0a5;
---searchMatchText: #9da5a9;
---userMessageText: #dee0e1;
---customMessageText: #9da5a9;
---customMessageLabel: #a798d7;
---toolTitle: #dee0e1;
---toolOutput: #9da5a9;
---mdHeading: #cd9a22;
---mdLink: #69add0;
---mdLinkUrl: #9da5a9;
---mdCode: #a798d7;
---mdCodeBlock: #68b78d;
---mdCodeBlockBorder: #9da5a9;
---mdQuote: #9da5a9;
---mdQuoteBorder: #9da5a9;
---mdHr: #9da5a9;
---mdListBullet: #a798d7;
---toolDiffAdded: #68b78d;
---toolDiffRemoved: #ea7f81;
---toolDiffContext: #9da5a9;
---syntaxComment: #9da5a9;
---syntaxKeyword: #69add0;
---syntaxFunction: #cd9a22;
---syntaxVariable: #5db3ba;
---syntaxString: #de8d5a;
---syntaxNumber: #68b78d;
---syntaxType: #a798d7;
---syntaxOperator: #9da5a9;
---syntaxPunctuation: #9da5a9;
---thinkingOff: #6c767b;
---thinkingMinimal: #68808d;
---thinkingLow: #5489a4;
---thinkingMedium: #6185cc;
---thinkingHigh: #9776e5;
---thinkingXhigh: #de54c1;
---thinkingMax: #fe5462;
---bashMode: #5eb286;
---selectedBg: #213b49;
---searchMatchBg: #4e2f1b;
---userMessageBg: #213b49;
---customMessageBg: #3a3055;
---toolPendingBg: #34383a;
---toolSuccessBg: #254131;
---toolErrorBg: #5b282a;`
+// themeVars are the resolved colors of the Ciel export theme, matching
+// generateThemeVars("ciel") on the TypeScript side.
+const themeVars = `--accent: #72f5dc;
+--border: #285887;
+--borderAccent: #a0f5ef;
+--borderMuted: #1d3b62;
+--success: #72f5dc;
+--error: #ff8f9c;
+--warning: #ffd27d;
+--muted: #c4eeff;
+--dim: #7fa3c2;
+--text: #f4faff;
+--thinkingText: #9db9cf;
+--scrollbarTrack: #0d1d38;
+--scrollbarThumb: #72f5dc;
+--searchMatchText: #f4faff;
+--userMessageText: #f4faff;
+--customMessageText: #c4eeff;
+--customMessageLabel: #a0f5ef;
+--toolTitle: #a0f5ef;
+--toolOutput: #c4eeff;
+--mdHeading: #a0f5ef;
+--mdLink: #72f5dc;
+--mdLinkUrl: #c4eeff;
+--mdCode: #a0f5ef;
+--mdCodeBlock: #c4eeff;
+--mdCodeBlockBorder: #285887;
+--mdQuote: #c4eeff;
+--mdQuoteBorder: #285887;
+--mdHr: #285887;
+--mdListBullet: #72f5dc;
+--toolDiffAdded: #72f5dc;
+--toolDiffRemoved: #ff8f9c;
+--toolDiffContext: #c4eeff;
+--syntaxComment: #7fa3c2;
+--syntaxKeyword: #8fb9ff;
+--syntaxFunction: #a0f5ef;
+--syntaxVariable: #c4eeff;
+--syntaxString: #ffd27d;
+--syntaxNumber: #c5a6ff;
+--syntaxType: #9fe0ff;
+--syntaxOperator: #c4eeff;
+--syntaxPunctuation: #7fa3c2;
+--thinkingOff: #7fa3c2;
+--thinkingMinimal: #7fa3c2;
+--thinkingLow: #75b7d6;
+--thinkingMedium: #72d5db;
+--thinkingHigh: #72f5dc;
+--thinkingXhigh: #a0f5ef;
+--thinkingMax: #ffd27d;
+--bashMode: #72f5dc;
+--selectedBg: #13284b;
+--searchMatchBg: #20466d;
+--userMessageBg: #13284b;
+--customMessageBg: #0d1d38;
+--toolPendingBg: #0d1d38;
+--toolSuccessBg: #0d1d38;
+--toolErrorBg: #2d1828;`
 
 func viewerHTML(sessionData string) string {
 	css := strings.NewReplacer(
 		"{{THEME_VARS}}", themeVars,
-		"{{BODY_BG}}", "#21252c",
-		"{{CONTAINER_BG}}", "#282c34",
-		"{{INFO_BG}}", "#4e2f1b",
+		"{{BODY_BG}}", "#080f26",
+		"{{CONTAINER_BG}}", "#13284b",
+		"{{INFO_BG}}", "#0d1d38",
 	).Replace(exporthtml.CSS)
 	html := strings.NewReplacer(
 		"{{CSS}}", css,
