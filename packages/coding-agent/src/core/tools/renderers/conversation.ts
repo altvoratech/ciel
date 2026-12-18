@@ -1,9 +1,10 @@
-import { Container, Text, Tree, type TreeRow } from "@earendil-works/pi-tui";
+import { Container, Text, Tree, type TreeRow, truncateToWidth } from "@earendil-works/pi-tui";
+import { keyText } from "../../../modes/interactive/components/keybinding-hints.ts";
 import type { Theme } from "../../../modes/interactive/theme/theme.ts";
 import { getTreeTheme } from "../../../modes/interactive/theme/tree.ts";
 import type { ExtensionUIContext, ToolRenderContext, ToolRenderers } from "../../extensions/types.ts";
 import type { ReadonlySessionManager } from "../../session-manager.ts";
-import { branchTasks, storedTasks, type Tasks } from "../conversation.ts";
+import { branchTasks, storedTasks, type Tasks, type Todos } from "../conversation.ts";
 import { getTextOutput, toolActivity } from "../render-utils.ts";
 
 const labels = { pending: "Pending", in_progress: "In progress", completed: "Completed", blocked: "Blocked" };
@@ -72,6 +73,54 @@ function textResult(output: string, expanded: boolean, theme: Theme, context: To
 			: `${lines.slice(0, 6).join("\n")}\n${context.keyText("app.tools.expand")} to expand`;
 	return new Text(theme.fg(context.isError ? "error" : "toolOutput", preview), 0, 0);
 }
+
+export function formatTodos(todos: Todos): string {
+	if (!todos.length) return "No todos on this branch.";
+	return [
+		`Todos: ${todos.filter((t) => t.done).length}/${todos.length} completed`,
+		...todos.map((t) => `[${t.done ? "x" : " "}] #${t.id}: ${t.text}`),
+	].join("\n");
+}
+
+export function showTodos(ui: ExtensionUIContext, todos: Todos): Promise<void> {
+	return ui.custom<void>((tui, theme, keys, done) => {
+		let start = 0;
+		const completed = todos.filter((t) => t.done).length;
+		const pageSize = () => Math.max(1, tui.terminal.rows - 6);
+		return {
+			handleInput(data) {
+				if (keys.matches(data, "tui.select.cancel")) return done();
+				if (keys.matches(data, "tui.select.up")) start--;
+				else if (keys.matches(data, "tui.select.down")) start++;
+				else if (keys.matches(data, "tui.select.pageUp")) start -= pageSize();
+				else if (keys.matches(data, "tui.select.pageDown")) start += pageSize();
+				else return;
+				tui.requestRender();
+			},
+			invalidate() {},
+			render(width) {
+				const size = pageSize();
+				start = Math.max(0, Math.min(start, todos.length - size));
+				const lines = [theme.fg("accent", `Pendências · ${completed}/${todos.length} concluídas`)];
+				if (!todos.length) lines.push(theme.fg("dim", "Nenhuma pendência neste ramo."));
+				for (const item of todos.slice(start, start + size)) {
+					const mark = item.done ? theme.fg("success", "✓") : theme.fg("dim", "○");
+					lines.push(
+						`${mark} ${theme.fg("accent", `#${item.id}`)} ${theme.fg(item.done ? "dim" : "text", item.text)}`,
+					);
+				}
+				const scroll =
+					todos.length > size ? `${keyText("tui.select.up")}/${keyText("tui.select.down")} navegar · ` : "";
+				lines.push(theme.fg("dim", `${scroll}${keyText("tui.select.cancel")} fechar`));
+				return lines.map((line) => truncateToWidth(line, width));
+			},
+		};
+	});
+}
+
+export const todoRenderers = renderers("Todo", (result, options, theme, context) =>
+	textResult(getTextOutput(result, context.showImages), options.expanded, theme, context),
+);
 
 export const questionRenderers = renderers("Question", (result, options, theme, context) => {
 	const details = result.details;

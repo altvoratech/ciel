@@ -50,7 +50,7 @@ const schema = Type.Object(
 
 type Task = Static<typeof taskSchema>;
 type Status = "queued" | "running" | "ok" | "error" | "timeout" | "cancelled" | "budget";
-interface Progress {
+export interface Progress {
 	status: Status;
 	turns: number;
 	calls: number;
@@ -156,6 +156,7 @@ export function createDelegate(parent: () => AgentSession, create: typeof create
 
 interface Investigation {
 	session: AgentSession;
+	specialist?: { instructions: string; onCall: (name: string) => void };
 	/** The parent's `ciel_delegate` call: policy decisions and extension events of child calls carry it. */
 	toolCallId: string;
 	create: typeof createAgentSession;
@@ -168,9 +169,9 @@ interface Investigation {
 	record: (usage: Usage) => void;
 }
 
-async function investigate(
+export async function investigate(
 	task: Task,
-	{ session, toolCallId, create, cwd, agentDir, tools, stop, p, notify, record }: Investigation,
+	{ session, toolCallId, create, cwd, agentDir, tools, stop, p, notify, record, specialist }: Investigation,
 ) {
 	const current = session.model;
 	if (!current) throw new Error("No model selected");
@@ -180,15 +181,22 @@ async function investigate(
 			: { model: current, thinkingLevel: session.thinkingLevel };
 	if (!selection) throw new Error("Model outside parent scope");
 	const sessionManager = SessionManager.inMemory(cwd);
-	sessionManager.appendCustomEntry(modeEntry, { mode: "ask" });
+	sessionManager.appendCustomEntry(modeEntry, { mode: specialist ? "build" : "ask" });
 	const settingsManager = SettingsManager.inMemory({
 		compaction: { enabled: false },
 		retry: { enabled: false, provider: { maxRetries: 0 } },
 		cacheWarming: "off",
 		images: { blockImages: true },
+		...(specialist
+			? {
+					shellCommandPrefix: session.settingsManager.getShellCommandPrefix(),
+					shellPath: session.settingsManager.getShellPath(),
+				}
+			: {}),
 	});
 	// A fresh, unloaded loader has no project extensions, templates, skills or context files.
 	const resourceLoader = new DefaultResourceLoader({ cwd, agentDir, settingsManager });
+	if (specialist) resourceLoader.getAppendSystemPrompt = () => [specialist.instructions];
 	const { session: child } = await create({
 		cwd,
 		agentDir,
@@ -211,13 +219,23 @@ async function investigate(
 		child.agent.streamFunction = (model, context, options) =>
 			stream(model, context, {
 				...options,
-				maxTokens: Math.min(model.maxTokens || remaining, remaining),
+				...(specialist ? {} : { maxTokens: Math.min(model.maxTokens || remaining, remaining) }),
 				signal: options?.signal ? AbortSignal.any([options.signal, stop]) : stop,
 			});
 		const check = child.agent.beforeToolCall;
 		child.agent.beforeToolCall = async (call, signal) => {
-			if (stop.aborted || p.calls >= 16) return { block: true, reason: "Task stopped or call limit reached" };
+			if (stop.aborted || (!specialist && p.calls >= 16))
+				return { block: true, reason: "Task stopped or call limit reached" };
 			p.calls++;
+			if (specialist) {
+				const name = call.toolCall.name;
+				if (!tools.includes(name) || !session.getActiveToolNames().includes(name))
+					return { block: true, reason: "Tool unavailable in parent" };
+				specialist.onCall(name);
+				notify();
+				// The parent owns the approval queue and history. Do not ask again in the headless child.
+				return session.beforeNestedToolCall(call, signal, toolCallId, cwd);
+			}
 			const decision = await check?.(call, signal);
 			if (decision?.block) return decision;
 			const { args, toolCall } = call;
@@ -246,13 +264,14 @@ async function investigate(
 			p.tokens += usage.totalTokens;
 			remaining -= usage.output;
 			notify();
-			if (stop.aborted || p.turns >= (task.maxTurns ?? 4) || remaining <= 0 || p.calls >= 16)
+			if (stop.aborted || (!specialist && (p.turns >= (task.maxTurns ?? 4) || remaining <= 0 || p.calls >= 16)))
 				return { action: "end" };
 			return decision ?? undefined;
 		};
 		await child.prompt(task.prompt, { expandPromptTemplates: false });
 		const last = child.messages.findLast((m) => m.role === "assistant");
-		if (!last || last.stopReason === "error" || last.stopReason === "aborted") throw new Error("Child model failed");
+		if (!last || last.stopReason === "error" || last.stopReason === "aborted")
+			throw new Error((specialist && last?.errorMessage) || "Child model failed");
 		p.status = last.stopReason === "stop" && !last.content.some((c) => c.type === "toolCall") ? "ok" : "budget";
 		return child.getLastAssistantText() ?? "";
 	} finally {

@@ -78,7 +78,7 @@ func known(value string, names ...string) string {
 
 func toolName(name string) string {
 	return known(name, "read", "write", "edit", "grep", "ls", "find", "bash", "powershell",
-		"secure_sudo", "codemode", "ciel_consulta", "ciel_skill_search", "ciel_map", "ciel_delegate", "ask_question", "tasklist",
+		"secure_sudo", "codemode", "ciel_consulta", "ciel_skill_search", "ciel_map", "ciel_delegate", "subagent", "ask_question", "tasklist", "todo",
 		"ciel_history", "ciel_metrics")
 }
 
@@ -122,7 +122,7 @@ func (s State) Project(session string, seq int, in *Input) (State, []Event) {
 				e.Usage = &m.Usage
 			}
 			events := []Event{e}
-			if e.Tool == "ciel_delegate" {
+			if e.Tool == "ciel_delegate" || e.Tool == "subagent" {
 				var batch struct {
 					Tasks []struct {
 						Status     string

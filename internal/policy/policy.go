@@ -12,16 +12,19 @@ import (
 
 // Call contains only metadata needed for inspection, never file contents.
 type Call struct {
-	Mode        string   `json:"mode"`
-	Builtin     bool     `json:"builtin"`
-	Cwd         string   `json:"cwd"`
-	Root        string   `json:"root"`
-	Profile     string   `json:"profile"`
-	Tool        string   `json:"tool"`
-	Command     string   `json:"command"`
-	Path        string   `json:"path"`
-	Argv        []string `json:"argv"`
-	Destructive bool     `json:"destructive"`
+	Mode           string   `json:"mode"`
+	Builtin        bool     `json:"builtin"`
+	Cwd            string   `json:"cwd"`
+	ProjectCwd     string   `json:"projectCwd,omitempty"`
+	Root           string   `json:"root"`
+	Profile        string   `json:"profile"`
+	Tool           string   `json:"tool"`
+	Command        string   `json:"command"`
+	Path           string   `json:"path"`
+	Argv           []string `json:"argv"`
+	Destructive    bool     `json:"destructive"`
+	PermissionGate bool     `json:"permissionGate"`
+	ProtectedPaths bool     `json:"protectedPaths"`
 }
 
 type Outcome string
@@ -72,7 +75,7 @@ func (i *inspection) inspect() error {
 	case "build":
 		// Apply the regular policy below.
 	case "ask", "plan":
-		if !i.Builtin || i.Destructive || !slices.Contains([]string{"read", "ls", "find", "grep", "ciel_map", "ciel_consulta", "ciel_skill_search", "ask_question", "tasklist", "ciel_history", "ciel_metrics"}, tool) {
+		if !i.Builtin || i.Destructive || !slices.Contains([]string{"read", "ls", "find", "grep", "ciel_map", "ciel_consulta", "ciel_skill_search", "ask_question", "tasklist", "todo", "ciel_history", "ciel_metrics"}, tool) {
 			reason := "Read-only mode blocks this tool. Leave implementation to Build."
 			if tool == "bash" || tool == "powershell" {
 				reason += " Do not retry the shell. Use declared readers for inspection; try a supplied path directly before searching."
@@ -113,6 +116,20 @@ func (i *inspection) inspect() error {
 	}
 	switch tool {
 	case "write", "edit":
+		if i.ProtectedPaths {
+			target, err := canonical(i.Cwd, i.Path)
+			if err != nil {
+				return err
+			}
+			for _, path := range []string{i.Path, target} {
+				for _, part := range strings.Split(filepath.ToSlash(path), "/") {
+					if part == ".git" || part == "node_modules" || strings.Contains(part, ".env") {
+						i.add(Deny, "protected-paths", "Protected path: write and edit are not allowed.", path, target)
+						return nil
+					}
+				}
+			}
+		}
 		return i.write(i.Cwd, i.Path)
 	case "bash":
 		return i.shell(i.Command, i.Cwd, 0)

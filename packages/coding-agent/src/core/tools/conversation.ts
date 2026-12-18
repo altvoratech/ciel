@@ -35,8 +35,30 @@ export function storedTasks(details: unknown): Tasks | undefined {
 	return undefined;
 }
 
+const todosSchema = Type.Array(
+	Type.Object({ id: Type.Integer({ minimum: 1 }), text: Type.String({ minLength: 1 }), done: Type.Boolean() }),
+);
+export type Todos = Static<typeof todosSchema>;
+const todoSnapshot = Compile(Type.Object({ todos: todosSchema, nextId: Type.Integer({ minimum: 1 }) }));
+
+function storedTodos(details: unknown): Todos | undefined {
+	if (
+		todoSnapshot.Check(details) &&
+		details.nextId === details.todos.length + 1 &&
+		details.todos.every(
+			(item, index) => item.id === index + 1 && item.text.trim() && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(item.text),
+		)
+	)
+		return details.todos;
+	return undefined;
+}
+
 // Include entries before compaction. An unsuccessful call never replaces the list.
-export function branchTasks(manager: ReadonlySessionManager): Tasks {
+function branchList<T>(
+	manager: ReadonlySessionManager,
+	name: string,
+	decode: (details: unknown) => T[] | undefined,
+): T[] {
 	for (
 		let entry = manager.getLeafEntry();
 		entry;
@@ -44,9 +66,17 @@ export function branchTasks(manager: ReadonlySessionManager): Tasks {
 	) {
 		if (entry.type !== "message") continue;
 		const message = entry.message;
-		if (message.role !== "toolResult" || message.toolName !== "tasklist" || message.isError) continue;
-		const tasks = storedTasks(message.details);
-		if (tasks) return tasks;
+		if (message.role !== "toolResult" || message.toolName !== name || message.isError) continue;
+		const items = decode(message.details);
+		if (items) return items;
 	}
 	return [];
+}
+
+export function branchTasks(manager: ReadonlySessionManager): Tasks {
+	return branchList(manager, "tasklist", storedTasks);
+}
+
+export function branchTodos(manager: ReadonlySessionManager): Todos {
+	return branchList(manager, "todo", storedTodos);
 }

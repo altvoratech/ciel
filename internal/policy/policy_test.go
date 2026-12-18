@@ -201,12 +201,12 @@ func TestModes(t *testing.T) {
 	c.Destructive = false
 	for _, mode := range []string{"ask", "plan", "", "unknown"} {
 		c.Mode = mode
-		for _, tool := range []string{"read", "ls", "find", "grep", "ciel_consulta", "ciel_skill_search", "ask_question", "tasklist", "codemode", "mcp__fs__read", "tool_search", "bash", "powershell", "secure_sudo", "edit", "write"} {
+		for _, tool := range []string{"read", "ls", "find", "grep", "ciel_consulta", "ciel_skill_search", "ask_question", "tasklist", "todo", "codemode", "mcp__fs__read", "tool_search", "bash", "powershell", "secure_sudo", "edit", "write"} {
 			c.Tool = tool
 			for _, builtin := range []bool{true, false} {
 				c.Builtin = builtin
 				f := Evaluate(t.Context(), c)
-				reader := tool == "read" || tool == "ls" || tool == "find" || tool == "grep" || tool == "ciel_consulta" || tool == "ciel_skill_search" || tool == "ask_question" || tool == "tasklist"
+				reader := tool == "read" || tool == "ls" || tool == "find" || tool == "grep" || tool == "ciel_consulta" || tool == "ciel_skill_search" || tool == "ask_question" || tool == "tasklist" || tool == "todo"
 				allow := builtin && reader && (mode == "ask" || mode == "plan")
 				if allow && len(f) != 0 || !allow && (len(f) != 1 || f[0].Outcome != Deny) {
 					t.Errorf("%+v: %+v", c, f)

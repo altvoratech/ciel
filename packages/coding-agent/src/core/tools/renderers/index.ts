@@ -9,8 +9,9 @@
 import type { ToolRenderers } from "../../extensions/types.ts";
 import type { ToolName } from "../index.ts";
 import { createShellRenderers } from "./bash.ts";
-import { delegateRenderers } from "./ciel-delegate.ts";
+import { delegateRenderers, subagentRenderers } from "./ciel-delegate.ts";
 import { mapRenderers } from "./ciel-map.ts";
+import { todoRenderers } from "./conversation.ts";
 import { editRenderers } from "./edit.ts";
 import { findRenderers } from "./find.ts";
 import { grepRenderers } from "./grep.ts";
@@ -56,6 +57,8 @@ export function withBuiltInRenderers<TDefinition extends ToolRenderers>(
 ): TDefinition | ToolRenderers | undefined {
 	const builtIn = createAllToolRenderers()[toolName as ToolName];
 	if (!definition && toolName === "ciel_delegate") return delegateRenderers;
+	if (!definition && toolName === "subagent") return subagentRenderers;
+	if (!definition && toolName === "todo") return todoRenderers;
 	if (!definition) return toolName === "ciel_map" ? mapRenderers : builtIn;
 	if (!builtIn) return definition;
 	return {

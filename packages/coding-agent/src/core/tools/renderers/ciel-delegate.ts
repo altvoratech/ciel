@@ -1,5 +1,6 @@
 // Both live updates and JSONL replay use the same per-task counters.
-import { Container, Text, Tree, type TreeRow, type TreeStatus } from "@earendil-works/pi-tui";
+import { Container, Markdown, Text, Tree, type TreeRow, type TreeStatus } from "@earendil-works/pi-tui";
+import { getMarkdownTheme } from "../../../modes/interactive/theme/theme.ts";
 import { getTreeTheme } from "../../../modes/interactive/theme/tree.ts";
 import type { ToolRenderers } from "../../extensions/types.ts";
 import { formatToolCallWithArgs, formatToolDuration, getTextOutput, toolActivity } from "../render-utils.ts";
@@ -14,7 +15,7 @@ const states = new Map<string, [string, TreeStatus]>([
 	["budget", ["limit reached", "warning"]],
 ]);
 
-function progress(details: unknown): TreeRow[] {
+function progress(details: unknown, expanded = false): TreeRow[] {
 	if (!details || typeof details !== "object" || !("tasks" in details) || !Array.isArray(details.tasks)) return [];
 	const tasks = details.tasks;
 	return tasks.flatMap((task, index) => {
@@ -29,7 +30,20 @@ function progress(details: unknown): TreeRow[] {
 		const duration = task.durationMs ? ` · ${formatToolDuration(task.durationMs)}` : "";
 		const calls = task.calls === 1 ? "1 call" : `${task.calls} calls`;
 		const [label, status] = states.get(task.status) ?? ["?", "warning"];
-		return [{ status, text: `${index + 1}. ${label} · ${calls} · ${task.tokens} tokens${duration}` }];
+		const agent = typeof task.agent === "string" ? `${task.agent.replace(/[\p{Cc}\p{Cf}]/gu, " ")} · ` : "";
+		const usage = agent && typeof task.cost === "number" ? ` · ${task.turns} turns · $${task.cost.toFixed(4)}` : "";
+		const tools = Array.isArray(task.tools)
+			? task.tools
+					.slice(expanded ? 0 : -5)
+					.filter((t: unknown) => typeof t === "string")
+					.join(", ")
+			: "";
+		return [
+			{
+				status,
+				text: `${index + 1}. ${agent}${label} · ${calls} · ${task.tokens} tokens${usage}${duration}${tools ? ` · ${tools}` : ""}`,
+			},
+		];
 	});
 }
 
@@ -50,6 +64,27 @@ function answers(output: string): string {
 	}
 	return output;
 }
+
+export const subagentRenderers: ToolRenderers = {
+	renderCall(args, theme, context) {
+		return new Text(
+			toolActivity(context, theme) +
+				formatToolCallWithArgs("Subagents", context.expanded ? args : {}, theme, context.expanded),
+			0,
+			0,
+		);
+	},
+	renderResult(result, options, theme, context) {
+		const panel = new Container();
+		const rows = progress(result.details, options.expanded);
+		if (rows.length) panel.addChild(new Tree(rows, getTreeTheme(theme)));
+		if (!rows.length || options.expanded)
+			panel.addChild(new Markdown(answers(getTextOutput(result, false)), 0, 0, getMarkdownTheme()));
+		else if (!options.isPartial)
+			panel.addChild(new Text(theme.fg("dim", `${context.keyText("app.tools.expand")} to expand`), 0, 0));
+		return panel;
+	},
+};
 
 export const delegateRenderers: ToolRenderers = {
 	renderCall(args, theme, context) {

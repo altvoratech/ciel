@@ -25,6 +25,7 @@ import {
 	isToolModifier,
 	SettingsManager,
 } from "./settings-manager.ts";
+import { createSubagent } from "./subagent.ts";
 import { time } from "./timings.ts";
 import {
 	createBashTool,
@@ -465,11 +466,15 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		sessionManager.appendThinkingLevelChange(thinkingLevel);
 	}
 
-	const customTools = options.customTools ?? [];
-	const delegate =
-		initialActiveToolNames.includes("ciel_delegate") && !customTools.some((t) => t.name === "ciel_delegate")
-			? createDelegate(() => session, createAgentSession, agentDir)
-			: undefined;
+	const customTools = [...(options.customTools ?? [])];
+	for (const [name, factory] of [
+		["ciel_delegate", createDelegate],
+		["subagent", createSubagent],
+	] as const) {
+		if (initialActiveToolNames.includes(name) && !customTools.some((t) => t.name === name)) {
+			customTools.push(factory(() => session, createAgentSession, agentDir));
+		}
+	}
 	const session: AgentSession = new AgentSession({
 		agent,
 		sessionManager,
@@ -478,7 +483,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		agentDir,
 		scopedModels: options.scopedModels,
 		resourceLoader,
-		customTools: delegate ? [...customTools, delegate] : customTools,
+		customTools,
 		modelRuntime,
 		cacheWarmer,
 		initialActiveToolNames,

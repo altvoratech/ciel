@@ -14,6 +14,7 @@ interface Call {
 	toolCallId: string;
 	parentToolCallId?: string;
 	cwd: string;
+	projectCwd?: string;
 	input: unknown;
 	prefix?: string;
 	destructive?: boolean;
@@ -63,6 +64,7 @@ const reviewReasons = new Map([
 		"O script pode alterar arquivos ou executar comandos que a análise de Bash não consegue verificar.",
 	],
 	["destrutivo", "Operação potencialmente irreversível."],
+	["permission-gate", "Confirme a remoção recursiva ou alteração de permissões."],
 	["find-shell", "O find executará um shell para os caminhos encontrados."],
 	["git-discard", "O Git pode descartar ou retirar alterações locais da árvore de trabalho."],
 ]);
@@ -311,7 +313,14 @@ export class Governance {
 		};
 		try {
 			return await this.enqueue(signal, async (worker) => {
-				const op = { ...operation(call, this.root), mode: this.preferences.mode, builtin: call.builtin };
+				const op = {
+					...operation(call, this.root),
+					mode: this.preferences.mode,
+					builtin: call.builtin,
+					projectCwd: call.projectCwd,
+					permissionGate: process.env.CIEL_PERMISSION_GATE === "1",
+					protectedPaths: process.env.CIEL_PROTECTED_PATHS === "1",
+				};
 				const reply = await worker.request({ type: "evaluate", call: op, history: this.history() });
 				signal.throwIfAborted();
 				if (!call.program && reply.status === "allow" && !reply.findings && !reply.entry) return;

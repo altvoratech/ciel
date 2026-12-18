@@ -1,9 +1,10 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, parse } from "node:path";
 import { fauxAssistantMessage, fauxToolCall, registerFauxProvider } from "@earendil-works/pi-ai/compat";
 import { Type } from "typebox";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	type CreateAgentSessionRuntimeFactory,
 	createAgentSessionFromServices,
@@ -22,6 +23,7 @@ import type {
 	SessionShutdownEvent,
 	SessionStartEvent,
 } from "../../src/index.ts";
+import { createTestUiContext } from "./harness.ts";
 
 type RecordedSessionEvent =
 	| SessionBeforeSwitchEvent
@@ -306,6 +308,45 @@ describe("AgentSessionRuntime characterization", () => {
 		expect(readFileSync(storedPath, "utf8")).toBe(storedSession);
 		expect(runtime.session.sessionFile).not.toBe(storedPath);
 		expect(readFileSync(runtime.session.sessionFile!, "utf8")).toContain('"id":"imported"');
+	});
+
+	it("confirms new, resume and fork before replacing a session, even without plugin handlers", async () => {
+		vi.stubEnv("CIEL_CONFIRM_DESTRUCTIVE", "1");
+		const { runtime } = await createRuntimeForTest(() => {});
+		const current = runtime.session;
+		const confirm = vi.fn(async () => false);
+		await current.bindExtensions({ mode: "rpc", uiContext: createTestUiContext({ confirm }) });
+		expect(await runtime.newSession()).toEqual({ cancelled: true });
+		await current.prompt("hello");
+		const id = current.getUserMessagesForForking()[0].entryId;
+		expect(await runtime.switchSession(current.sessionFile!)).toEqual({ cancelled: true });
+		expect(await runtime.fork(id)).toEqual({ cancelled: true });
+		expect(runtime.session).toBe(current);
+		expect(confirm).toHaveBeenCalledTimes(3);
+		confirm.mockResolvedValue(true);
+		expect(await runtime.newSession()).toEqual({ cancelled: false });
+		expect(runtime.session).not.toBe(current);
+	});
+
+	it("offers a working tree checkpoint for the selected user entry only after the fork is approved", async () => {
+		vi.stubEnv("CIEL_CONFIRM_DESTRUCTIVE", "1");
+		vi.stubEnv("CIEL_GIT_CHECKPOINT", "1");
+		const { runtime, tempDir } = await createRuntimeForTest(() => {});
+		const file = join(tempDir, "sample");
+		execFileSync("git", ["init", "-q"], { cwd: tempDir });
+		writeFileSync(file, "initial");
+		execFileSync("git", ["update-index", "--add", "--", "sample"], { cwd: tempDir });
+		const confirm = vi.fn(async () => true).mockResolvedValueOnce(false);
+		runtime.session.settingsManager.setProjectTrusted(true);
+		await runtime.session.bindExtensions({ mode: "rpc", uiContext: createTestUiContext({ confirm }) });
+		await runtime.session.prompt("hello");
+		const id = runtime.session.getUserMessagesForForking()[0].entryId;
+		writeFileSync(file, "changed");
+		expect((await runtime.fork(id)).cancelled).toBe(true);
+		expect(readFileSync(file, "utf8")).toBe("changed");
+		expect((await runtime.fork(id)).cancelled).toBe(false);
+		expect(readFileSync(file, "utf8")).toBe("initial");
+		expect(confirm).toHaveBeenCalledTimes(3);
 	});
 
 	it("emits session_before_switch and session_start for new and resume flows", async () => {

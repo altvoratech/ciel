@@ -1,6 +1,7 @@
 // Branch preferences are state entries, never instructions supplied by the model.
 import { goReaders } from "./ciel-readers.ts";
 import { Guardian } from "./guardian.ts";
+import { PlanMode, planStepsEntry } from "./plan-mode.ts";
 import { BuiltinPrompts } from "./prompts/loader.ts";
 import type { SessionManager } from "./session-manager.ts";
 import type { NormalizedBuildSystemPromptOptions } from "./system-prompt.ts";
@@ -23,6 +24,7 @@ export const readerNames = new Set([
 	"ciel_skill_search",
 	"ask_question",
 	"tasklist",
+	"todo",
 	...goReaders.map((reader) => reader.name),
 ]);
 export const listerNames = ["ls", "find", "grep"];
@@ -43,6 +45,7 @@ function familyOf(id: string) {
 export class CielPreferences {
 	mode: CielMode = "build";
 	enabled = true;
+	planB?: PlanMode;
 	/** Listers the current read-only mode activated; the return to Build deactivates them. */
 	listers: string[] = [];
 	private readonly prompts = new BuiltinPrompts();
@@ -56,7 +59,7 @@ export class CielPreferences {
 
 	status(model: string, customPrompt?: string): string {
 		const family = familyOf(model);
-		const mode = `modo: ${modeLabels[this.mode]}`;
+		const mode = `modo: ${modeLabels[this.mode]}${this.planB && this.mode === "plan" ? " B" : ""}`;
 		if (!family) return mode;
 		const profile = this.enabled && !customPrompt ? family : "desativadas";
 		return `${mode} · instruções: ${profile}`;
@@ -68,18 +71,28 @@ export class CielPreferences {
 		this.mode = "build";
 		this.enabled = true;
 		this.listers = [];
+		this.planB = undefined;
 		for (const entry of manager.getBranch()) {
+			if (entry.type === "message" && entry.message.role === "assistant" && this.mode === "build")
+				this.planB?.observe(entry.message);
 			if (entry.type !== "custom") continue;
 			const data = entry.data;
 			// A damaged mode in the JSONL must not grant write access.
 			if (entry.customType === modeEntry) {
 				const mode = data && typeof data === "object" && "mode" in data && data.mode;
 				this.mode = mode === "build" || mode === "plan" ? mode : "ask";
+				const previous = data && typeof data === "object" && "planB" in data && data.planB;
+				this.planB =
+					previous === "ask" || previous === "plan" || previous === "build" ? new PlanMode(previous) : undefined;
+				if (this.planB && this.mode === "build" && data && typeof data === "object" && "steps" in data)
+					this.planB.restoreSteps(data.steps);
 				const listers = data && typeof data === "object" && "listers" in data && data.listers;
 				this.listers =
 					this.mode !== "build" && Array.isArray(listers)
 						? listerNames.filter((name) => listers.includes(name))
 						: [];
+			} else if (entry.customType === planStepsEntry && this.mode === "plan") {
+				this.planB?.restoreSteps(data);
 			} else if (
 				entry.customType === instructionsEntry &&
 				data &&
@@ -133,9 +146,10 @@ export class CielPreferences {
 		];
 		if (this.mode === "build") {
 			if (!options.customPrompt) mode.push(this.prompts.read("modes/build"));
+			if (this.planB?.steps.length && !this.planB.complete) mode.push(this.prompts.read("modes/plan-execution"));
 		} else {
 			mode.push(
-				this.prompts.read(this.mode === "ask" ? "modes/analysis" : "modes/plan"),
+				this.prompts.read(this.mode === "ask" ? "modes/analysis" : this.planB ? "modes/plan-b" : "modes/plan"),
 				this.prompts.read("modes/read-only"),
 			);
 		}
@@ -144,7 +158,13 @@ export class CielPreferences {
 		// Forced prompts are projected separately. Keep the recorded sections stable.
 		if (options.customPrompt) return;
 		const core = selectedTools.length ? [this.prompts.read("core/tool-policy")] : [];
-		if (this.mode === "build") core.push(this.prompts.read("policy/approvals"));
+		if (this.mode === "build") {
+			core.push(this.prompts.read("policy/approvals"));
+			if (declared("bash") && process.env.CIEL_PERMISSION_GATE === "1")
+				core.push(this.prompts.read("policy/permission-gate"));
+			if ((declared("write") || declared("edit")) && process.env.CIEL_PROTECTED_PATHS === "1")
+				core.push(this.prompts.read("policy/protected-paths"));
+		}
 		core.push(this.prompts.read("core/delivery"), this.prompts.read("core/communication"));
 		sections.ciel = core.join("\n\n");
 		const family = familyOf(options.model?.id ?? "");

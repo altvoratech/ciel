@@ -159,16 +159,11 @@ export class AgentSessionRuntime {
 		targetSessionFile?: string,
 	): Promise<{ cancelled: boolean }> {
 		const runner = this.session.extensionRunner;
-		if (!runner.hasHandlers("session_before_switch")) {
-			return { cancelled: false };
+		if (runner.hasHandlers("session_before_switch")) {
+			const result = await runner.emit({ type: "session_before_switch", reason, targetSessionFile });
+			if (result?.cancel) return { cancelled: true };
 		}
-
-		const result = await runner.emit({
-			type: "session_before_switch",
-			reason,
-			targetSessionFile,
-		});
-		return { cancelled: result?.cancel === true };
+		return { cancelled: !(await this.session.confirmSessionChange(reason)) };
 	}
 
 	private async emitBeforeFork(
@@ -321,6 +316,8 @@ export class AgentSessionRuntime {
 			selectedText = extractUserMessageText(selectedEntry.message.content);
 		}
 
+		if (!(await this.session.confirmSessionChange("fork", entryId))) return { cancelled: true };
+		if (position === "before") await this.session.offerGitCheckpoint(entryId);
 		const previousSessionFile = this.session.sessionFile;
 		if (this.session.sessionManager.isPersisted()) {
 			const currentSessionFile = this.session.sessionFile;

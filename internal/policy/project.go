@@ -137,12 +137,20 @@ func (i *inspection) target(path string, deleting bool) (root string, outside bo
 		if err != nil {
 			return
 		}
-		i.project, err = gitRoot(i.Cwd)
+		// A delegated cwd changes relative paths, never the parent's project boundary.
+		base := i.Cwd
+		if i.ProjectCwd != "" {
+			base, err = canonical(i.Cwd, i.ProjectCwd)
+			if err != nil {
+				return
+			}
+		}
+		i.project, err = gitRoot(base)
 		if err != nil {
 			return
 		}
 		if i.project == "" {
-			i.project = i.Cwd
+			i.project = base
 		}
 		i.Root, err = canonical(i.Cwd, i.Root)
 		if err != nil {

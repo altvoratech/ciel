@@ -34,7 +34,7 @@ describe("reload during an active session operation", () => {
 				extensionFactories: [
 					(pi) => {
 						pi.on("session_shutdown", shutdown);
-						pi.registerCommand("reload-runtime", {
+						pi.registerCommand("extension-reload", {
 							description: "Reload extensions",
 							handler: async (_args, ctx) => ctx.reload(),
 						});
@@ -81,7 +81,7 @@ describe("reload during an active session operation", () => {
 			await started.promise;
 			try {
 				if (source === "command") {
-					await h.session.prompt("/reload-runtime", { source: "rpc" });
+					await h.session.prompt("/extension-reload", { source: "rpc" });
 				} else {
 					await expect(h.session.reload()).rejects.toThrow(
 						"Wait for the current response to finish before reloading.",

@@ -99,6 +99,51 @@ ramo e consome a resposta uma única vez. O TypeScript mantém a fila de diálog
 interrompe esperas e grava a decisão na árvore JSONL. Mudar de ramo descarta o
 avaliador e as respostas pendentes.
 
+Duas variantes opcionais estendem a mesma política, sem registrar ferramentas
+ou carregar plugins. `CIEL_PERMISSION_GATE=1` exige aprovação para remoção
+recursiva no Bash (inclusive `rm -r` sem `-f`) e `chmod`/`chown` com `777`.
+O parser inspeciona comandos, não texto citado. `sudo` no Bash continua negado:
+a variante nunca reduz uma recusa a uma pergunta. A fila usa a aprovação do
+Guardian, inclusive em RPC. Sem interface, a operação não é executada.
+
+`CIEL_PROTECTED_PATHS=1` nega `write` e `edit` para componentes com `.env`,
+`.git` ou `node_modules`, conferindo também o destino real de links. Não é um
+isolamento do sistema de arquivos: essa regra não inspeciona scripts arbitrários.
+Sem as variáveis, continua valendo a política original.
+
+### Comandos e controles opcionais da sessão
+
+`/tools` abre a lista pesquisável de ferramentas em Implementação no terminal.
+Enter alterna o item, Esc fecha. A escolha entra no ramo como `ciel-tools`,
+vale para o próximo turno e é recuperada ao reabrir ou navegar na árvore.
+Apenas ferramentas registradas e elegíveis aparecem. Em Análise, Planejamento,
+impressão ou RPC, o comando só consulta a seleção. Desativar a declaração de
+uma ferramenta não substitui a política de segurança do Guardian.
+
+As três variantes abaixo ficam desligadas por padrão. Não exigem plugins.
+
+- `CIEL_CONFIRM_DESTRUCTIVE=1`: pede confirmação antes de uma nova sessão,
+  de trocar ou importar uma sessão quando o ramo atual contém mensagens do
+  usuário e de criar um fork. Sem interface mantém o comportamento original.
+- `CIEL_GIT_CHECKPOINT=1`: na raiz do repositório, captura o estado anterior a
+  cada mensagem de usuário na sessão viva. Um fork antes dessa mensagem oferece
+  restauração por arquivo. Preserva o índice real e não inclui arquivos não
+  rastreados, links, perfis, `.env` ou `node_modules`. Uma troca de HEAD, ramo
+  ou índice impede a restauração. Limites: 16 MiB por arquivo, 64 MiB por
+  captura. A sessão conserva até 64 capturas ou 128 MiB de conteúdo, descartando
+  primeiro as mais antigas. A restauração de vários arquivos não é atômica.
+  Não usa `git stash`.
+- `CIEL_GIT_MERGE_AND_RESOLVE=1`: com Bash nativo ativo, ao fim de um pedido
+  concluído, consulta o upstream se a árvore estiver limpa. Pede confirmação
+  separada para fetch e merge sem commit. Com `CIEL_PROTECTED_PATHS=1`, mudanças
+  recebidas em caminhos protegidos impedem o merge. Um merge pendente dispensa nova busca.
+  Com confirmação envia ao modelo uma única continuação com arquivos e intervalos
+  de conflito por pedido. O usuário revisa o índice e finaliza o merge; não há
+  commit ou push automático.
+
+Os fluxos Git exigem Implementação, projeto confiável e terminal ou RPC
+interativo local. Não executam na impressão, no RPC headless ou no cliente web.
+
 ### Modos e contexto
 
 O terminal, a impressão e o RPC usam as mesmas [instruções internas](../packages/coding-agent/prompts/).
@@ -154,11 +199,34 @@ Em impressão e RPC sem interface, `tasklist` exige seleção explícita e não 
 grava aprovações. Ambas enviam JSON ao modelo; o [terminal](../packages/coding-agent/src/core/tools/renderers/conversation.ts)
 mostra a pergunta, a resposta e o progresso em vez do JSON.
 
+Para comparar as variantes nativas em Implementação, inicie o terminal ou RPC
+interativo com `--tools -ask_question,+question,+reload_runtime`. Sem esses
+modificadores, a seleção padrão não muda. `question` recebe opções com `label`
+e `description` opcional. O terminal mostra um editor na lista e o RPC oferece
+entrada de texto ao escolher a última opção. Ambas as ferramentas são exclusivas
+do modelo. Suas instruções acompanham as declarações ativas no prompt, sem
+arquivos em `.ciel/extensions/` ou dependência do catálogo de exemplos.
+
+`reload_runtime` solicita a recarga e encerra a execução do modelo. Após
+`agent_settled`, a sessão descarta pedidos cancelados e executa uma única
+recarga antes dos próximos prompts pendentes. `/reload-runtime` aciona o mesmo
+fluxo manualmente. `/reload` continua disponível no terminal. A recarga atualiza
+recursos da sessão; mudanças no código compilado exigem novo build e reinício.
+
 `tasklist` sem `tasks` consulta o ramo. Com `tasks`, substitui a lista inteira
 (até 30 itens com `content` e `status`: `pending`, `in_progress`, `blocked` ou
 `completed`). `[]` limpa a lista. O último resultado válido no caminho até a
 raiz contém o estado, mesmo antes de uma compactação. `/ciel tarefas` consulta
 esse histórico localmente.
+
+A variante nativa `todo` mantém uma lista independente de `tasklist`. Use
+`--tools -tasklist,+todo` para comparar ou `--tools +todo` para manter ambas.
+O modelo usa `list`, `add` com `text`, `toggle` com `id` para concluir ou
+reabrir e `clear` para limpar e reiniciar os IDs em 1. Cada resultado válido
+guarda a lista do ramo no histórico da sessão. O comando `/todos` não chama
+o modelo: abre o painel no terminal (Esc ou Ctrl+C para fechar, por padrão)
+e publica o resumo em impressão e RPC. A ferramenta funciona nos três modos
+do Ciel quando selecionada explicitamente.
 
 O rodapé acompanha cada turno: mostra a fase, os caracteres de raciocínio
 ou escrita recebidos e o tempo desde o início da execução. `+~` estima um
@@ -273,6 +341,41 @@ não o modelo. Só `/plano exportar` grava em `plan/` no projeto. `/plano execut
 pede confirmação, salva o plano se necessário, muda para Implementação e instrui
 o modelo a reler o arquivo e usar `tasklist`.
 
+#### Comparar Planejamento A e B
+
+A continua em `/ciel modo plan`, com fases Markdown e `/plano`. Para B, use
+`/plan` no terminal, em impressão ou por `prompt` no RPC. É uma escolha do
+ramo, sem plugin, alteração de perfil ou dependência do catálogo. Repita `/plan`
+durante o planejamento para retornar ao modo anterior. B usa os leitores nativos
+do Guardian: ao contrário da lista de comandos do exemplo, **nenhum Bash** é
+liberado, nem para leitura. Escritas e ferramentas externas continuam bloqueadas.
+
+A ativação nativa é por comando: não registra a opção `--plan` nem o atalho
+`Ctrl+Alt+P` do exemplo. Assim, a seleção continua no ramo e não reserva teclas.
+
+1. Envie `/plan` e depois o pedido. A última seção `Plan:` ou `Plano:` da
+   resposta pública final fornece os passos, um por linha (`1.` ou `1)`).
+   Use uma lista simples, a partir de 1, sem saltos nem repetições. Sublistas
+   não viram passos. Blocos de código cercados e raciocínio não participam.
+2. No terminal ou RPC interativo, escolha continuar, refinar ou executar. Sem
+   diálogo, o plano fica pendente. `/plan status` mostra os passos sem chamar
+   o modelo; `/todos` continua consultando a ferramenta `todo`. Um novo pedido
+   em B invalida a proposta anterior no ramo até surgir outra válida.
+3. `/plan executar` ou a escolha de execução inicia Implementação com as
+   ferramentas anteriores. Isso **não** aprova operações do Guardian. A sessão
+   conta apenas linhas públicas sem recuo contendo só marcadores `[DONE:n]`,
+   fora de blocos de código. Não há conclusão por texto livre nem global.
+   O painel limita a exibição a cinco passos de até 64 colunas. `/plan status`
+   conserva a lista completa mesmo após a conclusão. Em JSON, `ciel_plan_complete`
+   indica a conclusão dos passos, não o sucesso do pedido. Em impressão de texto,
+   a resposta final e eventuais erros continuam sendo os do assistente.
+   `/plan off` encerra
+   o acompanhamento; `/ciel modo ...` também troca de modo sem manter B.
+
+O JSONL do ramo guarda os passos e a transição para execução. Ao retomar, a
+sessão reconstrói o progresso pelas respostas posteriores à transição, inclusive
+antes de uma compactação. B não salva automaticamente na biblioteca de A.
+
 ### Delegação
 
 Em Implementação, a seleção explícita de `ciel_delegate` registra a
@@ -293,6 +396,23 @@ No [ensaio local](../TESTING.md#ensaio-da-fase-7), as duas tarefas leram
 caracteres diretamente e terminou antes. Para avaliar a delegação, compare
 o trabalho do conjunto e confira os eventos `subagent` em `ciel metrics`.
 Habilitar a ferramenta não garante que o modelo a usará.
+
+A variante `--tools +subagent` em Implementação oferece `scout`, `planner`,
+`reviewer` e `worker`. O modelo escolhe `agent` + `task`, `tasks` (até oito,
+quatro simultâneas) ou `chain` (sequencial; `{previous}` recebe a resposta
+anterior). Uma falha interrompe a cadeia. `/implement`, `/scout-and-plan` e
+`/implement-and-review` preparam esses fluxos. As definições nativas ficam em
+`packages/coding-agent/prompts/subagent/`, não no catálogo de exemplos.
+
+Cada filho usa a sessão em memória e o modelo do pai, ou um modelo do escopo
+selecionado no perfil. O `worker` herda ferramentas nativas diretas ativas,
+inclusive Bash, escrita e edição. `cwd` define o diretório de trabalho, não
+uma sandbox. O pai avalia cada operação no diretório da tarefa com o mesmo
+Guardian. Os limites exclusivos de `ciel_delegate` não se aplicam a `subagent`.
+Perfis Markdown em `agents/` no diretório do agente substituem os embutidos.
+`agentScope: "both"` permite substituições em `.ciel/agents/`; `"project"`
+usa só o projeto. Um perfil de projeto não confiável ou de outro diretório
+exige confirmação. O filho não carrega plugins nem herda a conversa do pai.
 
 ### Histórico e memória
 

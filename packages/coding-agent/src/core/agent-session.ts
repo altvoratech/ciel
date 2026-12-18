@@ -132,12 +132,15 @@ import {
 	wrapRegisteredTools,
 } from "./extensions/index.ts";
 import { type BeforeAgentStartTrigger, emitSessionShutdownEvent } from "./extensions/runner.ts";
+import { GitCheckpoints } from "./git-checkpoint.ts";
+import { mergeAndResolve } from "./git-merge-and-resolve.ts";
 import { Governance } from "./governance.ts";
 import { createToolNameMatcher, isMcpToolName } from "./mcp-servers.ts";
 import { type BashExecutionMessage, type CustomMessage, convertToLlm } from "./messages.ts";
 import { ModelRegistry } from "./model-registry.ts";
 import type { ModelRuntime } from "./model-runtime.ts";
 import { NestedToolCallRunner } from "./nested-tool-calls.ts";
+import { extractPlanSteps, PlanMode, planStepsEntry } from "./plan-mode.ts";
 import { expandPromptTemplate, type PromptTemplate } from "./prompt-templates.ts";
 import type { ResourceExtensionPaths, ResourceLoader } from "./resource-loader.ts";
 import { createTraceFile, RunTrace } from "./run-trace.ts";
@@ -159,8 +162,9 @@ import {
 	isToolModifier,
 	type SettingsManager,
 } from "./settings-manager.ts";
-import type { SlashCommandInfo } from "./slash-commands.ts";
+import { parsePlanCommand, type SlashCommandInfo } from "./slash-commands.ts";
 import { BUILTIN_PATH_PREFIX, createSyntheticSourceInfo, isSyntheticPath, type SourceInfo } from "./source-info.ts";
+import { subagentWorkflows } from "./subagent.ts";
 import {
 	buildSystemPrompt,
 	buildSystemPromptSections,
@@ -169,12 +173,16 @@ import {
 	normalizeBuildSystemPromptOptions,
 	type SystemPromptModel,
 } from "./system-prompt.ts";
+import { branchToolChoices, selectTools, toolSelectionEntry } from "./tool-selector.ts";
 import { askQuestion } from "./tools/ask-question.ts";
 import type { BashOperations } from "./tools/bash.ts";
-import { branchTasks } from "./tools/conversation.ts";
+import { branchTasks, branchTodos } from "./tools/conversation.ts";
 import { createAllToolDefinitions } from "./tools/index.ts";
-import { formatTasks, showTasks } from "./tools/renderers/conversation.ts";
+import { questionTool } from "./tools/question.ts";
+import { createReloadRuntimeTool } from "./tools/reload-runtime.ts";
+import { formatTasks, formatTodos, showTasks, showTodos } from "./tools/renderers/conversation.ts";
 import { tasklist } from "./tools/tasklist.ts";
+import { todo } from "./tools/todo.ts";
 import { createToolDefinitionFromAgentTool } from "./tools/tool-definition-wrapper.ts";
 import { addUsageToTotals, combineUsage, createUsageTotals } from "./usage-totals.ts";
 import {
@@ -251,6 +259,7 @@ export type AgentSessionEvent =
 	| { type: "ciel_status"; text: string }
 	| { type: "ciel_thinking_loop" }
 	| { type: "ciel_plan_error"; text: string }
+	| { type: "ciel_plan_complete"; text: string }
 	| { type: "ciel_tool_checked"; toolCallId: string; toolName: string; args: unknown; parentToolCallId?: string }
 	| { type: "session_info_changed"; name: string | undefined }
 	| { type: "thinking_level_changed"; level: ThinkingLevel }
@@ -352,6 +361,8 @@ export interface ExtensionBindings {
 	shutdownHandler?: ShutdownHandler;
 	onError?: ExtensionErrorListener;
 }
+
+type RunTrigger = BeforeAgentStartTrigger | { messageType: "executePlan" };
 
 export type QueuedInputDisposition = "handled" | "queued";
 export type PromptDisposition = QueuedInputDisposition | "started";
@@ -516,6 +527,23 @@ export class AgentSession {
 	private _lastActivityOutcome: AgentActivityOutcome = "completed";
 	private _isBeforeSettle = false;
 	private _abortDuringBeforeSettle = false;
+	private _subagentWorkflows?: PromptTemplate[];
+	private _reloadRequested = false;
+	private _planDialog?: AbortController;
+	private _gitOperation?: AbortController;
+	private readonly _checkpoints = new GitCheckpoints();
+	private _toolChoices = new Map<string, boolean>();
+	private readonly _startupTools: string[];
+	private _planWidgetVisible = false;
+	private readonly _conversationTools = [
+		askQuestion,
+		tasklist,
+		todo,
+		questionTool,
+		createReloadRuntimeTool(() => {
+			this._reloadRequested = true;
+		}),
+	];
 	private _isEmittingAgentSettled = false;
 	private readonly _deferredSettledActions: Array<() => Promise<void>> = [];
 
@@ -631,7 +659,10 @@ export class AgentSession {
 			activeToolNames: this._initialActiveToolNames,
 			includeAllExtensionTools: true,
 		});
+		this._startupTools = [...this.getActiveToolNames(), ...this._pendingToolNames];
+		this._toolChoices = branchToolChoices(this.sessionManager);
 		if (this._usesDefaultTools) this._restoreToolsFromTranscript(this._defaultToolModifiers);
+		else if (this._toolChoices.size) this._setActiveTools(this._withToolChoices(this.getActiveToolNames()));
 	}
 
 	get modelRuntime(): ModelRuntime {
@@ -810,8 +841,9 @@ export class AgentSession {
 		context: BeforeToolCallContext,
 		signal: AbortSignal | undefined,
 		parentToolCallId: string,
+		cwd?: string,
 	): Promise<BeforeToolCallResult | undefined> {
-		return this._beforeToolCall(context, signal, parentToolCallId);
+		return this._beforeToolCall(context, signal, parentToolCallId, cwd);
 	}
 
 	/**
@@ -849,11 +881,63 @@ export class AgentSession {
 		return undefined;
 	}
 
+	private get _gitUI(): ExtensionUIContext | undefined {
+		if (
+			this._ciel.mode !== "build" ||
+			!this.settingsManager.isProjectTrusted() ||
+			(this._extensionMode === "rpc" && process.env.CIEL_RPC_WEB === "1")
+		)
+			return undefined;
+		return this._approvalUI;
+	}
+
+	async confirmSessionChange(action: "new" | "resume" | "fork", entryId?: string): Promise<boolean> {
+		const ui = this._approvalUI;
+		if (process.env.CIEL_CONFIRM_DESTRUCTIVE !== "1" || !ui) return true;
+		if (
+			action === "resume" &&
+			!this.sessionManager.getBranch().some((entry) => entry.type === "message" && entry.message.role === "user")
+		)
+			return true;
+		if (action === "fork")
+			return ui.confirm("Criar uma ramificação?", `Criar outra sessão a partir da entrada ${entryId?.slice(0, 8)}?`);
+		return action === "new"
+			? ui.confirm("Iniciar nova sessão?", "A conversa atual deixará de ser a sessão ativa.")
+			: ui.confirm("Trocar de sessão?", "O ramo atual contém mensagens suas. Deseja continuar?");
+	}
+
+	private async _reviewGitMerge(): Promise<void> {
+		const ui = this._gitUI;
+		if (!ui || this.isBashRunning || !this._isBuiltin("bash") || !this.getActiveToolNames().includes("bash")) return;
+		const controller = new AbortController();
+		this._gitOperation = controller;
+		const { signal } = controller;
+		try {
+			const report = await mergeAndResolve(this._cwd, ui, signal);
+			if (!report || signal.aborted) return;
+			const resolve = await ui.confirm(
+				"Resolver conflitos?",
+				"Enviar ao modelo os caminhos e as linhas em conflito para resolução sem commit?",
+				{ signal },
+			);
+			if (resolve && !signal.aborted) await this._queueFollowUp(report);
+		} finally {
+			this._gitOperation = undefined;
+		}
+	}
+
+	async offerGitCheckpoint(entryId: string): Promise<void> {
+		if (process.env.CIEL_GIT_CHECKPOINT !== "1" || !this.isIdle || this.isBashRunning) return;
+		const ui = this._gitUI;
+		if (ui) await this._checkpoints.offer(this._cwd, entryId, ui);
+	}
+
 	/** `tool_call` handlers. `parentToolCallId` is set for calls another tool made. */
 	private async _beforeToolCall(
 		{ toolCall, args }: BeforeToolCallContext,
 		signal?: AbortSignal,
 		parentToolCallId?: string,
+		cwd = this._cwd,
 	): Promise<BeforeToolCallResult | undefined> {
 		// The built-in privileged tool checks the final argv after extension hooks, immediately before execution.
 		const privileged = toolCall.name === "secure_sudo";
@@ -875,7 +959,8 @@ export class AgentSession {
 							builtin: this._isBuiltin(toolCall.name),
 							toolCallId: toolCall.id,
 							parentToolCallId,
-							cwd: this._cwd,
+							cwd,
+							projectCwd: cwd === this._cwd ? undefined : this._cwd,
 							input: args,
 							prefix: this._toolShellPrefix,
 							destructive: this.getToolDefinition(toolCall.name)?.annotations?.destructiveHint,
@@ -1028,9 +1113,23 @@ export class AgentSession {
 			this._failedResponse = undefined;
 			const prepare = async () => {
 				const projection = this.sessionManager.buildSessionProjection();
+				// Project remaining work as conversation data, not system instructions or stale transcript entries.
+				let messages = projection.messages;
+				const plan = this._ciel.planB;
+				if (this._ciel.mode === "build" && plan?.steps.length && !plan.complete) {
+					const index = messages.findLastIndex((message) => message.role === "user");
+					// After compaction there may be only a custom trigger and complete tool exchanges.
+					messages = messages.toSpliced(index < 0 ? messages.length : index + 1, 0, {
+						role: "custom",
+						customType: "ciel-plan-remaining",
+						content: `Remaining steps:\n${plan.remaining()}`,
+						display: false,
+						timestamp: messages.at(index)?.timestamp ?? Date.now(),
+					});
+				}
 				const canonicalContext = {
 					...request.context,
-					messages: projection.messages,
+					messages,
 					// Messages declare the provider-visible loadout; context.tools keeps executable implementations.
 					tools: this.agent.state.tools.slice(),
 				};
@@ -1361,6 +1460,8 @@ export class AgentSession {
 	private async _emitAgentSettled(): Promise<void> {
 		this._cacheWarmer?.onAgentSettled();
 		this._isAgentRunActive = false;
+		const reload = this._reloadRequested && !this._agentRunAbortRequested;
+		this._reloadRequested = false;
 		this._isEmittingAgentSettled = true;
 		try {
 			const aborted = this._agentRunAbortRequested;
@@ -1371,15 +1472,12 @@ export class AgentSession {
 		}
 
 		const deferred = this._deferredSettledActions.splice(0);
-		if (deferred.length > 0) {
-			try {
-				for (const action of deferred) await action();
-			} finally {
-				this._resolveIdleWaitIfIdle();
-			}
-			return;
+		try {
+			if (reload) await this._reloadRuntime();
+			for (const action of deferred) await action();
+		} finally {
+			this._resolveIdleWaitIfIdle();
 		}
-		this._resolveIdleWaitIfIdle();
 	}
 
 	/** Internal handler for agent events - shared by subscribe and reconnect */
@@ -1404,6 +1502,8 @@ export class AgentSession {
 		// When a user message starts, check if it's from either queue and remove it BEFORE emitting
 		// This ensures the UI sees the updated queue state
 		if (event.type === "message_start" && event.message.role === "user") {
+			// Also invalidate proposals when a queued user message is delivered during review.
+			this._beginPlanRevision();
 			this._overflowRecoveryAttempted = false;
 			const messageText = contentText(event.message.content, "");
 			// Check steering queue first
@@ -1451,6 +1551,19 @@ export class AgentSession {
 			) {
 				// Regular LLM message - persist as SessionMessageEntry
 				entryId = this.sessionManager.appendMessage(event.message);
+				if (
+					event.message.role === "user" &&
+					process.env.CIEL_GIT_CHECKPOINT === "1" &&
+					this._gitUI &&
+					!this._agentRunAbortRequested
+				) {
+					this._gitOperation = new AbortController();
+					try {
+						await this._checkpoints.capture(this._cwd, entryId, this._gitOperation.signal);
+					} finally {
+						this._gitOperation = undefined;
+					}
+				}
 				if (event.message.role === "toolResult" && event.message.toolName === tasklist.name) this._showTasks();
 			}
 			if (entryId) this._entryIdsByMessage.set(event.message, entryId);
@@ -1482,6 +1595,19 @@ export class AgentSession {
 		// extension and listener dispatch above also picks up messages that turn_end
 		// handlers queued.
 		if (event.type === "turn_end") {
+			const plan = this._ciel.planB;
+			if (plan && this._ciel.mode === "build" && !plan.complete && event.message.role === "assistant") {
+				const before = plan.done.size;
+				plan.observe(event.message);
+				if (plan.done.size !== before) {
+					this._showPlanProgress();
+					if (plan.complete) {
+						const text = `Plano concluído.\n${plan.lines().join("\n")}`;
+						if (this._extensionMode === "tui") this._extensionUIContext?.notify("Plano concluído.", "info");
+						this._emit({ type: "ciel_plan_complete", text });
+					}
+				}
+			}
 			this._flushPendingCustomMessages();
 		}
 	};
@@ -1699,6 +1825,8 @@ export class AgentSession {
 	 * Call this when completely done with the session.
 	 */
 	dispose(): void {
+		this._gitOperation?.abort();
+		this._planDialog?.abort();
 		this._inventory?.abort();
 		this._governance.close();
 		this._executor.close();
@@ -2065,7 +2193,13 @@ export class AgentSession {
 
 	/** File-based prompt templates */
 	get promptTemplates(): ReadonlyArray<PromptTemplate> {
-		return this._resourceLoader.getPrompts().prompts;
+		const prompts = this._resourceLoader.getPrompts().prompts;
+		if (this._ciel.mode !== "build" || !this.getActiveToolNames().includes("subagent")) return prompts;
+		this._subagentWorkflows ??= subagentWorkflows();
+		return [
+			...prompts,
+			...this._subagentWorkflows.filter((workflow) => !prompts.some((p) => p.name === workflow.name)),
+		];
 	}
 
 	private _normalizePromptSnippet(text: string | undefined): string | undefined {
@@ -2153,6 +2287,7 @@ export class AgentSession {
 					readerNames.has(name) &&
 					name !== "ask_question" &&
 					name !== "tasklist" &&
+					name !== "todo" &&
 					this._isBuiltin(name) &&
 					!this._hiddenDeclarations.has(name),
 			);
@@ -2228,6 +2363,22 @@ export class AgentSession {
 	 * set, so the transcript's declarations are the whole loadout.
 	 * @param modifiers `+name`/`-name` entries applied to the restored loadout.
 	 */
+	private _withToolChoices(names: string[]): string[] {
+		if (!this._toolChoices.size) return names;
+		const result = new Set(names);
+		for (const [name, enabled] of this._toolChoices) {
+			if (!enabled) result.delete(name);
+			else if (
+				name !== "ciel_consulta" &&
+				this._toolRegistry.has(name) &&
+				this._isDeclarable(name) &&
+				this._isActivatable(name)
+			)
+				result.add(name);
+		}
+		return [...result];
+	}
+
 	private _restoreToolsFromTranscript(modifiers: readonly string[] = []): void {
 		// All system messages on the branch, including those before a compaction. Compaction snapshots
 		// are derived from these, so replaying them gives the current loadout.
@@ -2235,7 +2386,10 @@ export class AgentSession {
 			.getBranch()
 			.flatMap((entry) => (entry.type === "message" && entry.message.role === "system" ? [entry.message] : []));
 		// No recorded loadout: keep the current tools, including those awaiting UI binding.
-		if (systemMessages.length === 0) return;
+		if (systemMessages.length === 0) {
+			if (this._toolChoices.size) this._setActiveTools(this._withToolChoices(this.getActiveToolNames()));
+			return;
+		}
 		// Tools the branch ever added or removed. Removed tools stay inactive.
 		const mentioned = new Set(
 			systemMessages
@@ -2267,7 +2421,7 @@ export class AgentSession {
 			),
 		);
 		// Ignores names that are not registered.
-		this._setActiveTools(names);
+		this._setActiveTools(this._withToolChoices(names));
 	}
 
 	// =========================================================================
@@ -2280,7 +2434,7 @@ export class AgentSession {
 	 * starting another, and an abort requested meanwhile aborts the run as soon as it exists.
 	 * @param onStarted Called once the run's messages are prepared, before the first request.
 	 */
-	private async _startRun(trigger: BeforeAgentStartTrigger, onStarted?: () => void): Promise<void> {
+	private async _startRun(trigger: RunTrigger, onStarted?: () => void): Promise<void> {
 		this._isAgentRunActive = true;
 		this._agentRunAbortRequested = false;
 		let messages: AgentMessage[];
@@ -2307,6 +2461,7 @@ export class AgentSession {
 		this._pendingToolNames.clear();
 		try {
 			await this.agent.prompt(messages);
+			let mergeChecked = false;
 			while (!this._agentRunAbortRequested) {
 				const reply = this._lastAssistantMessage;
 				if (await this._handlePostAgentRun()) {
@@ -2317,7 +2472,33 @@ export class AgentSession {
 				if (this._agentRunAbortRequested) break;
 				if (!(await this._runBeforeSettleBoundary())) {
 					if (!this._agentRunAbortRequested && trigger.messageType === "user" && reply?.stopReason === "stop") {
-						this._saveCompletedPlan(reply);
+						if (this._ciel.planB && this._ciel.mode === "plan") {
+							const next = await this._reviewPlan(reply);
+							if (this._agentRunAbortRequested) break;
+							if (next) {
+								await this.agent.prompt(await this._prepareRun(next));
+								continue;
+							}
+							if (this.agent.hasQueuedMessages()) {
+								await this.agent.continue();
+								continue;
+							}
+						} else this._saveCompletedPlan(reply);
+					}
+					// A conflict follow-up belongs to this run and must not trigger another merge.
+					if (
+						!mergeChecked &&
+						!this._agentRunAbortRequested &&
+						trigger.messageType !== "custom" &&
+						reply?.stopReason === "stop" &&
+						process.env.CIEL_GIT_MERGE_AND_RESOLVE === "1"
+					) {
+						mergeChecked = true;
+						await this._reviewGitMerge();
+						if (!this._agentRunAbortRequested && this.agent.hasQueuedMessages()) {
+							await this.agent.continue();
+							continue;
+						}
 					}
 					break;
 				}
@@ -2340,7 +2521,31 @@ export class AgentSession {
 	 * message followed by pending nextTurn messages (consumed here) and handler messages, with a
 	 * system patch first when the prompt changed.
 	 */
-	private async _prepareRun(trigger: BeforeAgentStartTrigger): Promise<AgentMessage[]> {
+	private async _prepareRun(request: RunTrigger): Promise<AgentMessage[]> {
+		if (request.messageType === "user") this._beginPlanRevision();
+		if (request.messageType !== "executePlan") return this._prepareMessages(request);
+		const plan = this._ciel.planB;
+		if (this._ciel.mode !== "plan" || !plan?.steps.length)
+			throw new Error("Nenhum plano B pendente. Use /plan e solicite um plano.");
+		const tools = this.getActiveToolNames();
+		let id: string;
+		let messages: AgentMessage[];
+		try {
+			messages = await this._prepareMessages({ messageType: "user", prompt: "Execute o plano aprovado." }, plan);
+			if (this._agentRunAbortRequested) throw new Error("Execução do plano cancelada.");
+			id = this.sessionManager.appendCustomEntry(modeEntry, { mode: "build", planB: "build", steps: plan.steps });
+		} catch (error) {
+			this._ciel.restore(this.sessionManager);
+			this._setActiveTools(tools);
+			this._runSystemPromptOptions = undefined;
+			throw error;
+		}
+		this._showCielMode();
+		this._emit({ type: "entry_appended", entry: this.sessionManager.getEntry(id)! });
+		return messages;
+	}
+
+	private async _prepareMessages(trigger: BeforeAgentStartTrigger, approved?: PlanMode): Promise<AgentMessage[]> {
 		// Check if we need to compact before sending (catches aborted responses).
 		// The starting message is sent below, so do not call agent.continue() here.
 		const lastAssistant = this._findLastAssistantMessage();
@@ -2391,6 +2596,18 @@ export class AgentSession {
 				timestamp: Date.now(),
 			});
 		}
+		// Stay read-only throughout async hooks. Stage Build only for rendering the approved request.
+		if (approved) {
+			const { listers } = this._ciel;
+			this._ciel.mode = "build";
+			this._ciel.listers = [];
+			this._ciel.planB = new PlanMode("build");
+			this._ciel.planB.steps = approved.steps;
+			result.systemPromptOptions.selectedTools = result.systemPromptOptions.selectedTools.filter(
+				(name) => !listers.includes(name),
+			);
+			this._setActiveTools(result.systemPromptOptions.selectedTools);
+		}
 		const updateMessage = this._preparePromptAndToolLoadout(
 			result.systemPromptOptions,
 			this.agent.state.messages,
@@ -2437,6 +2654,40 @@ export class AgentSession {
 		// The low-level loop drains both queues before agent_end. Messages queued by
 		// agent_end handlers require a fresh run before pre-settlement handlers fire.
 		return !this._agentRunAbortRequested && this.agent.hasQueuedMessages();
+	}
+
+	private _beginPlanRevision(): void {
+		if (this._ciel.mode === "plan" && this._ciel.planB?.steps.length) this._recordPlanSteps([]);
+	}
+
+	private _recordPlanSteps(steps: string[]): void {
+		const id = this.sessionManager.appendCustomEntry(planStepsEntry, steps);
+		this._ciel.planB!.restoreSteps(steps);
+		this._emit({ type: "entry_appended", entry: this.sessionManager.getEntry(id)! });
+	}
+
+	private async _reviewPlan(reply: AssistantMessage): Promise<RunTrigger | undefined> {
+		const steps = extractPlanSteps(reply);
+		if (!steps.length) return;
+		this._recordPlanSteps(steps);
+		const ui = this._approvalUI;
+		if (!ui || (this._extensionMode === "rpc" && process.env.CIEL_RPC_WEB === "1")) return;
+		const dialog = new AbortController();
+		this._planDialog = dialog;
+		const opts = { signal: dialog.signal };
+		try {
+			const execute = "Executar o plano em Implementação";
+			const refine = "Refinar o plano";
+			const choice = await ui.select("Plano B: próxima ação", ["Continuar em Planejamento", refine, execute], opts);
+			if (dialog.signal.aborted || this.agent.hasQueuedMessages()) return;
+			if (choice === execute) return { messageType: "executePlan" };
+			if (choice === refine) {
+				const prompt = (await ui.input("Como refinar o plano?", undefined, opts))?.trim();
+				if (prompt) return { messageType: "user", prompt };
+			}
+		} finally {
+			this._planDialog = undefined;
+		}
 	}
 
 	private _saveCompletedPlan(reply: AssistantMessage): void {
@@ -2548,6 +2799,20 @@ export class AgentSession {
 		// Handle extension commands first (execute immediately, even during streaming)
 		// Extension commands manage their own LLM interaction via pi.sendMessage()
 		if (expandPromptTemplates && text.startsWith("/")) {
+			const action = parsePlanCommand(text);
+			if (action === "executar") {
+				this._requireIdleForModeChange();
+				const steps = this._ciel.planB?.steps;
+				await this._validateModelAndAuth();
+				this._requireIdleForModeChange();
+				if (this._ciel.planB?.steps !== steps) throw new Error("O plano mudou. Confira /plan status.");
+				return this._startRun({ messageType: "executePlan" }, () => preflightResult?.("started"));
+			}
+			if (action) {
+				this._handlePlanCommand(action);
+				preflightResult?.("handled");
+				return;
+			}
 			const handled = await this._tryExecuteExtensionCommand(text);
 			if (handled) {
 				// Extension command executed, no prompt to send
@@ -2666,6 +2931,44 @@ export class AgentSession {
 		options.preflightResult?.("queued");
 	}
 
+	private _requireIdleForModeChange(): void {
+		if (!this.isIdle || this._promptPreflightCount || this.isBashRunning || this._inventory) {
+			throw new Error("Aguarde a sessão ficar ociosa antes de alterar o modo ou as instruções.");
+		}
+	}
+
+	private _saveCielPreference(type: string, data: object): void {
+		const added = this._ciel.listers;
+		const id = this.sessionManager.appendCustomEntry(type, data);
+		this._restoreCiel();
+		if (this._ciel.mode === "build" && added.length > 0) {
+			this._setActiveTools(this.getActiveToolNames().filter((name) => !added.includes(name)));
+		}
+		this._emit({ type: "entry_appended", entry: this.sessionManager.getEntry(id)! });
+	}
+
+	private _handlePlanCommand(action: "toggle" | "status" | "off"): void {
+		const plan = this._ciel.planB;
+		let text: string;
+		if (action === "status") {
+			text = plan?.lines().join("\n") ?? "Planejamento B desativado.";
+		} else {
+			this._requireIdleForModeChange();
+			if (action === "off" || (plan && this._ciel.mode === "plan")) {
+				if (plan) this._saveCielPreference(modeEntry, { mode: plan.previous, listers: this._ciel.listers });
+				text = `Modo Ciel: ${modeLabels[this._ciel.mode]}`;
+			} else {
+				const active = this.getActiveToolNames();
+				const listers =
+					this._ciel.mode === "build" ? listerNames.filter((name) => !active.includes(name)) : this._ciel.listers;
+				this._saveCielPreference(modeEntry, { mode: "plan", planB: this._ciel.mode, listers });
+				text = "Planejamento B: somente leitura. Use /plan status ou /plan executar.";
+			}
+		}
+		if (this._extensionMode === "tui") this._extensionUIContext?.notify(text, "info");
+		this._emit({ type: "ciel_status", text });
+	}
+
 	/**
 	 * Try to execute an extension command. Returns true if command was found and executed.
 	 */
@@ -2674,6 +2977,47 @@ export class AgentSession {
 		const spaceIndex = text.indexOf(" ");
 		const commandName = spaceIndex === -1 ? text.slice(1) : text.slice(1, spaceIndex);
 		const args = spaceIndex === -1 ? "" : text.slice(spaceIndex + 1);
+
+		if (commandName === "tools") {
+			const names = [...this._toolRegistry.keys()]
+				.filter((name) => name !== "ciel_consulta" && this._isDeclarable(name) && this._isActivatable(name))
+				.sort();
+			const active = new Set(this.getActiveToolNames());
+			if (
+				this._extensionMode !== "tui" ||
+				!this._extensionUIContext ||
+				this._ciel.mode !== "build" ||
+				!names.length
+			) {
+				const text =
+					names
+						.filter((name) => this._modeAllows(name))
+						.map((name) => `${active.has(name) ? "[x]" : "[ ]"} ${name}`)
+						.join("\n") || "Nenhuma ferramenta disponível.";
+				if (this._extensionMode === "tui") this._extensionUIContext?.notify(text, "info");
+				this._emit({ type: "ciel_status", text });
+				return true;
+			}
+			this._requireIdleForModeChange();
+			await selectTools(this._extensionUIContext, names, active, (name, enabled) => {
+				const next = new Set(this.getActiveToolNames());
+				if (enabled) next.add(name);
+				else next.delete(name);
+				this.setActiveToolsByName([...next]);
+				this._toolChoices.set(name, enabled);
+				const id = this.sessionManager.appendCustomEntry(toolSelectionEntry, { name, enabled });
+				this._emit({ type: "entry_appended", entry: this.sessionManager.getEntry(id)! });
+			});
+			return true;
+		}
+
+		if (commandName === "todos") {
+			const todos = branchTodos(this.sessionManager);
+			if (this._extensionMode === "tui" && this._extensionUIContext)
+				await showTodos(this._extensionUIContext, todos);
+			else this._emit({ type: "ciel_status", text: formatTodos(todos) });
+			return true;
+		}
 
 		if (commandName === "digest" || (commandName === "ciel" && args.trim() === "tarefas")) {
 			if (commandName === "digest" && this._extensionMode === "rpc" && process.env.CIEL_RPC_WEB === "1") {
@@ -2793,21 +3137,18 @@ export class AgentSession {
 				args,
 				this.model?.id ?? "",
 				(type, data) => {
-					if (!this.isIdle || this._promptPreflightCount || this.isBashRunning || this._inventory) {
-						throw new Error("Aguarde a sessão ficar ociosa antes de alterar o modo ou as instruções.");
-					}
-					const added = this._ciel.mode === "build" ? [] : this._ciel.listers;
-					const id = this.sessionManager.appendCustomEntry(type, data);
-					this._restoreCiel();
-					if (this._ciel.mode === "build" && added.length > 0) {
-						this._setActiveTools(this.getActiveToolNames().filter((name) => !added.includes(name)));
-					}
-					this._emit({ type: "entry_appended", entry: this.sessionManager.getEntry(id)! });
+					this._requireIdleForModeChange();
+					this._saveCielPreference(type, data);
 				},
 				active,
 			);
 			if (this._extensionMode === "tui") this._extensionUIContext?.notify(text, "info");
 			this._emit({ type: "ciel_status", text });
+			return true;
+		}
+
+		if (commandName === "reload-runtime") {
+			await this._reloadRuntime();
 			return true;
 		}
 
@@ -2977,7 +3318,15 @@ export class AgentSession {
 		const commandName = spaceIndex === -1 ? text.slice(1) : text.slice(1, spaceIndex);
 		const command = this._extensionRunner.getCommand(commandName);
 
-		if (command || commandName === "ciel" || commandName === "digest") {
+		if (
+			command ||
+			commandName === "ciel" ||
+			commandName === "digest" ||
+			parsePlanCommand(text) ||
+			commandName === "tools" ||
+			commandName === "todos" ||
+			commandName === "reload-runtime"
+		) {
 			throw new Error(
 				`Extension command "/${commandName}" cannot be queued. Use prompt() or execute the command when not streaming.`,
 			);
@@ -3139,6 +3488,8 @@ export class AgentSession {
 	 * Abort current operation and wait for agent to become idle.
 	 */
 	async abort(): Promise<void> {
+		this._gitOperation?.abort();
+		this._planDialog?.abort();
 		this._inventory?.abort();
 		if (this._isAgentRunActive) {
 			this._agentRunAbortRequested = true;
@@ -3999,15 +4350,15 @@ export class AgentSession {
 			names.push(name);
 	}
 
-	// A client binds after the initial tool selection. Only tasklist can run without dialogs.
+	// A client binds after initial selection. Explicit task tools can run without dialogs.
 	private _registerConversationTools(): boolean {
 		if (this._baseToolsOverride) return false;
 		const interactive = this._approvalUI && (this._extensionMode !== "rpc" || process.env.CIEL_RPC_WEB !== "1");
 		let changed = false;
-		for (const tool of [askQuestion, tasklist]) {
+		for (const tool of this._conversationTools) {
 			const name = tool.name;
 			const explicit = this._initialActiveToolNames?.includes(name) || this._allowedTools?.(name);
-			if (!interactive && !(tool === tasklist && explicit)) {
+			if (!interactive && !((tool === tasklist || tool === todo) && explicit)) {
 				if (this._baseToolDefinitions.delete(name)) changed = true;
 				continue;
 			}
@@ -4018,7 +4369,17 @@ export class AgentSession {
 		return changed;
 	}
 
+	private _showPlanProgress(): void {
+		if (this._extensionMode !== "tui") return;
+		const plan = this._ciel.planB;
+		const visible = this._ciel.mode === "build" && plan?.steps.length && !plan.complete;
+		if (visible || this._planWidgetVisible)
+			this._extensionUIContext?.setWidget(planStepsEntry, visible ? plan.lines(true) : undefined);
+		this._planWidgetVisible = Boolean(visible);
+	}
+
 	private _showCielMode(): void {
+		this._showPlanProgress();
 		if (this._extensionMode === "tui")
 			this._extensionUIContext?.setStatus(
 				modeEntry,
@@ -4374,7 +4735,7 @@ export class AgentSession {
 		// Pending tools that are registered now become active.
 		nextActiveToolNames.push(...this._pendingToolNames);
 
-		this._setActiveTools([...new Set(nextActiveToolNames)]);
+		this._setActiveTools(this._withToolChoices([...new Set(nextActiveToolNames)]));
 	}
 
 	/** Whether activating the tool declares it to the model. */
@@ -4493,7 +4854,7 @@ export class AgentSession {
 		if (!this._extensionsBound) {
 			this._addConversationDefaults(baseActiveToolNames);
 			// Defer activation until bindExtensions knows whether the client has dialogs.
-			for (const { name } of [askQuestion, tasklist]) {
+			for (const { name } of this._conversationTools) {
 				if (baseActiveToolNames.includes(name) && this._isAllowedTool(name)) this._pendingToolNames.add(name);
 			}
 		}
@@ -4504,6 +4865,15 @@ export class AgentSession {
 			activeToolNames: baseActiveToolNames,
 			includeAllExtensionTools: options.includeAllExtensionTools,
 		});
+	}
+
+	private async _reloadRuntime(): Promise<void> {
+		if (this._extensionMode === "rpc" && process.env.CIEL_RPC_WEB === "1") {
+			throw new Error("Use /reload-runtime no terminal local.");
+		}
+		// The terminal also rebuilds its editor, theme and keybindings around session.reload().
+		if (this._extensionCommandContextActions) await this._extensionCommandContextActions.reload();
+		else await this.reload();
 	}
 
 	async reload(options?: { beforeSessionStart?: () => void | Promise<void> }): Promise<void> {
@@ -4530,6 +4900,7 @@ export class AgentSession {
 		this.syncQueueModesFromSettings();
 		resetApiProviders();
 		await this._resourceLoader.reload();
+		this._subagentWorkflows = undefined;
 		this._ciel.restore(this.sessionManager);
 		this._ciel.beginRun();
 		// Activate tools newly added to defaultTools. Removed ones stay active, and tools disabled
@@ -5000,6 +5371,9 @@ export class AgentSession {
 			// A branch without a recorded loadout must not inherit pending registrations from the old branch.
 			this._pendingToolNames.clear();
 			this._restoredToolNames.clear();
+			const previousChoices = this._toolChoices;
+			this._toolChoices = branchToolChoices(this.sessionManager);
+			if (previousChoices.size) this._setActiveTools(this._startupTools);
 			this._restoreToolsFromTranscript();
 
 			// The selected context is installed; session_tree handlers may now prompt or navigate again.

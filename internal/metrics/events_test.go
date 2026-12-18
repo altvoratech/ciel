@@ -52,6 +52,17 @@ func TestReportPrivacy(t *testing.T) {
 	}
 }
 
+func TestSpecialistUsage(t *testing.T) {
+	var entry Input
+	entry.Type = "message"
+	entry.Message.Role, entry.Message.ToolName = "toolResult", "subagent"
+	entry.Message.Details = json.RawMessage(`{"tasks":[{"agent":"worker","status":"ok","tokens":19}]}`)
+	_, events := (State{}).Project("id", 1, &entry)
+	if len(events) != 2 || events[0].Tool != "subagent" || events[1].Tokens != 19 || events[1].Kind != "subagent" {
+		t.Fatal(events)
+	}
+}
+
 func TestDelegatedUsage(t *testing.T) {
 	var entry Input
 	err := json.Unmarshal([]byte(`{"type":"message","message":{"role":"toolResult","toolName":"ciel_delegate","toolCallId":"parent","usage":{"output":42},"details":{"tasks":[{"status":"ok","durationMs":12,"tokens":42},{"status":"timeout"},{"status":"secret"}]}}}`), &entry)

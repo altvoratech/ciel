@@ -376,7 +376,12 @@ func (i *inspection) files(c command) error {
 	args := c.args
 	pos := positional(args)
 	var deletes, writes []string
-	forced := flag(args, "rR", "--recursive") && flag(args, "f", "--force")
+	recursive := flag(args, "rR", "--recursive")
+	forced := recursive && flag(args, "f", "--force")
+	if i.PermissionGate && i.Tool == "bash" && (c.head == "rm" && recursive ||
+		(c.head == "chmod" || c.head == "chown") && slices.ContainsFunc(pos, func(arg string) bool { return strings.Contains(arg, "777") })) {
+		i.add(Ask, "permission-gate", "Confirm recursive removal or permission change.", c.head, append([]string{c.cwd, c.head}, args...)...)
+	}
 	destructive := strings.HasPrefix(c.head, "mkfs.") || c.head == "mkfs"
 	switch c.head {
 	case "rm", "rmdir", "unlink", "shred":

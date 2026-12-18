@@ -45,7 +45,7 @@ apenas em `.ciel/settings.json`, passe `--session-dir` explicitamente.
   `parentCall` correlacionam os eventos. `modelMs` soma durações informadas.
   `usage` agrega respostas, ferramentas, resumos, compactações e entradas
   `usage`, sem somar novamente tokens de raciocínio ou uso das chamadas filhas.
-  `ciel_map`, `ciel_delegate`, `ask_question` e `tasklist` são identificados pelo nome, sem
+  `ciel_map`, `ciel_delegate`, `subagent`, `ask_question`, `tasklist` e `todo` são identificados pelo nome, sem
   argumentos ou respostas. Para reclassificar entradas antigas marcadas como
   `other`, use `history --rebuild`.
 - `digest [--branch <entrada>] [sessão]` seleciona apenas o caminho até a
@@ -94,7 +94,7 @@ Consultas de estado e `abort` podem ocorrer durante o turno.
 ## Atividade no terminal
 
 `read`, `write`, `edit`, `bash`, `powershell`, `ls`, `find`, `grep`, `ciel_map`,
-`ciel_delegate`, `ask_question` e `tasklist`
+`ciel_delegate`, `subagent`, `ask_question`, `tasklist` e `todo`
 aceitam `i`, texto opcional com a finalidade da chamada. O campo faz parte dos
 argumentos salvos. A política avalia a operação e o alvo, sem usar `i` para
 decidir. O terminal determina sucesso ou erro pelo resultado e usa `durationMs`
@@ -141,6 +141,15 @@ rejeitado inteiro. Até duas tarefas rodam simultaneamente. Cada tarefa aceita:
 | `maxTurns` | 1 a 8 respostas do modelo, padrão 4. Até 16 chamadas de leitores por tarefa. |
 | `maxOutputTokens` | 1 a 16.384, padrão 4.096. Envia o saldo a cada pedido e desconta a saída informada pelo provedor. |
 | `timeoutSeconds` | 1 a 180 s, padrão 60, contados ao sair da fila. |
+
+Na variante `subagent` (`--tools +subagent`), o pedido é `agent` + `task`,
+`tasks` ou `chain`, com `cwd` opcional por tarefa. Os resultados e eventos de
+métricas seguem o formato do lote, com `agent`, `model`, `tools` e `cost` por
+especialista. Até oito tarefas paralelas usam quatro vagas; uma cadeia repassa
+`{previous}` e cancela o restante após falha. Cada resposta é limitada a 50 KiB
+ou 2.000 linhas. O filho atua em Implementação com ferramentas nativas diretas
+ativas no pai, filtradas pelo perfil. As aprovações ocorrem no pai, com o `cwd`
+do filho e o ID da chamada de delegação. As regras abaixo são de `ciel_delegate`.
 
 O filho usa Análise, verifica o caminho real de leitura dentro de `cwd` e
 consulta o mapa desse diretório. Não recebe a conversa do pai, shell, escrita

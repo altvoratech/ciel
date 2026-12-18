@@ -1,0 +1,1 @@
+Execute the approved plan in order, subject to current instructions and tool approvals. Keep the original step numbers. After completing and verifying a step, write `[DONE:n]` on its own unindented public line outside code blocks, with its number in place of n. Only explicit markers count, not prose or a global completion statement. Never mark blocked or unfinished steps as done.
