@@ -77,6 +77,43 @@ describe("Ciel governance", () => {
 		expect(readFileSync(output, "utf8")).toBe("updated");
 	});
 
+	it("requires separate, one-use approvals for local commits and pushes", async () => {
+		harness = await createHarness();
+		const cwd = harness.tempDir;
+		const remote = join(home, "remote.git");
+		const git = (...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+		git("init", "-q", "-b", "main");
+		git("init", "-q", "--bare", remote);
+		git("remote", "add", "origin", remote);
+		writeFileSync(join(cwd, "tracked"), "original");
+		git("add", "tracked");
+		const commit = "git -c user.name=Test -c user.email=test@example.com -c commit.gpgSign=false commit -m test";
+		const push = "git push origin main";
+		const bash = (command: string) => invoke("bash", { command });
+		expect((await bash(commit)).isError).toBe(true);
+		expect((await bash(push)).isError).toBe(true);
+		expect(git("branch", "--list")).toBe("");
+		const select = vi
+			.fn()
+			.mockResolvedValueOnce("approve")
+			.mockResolvedValueOnce("refuse")
+			.mockResolvedValueOnce("approve");
+		await harness.session.bindExtensions({ mode: "tui", uiContext: createTestUiContext({ select }) });
+		expect((await bash(`${commit} && ${push}`)).isError).toBe(true);
+		expect(select).not.toHaveBeenCalled();
+		expect((await bash(commit)).isError).toBe(false);
+		expect(select.mock.calls[0][2].dialog).toEqual({ kind: "approval", tool: "bash" });
+		expect(select.mock.calls[0][0]).toContain("git commit");
+		expect(select.mock.calls[0][0]).toContain("main");
+		expect((await bash(push)).isError).toBe(true);
+		expect((await bash(push)).isError).toBe(true);
+		expect(select).toHaveBeenCalledTimes(2);
+		expect(git("ls-remote", "origin")).toBe("");
+		expect((await bash("git push origin HEAD:refs/heads/other")).isError).toBe(false);
+		expect(git("ls-remote", "origin", "refs/heads/other")).toContain(git("rev-parse", "HEAD"));
+		expect(select).toHaveBeenCalledTimes(3);
+	});
+
 	it("reviews a generated file once, never treating dismissal or prior approval as consent", async () => {
 		harness = await createHarness();
 		const cwd = harness.tempDir;

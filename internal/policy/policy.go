@@ -48,6 +48,7 @@ type inspection struct {
 	project     string
 	homeProfile string
 	found       []Finding
+	gitPublish  bool
 }
 
 // Evaluate returns all applicable rules, strongest first. No findings means allow.

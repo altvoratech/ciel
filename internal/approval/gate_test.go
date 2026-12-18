@@ -2,6 +2,7 @@ package approval
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -33,6 +34,35 @@ func TestChangedTarget(t *testing.T) {
 	}
 	if r := gate.Handle(t.Context(), Request{ID: 2, Type: "answer", Ticket: 1, Answer: "approve"}); r.Status != "changed" {
 		t.Fatal(r)
+	}
+}
+
+func TestCommitReviewFollowsStagedContent(t *testing.T) {
+	call := reviewCall(t)
+	call.Command = "git commit -m test"
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = call.Cwd
+		if err := cmd.Run(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git("init", "-q")
+	stage := func(body string) {
+		if err := os.WriteFile(filepath.Join(call.Cwd, "file"), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		git("add", "file")
+	}
+	stage("before")
+	var gate Gate
+	if got := gate.Handle(t.Context(), Request{ID: 1, Type: "evaluate", Call: call}); got.Status != "ask" {
+		t.Fatal(got)
+	}
+	stage("after")
+	if got := gate.Handle(t.Context(), Request{ID: 2, Type: "answer", Ticket: 1, Answer: "approve"}); got.Status != "changed" {
+		t.Fatal(got)
 	}
 }
 

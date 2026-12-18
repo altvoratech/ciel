@@ -55,6 +55,8 @@ const reviewReasons = new Map([
 	["exclusao-versionada", "Exclusão de arquivos versionados."],
 	["exclusao-nao-versionada", "Exclusão recursiva forçada de arquivos não versionados."],
 	["pular-portoes", "Execute o Git sem ignorar os hooks do projeto."],
+	["git-commit", "Confirme a criação ou alteração do commit. Confira o índice e o comando."],
+	["git-push", "Confirme o envio de referências ao remoto. Confira o destino no comando."],
 	["push-forcado", "Prefira git push --force-with-lease."],
 	[
 		"script-indireto",

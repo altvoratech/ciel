@@ -318,10 +318,13 @@ func (i *inspection) gitCommand(c command) error {
 		}
 	}
 	switch sub {
-	case "push":
-		if flag(rest, "f", "--force") || slices.ContainsFunc(rest, func(a string) bool { return strings.HasPrefix(a, "+") }) {
-			i.add(Review, "push-forcado", "Prefer git push --force-with-lease.", c.cwd, action...)
+	case "commit", "push":
+		if i.gitPublish {
+			i.add(Deny, "git-separado", "Run each Git commit or push in a separate tool call for individual approval.", c.cwd, action...)
+			return nil
 		}
+		i.gitPublish = true
+		return i.reviewGit(c.cwd, sub, rest, action)
 	case "rm":
 		if flag(rest, "", "--pathspec-from-file") {
 			return errTarget

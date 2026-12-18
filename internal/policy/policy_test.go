@@ -62,8 +62,8 @@ func TestReference(t *testing.T) {
 		}
 	}
 	check(Allow, "", "ls -la", "npm test", "cat src/secure-sudo/README.md", "echo 'use sudo'", "man sudo",
-		"grep -rn sudo src", "git commit -m 'remove sudo; rm -rf nada'", "git status", "echo oi > /dev/null 2>&1",
-		"git push origin main", "git push --force-with-lease", "git commit -nm x", "rm draft/nota", "dd --help",
+		"grep -rn sudo src", "git status", "git diff --cached", "git log -1", "echo oi > /dev/null 2>&1",
+		"rm draft/nota", "dd --help",
 		"rm -rf node_modules dist", "chmod 755 script.sh", "(cd alias); echo hi > local")
 	check(Deny, "privilegio", "sudo apt update", "/usr/bin/sudo id", "cd /tmp && sudo rm x",
 		"ls | sudo tee /etc/x", "FOO=1 sudo id", "env -i sudo id", "echo $(sudo id)", `bash -c "sudo id"`,
@@ -86,6 +86,10 @@ func TestReference(t *testing.T) {
 	check(Ask, "fora-do-projeto", "echo x > alias/new", "cd alias; tee new", "sed -i 's/a/b/' "+other.Cwd+"/README.md")
 	check(Review, "arquivo-gerado", "sed -i 's/1/2/' types/db.ts", "echo x > types/db.ts", "tee types/db.ts",
 		"cp source types/db.ts", "truncate -s 0 types/db.ts")
+	check(Ask, "git-commit", "git commit -m 'remove sudo; rm -rf nada'", "git commit -nm x", "git commit --amend",
+		"git -C . commit -m x", "env git commit", "bash -c 'git commit -m x'")
+	check(Ask, "git-push", "git push", "git push origin main", "git push --force-with-lease", "command git push --tags")
+	check(Deny, "git-separado", "git commit -m x && git push", "git push; git push", "git commit; sh -c 'git push'")
 	check(Review, "push-forcado", "git push --force origin main", "git push -f", "git push origin +main")
 	check(Deny, "git-alvo-indireto", "git --work-tree=/tmp rm foo", "GIT_DIR=other git reset --hard")
 	must(t, os.Mkdir(filepath.Join(c.Cwd, ".githooks"), 0700))
@@ -93,7 +97,7 @@ func TestReference(t *testing.T) {
 	must(t, exec.Command("git", "-C", c.Cwd, "config", "core.hooksPath", ".githooks").Run())
 	check(Review, "pular-portoes", "git commit --no-verify -m x", "git commit -nm x", "HUSKY=0 git commit -m x",
 		"git -c core.hooksPath=/dev/null commit -m x", "git config core.hooksPath /tmp")
-	check(Allow, "", "git commit -m 'feat: no-verify'")
+	check(Ask, "git-commit", "git commit -m 'feat: no-verify'")
 	c.Command = "git -C alias rm docs/guia.md"
 	if f := Evaluate(t.Context(), c); len(f) != 2 || f[0].Rule != "fora-do-projeto" || f[1].Rule != "exclusao-versionada" {
 		t.Fatal(f)
