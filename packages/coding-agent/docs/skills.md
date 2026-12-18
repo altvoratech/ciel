@@ -54,9 +54,9 @@ Set `disable-model-invocation: true` in frontmatter when a skill should be avail
 
 <a id="choose-where-it-loads"></a>
 
-## Add it to Pi
+## Add a skill to Ciel
 
-Place the skill in your user or project skills directory. Directories containing `SKILL.md` are discovered recursively.
+Place `SKILL.md` in a named directory under `.ciel/skills/` for a [trusted project](security.md#understand-project-trust) or `~/.ciel/agent/skills/` for all projects. The user path follows the [agent directory](configuration.md#agent-directory). Ciel discovers these directories recursively.
 
 Pi also supports the Agent Skills locations `~/.agents/skills/` and `.agents/skills/`. Project `.agents/skills/` directories are discovered from the working directory through its ancestors, stopping at the repository root when one exists.
 

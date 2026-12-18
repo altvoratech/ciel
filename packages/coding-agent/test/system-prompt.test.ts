@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
+import { getDocsPath } from "../src/config.ts";
 import type { Skill } from "../src/core/skills.ts";
 import { createSyntheticSourceInfo } from "../src/core/source-info.ts";
-import { buildSystemPrompt } from "../src/core/system-prompt.ts";
+import { buildSystemPrompt, buildSystemPromptSections } from "../src/core/system-prompt.ts";
 
 const testSkill: Skill = {
 	name: "test-skill",
@@ -25,7 +26,7 @@ describe("buildSystemPrompt", () => {
 			expect(prompt).toContain("<tools>\n(none)\n");
 		});
 
-		test("shows file paths guideline even with no tools", () => {
+		test("leaves rules empty without tools: style lives in Ciel's communication section", () => {
 			const prompt = buildSystemPrompt({
 				selectedTools: [],
 				contextFiles: [],
@@ -33,7 +34,8 @@ describe("buildSystemPrompt", () => {
 				cwd: process.cwd(),
 			});
 
-			expect(prompt).toContain("Show file paths clearly");
+			expect(prompt).not.toContain("Be concise");
+			expect(prompt).not.toContain("Show file paths");
 		});
 	});
 
@@ -48,9 +50,7 @@ describe("buildSystemPrompt", () => {
 				skills: [],
 			});
 
-			expect(
-				defaultPrompt.startsWith("You are a coding assistant running inside Ciel, a coding agent harness."),
-			).toBe(true);
+			expect(defaultPrompt.startsWith("You are Ciel's coding assistant, running in the Ciel harness")).toBe(true);
 			expect(customPrompt.startsWith("You are Exact.\n\n<cwd>")).toBe(true);
 		});
 
@@ -92,6 +92,26 @@ describe("buildSystemPrompt", () => {
 			);
 			expect(prompt).toContain("<cwd>\n/tmp\n</cwd>");
 		});
+
+		test("puts harness sections first and the project's instructions last", () => {
+			const sections = buildSystemPromptSections({
+				appendSystemPrompt: "Additional instructions.",
+				contextFiles: [{ path: "/tmp/AGENTS.md", content: "Project instructions." }],
+				sections: { ciel: "Harness rules." },
+				cwd: "/tmp",
+			});
+			expect(Object.keys(sections)).toEqual([
+				"preamble",
+				"tools",
+				"rules",
+				"docs",
+				"cwd",
+				"ciel",
+				"addendum",
+				"project_context",
+			]);
+			expect(sections.preamble).toContain("a provider identity line before this text describes only the connection");
+		});
 	});
 
 	describe("default tools", () => {
@@ -115,8 +135,9 @@ describe("buildSystemPrompt", () => {
 		});
 
 		test.each([
-			[["powershell"], "Use PowerShell for file operations"],
-			[["bash", "powershell"], "Use bash or PowerShell for file operations"],
+			[["bash"], "Search file names and contents through bash with rg or fd."],
+			[["powershell"], "Search file names and contents through PowerShell."],
+			[["bash", "powershell"], "Search file names and contents through bash with rg or fd."],
 		] as const)("uses shell-specific guidance for %j", (selectedTools, expected) => {
 			const prompt = buildSystemPrompt({
 				selectedTools: [...selectedTools],
@@ -135,13 +156,10 @@ describe("buildSystemPrompt", () => {
 				cwd: process.cwd(),
 			});
 
-			expect(prompt).toContain(
-				"- When reading Ciel docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory",
-			);
-			expect(prompt).toContain("environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md)");
-			expect(prompt).toContain(
-				"Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.",
-			);
+			expect(prompt).toContain(`guides in ${getDocsPath()} (extensions,`);
+			expect(prompt).toContain("environment-variables, mcp, codemode");
+			expect(prompt).toContain("Resolve docs/... and examples/... there, not in the working directory.");
+			expect(prompt).toContain("Before changing the harness, read the relevant guides and examples in full.");
 		});
 	});
 

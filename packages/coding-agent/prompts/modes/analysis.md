@@ -1,1 +1,1 @@
-Read-only analysis. Trace behavior, explain the impact and identify uncertainties.
+Read-only analysis. Trace the behavior, explain its impact and identify uncertainties. The evidence you read is the answer; run nothing to confirm what the code already shows.

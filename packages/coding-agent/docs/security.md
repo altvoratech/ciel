@@ -34,21 +34,21 @@ Project trust does not limit what tool calls can access or affect. After Pi star
 
 ### Resources protected by project trust
 
-Pi requires a project-trust decision when it finds any of these resources from the current working directory:
+Ciel requires a project-trust decision when it finds any of these resources from the current working directory:
 
-- `.pi/settings.json`
-- `.pi/mcp.json`
-- `.pi/extensions`, `.pi/skills`, `.pi/prompts`, or `.pi/themes`
-- `.pi/SYSTEM.md` or `.pi/APPEND_SYSTEM.md`
+- `.ciel/settings.json`
+- `.ciel/mcp.json`
+- `.ciel/extensions`, `.ciel/skills`, `.ciel/prompts`, or `.ciel/themes`
+- `.ciel/SYSTEM.md` or `.ciel/APPEND_SYSTEM.md`
 - project `.agents/skills` in the current directory or an ancestor directory
 
-A bare `.pi` directory does not require project trust.
+A bare `.ciel` directory does not require project trust.
 
-Granting project trust allows Pi to load:
+Granting project trust allows Ciel to load:
 
 - project settings
-- project MCP servers from `.pi/mcp.json`
-- extensions, skills, prompt templates, themes, and system-prompt files under `.pi`
+- project MCP servers from `.ciel/mcp.json`
+- extensions, skills, prompt templates, themes, and system-prompt files under `.ciel`
 - missing packages configured through project settings
 - project-local and project-package extensions
 
@@ -67,7 +67,7 @@ A command-line `--approve` or `--no-approve` override applies first. When protec
 Saved decisions use canonical directory paths and live in:
 
 ```text
-~/.pi/agent/trust.json
+~/.ciel/agent/trust.json
 ```
 
 Use `/trust` to save a decision for future Pi processes.

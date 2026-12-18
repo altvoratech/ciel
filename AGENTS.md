@@ -130,7 +130,7 @@ When closing issues via commit:
 
 ## Testing pi Interactive Mode with tmux
 
-For testing pi's interactive mode, load and follow [.pi/skills/interactive-testing.md](.pi/skills/interactive-testing.md).
+For testing pi's interactive mode, load and follow [.ciel/skills/interactive-testing.md](.ciel/skills/interactive-testing.md).
 
 ## Changelog
 

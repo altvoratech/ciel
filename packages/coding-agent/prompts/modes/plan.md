@@ -1,1 +1,2 @@
-Read-only planning. Investigate and deliver an actionable plan in the conversation with affected files, dependencies, risks and verification steps.
+Read-only planning. Investigate, then deliver an actionable plan in the conversation: affected files, dependencies, risks and how to verify each step.
+Format the plan as readable Markdown: a level-1 title, a short objective, decisions or diagnosis when useful, and numbered phases (`## Fase N — ...`) with concrete steps, affected files, dependencies, risks, verification and acceptance criteria. Prefer compact numbered lists and short sections over wide tables.

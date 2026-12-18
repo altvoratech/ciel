@@ -141,22 +141,15 @@ function buildRules(
 	}
 	if (hasPowerShell) addRule("PowerShell requires interactive review.");
 	if (hasBash) addRule("Use bash for commands and checks. Keep targets explicit and inspect the exit status.");
+	// Without dedicated finders the shell searches; reading stays with read.
 	if ((hasBash || hasPowerShell) && !hasGrep && !hasFind && !hasLs) {
-		if (hasBash && hasPowerShell) {
-			addRule("Use bash or PowerShell for file operations like listing, searching, and finding files");
-		} else if (hasPowerShell) {
-			addRule("Use PowerShell for file operations like listing, searching, and finding files");
-		} else {
-			addRule("Use bash for file operations like ls, rg, find");
-		}
+		addRule(`Search file names and contents through ${hasBash ? "bash with rg or fd" : "PowerShell"}.`);
 	}
 
 	for (const name of selectedTools) {
 		for (const rule of toolGuidelines[name] ?? []) addRule(rule);
 	}
 	for (const rule of promptGuidelines) addRule(rule);
-	addRule("Be concise in your responses");
-	addRule("Show file paths clearly when working with files");
 	return rules.map((rule) => `- ${rule}`).join("\n");
 }
 
@@ -194,7 +187,8 @@ export function buildSystemPromptSections(input: BuildSystemPromptOptions): Syst
 	if (customPrompt) {
 		promptSections.preamble = customPrompt;
 	} else {
-		promptSections.preamble = `You are a coding assistant running inside ${APP_TITLE}, a coding agent harness. Follow the active mode and the tools declared for this request.`;
+		// An OAuth provider may put its own product line first; it names the connection, not this assistant.
+		promptSections.preamble = `You are ${APP_TITLE}'s coding assistant, running in the ${APP_TITLE} harness on the model named below; a provider identity line before this text describes only the connection. Follow the active mode and the declared tools.`;
 		const visibleTools = declaredTools.filter((name) => !!toolSnippets[name]);
 		const tools = visibleTools.map((name) => `- ${name}: ${toolSnippets[name]}`);
 		if (declaredTools.length === 0) {
@@ -204,17 +198,19 @@ export function buildSystemPromptSections(input: BuildSystemPromptOptions): Syst
 			promptSections.tools = tools.join("\n");
 		}
 		promptSections.rules = buildRules(declaredTools, toolGuidelines, promptGuidelines);
-		promptSections.docs = `${APP_TITLE} documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):
-- Main documentation: ${getReadmePath()}
-- Additional docs: ${getDocsPath()}
-- Examples: ${getExamplesPath()} (extensions, custom tools, SDK)
-- When reading ${APP_TITLE} docs or examples, resolve docs/... under Additional docs and examples/... under Examples, not the current working directory
-- When asked about: extensions (docs/extensions.md, examples/extensions/), themes (docs/themes.md), skills (docs/skills.md), prompt templates (docs/prompt-templates.md), TUI components (docs/tui.md), keybindings (docs/keybindings.md), SDK integrations (docs/sdk.md), custom providers (docs/custom-provider.md), adding models (docs/models.md), packages (docs/packages.md), environment variables (docs/environment-variables.md), MCP servers (docs/mcp.md), codemode scripts and non-LLM models such as classifiers and image models (docs/codemode.md)
-- Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.`;
+		// Only questions about the harness need these paths, so the guide names stay terse.
+		promptSections.docs = `Read only for questions about ${APP_TITLE} itself: ${getReadmePath()}; guides in ${getDocsPath()} (extensions, themes, skills, prompt-templates, tui, keybindings, sdk, custom-provider, models, packages, environment-variables, mcp, codemode: scripts and non-LLM models); examples in ${getExamplesPath()}. Resolve docs/... and examples/... there, not in the working directory. Before changing the harness, read the relevant guides and examples in full.`;
 	}
 
+	// Some models (Qwen4) reason far less on agent turns when the prompt does not name them.
+	if (model) promptSections.model = renderModel(model);
+	promptSections.cwd = cwd.replace(/\\/g, "/");
+	for (const [name, content] of Object.entries(customSections)) {
+		if (content) promptSections[name] = content;
+	}
+	// User and project text comes last: the harness rules come first, and sessions in different projects
+	// share the longest possible cached prefix.
 	if (appendSystemPrompt) promptSections.addendum = appendSystemPrompt;
-	if (contextFiles.length > 0) promptSections.project_context = renderProjectContext(contextFiles);
 	// A hidden reader is still reachable through another tool, so skills stay but the hint names no tool.
 	const readers = ["read", "bash"] as const;
 	const skillFileReadTool =
@@ -224,12 +220,7 @@ export function buildSystemPromptSections(input: BuildSystemPromptOptions): Syst
 		const skillsPrompt = formatSkillsForPrompt(skills, skillFileReadTool).trim();
 		if (skillsPrompt) promptSections.skills = skillsPrompt;
 	}
-	// Some models (Qwen4) reason far less on agent turns when the prompt does not name them.
-	if (model) promptSections.model = renderModel(model);
-	promptSections.cwd = cwd.replace(/\\/g, "/");
-	for (const [name, content] of Object.entries(customSections)) {
-		if (content) promptSections[name] = content;
-	}
+	if (contextFiles.length > 0) promptSections.project_context = renderProjectContext(contextFiles);
 
 	const sections: SystemPromptSections = { preamble: promptSections.preamble };
 	for (const [name, content] of Object.entries(promptSections)) {

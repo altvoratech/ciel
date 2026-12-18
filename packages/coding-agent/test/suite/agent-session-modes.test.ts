@@ -50,17 +50,17 @@ describe("Ciel modes", () => {
 		const prompts = new BuiltinPrompts();
 		const dir = join(home, "prompts", "core");
 		mkdirSync(dir, { recursive: true });
-		expect(() => prompts.read("core/engineering")).toThrow(/^Missing built-in prompt: .*engineering\.md\. Restore/);
-		const file = join(dir, "engineering.md");
+		expect(() => prompts.read("core/delivery")).toThrow(/^Missing built-in prompt: .*delivery\.md\. Restore/);
+		const file = join(dir, "delivery.md");
 		writeFileSync(file, "first");
-		expect(prompts.read("core/engineering")).toBe("first");
+		expect(prompts.read("core/delivery")).toBe("first");
 		writeFileSync(file, "second");
-		expect(prompts.read("core/engineering")).toBe("first");
+		expect(prompts.read("core/delivery")).toBe("first");
 		prompts.beginRun();
-		expect(prompts.read("core/engineering")).toBe("second");
+		expect(prompts.read("core/delivery")).toBe("second");
 		writeFileSync(file, " ");
 		prompts.beginRun();
-		expect(() => prompts.read("core/engineering")).toThrow(/Empty built-in prompt/);
+		expect(() => prompts.read("core/delivery")).toThrow(/Empty built-in prompt/);
 	});
 
 	it("accepts the interface labels as mode names", async () => {
@@ -72,6 +72,33 @@ describe("Ciel modes", () => {
 		await h.session.prompt("/ciel modo analise");
 		expect(h.session.cielMode).toBe("ask");
 		await expect(h.session.prompt("/ciel modo escrever")).rejects.toThrow("Uso: /ciel modo");
+	});
+
+	it("sends mode changes as system updates before the next user message", async () => {
+		h = await createHarness();
+		const requests: TranscriptContext[] = [];
+		for (const mode of ["ask", "plan", "build"]) {
+			await h.session.prompt(`/ciel modo ${mode}`);
+			h.setResponses([
+				(ctx: TranscriptContext) => {
+					requests.push(ctx);
+					return fauxAssistantMessage("ok");
+				},
+			]);
+			await h.session.prompt("continua");
+		}
+		expect(requests).toHaveLength(3);
+		for (const [index, label] of ["Análise (ask)", "Planejamento (plan)", "Implementação (build)"].entries()) {
+			const { messages } = requests[index]!;
+			expect(messages.at(-2)).toMatchObject({
+				role: "system",
+				sections: { "ciel-mode": expect.stringContaining(label) },
+			});
+			expect(messages.at(-1)?.role).toBe("user");
+			expect(messages.filter((message) => message.role === "user").map(getMessageText)).toEqual(
+				Array(index + 1).fill("continua"),
+			);
+		}
 	});
 
 	it("rejects collisions even when the reserved section is currently absent", async () => {
@@ -299,7 +326,8 @@ describe("Ciel modes", () => {
 			const restored = getCurrentSystemMessage(h.session.messages)?.sections;
 			expect(restored?.tools).toContain("- write:");
 			expect(restored?.ciel).toContain("Approval covers one call");
-			expect(restored?.["ciel-mode"]).toBeFalsy();
+			expect(restored?.["ciel-mode"]).toContain("Implementação (build)");
+			expect(restored?.["ciel-mode"]).not.toContain("Do not run shell commands");
 			expect(build.result.isError).toBe(false);
 			expect(existsSync(path)).toBe(true);
 		},
@@ -321,7 +349,7 @@ describe("Ciel modes", () => {
 			properties: { i: { type: "string" } },
 			required: ["action"],
 		});
-		expect(h.session.systemPrompt).toContain("When `i` is declared");
+		expect(h.session.systemPrompt).toContain("A declared `i` comes first");
 		expect(getMessageText(result)).toContain('"items":["main.ts"]');
 		expect(h.session.systemPrompt).not.toContain("lib.ts");
 		expect(getCurrentSystemMessage(h.session.messages)?.sections?.["ciel-map"]).toBeFalsy();
@@ -367,7 +395,7 @@ describe("Ciel modes", () => {
 		const anchor = manager.getLeafId()!;
 		await h.session.navigateTree(root);
 		expect(h.session.getCallableToolNames()).toContain("write");
-		expect(h.session.systemPrompt).toContain("Verify changed behavior");
+		expect(h.session.systemPrompt).toContain("Verify after the last edit");
 		await h.session.prompt("/ciel modo plan");
 		const plan = manager.getLeafId()!;
 		await h.session.navigateTree(anchor);
@@ -376,7 +404,7 @@ describe("Ciel modes", () => {
 		await h.session.navigateTree(plan);
 		expect(h.session.systemPrompt).toContain("actionable plan");
 		expect(h.session.systemPrompt).toContain("Treat follow-up messages");
-		expect(h.session.systemPrompt).not.toContain("Verify changed behavior");
+		expect(h.session.systemPrompt).not.toContain("Verify after the last edit");
 		manager.appendCompaction("short", null, 10);
 		h.cleanup();
 		h = await createHarness({ sessionManager: SessionManager.continueRecent(home, join(home, "sessions")), models });

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { getBuiltinPromptsPath } from "../../config.ts";
 
 type PromptFile =
-	| `core/${"engineering" | "communication" | "tool-use"}`
+	| `core/${"tool-policy" | "delivery" | "communication"}`
 	| `modes/${"analysis" | "plan" | "read-only" | "build"}`
 	| `models/${"gpt" | "claude" | "open-reasoning"}`
 	| "policy/approvals"

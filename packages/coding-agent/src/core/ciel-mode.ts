@@ -119,19 +119,24 @@ export class CielPreferences {
 		const declared = (name: string) => selectedTools.includes(name) && !hiddenTools.includes(name);
 		if (!declared("codemode")) delete sections.codemode;
 		if (!declared("codemode") && !declared("tool_search")) delete sections.mcp_servers;
-		if (this.mode !== "build") {
-			sections[modeSection] = [
+		// Replace the previous mode explicitly, including when leaving a read-only mode.
+		const mode = [
+			`Current Ciel mode: ${modeLabels[this.mode]} (${this.mode}). This replaces earlier Ciel mode instructions.`,
+		];
+		if (this.mode === "build") {
+			if (!options.customPrompt) mode.push(this.prompts.read("modes/build"));
+		} else {
+			mode.push(
 				this.prompts.read(this.mode === "ask" ? "modes/analysis" : "modes/plan"),
 				this.prompts.read("modes/read-only"),
-			].join(" ");
+			);
 		}
+		sections[modeSection] = mode.join("\n\n");
 		// Forced prompts are projected separately. Keep the recorded sections stable.
 		if (options.customPrompt) return;
-		const core = [this.prompts.read("core/engineering"), this.prompts.read("core/communication")];
-		if (selectedTools.length) core.push(this.prompts.read("core/tool-use"));
-		if (this.mode === "build") {
-			core.push(this.prompts.read("modes/build"), this.prompts.read("policy/approvals"));
-		}
+		const core = selectedTools.length ? [this.prompts.read("core/tool-policy")] : [];
+		if (this.mode === "build") core.push(this.prompts.read("policy/approvals"));
+		core.push(this.prompts.read("core/delivery"), this.prompts.read("core/communication"));
 		sections.ciel = core.join("\n\n");
 		const family = familyOf(options.model?.id ?? "");
 		if (this.enabled && family) {

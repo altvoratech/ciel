@@ -41,10 +41,8 @@ const editSchema = Type.Object(
 
 export const editToolSystemPromptContribution = {
 	snippet: "Make precise file edits with exact text replacement, including multiple disjoint edits in one call",
-	guidelines: [
-		"Use edit for targeted changes. Batch changes to one file in a single call.",
-		"Each edits[].oldText must exactly and uniquely match the original file. Keep matches short and non-overlapping; merge nearby changes without including large unchanged regions.",
-	],
+	// The description already states the oldText rules; repeating them here doubled them in the prompt.
+	guidelines: ["Use edit for targeted changes. Batch changes to one file in a single call."],
 } as const;
 
 export type EditToolInput = Static<typeof editSchema>;

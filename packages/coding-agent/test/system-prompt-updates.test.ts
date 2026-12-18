@@ -52,6 +52,7 @@ describe("system prompt updates", () => {
 				"docs",
 				"model",
 				"cwd",
+				"ciel-mode",
 				"ciel",
 			]);
 			expect(head.toolsAdded?.map((tool) => tool.name)).toEqual(["read", "bash", "edit", "write"]);

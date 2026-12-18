@@ -47,8 +47,8 @@ const bashSchema = Type.Object({
 });
 
 export const bashToolSystemPromptContribution = {
-	snippet: "Execute bash commands (ls, grep, find, etc.)",
-	guidelines: ["You can inspect PI_* environment variables for current model and session details."],
+	snippet: "Run shell commands, checks and searches",
+	guidelines: [],
 } as const;
 
 export type BashToolInput = Static<typeof bashSchema>;
