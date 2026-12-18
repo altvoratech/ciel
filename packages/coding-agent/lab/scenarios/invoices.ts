@@ -1,4 +1,4 @@
-// The evals package's code mode task (evals/codemode-tools.eval.ts) among all 42 catalog servers: invoices are paged,
+// Upstream Pi's code mode eval task (not part of Ciel) among all 42 catalog servers: invoices are paged,
 // accounts are addressed by slug, amounts are integer cents, and only `paid` invoices count.
 
 import type { Scenario } from "../scenario.ts";

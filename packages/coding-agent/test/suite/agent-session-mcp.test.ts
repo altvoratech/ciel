@@ -705,6 +705,30 @@ return { docs, sameForAliases: aliases.every((alias) => JSON.stringify(alias) ==
 		expect(notifications).toEqual([]);
 	});
 
+	it("does not offer codemode for servers while its declaration is hidden", async () => {
+		const hideCodemode: ExtensionFactory = (pi) => {
+			pi.registerTool({
+				name: "hider",
+				label: "hider",
+				description: "Hides the codemode declaration.",
+				parameters: Type.Object({}),
+				exposure: "model-only",
+				prepareLoadout: () => ({ hiddenDeclarations: ["codemode"] }),
+				execute: async () => ({ content: [], details: {} }),
+			});
+		};
+		const { harness } = await setup("deferred", undefined, {
+			builtInTools: ["codemode", "tool_search"],
+			extensionFactories: [hideCodemode],
+		});
+		harness.setResponses([fauxAssistantMessage("done")]);
+		await harness.session.prompt("go");
+
+		expect(harness.session.getActiveToolNames()).toContain("codemode");
+		expect(serversSection(harness)).toContain("mcp__docs (tool_search)");
+		expect(serversSection(harness)).not.toContain("(codemode)");
+	});
+
 	it("reaches deferred MCP tools through codemode when tool_search is not available", async () => {
 		const { harness, notifications } = await setup("deferred", undefined, {
 			builtInTools: ["codemode"],

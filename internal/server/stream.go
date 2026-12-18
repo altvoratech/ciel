@@ -209,7 +209,7 @@ func (t *turn) review(id, tool, title string, timeout int) {
 	if t.ctx.Err() == nil {
 		ctx, cancel := context.WithTimeout(t.ctx, 2*time.Second)
 		defer cancel()
-		if err := c.client.Answer(ctx, id, value); err != nil {
+		if err := c.client.Decide(ctx, id, value); err != nil {
 			t.cancel(errAbort)
 		}
 	}

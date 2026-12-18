@@ -76,7 +76,7 @@ describe("extension selector", () => {
 			),
 		);
 		expect(emptyOutput).toContain("Choose");
-		expect(emptyOutput).toContain("↑↓ navigate");
+		expect(emptyOutput).toContain("↑↓ Navegar");
 		expect(emptyOutput).not.toContain("→");
 	});
 });

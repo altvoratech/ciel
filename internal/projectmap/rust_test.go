@@ -46,3 +46,55 @@ func TestRustReparseDoesNotInventChanges(t *testing.T) {
 		t.Fatal(diff, reopened.last.Files["src/text.rs"])
 	}
 }
+
+func TestRustNestedModulesSuperGroupsAndCrateRoots(t *testing.T) {
+	p := config.Project{CWD: t.TempDir(), Profile: t.TempDir()}
+	put(t, p.CWD, "src/lib.rs", `mod a; mod b; pub mod outer { pub mod inner; } fn f() { mod hidden; }
+		#[cfg(feature = "xpath")] mod gated;
+		#[cfg_attr(test, path = "alt.rs")] mod moved;`)
+	put(t, p.CWD, "src/a.rs", `use super::b::Item; use crate::{gated, outer::inner as x, self};`)
+	put(t, p.CWD, "src/b.rs", `pub struct Item;`)
+	put(t, p.CWD, "src/gated.rs", ``)
+	put(t, p.CWD, "src/moved.rs", ``)
+	put(t, p.CWD, "src/hidden.rs", ``)
+	put(t, p.CWD, "src/outer/inner.rs", `use super::super::b;`)
+	put(t, p.CWD, "src/bin/tool.rs", `mod helper; use crate::helper::run;`)
+	put(t, p.CWD, "src/bin/helper.rs", `pub fn run() {}`)
+	put(t, p.CWD, "examples/demo/main.rs", `mod part;`)
+	put(t, p.CWD, "examples/demo/part.rs", ``)
+	i := openTest(t, p)
+	run(t, i, Query{Action: "overview"})
+	for name, want := range map[string][]string{
+		"src/lib.rs":            {"src/a.rs", "src/b.rs", "src/gated.rs", "src/outer/inner.rs"},
+		"src/a.rs":              {"src/b.rs", "src/gated.rs"},
+		"src/outer/inner.rs":    {"src/b.rs"},
+		"src/bin/tool.rs":       {"src/bin/helper.rs"},
+		"examples/demo/main.rs": {"examples/demo/part.rs"},
+	} {
+		if got := slices.Compact(i.last.Files[name].Imports); !slices.Equal(got, want) {
+			t.Errorf("%s imports %v, want %v", name, got, want)
+		}
+	}
+	if len(i.last.Files["src/moved.rs"].UsedBy) != 0 || len(i.last.Files["src/hidden.rs"].UsedBy) != 0 {
+		t.Fatal(i.last.Files["src/moved.rs"], i.last.Files["src/hidden.rs"])
+	}
+	if !slices.Contains(i.last.Files["src/lib.rs"].Signals, "Rust #[path]") {
+		t.Fatal(i.last.Files["src/lib.rs"].Signals)
+	}
+}
+
+func TestRustUses(t *testing.T) {
+	for text, want := range map[string][]string{
+		"crate::text::{read, write}":          {"crate::text"},
+		"crate::{a, b::c, self, *}":           {"crate::a", "crate::b"},
+		"crate::{\n\ta::{x, y},\n\tb as c\n}": {"crate::a", "crate::b"},
+		"super::super::a::B":                  {"super::super::a"},
+		"self::a":                             nil,
+		"std::fs":                             nil,
+		"crate::r#type":                       {"crate::type"},
+	} {
+		if got := rustUses(text); !slices.Equal(got, want) {
+			t.Errorf("rustUses(%q) = %v, want %v", text, got, want)
+		}
+	}
+}

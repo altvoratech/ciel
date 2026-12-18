@@ -42,7 +42,7 @@ completo. O provedor Google via `GEMINI_API_KEY` é independente.
   em `~/.ciel/agent/prompts/` ou `.ciel/prompts/` de um projeto confiável.
 - Para acrescentar regras ao prompt padrão, use `APPEND_SYSTEM.md`. `SYSTEM.md`
   substitui o prompt padrão. Veja a [ordem de precedência](../../docs/ciel.md#modos-e-contexto).
-- Os [recursos internos](prompts/) são lidos do checkout a cada turno. O
+- Os [recursos internos](prompts/) são lidos do checkout a cada pedido. O
   modelo recebe instruções em inglês para responder no idioma do usuário.
   `/ciel instrucoes off` desliga apenas o complemento da família do modelo.
 - `--approve` diz respeito à confiança no projeto. Para autorizar uma chamada

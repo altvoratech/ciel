@@ -1,6 +1,6 @@
 //! The forward proxy: channels from a forward's origin (`fwd--<label>--<id>`, or `pub--` for public forwards) go to
-//! `localhost:<port>` of this machine, as if the browser had opened `http://localhost:<port>` itself, the way p2's
-//! brain relays them (`#openForward` in `apps/p2/plugins/radius/brain.ts`):
+//! `localhost:<port>` of this machine, as if the browser had opened `http://localhost:<port>` itself, the way upstream
+//! Pi's p2 brain relays them (`#openForward`; p2 is not part of Ciel):
 //!
 //! - `Host` is the local address, an `Origin` of the forward's public origin becomes the local one, and
 //!   `X-Forwarded-Host` and `X-Forwarded-Proto` name the public origin; dev servers check the first two.

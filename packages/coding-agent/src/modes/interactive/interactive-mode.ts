@@ -3037,11 +3037,11 @@ export class InteractiveMode {
 		message: string,
 		opts?: ExtensionUIDialogOptions,
 	): Promise<boolean> {
-		const result = await this.showExtensionSelector(`${title}\n${message}`, ["Yes", "No"], {
+		const result = await this.showExtensionSelector(`${title}\n${message}`, ["Sim", "Não"], {
 			...opts,
 			blockedKind: opts?.blockedKind ?? "permission",
 		});
-		return result === "Yes";
+		return result === "Sim";
 	}
 
 	private async promptForMissingSessionCwd(

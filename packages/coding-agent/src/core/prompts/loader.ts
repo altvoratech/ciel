@@ -21,8 +21,17 @@ export class BuiltinPrompts {
 		const cached = this.cache.get(file);
 		if (cached !== undefined) return cached;
 		const path = join(getBuiltinPromptsPath(), `${file}.md`);
-		const text = readFileSync(path, "utf8").trim();
-		if (!text) throw new Error(`Empty built-in prompt: ${path}`);
+		let text: string;
+		try {
+			text = readFileSync(path, "utf8").trim();
+		} catch (error) {
+			// Without the mode text a request would run with weaker instructions, so it stops here.
+			throw new Error(`Missing built-in prompt: ${path}. Restore packages/coding-agent/prompts from the checkout.`, {
+				cause: error,
+			});
+		}
+		if (!text)
+			throw new Error(`Empty built-in prompt: ${path}. Restore packages/coding-agent/prompts from the checkout.`);
 		this.cache.set(file, text);
 		return text;
 	}

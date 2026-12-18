@@ -1,8 +1,7 @@
 // Setup for test files that share a worker (`isolate: false`): each file ends with the process as it found it, so the
 // files after it in the worker don't inherit its environment variables, working directory or fake timers. Code under
 // test may write them itself (coding-agent's main() sets PI_OFFLINE), which vitest's unstubEnvs doesn't undo. It also
-// runs the hooks support modules registered (vitest.support-hooks.ts), for each file; the isolated projects of Chord and
-// Durable load it for those hooks too, their files importing the same support modules.
+// runs the hooks support modules registered (vitest.support-hooks.ts), for each file.
 import { afterAll, afterEach, beforeAll, vi } from "vitest";
 import { runAfterEachFile, runAfterEachTest, runBeforeEachFile } from "./vitest.support-hooks.ts";
 

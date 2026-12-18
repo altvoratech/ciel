@@ -22,6 +22,12 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      # rustup on the runner installs the channel pinned in packages/env/daemon/rust-toolchain.toml.
+      - run: rustup toolchain install
+        working-directory: packages/env/daemon
       - name: Install CLI test tools
         run: |
           sudo apt-get update

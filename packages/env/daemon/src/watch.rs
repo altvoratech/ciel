@@ -1,4 +1,4 @@
-//! `watch`: Durable's `NodeFileWatcher` (packages/durable/src/env/node-watch.ts) running next to the files, so a scan
+//! `watch`: upstream Pi's Durable `NodeFileWatcher` (not part of Ciel) running next to the files, so a scan
 //! costs no round trips. Native events only trigger a debounced rescan; changes are the difference between snapshots
 //! plus the event paths. Events go out as `change` events of the request, which lasts until it is cancelled.
 

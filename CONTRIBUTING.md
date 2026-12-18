@@ -11,10 +11,7 @@ Escolha o modelo de issue adequado. Descreva o que esperava, o que aconteceu,
 a versão ou commit e os passos mínimos para reproduzir. Para vulnerabilidades,
 consulte [SECURITY.md](SECURITY.md).
 
-Os fluxos de triagem herdados podem fechar automaticamente issues e PRs de
-novos colaboradores. Abra uma issue antes do primeiro PR. A aprovação de um
-mantenedor com `lgtmi` libera novas issues; `lgtm` libera também os PRs.
-O comando deve aparecer no início ou no fim da resposta do mantenedor.
+Abra uma issue antes do primeiro PR para combinar o escopo.
 
 ## Enviar uma mudança
 

@@ -116,7 +116,8 @@ terceiros conservam o idioma original.
 | [tools](../packages/coding-agent/prompts/tools/) | Uso de scripts e exemplo do mapa quando disponíveis. Cada ferramenta define seu próprio esquema, descrição e orientações específicas. |
 
 O [carregador](../packages/coding-agent/src/core/prompts/loader.ts) lê cada recurso
-usado uma vez por turno. O próximo pedido incorpora edições. Um arquivo ausente
+usado uma vez por pedido. A sequência de ferramentas e as mensagens enfileiradas
+do mesmo pedido mantêm esse texto; o pedido seguinte incorpora edições. Um arquivo ausente
 ou vazio gera um erro com o caminho. Esses arquivos não viram comandos
 [`/nome`](../packages/coding-agent/docs/prompt-templates.md).
 
@@ -128,7 +129,8 @@ ou vazio gera um erro com o caminho. Esses arquivos não viram comandos
    os arquivos de contexto e as skills elegíveis continuam em seções próprias.
 3. O [compositor](../packages/coding-agent/src/core/system-prompt.ts) usa as
    ferramentas declaradas no pedido. A sessão rejeita colisões com as seções
-   internas, inclusive `ciel` e `ciel-*`. Uma extensão pode substituir explicitamente
+   internas, inclusive `ciel` e `ciel-*` (`ciel-mode`, `ciel-model-instructions`,
+   `ciel-codemode` e `ciel-map`). Uma extensão pode substituir explicitamente
    o texto enviado ao provedor em `before_agent_start`. A árvore mantém as
    diferenças entre seções, sem gravar essa substituição.
 
@@ -348,7 +350,10 @@ Para um caminho conhecido, prefira `read` ou `grep`. Na
 [comparação local](../TESTING.md#investigação-em-implementação), `trace` economizou
 uma chamada ao seguir imports, mas não reduziu o tempo total. Antes, o mapa
 listava `packages/env/daemon/src/text.rs` sem ligá-lo a `main.rs`. Agora o
-parser Rust reconhece `mod text;` e o terminal numera os passos de `trace`.
+parser Rust reconhece `mod text;`, módulos declarados dentro de `mod a { … }`,
+caminhos `crate::` e `super::`, grupos `use crate::{a, b}` e as raízes de
+`src/bin`, `examples`, `tests` e `benches`. Caminhos para outros crates e
+`#[path]` continuam fora do grafo. O terminal numera os passos de `trace`.
 
 ### Visualização do Bash
 
@@ -379,7 +384,7 @@ geral do Bash. A ausência do analisador também usa essa apresentação.
 O [adaptador da sessão](../packages/coding-agent/src/core/executor.ts) inicia
 `.artifacts/ciel-executor` sob demanda. O [cliente Go](../internal/executor/client.go)
 negocia o protocolo do [daemon Rust](../packages/env/README.md) e correlaciona
-pedidos simultâneos por ID. Nenhum dos dois exige Durable ou Chord. Se a
+pedidos simultâneos por ID. Se a
 conexão cair após uma escrita, o cliente informa resultado desconhecido.
 Só uma operação nova inicia outro daemon.
 
@@ -428,3 +433,7 @@ após mudanças no manifesto. Execute `npm ci --ignore-scripts`, `make ciel`, `m
 `node scripts/ciel-smoke.mjs` e os testes das áreas afetadas. Integre o
 resultado revisado em `origin/main` mantendo o histórico do Pi. Recompile o
 checkout usado pela CLI após atualizar a `main` do Ciel.
+
+Os guias herdados em `packages/coding-agent/docs/` seguem o Pi para facilitar a
+sincronização. Trechos sobre instalação, Nix e atualização, como em `quickstart.md`
+e `cli.md`, descrevem a distribuição do Pi. Para o Ciel, use o [README](../README.md).

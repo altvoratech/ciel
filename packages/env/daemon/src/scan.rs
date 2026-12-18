@@ -1,4 +1,4 @@
-//! Port of Durable's `LineScanner` (`env/line-scan.ts`): locates lines `[start_line, end_line)` of a file fed in order
+//! Port of upstream Pi's Durable `LineScanner` (`env/line-scan.ts`): locates lines `[start_line, end_line)` of a file fed in order
 //! and measures their decoded UTF-8 size as `new TextDecoder().decode(file)` would produce it.
 
 use crate::decode::{decode_into, range_decoder, starts_with_bom};

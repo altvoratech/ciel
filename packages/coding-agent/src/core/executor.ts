@@ -46,8 +46,23 @@ export function bashTimeoutSeconds(value = process.env.CIEL_BASH_TIMEOUT_SECONDS
 	return seconds >= 0.001 && seconds * 1000 <= 2147483647 ? seconds : 600;
 }
 
+// "node" names the default explicitly and selects no native tool.
+const executorTools = ["node", "rust", "bash", "read", "write", "edit", "ls", "grep", "find", "powershell"];
+
+/** A misspelled name would silently keep Node, so the comparison would measure the wrong executor. */
+export function executorSelection(value = process.env.CIEL_EXECUTOR): Set<string> {
+	const names = (value ?? "")
+		.split(",")
+		.map((name) => name.trim())
+		.filter(Boolean);
+	const unknown = names.filter((name) => !executorTools.includes(name));
+	if (unknown.length)
+		throw new Error(`Unknown CIEL_EXECUTOR value: ${unknown.join(", ")}. Valid: ${executorTools.join(", ")}.`);
+	return new Set(names);
+}
+
 export class Executor {
-	private readonly enabled = new Set(process.env.CIEL_EXECUTOR?.split(","));
+	private readonly enabled = executorSelection();
 	private current?: ExecutorConnection;
 	private closed = false;
 
@@ -162,6 +177,7 @@ export class Executor {
 			{ op: "process", argv, cwd, env, inheritEnv: false },
 			{
 				signal,
+				timeoutMs: false,
 				event: (target, { json, payload }) => {
 					if (json.kind === "started") {
 						// A short-lived process may already have closed stdin (EBADF).
@@ -228,8 +244,8 @@ export class Executor {
 				);
 				return { exitCode };
 			} catch (error) {
-				if (deadline?.aborted && !signal?.aborted && error instanceof Error && error.message === "aborted")
-					throw new Error(`timeout:${timeout}`);
+				// The bridge may close after an unanswered cancel; the deadline still explains the stop.
+				if (deadline?.aborted && !signal?.aborted) throw new Error(`timeout:${timeout}`, { cause: error });
 				throw error;
 			}
 		},

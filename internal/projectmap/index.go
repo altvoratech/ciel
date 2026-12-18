@@ -120,7 +120,10 @@ func (i *Index) read(name string, info os.FileInfo) ([]byte, string, error) {
 }
 
 func parse(name string, b []byte, pool *parsers) (facts, error) {
-	data := facts{Path: name, RustParsed: path.Ext(name) == ".rs"}
+	data := facts{Path: name}
+	if path.Ext(name) == ".rs" {
+		data.RustParser = rustParser
+	}
 	if b == nil {
 		data.Signals = []string{"above 4 MiB"}
 		return data, nil
@@ -204,8 +207,8 @@ func (i *Index) sources(ctx context.Context, infos map[string]os.FileInfo, diges
 					if config {
 						s.config = b
 					}
-					// Reparse pre-Rust cache entries without changing the content history.
-					if s.err == nil && (s.digest != digests[name] || json.Unmarshal(cache[name], &s.data) != nil || (path.Ext(name) == ".rs" && !s.data.RustParsed)) {
+					// Reparse Rust entries of an older parser without changing the content history.
+					if s.err == nil && (s.digest != digests[name] || json.Unmarshal(cache[name], &s.data) != nil || (path.Ext(name) == ".rs" && s.data.RustParser != rustParser)) {
 						s.changed = true
 						s.data, s.err = parse(name, b, &pool)
 					}

@@ -71,7 +71,7 @@ export function createDelegate(parent: () => AgentSession, create: typeof create
 		executionMode: "sequential",
 		defaultActive: false,
 		...delegateRenderers,
-		async execute(_id, { tasks }, signal, update, ctx) {
+		async execute(toolCallId, { tasks }, signal, update, ctx) {
 			const session = parent();
 			const active = new Set(session.getActiveToolNames());
 			const available = session
@@ -114,6 +114,7 @@ export function createDelegate(parent: () => AgentSession, create: typeof create
 						if (tools.some((name) => !available.includes(name))) throw new Error("Reader unavailable in parent");
 						answers[index] = await investigate(task, {
 							session,
+							toolCallId,
 							create,
 							cwd,
 							agentDir,
@@ -129,7 +130,9 @@ export function createDelegate(parent: () => AgentSession, create: typeof create
 						p.status = "error";
 						answers[index] = error instanceof Error ? error.message : "Investigation failed";
 					} finally {
-						if (stop.aborted) p.status = signal?.aborted ? "cancelled" : "timeout";
+						// A deadline that fires after the answer arrived does not undo it.
+						if (stop.aborted && (p.status === "running" || p.status === "error"))
+							p.status = signal?.aborted ? "cancelled" : "timeout";
 						p.durationMs = Math.round(performance.now() - start);
 						notify();
 					}
@@ -143,7 +146,8 @@ export function createDelegate(parent: () => AgentSession, create: typeof create
 			return {
 				content: [{ type: "text", text: JSON.stringify(results) }],
 				details: { tasks: progress },
-				isError: progress.every((p) => p.status !== "ok"),
+				// A task stopped by its budget still returns a usable partial answer.
+				isError: progress.every((p) => p.status !== "ok" && p.status !== "budget"),
 				usage,
 			};
 		},
@@ -152,6 +156,8 @@ export function createDelegate(parent: () => AgentSession, create: typeof create
 
 interface Investigation {
 	session: AgentSession;
+	/** The parent's `ciel_delegate` call: policy decisions and extension events of child calls carry it. */
+	toolCallId: string;
 	create: typeof createAgentSession;
 	cwd: string;
 	agentDir: string;
@@ -164,7 +170,7 @@ interface Investigation {
 
 async function investigate(
 	task: Task,
-	{ session, create, cwd, agentDir, tools, stop, p, notify, record }: Investigation,
+	{ session, toolCallId, create, cwd, agentDir, tools, stop, p, notify, record }: Investigation,
 ) {
 	const current = session.model;
 	if (!current) throw new Error("No model selected");
@@ -223,9 +229,13 @@ async function investigate(
 				if (!isPathWithin(cwd, target)) return { block: true, reason: "Outside task directory" };
 				const info = statSync(target);
 				if (!info.isDirectory() && !info.isFile()) return { block: true, reason: "Unsupported file type" };
-				return session.agent.beforeToolCall?.({ ...call, args: { ...toolCall.arguments, path: target } }, signal);
+				return session.beforeNestedToolCall(
+					{ ...call, args: { ...toolCall.arguments, path: target } },
+					signal,
+					toolCallId,
+				);
 			}
-			return session.agent.beforeToolCall?.(call, signal);
+			return session.beforeNestedToolCall(call, signal, toolCallId);
 		};
 		const finish = child.agent.finishTurn;
 		child.agent.finishTurn = async (turn, signal) => {

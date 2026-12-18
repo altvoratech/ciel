@@ -53,10 +53,11 @@ func (c *Client) Messages(ctx context.Context) (json.RawMessage, error) {
 	return c.call(ctx, "get_messages")
 }
 
-// Dialog responses have no RPC acknowledgement; the runtime owns the decision.
-func (c *Client) Answer(ctx context.Context, id, value string) error {
+// Decide answers an approval request with "approve", "refuse" or "" (cancel). Dialog responses have
+// no RPC acknowledgement; the runtime owns the decision.
+func (c *Client) Decide(ctx context.Context, id, decision string) error {
 	select {
-	case c.writes <- command{Type: "extension_ui_response", ID: id, Decision: value, Cancelled: value == ""}:
+	case c.writes <- command{Type: "extension_ui_response", ID: id, Decision: decision, Cancelled: decision == ""}:
 		return nil
 	case <-ctx.Done():
 		return ctx.Err()

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { SyntaxKind } from "typescript/ast";
@@ -27,7 +27,17 @@ const OS_FILE_SYSTEM = {
 	writeFile: serverFS.useOS,
 	removeFile: serverFS.useOS,
 };
-import { getPublicWorkspacePackages } from "./release-packages.mjs";
+
+// The non-private direct subfolders of `packages`. Nested folders are never searched, so leftover
+// build output that holds copies of a package.json is not mistaken for a package.
+function getPublicWorkspacePackages(root = "packages") {
+	return readdirSync(root, { withFileTypes: true })
+		.filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, "package.json")))
+		.map((entry) => join(root, entry.name))
+		.sort()
+		.filter((directory) => JSON.parse(readFileSync(join(directory, "package.json"), "utf8")).private !== true)
+		.map((directory) => ({ directory }));
+}
 
 // Packages without tsconfig.build.json are checked against a synthetic config.
 const fallbackConfigName = "tsconfig.runtime-deps-fallback.json";

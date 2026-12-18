@@ -108,6 +108,14 @@ versão do pacote interno, não uma versão publicada do fork.
 - O build npm usa os oito pacotes da CLI. Env passou a ser privado, com o daemon
   Rust e suporte de protocolo para testes. O [laboratório CodeMode/MCP](packages/coding-agent/lab/)
   mantém seis cenários no `coding-agent`.
+- As seções do prompt passam a se chamar `ciel-mode`, `ciel-model-instructions`
+  e `ciel-map`. As entradas gravadas no ramo mantêm os tipos anteriores.
+- `/ciel modo` aceita também `planejamento` e `implementacao`. Um nome
+  desconhecido em `CIEL_EXECUTOR` impede o início da sessão.
+- O mapa liga módulos declarados em `mod a { … }`, caminhos `super::`, grupos
+  `use crate::{a, b}` e as raízes de `src/bin`, `examples`, `tests` e `benches`.
+  Índices existentes reprocessam os arquivos Rust na próxima consulta.
+- A CI instala Go e Rust pelas versões fixadas no checkout.
 
 ### Fixed
 
@@ -124,9 +132,23 @@ versão do pacote interno, não uma versão publicada do fork.
   um diagnóstico com o caminho.
 - O diálogo filtrado do digest omite notas do projeto com os prefixos em
   português e inglês, inclusive nas conversas anteriores à mudança.
+- Pedidos ao executor e ao mapa têm prazo de 150 s, exceto processos, que usam
+  o prazo próprio. Binário ausente, falha de inicialização e conexão travada
+  geram mensagens distintas, com o erro do processo quando houver.
+  `ciel-map` termina com código de erro quando não consegue abrir o índice.
+- Chamadas de `ciel_delegate` levam o ID da chamada pai à política, às extensões
+  e aos eventos RPC. Tarefas que param por orçamento não marcam o lote como erro.
+- A seção MCP ignora ferramentas ocultas, que o modelo não pode chamar.
+- `npm run investigate` encontra processos remanescentes pelo ambiente da
+  execução e, com `--live`, interrompe a execução ao atingir o limite em USD.
+- Após atualizar, recompile com `make ciel`: um `ciel-policy` anterior a
+  `reasonCode` bloqueia todas as chamadas em revisão.
 
 ### Removed
 
 - Aplicativos p2, p2-mac, p4, p4-mac e p4-windows; Chord, Durable, Evals,
   cliente remoto de Env, reservas Go `agent`, `provider`, `subagent` e `tui`
   e automações de distribuição, publicação e releases herdadas.
+- Scripts de publicação e de compatibilidade com versões publicadas do Pi
+  (`release-packages`, `check:released-changelogs`, `check:model-catalog-compat`,
+  `auto-pi.sh`), os fluxos de triagem do Pi e o modelo de issue de pacotes do pi.dev.

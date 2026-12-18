@@ -1,5 +1,5 @@
 //! WHATWG UTF-8 decoding that matches Node's `new TextDecoder().decode(bytes)` of a whole input when the input arrives
-//! in pieces (Durable `env/decode.ts`): invalid sequences become U+FFFD by the maximal-subpart rule, and only a
+//! in pieces (upstream Pi's Durable `env/decode.ts`): invalid sequences become U+FFFD by the maximal-subpart rule, and only a
 //! byte-order mark at the very start is dropped.
 
 use encoding_rs::{Decoder, UTF_8};

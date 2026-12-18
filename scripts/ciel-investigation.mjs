@@ -1,6 +1,7 @@
 // Replay fixed Build investigations by default. --live requires a separate evaluation profile.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -155,7 +156,11 @@ function sample() {
 	const rows = execFileSync("ps", ["-eo", "pid=,ppid=,rss="], { encoding: "utf8" })
 		.trim().split("\n").map(line => line.trim().split(/\s+/));
 	const family = new Set([String(root)]);
-	for (const [pid, parent] of rows) if (family.has(parent)) family.add(pid);
+	// Repeat until stable: a descendant may have a lower pid than its parent after pid wraparound.
+	for (let size = 0; size !== family.size; ) {
+		size = family.size;
+		for (const [pid, parent] of rows) if (family.has(parent)) family.add(pid);
+	}
 	let rss = 0;
 	for (const [pid, , memory] of rows) {
 		if (!family.has(pid)) continue;
@@ -165,8 +170,37 @@ function sample() {
 	return Math.round(rss / 1024);
 }
 
+// Processes that still carry this run's marker escaped the run, even if no sample saw them.
+function marked(marker) {
+	return readdirSync("/proc").filter(pid => {
+		if (!/^\d+$/.test(pid)) return false;
+		try {
+			return readFileSync(`/proc/${pid}/environ`, "latin1").split("\0").includes(marker);
+		} catch {
+			return false;
+		}
+	});
+}
+
 let spent = 0;
 const sessions = new Set();
+// Cost recorded so far by the running parent. Delegated children count once their batch returns.
+function runCost() {
+	const dir = env.CIEL_CODING_AGENT_SESSION_DIR;
+	if (!existsSync(dir)) return 0;
+	let total = 0;
+	for (const file of readdirSync(dir)) {
+		if (!file.endsWith(".jsonl") || sessions.has(file)) continue;
+		for (const line of readFileSync(join(dir, file), "utf8").split("\n")) {
+			try {
+				total += JSON.parse(line).message?.usage?.cost?.total ?? 0;
+			} catch {
+				// The last line may still be partial.
+			}
+		}
+	}
+	return total;
+}
 function content(message) {
 	return message.content.filter(block => block.type === "text").map(block => block.text).join("\n");
 }
@@ -184,20 +218,31 @@ async function run(input) {
 	const projects = join(env.CIEL_CODING_AGENT_DIR, "projects");
 	const indexed = existsSync(projects) && readdirSync(projects).some(dir => existsSync(join(projects, dir, "map.sqlite")));
 	const start = performance.now();
+	const marker = `CIEL_INVESTIGATION_RUN=${randomUUID()}`;
+	const [name, value] = marker.split("=");
 	const child = spawn(cli, ["--offline", "--no-extensions", "--model", model, "--thinking", thinking, "--tools", tools, "-p", scenario.task],
-		{ env, stdio: ["ignore", "ignore", "inherit"], timeout: seconds * 1000 });
+		{ env: { ...env, [name]: value }, stdio: ["ignore", "ignore", "inherit"], timeout: seconds * 1000 });
 	root = child.pid;
 	idle = undefined;
 	peak = 0;
+	let overBudget = false;
 	const timer = setInterval(() => { peak = Math.max(peak, sample()); }, 100);
+	const meter = live && setInterval(() => {
+		if (spent + runCost() < budget) return;
+		overBudget = true;
+		child.kill("SIGTERM");
+	}, 1000);
 	try {
-		assert.equal((await once(child, "exit"))[0], 0);
+		const [code] = await once(child, "exit");
+		if (overBudget) throw new Error(`Stopped during ${scenario.id ?? strategy}: USD ${spent + runCost()} >= ${budget}`);
+		assert.equal(code, 0);
 	} finally {
 		clearInterval(timer);
+		if (meter) clearInterval(meter);
 	}
 	const elapsed = Math.round(performance.now() - start);
 	await delay(100);
-	const remaining = [...observed].filter(pid => existsSync(`/proc/${pid}`));
+	const remaining = [...new Set([...[...observed].filter(pid => existsSync(`/proc/${pid}`)), ...marked(marker)])];
 	assert.deepEqual(remaining, []);
 	const dir = env.CIEL_CODING_AGENT_SESSION_DIR;
 	const fresh = readdirSync(dir).filter(file => file.endsWith(".jsonl") && !sessions.has(file));

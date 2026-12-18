@@ -158,7 +158,8 @@ agregado entra uma vez, por `toolResult.usage` do lote.
 
 ## Modos e instruções
 
-`/ciel modo analise|plan|build|status` e `/ciel instrucoes on|off|status`
+`/ciel modo analise|plan|build|status` (também `planejamento` e `implementacao`)
+e `/ciel instrucoes on|off|status`
 emitem `{"type":"ciel_status","text":"…"}` antes da resposta `handled`.
 O texto não entra no contexto do modelo. `status` apenas consulta; uma
 alteração exige a sessão ociosa e cria uma entrada `custom` no ramo, mesmo
@@ -299,15 +300,17 @@ decide sobre cada chamada com os argumentos efetivos.
 ## Executor privado
 
 `CIEL_EXECUTOR=rust` seleciona as oito implementações nativas. Uma lista
-separada por vírgulas seleciona ferramentas individuais. A seleção não altera
-a lista de ferramentas ativas. `make build-executor` compila Go e o daemon de
+separada por vírgulas seleciona ferramentas individuais e `node` mantém o
+padrão; um nome desconhecido impede o início da sessão. A seleção não altera a lista de ferramentas ativas. `make build-executor` compila Go e o daemon de
 desenvolvimento em `packages/env/daemon/target/debug`.
 
 Uma conexão privada por sessão, com frames binários de até 16 MiB. O Go reserva
 o ID 1 para `hello`, exige protocolo 1, versão não vazia e recurso `process`.
 O prazo de abertura é 5 s. Pings a cada 5 s detectam 30 s de silêncio. Eventos
 podem se intercalar, mas cada ID recebe um único resultado ou erro. Sem resposta
-ao cancelamento em 2 s, a sessão descarta a conexão. A perda invalida todos os
+ao cancelamento em 2 s, a sessão descarta a conexão. Cada pedido, exceto
+`process`, que tem prazo próprio, é cancelado após 150 s sem resposta. Se o
+binário não inicia, o erro indica `make build-executor` em vez de perda. A perda invalida todos os
 identificadores de arquivo e cancela as chamadas pendentes. Uma escrita pode
 ter sido aplicada parcial ou integralmente; não há repetição automática.
 

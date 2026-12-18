@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ENV_AGENT_DIR } from "../../src/config.ts";
-import { Executor } from "../../src/core/executor.ts";
+import { Executor, executorSelection } from "../../src/core/executor.ts";
 import { ExecutorConnection } from "../../src/core/executor-connection.ts";
 import { convertToLlm } from "../../src/core/messages.ts";
 import { createAllTools } from "../../src/core/tools/index.ts";
@@ -109,6 +109,42 @@ process.stdin.once("data", (chunk) => {
 			expect(readFileSync(path, "utf8")).toBe("once");
 		},
 	);
+
+	it.skipIf(process.platform === "win32")(
+		"distinguishes a missing binary, a stalled bridge and a startup failure from a lost operation",
+		async () => {
+			const bin = join(cwd, ".artifacts");
+			const program = join(bin, "ciel-executor");
+			vi.stubEnv("CIEL_PACKAGE_DIR", join(cwd, "packages/coding-agent"));
+			const missing = new ExecutorConnection();
+			await expect(missing.request({ op: "lstat", path: cwd })).rejects.toThrow(
+				/^Cannot start ciel-executor \(ENOENT\)\. Run make build-executor\.$/,
+			);
+			mkdirSync(bin);
+			writeFileSync(program, "#!/usr/bin/env node\nprocess.stdin.resume();\n", { mode: 0o700 });
+			const stalled = new ExecutorConnection();
+			try {
+				await expect(stalled.request({ op: "lstat", path: cwd }, { timeoutMs: 20 })).rejects.toThrow(
+					/ciel-executor did not answer lstat in time/,
+				);
+			} finally {
+				stalled.close();
+			}
+			writeFileSync(program, "#!/usr/bin/env node\nconsole.error('index too large');\nprocess.exit(1);\n", {
+				mode: 0o700,
+			});
+			await expect(new ExecutorConnection().request({ op: "lstat", path: cwd })).rejects.toThrow(
+				/outcome unknown.*\nciel-executor: index too large$/s,
+			);
+		},
+	);
+
+	it("rejects misspelled executor selections instead of keeping Node silently", () => {
+		expect([...executorSelection(" read , ls ")]).toEqual(["read", "ls"]);
+		expect(executorSelection("").size).toBe(0);
+		expect(executorSelection("node").has("read")).toBe(false);
+		expect(() => executorSelection("read,raed")).toThrow("Unknown CIEL_EXECUTOR value: raed");
+	});
 
 	it("never sends stale reads or closes to the next daemon generation", async () => {
 		const requests = vi.spyOn(ExecutorConnection.prototype, "request");

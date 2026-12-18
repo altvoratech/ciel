@@ -26,7 +26,7 @@ type facts struct {
 	JS, Go, Embed, Exports, Outputs, Signals []string
 	Python                                   [][2]string
 	Rust                                     []string `json:",omitempty"`
-	RustParsed                               bool     `json:",omitempty"`
+	RustParser                               int      `json:",omitempty"`
 	Build                                    []buildEdge
 	Lines                                    int
 }
@@ -57,8 +57,12 @@ const pyQuery = `
 (module (function_definition name: (identifier) @symbol))
 (module (class_definition name: (identifier) @symbol))
 `
+
+// Bump rustParser when Rust facts change meaning, so cached files are parsed again.
+const rustParser = 2
+
 const rustQuery = `
-(source_file (mod_item !body) @rust_module)
+(mod_item !body) @rust_module
 (source_file (use_declaration argument: (_) @rust_use))
 (source_file (_ (visibility_modifier) name: (_) @rust_symbol))
 `
@@ -149,12 +153,7 @@ func (g grammar) parse(f *facts, b []byte) {
 			case "rust_module":
 				f.rustModule(n, b)
 			case "rust_use":
-				if spec, ok := strings.CutPrefix(n.Utf8Text(b), "crate::"); ok {
-					module, _, _ := strings.Cut(spec, "::")
-					if !strings.ContainsAny(module, "{ \n") {
-						f.Rust = append(f.Rust, "crate::"+module)
-					}
-				}
+				f.Rust = append(f.Rust, rustUses(n.Utf8Text(b))...)
 			case "rust_symbol":
 				f.Exports = append(f.Exports, n.Utf8Text(b))
 			case "io":
@@ -224,46 +223,162 @@ func (g grammar) parse(f *facts, b []byte) {
 	}
 }
 
+var rustPathAttr = regexp.MustCompile(`\bpath\s*=`)
+
+// rustModule records `mod a;` as "a" and `mod outer { mod a; }` as "outer/a", relative to the file's module.
 func (f *facts) rustModule(n *tree_sitter.Node, b []byte) {
-	// Custom paths and conditional path overrides cannot be inferred from the module name.
+	var names []string
+	for item := n; item != nil; {
+		// Custom paths and conditional path overrides cannot be inferred from the module name.
+		if rustCustomPath(item, b) {
+			f.Signals = append(f.Signals, "Rust #[path]")
+			return
+		}
+		name := item.ChildByFieldName("name")
+		if name == nil {
+			return
+		}
+		names = append([]string{strings.TrimPrefix(name.Utf8Text(b), "r#")}, names...)
+		parent := item.Parent()
+		if parent != nil && parent.Kind() == "source_file" {
+			break
+		}
+		// Modules declared inside functions or other items resolve differently; leave them out.
+		if parent == nil || parent.Kind() != "declaration_list" || parent.Parent() == nil || parent.Parent().Kind() != "mod_item" {
+			return
+		}
+		item = parent.Parent()
+	}
+	f.Rust = append(f.Rust, strings.Join(names, "/"))
+}
+
+func rustCustomPath(n *tree_sitter.Node, b []byte) bool {
 	for prev := n.PrevNamedSibling(); prev != nil; prev = prev.PrevNamedSibling() {
 		switch prev.Kind() {
 		case "line_comment", "block_comment":
 			continue
 		case "attribute_item":
-			if strings.Contains(prev.Utf8Text(b), "path") {
-				f.Signals = append(f.Signals, "Rust #[path]")
-				return
+			if rustPathAttr.MatchString(prev.Utf8Text(b)) {
+				return true
 			}
 		default:
-			goto done
+			return false
 		}
 	}
-done:
-	if name := n.ChildByFieldName("name"); name != nil {
-		f.Rust = append(f.Rust, strings.TrimPrefix(name.Utf8Text(b), "r#"))
+	return false
+}
+
+// rustUses returns the first module of each `crate::` or `super::` path of a use declaration:
+// `crate::a::{b, c}` gives "crate::a"; `crate::{a, b::c}` gives "crate::a" and "crate::b";
+// `super::super::a` gives "super::super::a". Paths from other crates and `self::` (already
+// linked by the `mod` declaration) give nothing.
+func rustUses(text string) []string {
+	text = strings.Join(strings.Fields(text), " ")
+	prefix := ""
+	if rest, ok := strings.CutPrefix(text, "crate::"); ok {
+		prefix, text = "crate::", rest
+	} else {
+		for {
+			rest, ok := strings.CutPrefix(text, "super::")
+			if !ok {
+				break
+			}
+			prefix, text = prefix+"super::", rest
+		}
 	}
+	if prefix == "" {
+		return nil
+	}
+	items := []string{text}
+	if group, ok := strings.CutPrefix(text, "{"); ok {
+		items = splitRustGroup(strings.TrimSuffix(group, "}"))
+	}
+	var specs []string
+	for _, item := range items {
+		item, _, _ = strings.Cut(strings.TrimSpace(item), " as ")
+		module, _, _ := strings.Cut(item, "::")
+		module = strings.TrimPrefix(strings.TrimSpace(module), "r#")
+		if module == "" || module == "self" || module == "*" || strings.ContainsAny(module, "{} ") {
+			continue
+		}
+		specs = append(specs, prefix+module)
+	}
+	return specs
+}
+
+// splitRustGroup splits the items of a use group at commas outside nested braces.
+func splitRustGroup(group string) []string {
+	var items []string
+	depth, start := 0, 0
+	for i, c := range group {
+		switch c {
+		case '{':
+			depth++
+		case '}':
+			depth--
+		case ',':
+			if depth == 0 {
+				items = append(items, group[start:i])
+				start = i + 1
+			}
+		}
+	}
+	return append(items, group[start:])
+}
+
+var rustCrateRoot = regexp.MustCompile(`(?:^|/)(?:src/(?:lib|main)\.rs|src/bin/[^/]+\.rs|src/bin/[^/]+/main\.rs|(?:examples|tests|benches)/[^/]+\.rs|(?:examples|tests|benches)/[^/]+/main\.rs|build\.rs)$`)
+
+// rustModuleDir is the directory that holds a file's child modules.
+func rustModuleDir(name string) string {
+	if path.Base(name) == "mod.rs" || rustCrateRoot.MatchString(name) {
+		return path.Dir(name)
+	}
+	return strings.TrimSuffix(name, ".rs")
+}
+
+// rustRoots are the crate roots a `crate::` path of this file may refer to.
+func rustRoots(name string) []string {
+	if rustCrateRoot.MatchString(name) {
+		return []string{name}
+	}
+	for dir := path.Dir(name); dir != "." && dir != "/"; dir = path.Dir(dir) {
+		parent := path.Base(path.Dir(dir))
+		switch {
+		case path.Base(dir) == "src":
+			return []string{path.Join(dir, "lib.rs"), path.Join(dir, "main.rs")}
+		case parent == "bin" && path.Base(path.Dir(path.Dir(dir))) == "src",
+			parent == "examples", parent == "tests", parent == "benches":
+			return []string{path.Join(dir, "main.rs")}
+		}
+	}
+	return nil
 }
 
 func (r *resolver) rust(f *file, spec string, inputs map[string]facts) {
-	dir := path.Dir(f.Path)
+	dir := rustModuleDir(f.Path)
+	var declarers []string
 	module, fromRoot := strings.CutPrefix(spec, "crate::")
 	if fromRoot {
-		// A crate-root symbol may be an item rather than a module. Only link
-		// an explicit declaration in a conventional root in this source tree.
-		for path.Base(dir) != "src" && dir != "." {
-			dir = path.Dir(dir)
-		}
-		if !slices.Contains(inputs[path.Join(dir, "lib.rs")].Rust, module) &&
-			!slices.Contains(inputs[path.Join(dir, "main.rs")].Rust, module) {
+		declarers = rustRoots(f.Path)
+		if len(declarers) == 0 {
 			return
 		}
-	} else {
-		switch path.Base(f.Path) {
-		case "lib.rs", "main.rs", "mod.rs":
-		default:
-			dir = strings.TrimSuffix(f.Path, ".rs")
+		dir = rustModuleDir(declarers[0])
+	} else if rest, ok := strings.CutPrefix(spec, "super::"); ok {
+		for module = rest; ; module = rest {
+			dir = path.Dir(dir)
+			if rest, ok = strings.CutPrefix(module, "super::"); !ok {
+				break
+			}
 		}
+		// The parent module's file: a sibling `<dir>.rs`, `<dir>/mod.rs` or the crate root.
+		declarers = []string{dir + ".rs", path.Join(dir, "mod.rs"), path.Join(dir, "lib.rs"), path.Join(dir, "main.rs")}
+	}
+	// A path may name an item rather than a module. Only link an explicit declaration.
+	if declarers != nil && !slices.ContainsFunc(declarers, func(name string) bool {
+		return slices.Contains(inputs[name].Rust, module)
+	}) {
+		return
 	}
 	base := path.Join(dir, module)
 	r.connect(f, spec, []string{base + ".rs", path.Join(base, "mod.rs")})

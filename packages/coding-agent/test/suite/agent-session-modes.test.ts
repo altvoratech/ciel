@@ -50,7 +50,7 @@ describe("Ciel modes", () => {
 		const prompts = new BuiltinPrompts();
 		const dir = join(home, "prompts", "core");
 		mkdirSync(dir, { recursive: true });
-		expect(() => prompts.read("core/engineering")).toThrow(/engineering\.md/);
+		expect(() => prompts.read("core/engineering")).toThrow(/^Missing built-in prompt: .*engineering\.md\. Restore/);
 		const file = join(dir, "engineering.md");
 		writeFileSync(file, "first");
 		expect(prompts.read("core/engineering")).toBe("first");
@@ -61,6 +61,17 @@ describe("Ciel modes", () => {
 		writeFileSync(file, " ");
 		prompts.beginRun();
 		expect(() => prompts.read("core/engineering")).toThrow(/Empty built-in prompt/);
+	});
+
+	it("accepts the interface labels as mode names", async () => {
+		h = await createHarness();
+		await h.session.prompt("/ciel modo planejamento");
+		expect(h.session.cielMode).toBe("plan");
+		await h.session.prompt("/ciel modo Implementação");
+		expect(h.session.cielMode).toBe("build");
+		await h.session.prompt("/ciel modo analise");
+		expect(h.session.cielMode).toBe("ask");
+		await expect(h.session.prompt("/ciel modo escrever")).rejects.toThrow("Uso: /ciel modo");
 	});
 
 	it("rejects collisions even when the reserved section is currently absent", async () => {
@@ -83,12 +94,12 @@ describe("Ciel modes", () => {
 			extensionFactories: [
 				(pi) => {
 					pi.on("before_agent_start", (event) => {
-						event.systemPromptOptions.sections["ciel-modo"] = "replace";
+						event.systemPromptOptions.sections["ciel-mode"] = "replace";
 					});
 				},
 			],
 		});
-		await expect(h.session.prompt("go")).rejects.toThrow(/Reserved system prompt section: ciel-modo/);
+		await expect(h.session.prompt("go")).rejects.toThrow(/Reserved system prompt section: ciel-mode/);
 	});
 
 	it.each(["tui", "rpc"] as const)(
@@ -288,7 +299,7 @@ describe("Ciel modes", () => {
 			const restored = getCurrentSystemMessage(h.session.messages)?.sections;
 			expect(restored?.tools).toContain("- write:");
 			expect(restored?.ciel).toContain("Approval covers one call");
-			expect(restored?.["ciel-modo"]).toBeFalsy();
+			expect(restored?.["ciel-mode"]).toBeFalsy();
 			expect(build.result.isError).toBe(false);
 			expect(existsSync(path)).toBe(true);
 		},
@@ -313,7 +324,7 @@ describe("Ciel modes", () => {
 		expect(h.session.systemPrompt).toContain("When `i` is declared");
 		expect(getMessageText(result)).toContain('"items":["main.ts"]');
 		expect(h.session.systemPrompt).not.toContain("lib.ts");
-		expect(getCurrentSystemMessage(h.session.messages)?.sections?.["ciel-mapa"]).toBeFalsy();
+		expect(getCurrentSystemMessage(h.session.messages)?.sections?.["ciel-map"]).toBeFalsy();
 		writeFileSync(join(h.tempDir, "main.ts"), `import "./new.js"`);
 		expect(getMessageText((await invoke("ciel_map", { action: "diff" })).result)).toContain('"kind":"modified"');
 	});
@@ -361,7 +372,7 @@ describe("Ciel modes", () => {
 		const plan = manager.getLeafId()!;
 		await h.session.navigateTree(anchor);
 		expect(h.session.systemPrompt).toContain("Read-only analysis");
-		expect(h.session.systemPrompt).not.toContain("ciel-instrucoes-do-modelo");
+		expect(h.session.systemPrompt).not.toContain("ciel-model-instructions");
 		await h.session.navigateTree(plan);
 		expect(h.session.systemPrompt).toContain("actionable plan");
 		expect(h.session.systemPrompt).toContain("Treat follow-up messages");
@@ -373,7 +384,7 @@ describe("Ciel modes", () => {
 		await h.session.setModel(h.models[1]);
 		expect(h.session.systemPrompt).toContain("surrounding code");
 		await h.session.setModel(h.models[2]);
-		expect(h.session.systemPrompt).not.toContain("ciel-instrucoes-do-modelo");
+		expect(h.session.systemPrompt).not.toContain("ciel-model-instructions");
 		await h.session.prompt("/ciel modo status");
 		expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("Modo Ciel: Planejamento");
 	});
@@ -441,8 +452,8 @@ describe("Ciel modes", () => {
 		const sections = getCurrentSystemMessage(h.session.messages)?.sections;
 		expect(sections?.preamble).toBe("Project instructions.");
 		expect(sections?.ciel).toBeUndefined();
-		expect(sections?.["ciel-instrucoes-do-modelo"]).toBeUndefined();
-		expect(sections?.["ciel-modo"]).toContain("actionable plan");
+		expect(sections?.["ciel-model-instructions"]).toBeUndefined();
+		expect(sections?.["ciel-mode"]).toContain("actionable plan");
 		await h.session.reload();
 		expect(h.session.systemPrompt).toContain("actionable plan");
 		expect(h.session.getCallableToolNames().sort()).toEqual(["find", "grep", "ls", "read"]);
@@ -518,7 +529,7 @@ describe("Ciel modes", () => {
 		expect(getMessageText(build.result)).toContain("42");
 		const sections = getCurrentSystemMessage(h.session.messages)?.sections;
 		expect(sections?.["ciel-codemode"]).toBeTruthy();
-		expect(sections?.["ciel-mapa"]).toBeFalsy();
+		expect(sections?.["ciel-map"]).toBeFalsy();
 	});
 
 	it("can follow paged map results from scripts across Build and Plan", async () => {
@@ -549,8 +560,8 @@ describe("Ciel modes", () => {
 			expect(getMessageText(result)).toMatch(/first.*second/s);
 			expect(result.nestedCalls?.calls.map((call) => call.name)).toEqual(["ciel_map", "ciel_map", "read", "read"]);
 			const sections = getCurrentSystemMessage(h.session.messages)?.sections;
-			expect(sections?.["ciel-mapa"]).toContain(`in ${script}`);
-			expect(sections?.["ciel-mapa"]).toContain("JSON.parse(await tools.ciel_map");
+			expect(sections?.["ciel-map"]).toContain(`in ${script}`);
+			expect(sections?.["ciel-map"]).toContain("JSON.parse(await tools.ciel_map");
 			if (mode === "build") {
 				expect(sections?.tools).not.toContain("- ciel_map:");
 				expect(sections?.codemode).toContain("nextOffset");
@@ -564,7 +575,7 @@ describe("Ciel modes", () => {
 		h.setResponses([fauxAssistantMessage("done")]);
 		await h.session.prompt("go");
 		const sections = getCurrentSystemMessage(h.session.messages)?.sections;
-		expect(sections?.["ciel-mapa"]).toBeFalsy();
+		expect(sections?.["ciel-map"]).toBeFalsy();
 		expect(sections?.["ciel-codemode"]).toBeFalsy();
 	});
 
@@ -575,7 +586,7 @@ describe("Ciel modes", () => {
 			await h.session.prompt(`/ciel instrucoes ${choice}`);
 			h.setResponses([
 				(ctx: TranscriptContext) => {
-					observed.push(getCurrentSystemMessage(ctx.messages)?.sections?.["ciel-instrucoes-do-modelo"]);
+					observed.push(getCurrentSystemMessage(ctx.messages)?.sections?.["ciel-model-instructions"]);
 					return fauxAssistantMessage("ok");
 				},
 			]);

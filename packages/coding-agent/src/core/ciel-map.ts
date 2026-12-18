@@ -60,7 +60,7 @@ export class CielMap {
 		promptSnippet: "Locate files and symbols and follow imports in Ciel's internal code index.",
 		promptGuidelines: [
 			"Use ciel_map when scope is unclear. Start with symbols and query, then follow impact or deps. Pass nextOffset as offset for subsequent pages.",
-			"Static results can miss dynamic uses, Rust use groups, custom module paths and macros. Check relevant pages and verify in source before concluding something is absent.",
+			"Static results can miss dynamic uses, Rust paths into other crates, custom module paths and macros. Check relevant pages and verify in source before concluding something is absent.",
 		],
 		parameters: schema,
 		...mapRenderers,
@@ -78,7 +78,10 @@ export class CielMap {
 				} catch (error) {
 					signal?.throwIfAborted();
 					if (this.worker.closed)
-						throw new Error("Project map unavailable. Check make build-executor.", { cause: error });
+						throw new Error(
+							`Project map unavailable. ${error instanceof Error ? error.message : String(error)}`,
+							{ cause: error },
+						);
 					throw error;
 				}
 			});

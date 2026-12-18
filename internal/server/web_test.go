@@ -118,6 +118,7 @@ func TestObserverAndPolicyBoundary(t *testing.T) {
 	ctx, cancel := context.WithCancelCause(t.Context())
 	defer cancel(nil)
 	tr := turn{ctx: ctx, cancel: cancel, c: c, id: uuid(), tools: map[string]*call{}}
+	// The select with approval-like labels must produce no event: only method "approval" asks for a decision.
 	for _, line := range []string{
 		`{"type":"message_update","assistantMessageEvent":{"type":"thinking_delta","delta":"private"}}`,
 		`{"type":"tool_execution_start","toolCallId":"1","toolName":"write","args":{"path":"a.txt","apiKey":"k","content":"` + strings.Repeat("é", 1500) + `"}}`,

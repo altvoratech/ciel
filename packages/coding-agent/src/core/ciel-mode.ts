@@ -4,8 +4,12 @@ import type { SessionManager } from "./session-manager.ts";
 import type { NormalizedBuildSystemPromptOptions } from "./system-prompt.ts";
 
 export type CielMode = "ask" | "plan" | "build";
+// Stored entry types stay as recorded in existing sessions; only the prompt section tags are English.
 export const modeEntry = "ciel-modo";
 export const instructionsEntry = "ciel-instrucoes-do-modelo";
+const modeSection = "ciel-mode";
+const instructionsSection = "ciel-model-instructions";
+const mapSection = "ciel-map";
 export const modeLabels = { ask: "Análise", plan: "Planejamento", build: "Implementação" };
 export const readerNames = new Set([
 	"read",
@@ -19,6 +23,15 @@ export const readerNames = new Set([
 	"tasklist",
 ]);
 export const listerNames = ["ls", "find", "grep"];
+
+// The labels shown by the interface also select the mode.
+const modeAliases = new Map<string, CielMode>([
+	["análise", "ask"],
+	["analise", "ask"],
+	["planejamento", "plan"],
+	["implementação", "build"],
+	["implementacao", "build"],
+]);
 
 function familyOf(id: string) {
 	return /(?:^|\/)(qwen|glm|deepseek|gpt|claude)(?=$|[\d.-])/i.exec(id)?.[1].toLowerCase();
@@ -80,7 +93,7 @@ export class CielPreferences {
 		const [command, ...parts] = args.trim().toLowerCase().split(/\s+/);
 		const value = parts.join(" ");
 		if (command === "modo") {
-			const mode = value === "análise" || value === "analise" ? "ask" : value;
+			const mode = modeAliases.get(value) ?? value;
 			if (mode && mode !== "status") {
 				if (mode !== "ask" && mode !== "plan" && mode !== "build")
 					throw new Error("Uso: /ciel modo analise|plan|build|status");
@@ -107,7 +120,7 @@ export class CielPreferences {
 		if (!declared("codemode")) delete sections.codemode;
 		if (!declared("codemode") && !declared("tool_search")) delete sections.mcp_servers;
 		if (this.mode !== "build") {
-			sections[modeEntry] = [
+			sections[modeSection] = [
 				this.prompts.read(this.mode === "ask" ? "modes/analysis" : "modes/plan"),
 				this.prompts.read("modes/read-only"),
 			].join(" ");
@@ -122,11 +135,11 @@ export class CielPreferences {
 		sections.ciel = core.join("\n\n");
 		const family = familyOf(options.model?.id ?? "");
 		if (this.enabled && family) {
-			sections[instructionsEntry] = this.prompts.read(
+			sections[instructionsSection] = this.prompts.read(
 				family === "gpt" || family === "claude" ? `models/${family}` : "models/open-reasoning",
 			);
 		} else {
-			delete sections[instructionsEntry];
+			delete sections[instructionsSection];
 		}
 		const script = this.mode === "build" ? "codemode" : "ciel_consulta";
 		const showScriptGuidance = declared(script) && process.env.CIEL_CODEMODE_PROMPT !== "0";
@@ -136,9 +149,9 @@ export class CielPreferences {
 			delete sections["ciel-codemode"];
 		}
 		if (showScriptGuidance && selectedTools.includes("ciel_map")) {
-			sections["ciel-mapa"] = this.prompts.read("tools/project-map").replace("{{script}}", script);
+			sections[mapSection] = this.prompts.read("tools/project-map").replace("{{script}}", script);
 		} else {
-			delete sections["ciel-mapa"];
+			delete sections[mapSection];
 		}
 	}
 }

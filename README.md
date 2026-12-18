@@ -163,6 +163,8 @@ desativá-las, use `ciel --tools -ask_question,-tasklist`.
 | `/ciel modo plan` | Investiga e apresenta um plano na conversa. Somente leitura. |
 | `/ciel modo build` | Permite executar o plano, sujeito às aprovações. É o padrão. |
 
+Os nomes exibidos na interface também funcionam: `planejamento` e `implementacao`.
+
 ```sh
 ciel prompt "/ciel modo plan" "Como simplificar o parser?"
 ciel prompt --continue "/ciel modo build" "Implemente o primeiro passo"

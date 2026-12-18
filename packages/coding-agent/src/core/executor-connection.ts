@@ -5,6 +5,8 @@ import { ENV_AGENT_DIR, getAgentDir, getPackageDir } from "../config.ts";
 
 const maxFrame = 16 << 20;
 const lost = "Ciel executor lost. Operation outcome unknown; check state before retrying.";
+// A stalled bridge must not hold a tool forever. Map queries stop in Go after two minutes.
+const requestTimeoutMs = 150_000;
 
 type Fields = Record<string, unknown>;
 type Reply = { json: Fields; payload: Buffer };
@@ -34,6 +36,9 @@ export class ExecutorConnection {
 	private next = 1; // Go reserves ID 1 for hello.
 	private size = 0;
 	private readonly pending = new Map<number, Pending>();
+	private readonly binary: string;
+	private failure?: string;
+	private stderr = "";
 	closed = false;
 
 	// Refuse new work under pressure; a handle already opened must still be able to finish and close.
@@ -42,20 +47,30 @@ export class ExecutorConnection {
 	}
 
 	constructor(map?: { cwd: string }) {
-		const binary = map ? "ciel-map" : "ciel-executor";
-		const name = process.platform === "win32" ? `${binary}.exe` : binary;
+		this.binary = map ? "ciel-map" : "ciel-executor";
+		const name = process.platform === "win32" ? `${this.binary}.exe` : this.binary;
 		const child = spawn(resolve(getPackageDir(), "../../.artifacts", name), [], {
 			cwd: map?.cwd,
 			env: map ? { ...process.env, [ENV_AGENT_DIR]: resolve(getAgentDir()) } : process.env,
-			stdio: ["pipe", "pipe", "ignore"],
+			stdio: ["pipe", "pipe", "pipe"],
 			windowsHide: true,
 		});
 		this.child = child;
-		child.once("error", () => this.close());
+		// Nothing ran when the binary cannot start, so the outcome is known.
+		child.once("error", (error: NodeJS.ErrnoException) => {
+			if (!child.pid)
+				this.failure = `Cannot start ${this.binary} (${error.code ?? error.message}). Run make build-executor.`;
+			this.close();
+		});
+		// "close" waits for stderr, so the diagnostic is complete when pending requests fail.
 		child.once("close", () => this.close());
-		child.stdin.on("error", () => this.close());
-		child.stdout.on("error", () => this.close());
-		child.stdout.once("end", () => this.close());
+		// A broken pipe usually means the child is exiting; let "close" collect its last stderr lines.
+		child.stdin.on("error", () => child.kill());
+		child.stdout.on("error", () => child.kill());
+		child.stderr.setEncoding("utf8");
+		child.stderr.on("data", (text: string) => {
+			this.stderr = (this.stderr + text).slice(-2000);
+		});
 		child.stdout.on("readable", () => {
 			try {
 				while (!this.closed) {
@@ -103,16 +118,24 @@ export class ExecutorConnection {
 		this.pending.delete(id);
 	}
 
+	private lostError(): Error {
+		const detail = this.stderr.trim();
+		return new Error([this.failure ?? lost, detail && `${this.binary}: ${detail}`].filter(Boolean).join("\n"));
+	}
+
+	/** `timeoutMs: false` for requests bounded by their caller, such as a process with its own deadline. */
 	async request(
 		fields: Fields,
-		options: { payload?: Buffer; signal?: AbortSignal; event?: Event } = {},
+		options: { payload?: Buffer; signal?: AbortSignal; event?: Event; timeoutMs?: number | false } = {},
 	): Promise<Reply> {
-		if (this.closed) throw new Error(lost);
-		const { signal, event, payload } = options;
+		if (this.closed) throw this.lostError();
+		const { signal, event, payload, timeoutMs = requestTimeoutMs } = options;
 		if (signal?.aborted) throw new Error("aborted");
 		const id = ++this.next;
 		const bytes = frame(1, id, fields, payload);
 		const result = Promise.withResolvers<Reply>();
+		const deadline = timeoutMs === false ? undefined : AbortSignal.timeout(timeoutMs);
+		const stop = deadline && signal ? AbortSignal.any([signal, deadline]) : (deadline ?? signal);
 		let timer: NodeJS.Timeout | undefined;
 		const abort = () => {
 			if (!this.pending.has(id)) return;
@@ -120,13 +143,19 @@ export class ExecutorConnection {
 			timer = setTimeout(() => this.close(), 2000);
 		};
 		this.pending.set(id, { ...result, event });
-		signal?.addEventListener("abort", abort, { once: true });
+		stop?.addEventListener("abort", abort, { once: true });
 		try {
 			this.child.stdin.write(bytes);
 			return await result.promise;
+		} catch (error) {
+			if (deadline?.aborted && !signal?.aborted)
+				throw new Error(`${this.binary} did not answer ${String(fields.op ?? fields.action)} in time. ${lost}`, {
+					cause: error,
+				});
+			throw error;
 		} finally {
 			clearTimeout(timer);
-			signal?.removeEventListener("abort", abort);
+			stop?.removeEventListener("abort", abort);
 		}
 	}
 
@@ -135,7 +164,8 @@ export class ExecutorConnection {
 		this.closed = true;
 		this.child.stdin.destroy();
 		this.child.kill();
-		for (const p of this.pending.values()) p.reject(new Error(lost));
+		const error = this.lostError();
+		for (const p of this.pending.values()) p.reject(error);
 		this.pending.clear();
 	}
 }

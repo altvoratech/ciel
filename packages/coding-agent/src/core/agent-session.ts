@@ -771,6 +771,15 @@ export class AgentSession {
 		this.agent.missingToolError = (toolCall) => this._directCallError(toolCall.name);
 	}
 
+	/** The parent's checks for a call another session makes on behalf of `parentToolCallId`, such as a delegated task. */
+	beforeNestedToolCall(
+		context: BeforeToolCallContext,
+		signal: AbortSignal | undefined,
+		parentToolCallId: string,
+	): Promise<BeforeToolCallResult | undefined> {
+		return this._beforeToolCall(context, signal, parentToolCallId);
+	}
+
 	/**
 	 * The error text of the model's call of `name`, a tool the turn does not have: the first answer of the active tools'
 	 * `directCallError`, with the loadout as it is now. Undefined: the loop's `Tool <name> not found`.
@@ -4250,7 +4259,7 @@ export class AgentSession {
 					name: "ciel_consulta",
 					label: "Consulta",
 					description:
-						"Analyze data in JavaScript. Await calls to active built-in readers and return the result. No shell, models or persistent writes.",
+						"Analyze data in JavaScript. Call active built-in readers as `await tools.read({ path })` and return the result. No shell, models or persistent writes.",
 					promptSnippet: "Analyze data with read-only JavaScript",
 					promptGuidelines: [],
 					defaultActive: false,

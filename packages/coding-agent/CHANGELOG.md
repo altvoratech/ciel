@@ -31,6 +31,9 @@
 - The native `read` adapter can select lines at the source while sharing formatting and truncation with the Node adapter
 - The digest HTML is the `/export` viewer itself, embedding the whole session tree plus the branch report as a digest layer, instead of a separate screen
 - O Ciel compõe [instruções internas em inglês](prompts/) por turno, modo, família e ferramentas disponíveis. Os diálogos locais usam português e as perguntas e tarefas seguem o idioma do usuário.
+- Ciel's prompt sections are named `ciel-mode`, `ciel-model-instructions` and `ciel-map`; the branch entries keep their recorded types
+- `/ciel modo` also accepts `planejamento` and `implementacao`; an unknown name in `CIEL_EXECUTOR` stops the session from starting
+- The extension confirm dialog offers "Sim" and "Não"
 
 ### Fixed
 
@@ -50,6 +53,11 @@
 - Fixed `Ctrl+G` in fullscreen mode leaving only the first line of the conversation visible while the external editor is open. It now clears terminal scrollback and prints the full transcript
 - Fixed catalog negotiation with Ciel's User-Agent by passing the compatible Pi version explicitly.
 - A sessão rejeita colisões com seções reservadas e omite instruções de descoberta MCP indisponível. O diálogo filtrado do digest reconhece os dois prefixos de notas do projeto.
+- Fixed executor and project map requests waiting forever on a stalled bridge: each request except `process` now stops after 150 seconds, and a missing binary or a startup failure is reported with its cause instead of "outcome unknown"
+- Fixed `ciel_delegate` child calls reaching the parent's policy, extensions and RPC events without the delegate call's ID, and a batch stopped only by task budgets being marked as an error
+- Fixed the MCP servers section offering `codemode` while its declaration was hidden, which also dropped servers that codemode would have listed
+- Fixed missing built-in prompt files failing with a bare `ENOENT`; the error names the file and how to restore it
+- Fixed `ciel_consulta` and the map example omitting the `tools.read({ path })` call form and how to pass `nextOffset`
 
 ## [1.10.0] - 2026-12-11
 

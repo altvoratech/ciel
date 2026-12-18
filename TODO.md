@@ -55,8 +55,7 @@ provedores e a coordenação dos filhos permanecem em TypeScript.
   com o de manter a alternativa para os fluxos que o Ciel usa. Registrar o ganho observado e
   as dependências restantes antes de adotar uma substituição.
 - Trad, Project Map, Ciel Export, `ciel-pi` e `ciel-omp` são referências externas.
-  O checkout deve compilar e testar sem eles. Manter Durable, Chord, p2 e p4
-  fora do caminho crítico da CLI.
+  O checkout deve compilar e testar sem eles.
 
 ## Histórico de entregas
 

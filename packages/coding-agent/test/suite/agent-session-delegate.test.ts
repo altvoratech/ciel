@@ -178,7 +178,27 @@ describe("Ciel delegated investigations", () => {
 		await parent.prompt("budget");
 		expect(limit).toBe(100);
 		expect(result().details).toMatchObject({ tasks: [{ status: "budget", turns: 1 }] });
+		expect(result().isError).toBe(false);
 		expect(parent.getLastAssistantText()).toBe("done");
+	});
+
+	it("checks child calls in the parent under the delegate call id", async () => {
+		writeFileSync(join(h.tempDir, "note"), "seen");
+		const check = vi.spyOn(parent, "beforeNestedToolCall");
+		h.setResponses([
+			delegate([{ prompt: "look" }]),
+			fauxAssistantMessage(fauxToolCall("read", { path: "note" }), { stopReason: "toolUse" }),
+			fauxAssistantMessage("seen"),
+			fauxAssistantMessage("done"),
+		]);
+		await parent.prompt("nested");
+		const delegateCall = parent.messages
+			.flatMap((m) => (m.role === "assistant" ? m.content : []))
+			.find((c) => c.type === "toolCall" && c.name === "ciel_delegate");
+		if (delegateCall?.type !== "toolCall") throw new Error("Expected the delegate call");
+		expect(check).toHaveBeenCalledTimes(1);
+		expect(check.mock.calls[0][0].toolCall.name).toBe("read");
+		expect(check.mock.calls[0][2]).toBe(delegateCall.id);
 	});
 
 	it("propagates a per-task deadline and returns control to the parent", async () => {
@@ -225,5 +245,25 @@ describe("Ciel delegated investigations", () => {
 			tasks: [{ status: "cancelled" }, { status: "cancelled" }, { status: "cancelled", turns: 0, calls: 0 }],
 		});
 		expect(parent.isIdle).toBe(true);
+	});
+
+	it("aborts active children when the parent session is disposed mid-batch", async () => {
+		const started = Promise.withResolvers<void>();
+		let cancelled = 0;
+		let running = 0;
+		const hold = async (_ctx: TranscriptContext, options?: { signal?: AbortSignal }) => {
+			if (++running === 2) started.resolve();
+			await new Promise<void>((resolve) =>
+				options?.signal?.addEventListener("abort", () => resolve(), { once: true }),
+			);
+			cancelled++;
+			return fauxAssistantMessage("interrupted");
+		};
+		h.setResponses([delegate([{ prompt: "one" }, { prompt: "two" }]), hold, hold, fauxAssistantMessage("unused")]);
+		const run = parent.prompt("start").catch(() => {});
+		await started.promise;
+		parent.dispose();
+		await run;
+		expect(cancelled).toBe(2);
 	});
 });

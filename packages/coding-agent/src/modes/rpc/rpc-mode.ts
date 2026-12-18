@@ -49,6 +49,9 @@ export type {
 	RpcSessionState,
 } from "./rpc-types.ts";
 
+type DistributiveOmit<T, K extends keyof T> = T extends unknown ? Omit<T, K> : never;
+type RpcExtensionUIRequestBody = DistributiveOmit<RpcExtensionUIRequest, "type" | "id">;
+
 /**
  * Run in RPC mode.
  * Listens for JSON commands on stdin, outputs events and responses on stdout.
@@ -97,7 +100,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 	function createDialogPromise<T>(
 		opts: ExtensionUIDialogOptions | undefined,
 		defaultValue: T,
-		request: Record<string, unknown>,
+		request: RpcExtensionUIRequestBody,
 		parseResponse: (response: RpcExtensionUIResponse) => T,
 	): Promise<T> {
 		if (opts?.signal?.aborted) return Promise.resolve(defaultValue);
@@ -132,7 +135,8 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 				},
 				reject,
 			});
-			output({ type: "extension_ui_request", id, ...request } as RpcExtensionUIRequest);
+			const event: RpcExtensionUIRequest = { type: "extension_ui_request", id, ...request };
+			output(event);
 		});
 	}
 
@@ -177,7 +181,13 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			createDialogPromise(
 				opts,
 				undefined,
-				{ method: "input", kind: opts?.dialog?.kind, title, placeholder, timeout: opts?.timeout },
+				{
+					method: "input",
+					kind: opts?.dialog?.kind === "question" ? "question" : undefined,
+					title,
+					placeholder,
+					timeout: opts?.timeout,
+				},
 				(r) => ("cancelled" in r && r.cancelled ? undefined : "value" in r ? r.value : undefined),
 			),
 

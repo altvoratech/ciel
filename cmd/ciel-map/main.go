@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/signal"
@@ -24,13 +25,21 @@ import (
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if err := run(ctx); err != nil {
+		// The parent shows this line in place of a generic lost-connection error.
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context) error {
 	p, err := config.CurrentProject()
 	if err != nil {
-		return
+		return err
 	}
 	bin, err := os.Executable()
 	if err != nil {
-		return
+		return err
 	}
 	name := "pi-env"
 	if runtime.GOOS == "windows" {
@@ -38,7 +47,7 @@ func main() {
 	}
 	client, err := executor.Start(ctx, filepath.Join(filepath.Dir(bin), "..", "packages", "env", "daemon", "target", "debug", name))
 	if err != nil {
-		return
+		return fmt.Errorf("start pi-env: %w", err)
 	}
 	defer client.Close()
 	ctx, cancel := context.WithCancel(ctx)
@@ -46,10 +55,11 @@ func main() {
 	list := inventory(ctx, cancel, client, p.CWD)
 	idx, err := projectmap.Open(ctx, p, list)
 	if err != nil {
-		return
+		return fmt.Errorf("open project map: %w", err)
 	}
 	defer idx.Close()
 	serve(ctx, idx, os.Stdin, os.Stdout)
+	return nil
 }
 
 func inventory(ctx context.Context, stop context.CancelFunc, client *executor.Client, root string) projectmap.Inventory {

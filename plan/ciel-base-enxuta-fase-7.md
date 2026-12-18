@@ -65,7 +65,7 @@ Antes do corte, `scripts/ciel-read-contract.mjs` importava `packages/env/dist/in
 - [x] Unificar os builds para oito pacotes e manter Env privado. Preservar `with-deps` e `custom-provider-anthropic`; `gondolin` é independente.
 - [x] Ajustar TypeScript, Vitest, Biome, verificações de imports e navegador, scripts de teste, hooks, Makefile e CI Linux.
 - [x] Retirar Nix, scripts e workflows exclusivos de distribuição, prévias e publicação. Manter catálogos locais, licenças, avisos e recursos do visualizador.
-- [x] Regenerar e revisar o lockfile: 323 entradas, nove links internos locais. Conferir o install-lock e a instalação limpa sem pacotes removidos.
+- [x] Regenerar e revisar o lockfile: 323 entradas, onze links internos locais (nove pacotes e dois exemplos). Conferir o install-lock e a instalação limpa sem pacotes removidos.
 - [x] Documentar a [sincronização seletiva](../docs/ciel.md#sincronizar-com-o-pi), o corte e os testes.
 
 **Aceite:** `npm ci --ignore-scripts` e os comandos da seção 4 funcionam sem artefatos antigos. Nenhum import, alias, job ativo, hook, alvo ou lockfile exige os projetos retirados. Registrar a economia observada com o mesmo procedimento de A.

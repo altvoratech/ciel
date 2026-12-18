@@ -25,6 +25,7 @@
 		"dist",
 		"docs",
 		"examples",
+		"prompts",
 		"schemas",
 		"containerization.md",
 		"CHANGELOG.md"

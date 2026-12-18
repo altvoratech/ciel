@@ -1273,8 +1273,11 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 		// waiting for a sign-in): taken before waiting, as that section saw them. A codemode tool that
 		// writes no such section leaves every server here.
 		pi.on("before_agent_start", async (event, ctx) => {
+			// A hidden tool is active but undeclared: the model can reach no server through it, and its
+			// section is dropped before the request.
+			const { sections, hiddenTools } = event.systemPromptOptions;
 			const listed = new Set(
-				event.systemPromptOptions.sections[CODEMODE_TOOL_NAME] !== undefined
+				sections[CODEMODE_TOOL_NAME] !== undefined && !hiddenTools.includes(CODEMODE_TOOL_NAME)
 					? [
 							...pi
 								.getAllTools()
@@ -1287,10 +1290,9 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 			await waitForDirectServers(ctx);
 			// A connected server's demoted tools need codemode.
 			ensureDiscoveryActive(ctx);
-			const { sections } = event.systemPromptOptions;
 			const section = renderServersSection(
 				servers.filter((server) => !listed.has(mcpNamespace(server.entry.name))),
-				pi.getActiveTools(),
+				pi.getActiveTools().filter((name) => !hiddenTools.includes(name)),
 			);
 			if (section) sections[MCP_SERVERS_SECTION] = section;
 			else delete sections[MCP_SERVERS_SECTION];
