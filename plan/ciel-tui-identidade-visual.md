@@ -98,9 +98,9 @@ Os blocos isolados usavam a palavra `OK`, e o rótulo `Ciel` ocupava a linha em
 branco que o separava das ferramentas.
 
 ```text
- ── Leitura (2) · 6 ms ────────────────────────────────────
+ ── Read (2) · 6 ms ───────────────────────────────────────
  ├─ ✓ ls   src                                        1 item
- └─ ✓ read a.txt                                    3 linhas
+ └─ ✓ read a.txt                                     3 lines
 
  ── ✓ 4 ms  Ajustar a.txt
  edit a.txt  +1 -1
