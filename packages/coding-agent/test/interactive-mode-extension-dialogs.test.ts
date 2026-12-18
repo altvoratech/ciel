@@ -327,7 +327,7 @@ describe("InteractiveMode extension dialogs", () => {
 	// Regression for #11431: replacing the editor while a dialog was open hid the dialog and left it unanswerable.
 	it("keeps an open dialog visible when the editor component is replaced", async () => {
 		const context = createContext();
-		(context as unknown as { defaultEditor: unknown }).defaultEditor = context.editor;
+		Object.assign(context, { defaultEditor: context.editor, footer: { setTitleInBorder: vi.fn() } });
 		const confirmed = context.showExtensionConfirm("Title", "Continue?");
 		const customEditor: Component & { getText(): string; setText(text: string): void } = {
 			render: () => ["custom editor"],

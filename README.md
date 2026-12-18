@@ -129,9 +129,10 @@ percorrer o catálogo. Digitar o nome de uma skill também funciona, e
 `/skill:nome` escolhe uma diretamente.
 
 O tema embutido `ciel` usa a paleta de `docs/ciel.svg`, com a marca `>_ Ciel`,
-sem fontes especiais. Escolha-o em `/settings` ou `/theme`. A barra de status
-fica logo acima do editor, com modelo, modo, caminho, branch, custo e uma
-régua proporcional de contexto.
+sem fontes especiais. Escolha-o em `/settings` ou `/theme`. A borda superior
+do editor mostra a marca, o nome do projeto e o modo. A barra de status fica
+logo abaixo do editor, com caminho, branch, estado do pedido, custo, modelo e
+uma régua proporcional de contexto.
 
 Cada chamada nativa mostra o comando ou alvo e o estado da execução. Quando o
 modelo informa uma finalidade, ela aparece acima da operação e o resultado fica
@@ -227,8 +228,8 @@ tabelas largas convertidas em cartões verticais. Use:
 | `/plano executar [nome ou caminho]` | Pede confirmação, troca para Implementação e inicia a execução |
 
 Em sessões persistentes, o Ciel salva automaticamente a resposta final de
-Planejamento quando ela traz um título `#` e fases numeradas `## Fase 1` com
-conteúdo. A biblioteca pessoal fica em `~/.ciel/agent/projects/<hash>/plans/`.
+Planejamento quando ela traz um título `#` e fases numeradas (`## 1 — …`, o
+formato pedido pelo prompt, ou `## Fase 1`) com conteúdo. A biblioteca pessoal fica em `~/.ciel/agent/projects/<hash>/plans/`.
 Use `/planos` para consultar os arquivos em outra sessão do mesmo projeto.
 Revisões diferentes preservam o original; repetir o plano não cria outra cópia.
 

@@ -63,6 +63,7 @@ describe("InteractiveMode keeps collapsed paste content when it moves a draft", 
 	test("between the default and a replacement editor", () => {
 		const defaultEditor = new CustomEditor(ui, getEditorTheme(), keybindings);
 		const editor: EditorComponent = defaultEditor;
+		const titleInBorder: boolean[] = [];
 		const host = {
 			ui,
 			keybindings,
@@ -70,6 +71,7 @@ describe("InteractiveMode keeps collapsed paste content when it moves a draft", 
 			editor,
 			editorContainer: new Container(),
 			extensionDialogs: [],
+			footer: { setTitleInBorder: (shown: boolean) => titleInBorder.push(shown) },
 			disposeActiveSelector() {},
 		};
 		const setCustomEditorComponent = Reflect.get(InteractiveMode.prototype, "setCustomEditorComponent") as (
@@ -86,6 +88,8 @@ describe("InteractiveMode keeps collapsed paste content when it moves a draft", 
 		paste(host.editor, backToDefault);
 		setCustomEditorComponent.call(host, undefined);
 		expect(submit(host.editor)).toBe(backToDefault);
+		// A plain Editor has no border title, so the status row keeps the brand and mode until the default returns.
+		expect(titleInBorder).toEqual([false, true]);
 	});
 
 	describe("around non-overlay custom UI", () => {

@@ -180,6 +180,24 @@ describe("FooterComponent width handling", () => {
 		expect(footer.render(120).join("\n")).not.toContain("Request:");
 	});
 
+	it("hands the brand, project and mode to the editor border and keeps the rest on the status rows", () => {
+		const provider = createFooterData(1);
+		provider.getExtensionStatuses = () => new Map([["ciel-modo", "modo: Plan · instruções: qwen"]]);
+		const footer = new FooterComponent(createSession({ sessionName: "" }), provider);
+		const title = footer.borderTitle();
+		expect(title.left.map((label) => stripAnsi(label))).toEqual([">_ Ciel · project", "project"]);
+		expect(title.right.map((label) => stripAnsi(label))).toEqual(["modo: Plan · instruções: qwen", "modo: Plan"]);
+		expect(stripAnsi(footer.render(120)[0])).toContain(">_ Ciel");
+		footer.setTitleInBorder(true);
+		const lines = footer.render(120).map((line) => stripAnsi(line));
+		expect(lines[0]).toMatch(/^\/tmp\/project \(main\)/);
+		expect(lines[0]).not.toContain("Ciel");
+		expect(lines[0]).not.toContain("modo:");
+		expect(lines[1]).toContain("ctx 12.3%");
+		provider.getExtensionStatuses = () => new Map();
+		expect(footer.borderTitle().right).toEqual([]);
+	});
+
 	it("keeps live progress, mode and context visible without rescanning history on each frame", () => {
 		vi.stubEnv("CIEL_STALL_WARN_MS", "45000");
 		vi.useFakeTimers();

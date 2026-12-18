@@ -1,4 +1,4 @@
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { basename, isAbsolute, relative, resolve, sep } from "node:path";
 import { type Component, truncateToWidth, unicodeTreeSymbols, visibleWidth } from "@earendil-works/pi-tui";
 import { APP_TITLE } from "../../../config.ts";
 import type { AgentSession } from "../../../core/agent-session.ts";
@@ -12,6 +12,7 @@ import { formatTokens } from "../../../core/tools/render-utils.ts";
 import { addUsageToTotals, createUsageTotals, type UsageTotals } from "../../../core/usage-totals.ts";
 import type { LiveRun } from "../live-run.ts";
 import { theme } from "../theme/theme.ts";
+import type { BorderTitle } from "./custom-editor.ts";
 
 /**
  * Sanitize text for display in a single-line status.
@@ -98,6 +99,7 @@ export class FooterComponent implements Component {
 	private readonly requestRender?: () => void;
 	private clock?: NodeJS.Timeout;
 	private notice?: { text: string; timer: NodeJS.Timeout };
+	private titleInBorder = false;
 
 	constructor(
 		session: AgentSession,
@@ -117,6 +119,24 @@ export class FooterComponent implements Component {
 
 	setAutoCompactEnabled(enabled: boolean): void {
 		this.autoCompactEnabled = enabled;
+	}
+
+	/** While the editor draws {@link borderTitle} in its top border, the status row leaves out the brand and mode. */
+	setTitleInBorder(shown: boolean): void {
+		this.titleInBorder = shown;
+	}
+
+	/** The brand and project on the left of the editor's top border, the mode on the right. */
+	borderTitle(): BorderTitle {
+		const cwd = this.session.sessionManager.getCwd();
+		const project = theme.fg("accent", sanitizeStatusText(basename(cwd) || cwd));
+		const brand = `${theme.fg("accent", ">_")} ${theme.bold(theme.fg("text", APP_TITLE))}`;
+		const mode = this.footerData.getExtensionStatuses().get(modeEntry);
+		const modeText = mode ? sanitizeStatusText(mode) : "";
+		return {
+			left: [`${brand} ${theme.fg("dim", "·")} ${project}`, project],
+			right: modeText ? [modeText, modeText.split(" · ", 1)[0]].map((text) => theme.fg("accent", text)) : [],
+		};
 	}
 
 	/**
@@ -337,7 +357,7 @@ export class FooterComponent implements Component {
 			clearTimeout(this.clock);
 			this.clock = undefined;
 		}
-		const modeText = mode ? sanitizeStatusText(mode) : "";
+		const modeText = mode && !this.titleInBorder ? sanitizeStatusText(mode) : "";
 		const shortMode = modeText.split(" · ", 1)[0];
 		const reserve = shortMode && width >= visibleWidth(shortMode) + 10 ? visibleWidth(shortMode) + 2 : 0;
 		const indicator =
@@ -352,7 +372,10 @@ export class FooterComponent implements Component {
 				? truncateToWidth(theme.fg(status.color, indicator + status.text), width - reserve, "…")
 				: "";
 		const available = Math.max(0, width - visibleWidth(right) - (right ? 2 : 0));
-		const brand = width >= 55 ? `${theme.fg("accent", " >_")} ${theme.bold(theme.fg("text", APP_TITLE))}  ` : "";
+		const brand =
+			!this.titleInBorder && width >= 55
+				? `${theme.fg("accent", " >_")} ${theme.bold(theme.fg("text", APP_TITLE))}  `
+				: "";
 		// A finished request has its summary line in the transcript; the footer only follows one that runs.
 		const running = request && request.calls > 0 && !this.session.isIdle ? request : undefined;
 		const parts: string[] = [];

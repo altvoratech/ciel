@@ -9,6 +9,7 @@ import {
 	Text,
 	TruncatedText,
 } from "@earendil-works/pi-tui";
+import { APP_TITLE } from "../../../config.ts";
 import type { MarkdownTransformer } from "../../../core/extensions/types.ts";
 import { getMarkdownTheme, theme } from "../theme/theme.ts";
 import { createMarkdownTransform } from "./markdown-transform.ts";
@@ -153,7 +154,7 @@ export class AssistantMessageComponent extends Container {
 			// The label heads the first answer block, below the blank line that sets it apart from earlier output.
 			if (answer && !labelled) {
 				this.contentContainer.addChild(
-					new TruncatedText(theme.bold(theme.fg("accent", message.model)), this.outputPad),
+					new TruncatedText(theme.bold(theme.fg("accent", APP_TITLE)), this.outputPad),
 				);
 				labelled = true;
 			}

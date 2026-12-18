@@ -169,7 +169,7 @@ import { AssistantMessageComponent } from "./components/assistant-message.ts";
 import { BashExecutionComponent } from "./components/bash-execution.ts";
 import { BranchSummaryMessageComponent } from "./components/branch-summary-message.ts";
 import { CompactionSummaryMessageComponent } from "./components/compaction-summary-message.ts";
-import { CustomEditor } from "./components/custom-editor.ts";
+import { type BorderTitle, CustomEditor } from "./components/custom-editor.ts";
 import { CustomEntryComponent } from "./components/custom-entry.ts";
 import { CustomMessageComponent } from "./components/custom-message.ts";
 import { DynamicBorder } from "./components/dynamic-border.ts";
@@ -838,6 +838,8 @@ export class InteractiveMode {
 		this.footerContainer = new Container();
 		this.footerContainer.addChild(this.footer);
 		this.defaultEditor.setStatusLine(this.footerContainer);
+		this.defaultEditor.setBorderTitle(() => this.footer.borderTitle());
+		this.footer.setTitleInBorder(true);
 
 		// Load hide thinking block setting
 		this.hideThinkingBlock = this.settingsManager.getHideThinkingBlock();
@@ -3189,11 +3191,16 @@ export class InteractiveMode {
 				newEditor.setAutocompleteProvider(this.autocompleteProvider);
 			}
 
-			// Keep the status bar inside editors that render the Ciel chrome.
+			// Keep the status bar and border title inside editors that render the Ciel chrome. An editor without
+			// a border title leaves the brand and mode on the status row.
 			const statusEditor = newEditor as ActiveEditor & {
 				setStatusLine?: (component: Component | undefined) => void;
+				setBorderTitle?: (provider: (() => BorderTitle) | undefined) => void;
 			};
 			if (typeof statusEditor.setStatusLine === "function") statusEditor.setStatusLine(this.footerContainer);
+			const titled = typeof statusEditor.setBorderTitle === "function";
+			if (titled) statusEditor.setBorderTitle?.(() => this.footer.borderTitle());
+			this.footer.setTitleInBorder(titled);
 
 			// If extending CustomEditor, copy app-level handlers
 			// Use duck typing since instanceof fails across jiti module boundaries
@@ -3222,6 +3229,7 @@ export class InteractiveMode {
 			// Restore default editor with text from custom editor
 			this.defaultEditor.setText(currentText);
 			this.editor = this.defaultEditor;
+			this.footer.setTitleInBorder(true);
 		}
 
 		if (!dialogOpen) this.editorContainer.addChild(this.editor as Component);

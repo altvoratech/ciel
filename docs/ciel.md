@@ -212,14 +212,20 @@ respectivo provedor. A disponibilidade da prioridade depende da conta.
 ### TUI e planos
 
 A TUI mantém a implementação TypeScript do Pi. O tema embutido `ciel` aplica a
-paleta de `docs/ciel.svg`, com a marca `>_ Ciel`; o editor renderiza a barra de
-status como parte da própria moldura, com medidor proporcional de contexto. As
+paleta de `docs/ciel.svg`, com a marca `>_ Ciel`. Como no composer do oh-my-pi,
+a borda superior do editor leva a marca e o nome do projeto à esquerda e o modo
+à direita, em volta do status de trabalho e da indicação de rolagem; rótulos
+sem espaço encolhem (`ciel`) ou saem. A barra de status fica abaixo da caixa,
+com medidor proporcional de contexto. Um editor de extensão sem título de borda
+mantém marca e modo na barra de status. As
 ferramentas mostram divisórias e leituras ou buscas consecutivas formam um grupo
 expansível (`Read (N)` ou `Search (N)`). Só chamadas em andamento ou com erro
 recebem fundo; o sucesso fica sem fundo em qualquer tema. A exibição da sessão
 (ferramentas, rodapé, status, métricas e rótulos) usa inglês, e toda dica de
 expansão diz `ctrl+o to expand`. Nomes de modo, comandos e diálogos seguem em
-português. Cada resposta final recebe a linha de
+português. No transcript, `You` encabeça as mensagens do usuário e `Ciel` as
+respostas; o ID do modelo fica só na barra de status, como na maioria das CLIs.
+Cada resposta final recebe a linha de
 métricas do pedido no transcript, recalculada a partir do ramo ao retomar. O
 painel `tasklist` e o histórico da conversa usam a mesma árvore de tarefas.
 

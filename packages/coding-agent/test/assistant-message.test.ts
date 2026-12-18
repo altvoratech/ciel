@@ -1,6 +1,7 @@
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import type { TuiMouseEvent } from "@earendil-works/pi-tui";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { APP_TITLE } from "../src/config.ts";
 import { AssistantMessageComponent } from "../src/modes/interactive/components/assistant-message.ts";
 import { UserMessageComponent } from "../src/modes/interactive/components/user-message.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
@@ -163,7 +164,9 @@ describe("AssistantMessageComponent", () => {
 			undefined,
 			"",
 		);
-		expect(withText.render(80).map((line) => stripAnsi(line).trim())).toEqual(["", "gpt-4o-mini", "answer"]);
+		// The model ID belongs to the status line below the editor, not to the transcript.
+		expect(withText.render(80).map((line) => stripAnsi(line).trim())).toEqual(["", APP_TITLE, "answer"]);
+		expect(stripAnsi(withText.render(80).join("\n"))).not.toContain("gpt-4o-mini");
 	});
 
 	test("keeps label row and spacing for hidden thinking with a label", () => {
@@ -180,7 +183,7 @@ describe("AssistantMessageComponent", () => {
 			"",
 			"Thinking...",
 			"",
-			"gpt-4o-mini",
+			APP_TITLE,
 			"answer",
 		]);
 	});

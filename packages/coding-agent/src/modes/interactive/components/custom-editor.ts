@@ -15,6 +15,14 @@ import type { StatusIndicator } from "./status-indicator.ts";
 const BOX_CHROME = 4;
 /** Narrower terminals keep the plain rules so the text still has room. */
 const BOX_MIN_WIDTH = 20;
+/** Border cells kept free for the working status and the scroll hint before a label is dropped. */
+const BORDER_MIN_RULE = 6;
+
+/** Labels for the box's top border. Each side lists styled variants from the fullest to the shortest. */
+export interface BorderTitle {
+	left: readonly string[];
+	right: readonly string[];
+}
 
 export type CustomEditorOptions = EditorOptions & {
 	/** Render working, compaction, summarization, and retry status in the editor's top border. */
@@ -28,6 +36,8 @@ export class CustomEditor extends Editor {
 	private keybindings: KeybindingsManager;
 	private workingStatusIndicator: StatusIndicator | undefined;
 	private statusLine: Component | undefined;
+	private borderTitle: (() => BorderTitle) | undefined;
+	private renderedEditorHeight = 0;
 	private renderedStatusHeight = 0;
 	private boxed = false;
 	public readonly embedWorkingStatus: boolean;
@@ -50,9 +60,15 @@ export class CustomEditor extends Editor {
 		this.workingStatusIndicator = indicator;
 	}
 
-	/** Attach the status bar as the editor's own chrome, above its top border. */
+	/** Attach the status bar as the editor's own chrome, below the box and its autocomplete list. */
 	setStatusLine(component: Component | undefined): void {
 		this.statusLine = component;
+		this.invalidate();
+	}
+
+	/** Draw labels in the box's top border, around the working status and the scroll hint. */
+	setBorderTitle(provider: (() => BorderTitle) | undefined): void {
+		this.borderTitle = provider;
 		this.invalidate();
 	}
 
@@ -65,9 +81,10 @@ export class CustomEditor extends Editor {
 		this.boxed = this.statusLine !== undefined && width >= BOX_MIN_WIDTH;
 		const editorLines = this.boxed ? this.renderBox(width) : super.render(width);
 		const statusLines = width > 0 ? (this.statusLine?.render(width) ?? []) : [];
+		this.renderedEditorHeight = editorLines.length;
 		this.renderedStatusHeight = statusLines.length;
 		if (statusLines.length === 0) return editorLines;
-		return [...statusLines, ...editorLines];
+		return [...editorLines, ...statusLines];
 	}
 
 	/**
@@ -89,14 +106,34 @@ export class CustomEditor extends Editor {
 
 	override handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
 		const inner = this.boxed ? { x: event.x - BOX_CHROME / 2, width: Math.max(1, event.width - BOX_CHROME) } : {};
-		if (this.renderedStatusHeight > 0) {
-			if (event.y < this.renderedStatusHeight) return { handled: true, focus: true };
-			return super.handleMouse({ ...event, ...inner, y: event.y - this.renderedStatusHeight });
-		}
+		if (this.renderedStatusHeight > 0 && event.y >= this.renderedEditorHeight) return { handled: true, focus: true };
 		return super.handleMouse({ ...event, ...inner });
 	}
 
+	/** The widest variant that fits `room` with a space on each side, or "" when none does. */
+	private fitLabel(variants: readonly string[], room: number): string {
+		return variants.find((variant) => variant && visibleWidth(variant) + 2 <= room) ?? "";
+	}
+
+	/**
+	 * In the box, the left label comes first; the right label takes only what remains, and the working
+	 * status and scroll hint keep at least {@link BORDER_MIN_RULE} cells between them.
+	 */
 	protected override renderTopBorder(width: number, hiddenLineCount: number): string {
+		const title = this.boxed ? this.borderTitle?.() : undefined;
+		if (!title) return this.renderStatusBorder(width, hiddenLineCount);
+		const left = this.fitLabel(title.left, width - BORDER_MIN_RULE);
+		const leftWidth = left ? visibleWidth(left) + 2 : 0;
+		const right = this.fitLabel(title.right, width - leftWidth - BORDER_MIN_RULE);
+		const rightWidth = right ? visibleWidth(right) + 2 : 0;
+		return (
+			(left ? ` ${left} ` : "") +
+			this.renderStatusBorder(width - leftWidth - rightWidth, hiddenLineCount) +
+			(right ? ` ${right} ` : "")
+		);
+	}
+
+	private renderStatusBorder(width: number, hiddenLineCount: number): string {
 		if (!this.embedWorkingStatus || !this.workingStatusIndicator || width <= 0) {
 			return super.renderTopBorder(width, hiddenLineCount);
 		}

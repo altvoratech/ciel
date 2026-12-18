@@ -7,27 +7,27 @@ import { CustomEditor } from "../src/modes/interactive/components/custom-editor.
 import { stripAnsi } from "../src/utils/ansi.ts";
 
 describe("CustomEditor status bar integration", () => {
-	it("renders the status bar above the editor and offsets mouse coordinates", () => {
+	it("renders the status bar below the editor and keeps clicks on it from moving the cursor", () => {
 		const keybindings = new KeybindingsManager();
 		setKeybindings(keybindings);
 		const editor = new CustomEditor(new TuiMainScreen(new VirtualTerminal()), defaultEditorTheme, keybindings);
 		const invalidate = vi.fn();
 		editor.setStatusLine({
-			render: (width) => [`>_ Ciel ${width}`, "ctx 10%"],
+			render: (width) => [`~/project ${width}`, "ctx 10%"],
 			invalidate,
 		});
-		const lines = editor.render(40);
-		expect(stripAnsi(lines[0] ?? "")).toBe(">_ Ciel 40");
-		expect(stripAnsi(lines[1] ?? "")).toBe("ctx 10%");
-		expect(stripAnsi(lines[2] ?? "")).toContain("─");
+		const lines = editor.render(40).map((line) => stripAnsi(line));
+		expect(lines[0]).toMatch(/^╭─+╮$/);
+		expect(lines.at(-3)).toMatch(/^╰─+╯$/);
+		expect(lines.slice(-2)).toEqual(["~/project 40", "ctx 10%"]);
 		expect(
 			editor.handleMouse({
 				type: "click",
 				button: "left",
 				x: 1,
-				y: 0,
+				y: lines.length - 1,
 				screenX: 1,
-				screenY: 0,
+				screenY: lines.length - 1,
 				width: 40,
 				height: 20,
 				shift: false,
@@ -47,8 +47,8 @@ describe("CustomEditor status bar integration", () => {
 		editor.setText("hello\n界界界界界界界界界界界界界界界界界界界界界界界界界界界界");
 		for (const width of [20, 21, 40, 200]) {
 			const lines = editor.render(width).map((line) => stripAnsi(line));
-			expect(lines[0]).toBe("status");
-			const box = lines.slice(1);
+			expect(lines.at(-1)).toBe("status");
+			const box = lines.slice(0, -1);
 			for (const line of box) expect(visibleWidth(line)).toBe(width);
 			expect(box[0]).toMatch(/^╭─+╮$/);
 			expect(box.at(-1)).toMatch(/^╰─+╯$/);
@@ -59,8 +59,8 @@ describe("CustomEditor status bar integration", () => {
 		const click = {
 			type: "click",
 			button: "left",
-			y: 2,
-			screenY: 2,
+			y: 1,
+			screenY: 1,
 			width: 40,
 			height: 20,
 			shift: false,
@@ -73,6 +73,26 @@ describe("CustomEditor status bar integration", () => {
 		editor.handleMouse({ ...click, x: 5, screenX: 5 });
 		expect(editor.getCursor()).toEqual({ line: 0, col: 3 });
 		// Too narrow for a box: the plain rules remain.
-		expect(stripAnsi(editor.render(19)[1] ?? "")).toBe("─".repeat(19));
+		expect(stripAnsi(editor.render(19)[0] ?? "")).toBe("─".repeat(19));
+	});
+
+	it("draws the brand, project and mode in the top border and drops what does not fit", () => {
+		const keybindings = new KeybindingsManager();
+		setKeybindings(keybindings);
+		const editor = new CustomEditor(new TuiMainScreen(new VirtualTerminal()), defaultEditorTheme, keybindings);
+		editor.setStatusLine({ render: () => ["status"], invalidate: () => {} });
+		editor.setBorderTitle(() => ({
+			left: [">_ Ciel · ciel", "ciel"],
+			right: ["modo: Plan · instruções: qwen", "modo: Plan"],
+		}));
+		const top = (width: number) => stripAnsi(editor.render(width)[0] ?? "");
+		expect(top(80)).toMatch(/^╭─ >_ Ciel · ciel ─+ modo: Plan · instruções: qwen ─╮$/);
+		expect(top(40)).toMatch(/^╭─ >_ Ciel · ciel ─+ modo: Plan ─╮$/);
+		expect(top(24)).toMatch(/^╭─ ciel ─+╮$/);
+		for (const width of [20, 24, 40, 80]) expect(visibleWidth(top(width))).toBe(width);
+		// Without a box there is no title.
+		expect(top(19)).toBe("─".repeat(19));
+		editor.setBorderTitle(undefined);
+		expect(top(80)).toMatch(/^╭─+╮$/);
 	});
 });
