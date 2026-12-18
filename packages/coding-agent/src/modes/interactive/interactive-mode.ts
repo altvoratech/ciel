@@ -86,7 +86,6 @@ import {
 import { formatCacheWarmingStatus, formatCacheWarmingUsage } from "../../core/cache-warmer.ts";
 import {
 	exportPlan,
-	isPlanMarkdown,
 	listPlans,
 	readPlanFile,
 	resolveSavedPlan,
@@ -660,6 +659,8 @@ export class InteractiveMode {
 	private pendingTools = new Map<string, ToolExecutionComponent>();
 	private readonly toolGroups = new Map<ToolExecutionComponent, ToolGroupComponent>();
 	private activeToolGroup: ToolGroupComponent | undefined;
+	/** The newest group in the chat; it alone shows the expansion hint. */
+	private lastToolGroup: ToolGroupComponent | undefined;
 	private renderedLiveMetricsEntry?: string;
 
 	// Tool output expansion state
@@ -1254,10 +1255,10 @@ export class InteractiveMode {
 			const compactOnboarding = () =>
 				theme.fg(
 					"dim",
-					`${keyText("app.tools.expand")} para ver a ajuda completa${showDetails ? " e os recursos carregados" : ""}.`,
+					`${keyText("app.tools.expand")} to show the full help${showDetails ? " and loaded resources" : ""}.`,
 				);
 			const onboarding = () =>
-				theme.fg("dim", `Pergunte ao ${APP_TITLE} como usar ou estender a CLI. Ele pode consultar a documentação.`);
+				theme.fg("dim", `Ask ${APP_TITLE} how to use or extend the CLI. It can read the documentation.`);
 			const header = new BuiltInHeader(
 				() => `${withLogo(compactInstructions())}\n${compactOnboarding()}`,
 				() => `${withLogo(expandedInstructions())}\n\n${onboarding()}`,
@@ -2131,7 +2132,7 @@ export class InteractiveMode {
 					});
 				addLoadedSection(
 					"Skills",
-					() => theme.fg("dim", `${skills.length} · sob demanda`),
+					() => theme.fg("dim", `${skills.length} · on demand`),
 					skillList,
 					"mdHeading",
 					" ",
@@ -2487,6 +2488,7 @@ export class InteractiveMode {
 	private clearChat(): void {
 		this.chatContainer.clear();
 		this.activeToolGroup = undefined;
+		this.lastToolGroup = undefined;
 		this.renderedLiveMetricsEntry = undefined;
 		this.toolGroups.clear();
 	}
@@ -4195,6 +4197,20 @@ export class InteractiveMode {
 		this.ui.requestRender();
 	}
 
+	/**
+	 * Confirm a setting or a copy in the footer's status slot for a few seconds. The transcript keeps the
+	 * conversation; such confirmations only matter right after the action. A custom footer has no status
+	 * slot, so the confirmation goes to the transcript instead.
+	 */
+	private showNotice(message: string): void {
+		if (this.customFooter) {
+			this.showStatus(message);
+			return;
+		}
+		this.footer.showNotice(message);
+		this.ui.requestRender();
+	}
+
 	private addCustomEntryToChat(entry: Extract<SessionEntry, { type: "custom" }>): void {
 		const renderer = this.session.extensionRunner.getEntryRenderer(entry.customType);
 		if (!renderer) {
@@ -4374,11 +4390,13 @@ export class InteractiveMode {
 			return;
 		}
 		if (kind) {
-			const group = new ToolGroupComponent(kind);
+			const group = new ToolGroupComponent(kind, this.outputPad);
 			component.setGrouped();
 			group.addTool(component);
 			this.toolGroups.set(component, group);
 			this.chatContainer.addChild(group);
+			this.lastToolGroup?.setHint(false);
+			this.lastToolGroup = group;
 			this.activeToolGroup = group;
 			return;
 		}
@@ -5008,11 +5026,11 @@ export class InteractiveMode {
 	private cycleThinkingLevel(): void {
 		const newLevel = this.session.cycleThinkingLevel();
 		if (newLevel === undefined) {
-			this.showStatus("Current model does not support thinking");
+			this.showNotice("Current model does not support thinking");
 		} else {
 			this.footer.invalidate();
 			this.updateEditorBorderColor();
-			this.showStatus(`Thinking level: ${newLevel}`);
+			this.showNotice(`Thinking level: ${newLevel}`);
 		}
 	}
 
@@ -5021,13 +5039,13 @@ export class InteractiveMode {
 			const result = await this.session.cycleModel(direction);
 			if (result === undefined) {
 				const msg = this.session.scopedModels.length > 0 ? "Only one model in scope" : "Only one model available";
-				this.showStatus(msg);
+				this.showNotice(msg);
 			} else {
 				this.footer.invalidate();
 				this.updateEditorBorderColor();
 				const thinkingStr =
 					result.model.reasoning && result.thinkingLevel !== "off" ? ` (thinking: ${result.thinkingLevel})` : "";
-				this.showStatus(`Switched to ${result.model.name || result.model.id}${thinkingStr}`);
+				this.showNotice(`Switched to ${result.model.name || result.model.id}${thinkingStr}`);
 				void this.maybeWarnAboutAnthropicSubscriptionAuth(result.model);
 			}
 		} catch (error) {
@@ -5054,7 +5072,7 @@ export class InteractiveMode {
 				}
 			}
 		}
-		this.showStatus(`Tool output: ${expanded ? "expanded" : "collapsed"}`);
+		this.showNotice(`Tool output: ${expanded ? "expanded" : "collapsed"}`);
 	}
 
 	/** Update rendered assistant messages without rebuilding live tool components. */
@@ -5071,7 +5089,7 @@ export class InteractiveMode {
 		this.hideThinkingBlock = !this.hideThinkingBlock;
 		this.settingsManager.setHideThinkingBlock(this.hideThinkingBlock);
 		this.updateThinkingBlockVisibility();
-		this.showStatus(`Thinking blocks: ${this.hideThinkingBlock ? "hidden" : "visible"}`);
+		this.showNotice(`Thinking blocks: ${this.hideThinkingBlock ? "hidden" : "visible"}`);
 	}
 
 	private async handleOpenExternalEditor(): Promise<void> {
@@ -5493,11 +5511,11 @@ export class InteractiveMode {
 					onHttpIdleTimeoutMsChange: (timeoutMs) => {
 						this.settingsManager.setHttpIdleTimeoutMs(timeoutMs);
 						configureHttpDispatcher(timeoutMs);
-						this.showStatus(`HTTP idle timeout: ${formatHttpIdleTimeoutMs(timeoutMs)}`);
+						this.showNotice(`HTTP idle timeout: ${formatHttpIdleTimeoutMs(timeoutMs)}`);
 					},
 					onCacheWarmingModeChange: (mode) => {
 						this.session.setCacheWarmingMode(mode);
-						this.showStatus(`Cache warming: ${mode}`);
+						this.showNotice(`Cache warming: ${mode}`);
 					},
 					onModelThinkingLevelChange: (provider, modelId, level) => {
 						this.settingsManager.setModelThinkingLevel(provider, modelId, level);
@@ -5603,7 +5621,7 @@ export class InteractiveMode {
 						}
 						this.settingsManager.setTuiMode(mode);
 						if (!this.activeStatusIndicator) this.statusContainer.clear();
-						this.showStatus(`TUI mode: ${mode}`);
+						this.showNotice(`TUI mode: ${mode}`);
 					},
 					onFullscreenExitOutputChange: (output) => {
 						this.settingsManager.setFullscreenExitOutput(output);
@@ -5660,7 +5678,7 @@ export class InteractiveMode {
 			this.session.setThinkingLevel(level, { persist });
 			this.footer.invalidate();
 			this.updateEditorBorderColor();
-			this.showStatus(persist ? `Default thinking level: ${level}` : `Thinking level: ${level}`);
+			this.showNotice(persist ? `Default thinking level: ${level}` : `Thinking level: ${level}`);
 		} catch (error) {
 			this.showError(error instanceof Error ? error.message : String(error));
 		}
@@ -5699,7 +5717,7 @@ export class InteractiveMode {
 				await this.session.setModel(model, { persist: false });
 				this.footer.invalidate();
 				this.updateEditorBorderColor();
-				this.showStatus(`Model: ${model.id}`);
+				this.showNotice(`Model: ${model.id}`);
 				void this.maybeWarnAboutAnthropicSubscriptionAuth(model);
 			} catch (error) {
 				this.showError(error instanceof Error ? error.message : String(error));
@@ -5844,7 +5862,7 @@ export class InteractiveMode {
 					this.footer.invalidate();
 					this.updateEditorBorderColor();
 					done();
-					this.showStatus(persist ? `Default model: ${model.provider}/${model.id}` : `Model: ${model.id}`);
+					this.showNotice(persist ? `Default model: ${model.provider}/${model.id}` : `Model: ${model.id}`);
 					void this.maybeWarnAboutAnthropicSubscriptionAuth(model);
 				} catch (error) {
 					done();
@@ -5938,7 +5956,7 @@ export class InteractiveMode {
 							enabledIds.every((id) => availableModelIds.has(id));
 						const newPatterns = enabledIds === null || allEnabled ? undefined : enabledIds;
 						this.settingsManager.setEnabledModels(newPatterns ? [...newPatterns] : undefined);
-						this.showStatus("Model selection saved to settings");
+						this.showNotice("Model selection saved to settings");
 					},
 					onCancel: () => {
 						done();
@@ -6198,7 +6216,7 @@ export class InteractiveMode {
 				}
 				try {
 					await copyToClipboard(text);
-					this.showStatus("Copied selected message to clipboard");
+					this.showNotice("Copied selected message to clipboard");
 				} catch (error) {
 					this.showError(error instanceof Error ? error.message : String(error));
 				}
@@ -7185,7 +7203,7 @@ export class InteractiveMode {
 			if (options.flashConfirmation && this.ui instanceof TuiAltScreen) {
 				this.ui.flash("Copied!");
 			} else {
-				this.showStatus("Copied last agent message to clipboard");
+				this.showNotice("Copied last agent message to clipboard");
 			}
 		} catch (error) {
 			this.showError(error instanceof Error ? error.message : String(error));
@@ -7214,10 +7232,6 @@ export class InteractiveMode {
 		return this.loadedPlan;
 	}
 
-	private getPlanText(): string | undefined {
-		return this.getActiveLoadedPlan()?.text ?? this.session.getLastAssistantText();
-	}
-
 	private showPlanDocument(text: string, title?: string): void {
 		this.chatContainer.addChild(new Spacer(1));
 		this.chatContainer.addChild(
@@ -7237,7 +7251,7 @@ export class InteractiveMode {
 	}
 
 	private async showPlanSelector(): Promise<void> {
-		const plans = listPlans(this.sessionManager.getCwd());
+		const plans = listPlans(this.sessionManager.getCwd(), this.runtimeHost.services.agentDir);
 		if (plans.length === 0) {
 			this.showStatus("Nenhum plano salvo. Use /plano salvar para guardar o plano atual.");
 			return;
@@ -7265,10 +7279,11 @@ export class InteractiveMode {
 		const action = (match?.[1] ?? "abrir").toLowerCase();
 		const argument = match?.[2]?.trim() ?? "";
 		const cwd = this.sessionManager.getCwd();
+		const agentDir = this.runtimeHost.services.agentDir;
 		if (action === "abrir" || action === "mostrar") {
 			if (argument) {
 				try {
-					const found = resolveSavedPlan(argument, cwd);
+					const found = resolveSavedPlan(argument, cwd, agentDir);
 					if (!found) {
 						this.showError(`Plano não encontrado: ${argument}`);
 						return;
@@ -7282,8 +7297,8 @@ export class InteractiveMode {
 				return;
 			}
 			const activePlan = this.getActiveLoadedPlan();
-			const planText = activePlan?.text ?? this.session.getLastAssistantText();
-			if (planText && (isPlanMarkdown(planText) || this.session.cielMode === "plan")) {
+			const planText = activePlan?.text ?? this.session.getCurrentPlanText();
+			if (planText) {
 				const title = activePlan?.title ?? planText.match(/^#\s+(.+)$/m)?.[1];
 				this.showPlanDocument(planText, title);
 				return;
@@ -7292,15 +7307,15 @@ export class InteractiveMode {
 			return;
 		}
 		if (action === "salvar" || action === "exportar") {
-			const planText = this.getPlanText();
-			if (!planText || (!isPlanMarkdown(planText) && this.session.cielMode !== "plan")) {
+			const planText = this.getActiveLoadedPlan()?.text ?? this.session.getCurrentPlanText();
+			if (!planText) {
 				this.showError("Nenhum plano atual para salvar. Gere um plano em Planejamento primeiro.");
 				return;
 			}
 			try {
 				const saved =
 					action === "salvar"
-						? savePlan(planText, { cwd, name: argument || undefined })
+						? savePlan(planText, { cwd, agentDir, name: argument || undefined })
 						: exportPlan(planText, { cwd, name: argument || undefined });
 				this.setLoadedPlan(saved.path, planText, saved.title);
 				this.showStatus(
@@ -7313,7 +7328,7 @@ export class InteractiveMode {
 		}
 		if (action === "revisar") {
 			const activePlan = this.getActiveLoadedPlan();
-			const planText = activePlan?.text ?? this.session.getLastAssistantText();
+			const planText = activePlan?.text ?? this.session.getCurrentPlanText();
 			if (!planText) {
 				this.showError("Nenhum plano para revisar.");
 				return;
@@ -7329,12 +7344,12 @@ export class InteractiveMode {
 		}
 		if (action === "executar") {
 			const activePlan = this.getActiveLoadedPlan();
-			let planText = activePlan?.text ?? this.session.getLastAssistantText();
+			let planText = activePlan?.text ?? this.session.getCurrentPlanText();
 			let sourcePath = activePlan?.path;
 			let sourceTitle = activePlan?.title;
 			if (argument) {
 				try {
-					const found = resolveSavedPlan(argument, cwd);
+					const found = resolveSavedPlan(argument, cwd, agentDir);
 					if (!found) {
 						this.showError(`Plano não encontrado: ${argument}`);
 						return;
@@ -7360,7 +7375,7 @@ export class InteractiveMode {
 				return;
 			}
 			if (!sourcePath) {
-				const saved = savePlan(planText, { cwd });
+				const saved = savePlan(planText, { cwd, agentDir });
 				sourcePath = saved.path;
 				sourceTitle = saved.title;
 			}

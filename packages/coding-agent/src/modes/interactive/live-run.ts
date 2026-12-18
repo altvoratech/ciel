@@ -30,6 +30,7 @@ export class LiveRun {
 	private compacting = false;
 	private thinking = 0;
 	private written = 0;
+	private repeating = false;
 	private blocked?: ProgramStatus["kind"];
 	private permissionStart?: number;
 	turn = 0;
@@ -63,10 +64,14 @@ export class LiveRun {
 				this.phase = "waiting";
 				break;
 			case "turn_start":
+				this.repeating = false;
 				this.turn++;
 				this.lastUpdate = now;
 				this.phase = "waiting";
 				this.thinking = this.written = 0;
+				break;
+			case "ciel_thinking_loop":
+				this.repeating = true;
 				break;
 			case "message_start":
 				if (event.message.role === "assistant") this.lastUpdate = now;
@@ -127,8 +132,8 @@ export class LiveRun {
 
 	status(now = Date.now()): { text: string; color: "warning" | "accent" | "dim"; timed?: true } {
 		if (this.blocked) {
-			const what = { permission: "aprovação", question: "resposta", auth: "autenticação" };
-			return { text: `Aguardando ${what[this.blocked]}`, color: "warning" };
+			const what = { permission: "approval", question: "an answer", auth: "sign-in" };
+			return { text: `Waiting for ${what[this.blocked]}`, color: "warning" };
 		}
 		let current: ToolClock | undefined;
 		for (const tool of this.tools.values()) current = tool;
@@ -141,18 +146,20 @@ export class LiveRun {
 				timed: true,
 			};
 		}
-		if (this.compacting) return { text: "Compactando", color: "accent" };
-		if (this.phase === "idle") return { text: "Pronto", color: "dim" };
-		if (this.phase === "retry") return { text: "Nova tentativa", color: "warning" };
+		if (this.compacting) return { text: "Compacting", color: "accent" };
+		if (this.phase === "idle") return { text: "Ready", color: "dim" };
+		if (this.phase === "retry") return { text: "Retrying", color: "warning" };
 		const silence = now - this.lastUpdate;
 		if (this.phase !== "finishing" && this.warnMs > 0 && silence >= this.warnMs)
-			return { text: `Provedor sem resposta há ${elapsed(silence)}`, color: "warning", timed: true };
+			return { text: `No provider response for ${elapsed(silence)}`, color: "warning", timed: true };
+		if (this.repeating && this.phase === "thinking")
+			return { text: "Guardian · Repeated reasoning", color: "warning", timed: true };
 		const label = {
-			waiting: "Aguardando modelo",
-			thinking: `Pensando ${formatTokens(this.thinking)}`,
-			writing: `Escrevendo ${formatTokens(this.written)}`,
-			preparing: "Preparando chamada",
-			finishing: "Finalizando",
+			waiting: "Waiting for model",
+			thinking: `Thinking ${formatTokens(this.thinking)}`,
+			writing: `Writing ${formatTokens(this.written)}`,
+			preparing: "Preparing call",
+			finishing: "Finishing",
 		}[this.phase];
 		return { text: `${label} · ${elapsed(now - this.start)}`, color: "accent", timed: true };
 	}

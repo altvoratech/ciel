@@ -1,3 +1,5 @@
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { type TUI, visibleWidth } from "@earendil-works/pi-tui";
 import { beforeAll, describe, expect, it } from "vitest";
 import { withBuiltInRenderers } from "../src/core/tools/renderers/index.ts";
@@ -49,18 +51,109 @@ describe("ToolGroupComponent", () => {
 			expect(lines).toHaveLength(3);
 			for (const line of lines) expect(visibleWidth(line)).toBeLessThanOrEqual(width);
 			const text = lines.map((line) => stripAnsi(line)).join("\n");
-			expect(stripAnsi(lines[0] ?? "")).toContain("Leitura (2)");
-			expect(text).toMatch(/^├─ +✓ a\.ts:1-2 +2 linhas *$/m);
-			expect(text).toMatch(/^└─ +✓ b\.ts:1-2 +2 linhas *$/m);
+			expect(stripAnsi(lines[0] ?? "")).toContain("Read (2)");
+			expect(text).toMatch(/^ ├─ ✓ read a\.ts:1-2 +2 lines$/m);
+			expect(text).toMatch(/^ └─ ✓ read b\.ts:1-2 +2 lines$/m);
 			expect(text).not.toContain("Inspecionar arquivo");
 			expect(text).not.toContain("── OK");
 			expect(text).not.toContain("one");
+			expect(
+				group.handleMouse({
+					type: "click",
+					button: "left",
+					x: 7,
+					y: 2,
+					screenX: 7,
+					screenY: 2,
+					width,
+					height: lines.length,
+					shift: false,
+					alt: false,
+					ctrl: false,
+					clickCount: 1,
+				})?.handled,
+			).toBe(true);
+			const individual = stripAnsi(group.render(width).join("\n"));
+			expect(individual).toMatch(/^ ├─ ✓ read a\.ts/m);
+			expect(individual).toContain("one");
 			group.setExpanded(true);
 			const expanded = stripAnsi(group.render(width).join("\n"));
 			expect(expanded).toContain("Inspecionar arquivo");
-			expect(expanded).toMatch(/^│ .*one/m);
+			expect(expanded).toMatch(/^ │ .*one/m);
 			expect(expanded).toMatch(/^ {3}.*one/m);
 		}
+	});
+
+	it("aligns the verb column and the right edge with the heading, and shows the hint once", () => {
+		const group = new ToolGroupComponent("read");
+		const cwd = process.cwd();
+		const calls = [
+			["ls", { path: join(cwd, "src"), limit: 100 }, "a"],
+			["read", { path: join(cwd, "src", "a.ts") }, "one\ntwo\nthree"],
+			["ls", { path: join(homedir(), ".config-elsewhere") }, "a\nb"],
+		] as const;
+		for (const [name, args, text] of calls) {
+			const component = new ToolExecutionComponent(
+				name,
+				`${name}-${text}`,
+				args,
+				{},
+				withBuiltInRenderers(name, undefined),
+				createFakeTui(),
+				cwd,
+			);
+			component.setGrouped();
+			component.updateResult({ content: [{ type: "text", text }], isError: false, durationMs: 5 });
+			group.addTool(component);
+		}
+		for (const width of [55, 80, 120]) {
+			const lines = group.render(width).map((line) => stripAnsi(line));
+			expect(lines).toHaveLength(4);
+			// The group keeps the message margin, and every summary ends in the column where the heading rule ends.
+			for (const line of lines) expect(visibleWidth(line)).toBe(width - 1);
+			expect(lines[0]).toMatch(/^ ── Read \(3\).* to expand$/);
+			// One space after the connector, then a four-cell verb column, then the target relative to cwd.
+			expect(lines[1]).toMatch(/^ ├─ ✓ ls {3}src {2,}1 item$/);
+			expect(lines[2]).toMatch(/^ ├─ ✓ read src\/a\.ts {2,}3 lines$/);
+			expect(lines[3]).toMatch(/^ └─ ✓ ls {3}~\/\.config-elsewhere {2,}2 items$/);
+			expect(lines[1]).not.toContain("limit");
+		}
+		group.setHint(false);
+		expect(stripAnsi(group.render(80)[0] ?? "")).not.toContain("to expand");
+		expect(group.render(80)).toHaveLength(4);
+	});
+
+	it.each(["grep", "find", "ls"])("collapses %s and restores results and warnings on expansion", (name) => {
+		const group = new ToolGroupComponent(toolGroupKind(name)!);
+		const tool = new ToolExecutionComponent(
+			name,
+			name,
+			{ pattern: "abc", path: "src" },
+			{},
+			withBuiltInRenderers(name, undefined),
+			createFakeTui(),
+			".",
+		);
+		tool.setGrouped();
+		group.addTool(tool);
+		const content = [{ type: "text" as const, text: "first.ts\nsecond.ts" }];
+		tool.updateResult({ content, isError: false });
+		for (const width of [55, 80, 120]) {
+			const lines = group.render(width);
+			expect(lines).toHaveLength(2);
+			expect(stripAnsi(lines[1])).toContain(name === "grep" ? "2 lines" : "2 items");
+			expect(visibleWidth(lines[1])).toBeLessThanOrEqual(width);
+		}
+		tool.updateResult({
+			content,
+			isError: false,
+			details: { matchLimitReached: 2, entryLimitReached: 2, resultLimitReached: 2 },
+		});
+		expect(stripAnsi(group.render(55).join("\n"))).toContain("partial result");
+		group.setExpanded(true);
+		const expanded = stripAnsi(group.render(55).join("\n"));
+		expect(expanded).toContain("second.ts");
+		expect(expanded).toContain("Truncated:");
 	});
 
 	it("supports removing a failed tool and restoring its standalone framing", () => {
@@ -93,9 +186,9 @@ describe("ToolGroupComponent", () => {
 		group.removeTool(failed);
 		failed.setGrouped(false);
 
-		expect(stripAnsi(group.render(80)[0] ?? "")).toContain("Leitura (1)");
+		expect(stripAnsi(group.render(80)[0] ?? "")).toContain("Read (1)");
 		const standaloneLines = failed.render(80).map((line) => stripAnsi(line));
 		expect(standaloneLines[0]).toBe("");
-		expect(standaloneLines.join("\n")).toContain("── Erro");
+		expect(standaloneLines.join("\n")).toContain("── × Error");
 	});
 });

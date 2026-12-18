@@ -75,9 +75,59 @@ Leituras agrupadas mostram caminho, intervalo e contagem em uma linha, sem
 fundo de sucesso. O rodapé reserva espaço para o medidor de contexto e prioriza
 custo e falhas. A orientação comum sugere tabelas Markdown para comparações.
 
-**Depois:** revisar o acoplamento inverso:
-`packages/tui/src/autocomplete.ts` conhece `skill:`. O agente pode declarar
-o grupo e a TUI cuidar da navegação, da busca e da conclusão sem espaço.
+### Quarta entrega — conversa, ferramentas e autocomplete
+
+As margens identificam Você e Ciel. O editor delimita a entrada e o rodapé
+aproxima o medidor do percentual de contexto. Em `tmux`, a conversa com
+tabela foi exibida em 55, 80 e 120 colunas nos temas Ciel, claro e escuro,
+incluindo retomada com `--continue`.
+
+Correção após o uso real: a primeira versão do editor só tinha os cantos
+arredondados e o cursor ficava na mesma coluna deles, fora da caixa. A caixa
+agora é fechada, com trilhos laterais e um espaço interno. O texto quebra
+quatro colunas mais estreito, o clique do mouse compensa o deslocamento e
+abaixo de 20 colunas voltam as linhas simples. Verificado em 197, 80, 55 e 21
+colunas, com texto longo e caracteres largos.
+
+### Quinta entrega — gramática dos blocos de ferramentas
+
+Na sessão real, as linhas agrupadas tinham dois espaços entre o conector e o
+`✓`, o total terminava uma coluna antes da dica `ctrl+o`, `ls` mostrava o verbo
+e a leitura não, os caminhos eram absolutos e a dica se repetia em cada grupo.
+Os blocos isolados usavam a palavra `OK`, e o rótulo `Ciel` ocupava a linha em
+branco que o separava das ferramentas.
+
+```text
+ ── Leitura (2) · 6 ms ────────────────────────────────────
+ ├─ ✓ ls   src                                        1 item
+ └─ ✓ read a.txt                                    3 linhas
+
+ ── ✓ 4 ms  Ajustar a.txt
+ edit a.txt  +1 -1
+```
+
+- Linha agrupada: `✓ verbo alvo` com a coluna do verbo em quatro células,
+  caminho relativo ao diretório de trabalho (`~` fora dele) e resumo na borda
+  direita, sem preenchimento extra do `Box`.
+- O grupo usa a margem `outputPad` das mensagens e responde à configuração.
+- A dica de expansão aparece só no grupo mais recente; Ctrl+O e o clique
+  continuam valendo para todos.
+- Estado dos blocos isolados: `✓`, `◉ Em andamento`, `○ Preparando`, `× Erro`.
+- `edit` perde as linhas vazias internas; o rótulo `Ciel` volta a ter a linha
+  em branco acima.
+
+`grep`, `find` e `ls` agrupados resumem as linhas ou itens retornados.
+O aviso de resultado parcial substitui a contagem quando há limite.
+`write` mostra linhas gravadas e `edit` mostra adições e remoções junto ao
+diff. Bash e MCP usam prévias sem linha vazia. O mapa já resume totais e
+o CodeMode já agrega as chamadas na árvore.
+
+O agente fornece comandos `grupo:nome`. A TUI agrupa pelos dois-pontos,
+preserva a busca ao abrir o grupo e não depende de `skill:`.
+
+Recursos Markdown do Pi: tabelas para comparações, listas para etapas,
+links para referências e blocos de código para exemplos. Diagramas simples
+podem usar texto monoespaçado; o terminal não interpreta Mermaid.
 
 ## Referência visual
 

@@ -67,6 +67,11 @@
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
   ));
   const turnNumber = (index) => String(index + 1).padStart(2, '0');
+  const seconds = (ms) => ms > 0 ? `${(ms / 1000).toFixed(2).replace('.', ',')} s` : '—';
+  function timing(turn) {
+    const measured = turn.timeline?.filter(step => step.modelMs > 0).length;
+    return `Total: ${seconds(turn.elapsedMs)} · Modelo: ${seconds(turn.modelMs)} · Média: ${seconds(turn.modelMs / measured)}`;
+  }
 
   function save(name, mime, text) {
     const url = URL.createObjectURL(new Blob([text], { type: mime }));
@@ -105,7 +110,7 @@
       const meta = document.createElement('div');
       meta.className = 'digest-meta';
       let html = `<span>Turno ${turnNumber(index)}</span><span>${escapeHtml(turn.outcome || 'Sem resposta final')}</span>` +
-        `<span>Chamadas ao modelo: ${turn.steps}</span><span>Usos de ferramentas: ${turn.calls}</span>`;
+        `<span>Chamadas ao modelo: ${turn.steps}</span><span>Usos de ferramentas: ${turn.calls}</span><span>${timing(turn)}</span>`;
       if (turn.failures) html += `<span class="digest-warning">Falhas: ${turn.failures}</span>`;
       for (const signal of turn.signals || []) html += `<div>◆ Guardian · ${escapeHtml(signal)}</div>`;
       meta.innerHTML = html;
@@ -146,19 +151,27 @@
     </details>` : '';
 
   const rows = activity.map((turn, index) => {
-    const classes = ['digest-turn'];
+    const classes = ['digest-turn-row'];
+    const timeline = turn.timeline || [];
+    const advised = timeline.filter(step => step.advised).length;
     if (turn.failures) classes.push('failed');
-    if ((turn.signals || []).length) classes.push('alert');
+    if ((turn.signals || []).length || advised) classes.push('alert');
     const signals = (turn.signals || []).length ? ' · <span class="digest-warning">◆ Guardian</span>' : '';
     const failures = turn.failures ? ` · <span class="digest-warning">Falhas: ${turn.failures}</span>` : '';
-    return `<button type="button" class="${classes.join(' ')}" data-entry-id="${escapeHtml(turn.entryId || '')}">
+    return `<div class="${classes.join(' ')}"><button type="button" class="digest-turn ${classes.slice(1).join(' ')}" data-entry-id="${escapeHtml(turn.entryId || '')}">
       <span class="digest-turn-number">${turnNumber(index)}</span>
       <span class="digest-turn-body">
         <span class="digest-turn-outcome ${turn.outcome === 'Concluído' ? 'ok' : 'warn'}">${escapeHtml(turn.outcome || 'Sem resposta final')}</span>
         <span class="digest-turn-prompt">${escapeHtml((turn.prompt || '').slice(0, 240))}</span>
-        <span class="digest-turn-counts">Chamadas: ${turn.steps} · Ferramentas: ${turn.calls}${failures}${signals}</span>
+        <span class="digest-turn-counts">Chamadas: ${turn.steps} · Ferramentas: ${turn.calls}${failures}${signals}${advised ? ` · Orientações: ${advised}` : ''}</span>
+        <span class="digest-turn-counts">${timing(turn)}</span>
       </span>
-    </button>`;
+    </button>${timeline.length ? `<details>
+      <summary>Tempo e ferramentas por chamada</summary>
+      <table><tr><th>Chamada</th><th>Modelo</th><th>Diretas</th><th>Aninhadas</th></tr>
+      ${timeline.map((step, i) => `<tr><td>${turnNumber(i)}${step.advised ? ' · Guardian' : ''}</td><td>${seconds(step.modelMs)}</td><td>${step.direct}</td><td>${step.nested}</td></tr>`).join('')}
+      </table><div class="digest-note">Guardian indica orientação após a chamada. — indica tempo indisponível.</div>
+    </details>` : ''}</div>`;
   }).join('');
 
   const panel = document.createElement('section');
@@ -178,7 +191,8 @@
       <div><b>${digest.calls}</b>Usos de ferramentas</div>
       <div><b>${digest.failures}</b>Falhas de ferramentas</div>
       <div><b>${digest.compactions}</b>Compactações</div>
-      <div><b>${digest.signals}</b>Guardian</div>
+      <div><b>${digest.signals}</b>Sinais retrospectivos</div>
+      <div><b>${activity.reduce((sum, turn) => sum + (turn.timeline || []).filter(step => step.advised).length, 0)}</b>Orientações do Guardian</div>
     </div>
     <div class="header-info">
       <div class="info-item"><span class="info-label">Tokens</span><span class="info-value">${usage.input || 0} de entrada · ${usage.output || 0} de saída</span></div>
@@ -203,7 +217,7 @@
 
   function applyFilter(filter) {
     let visible = 0;
-    for (const row of panel.querySelectorAll('.digest-turn')) {
+    for (const row of panel.querySelectorAll('.digest-turn-row')) {
       const show = !filter || row.classList.contains(filter);
       row.hidden = !show;
       if (show) visible++;

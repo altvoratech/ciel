@@ -7,6 +7,7 @@ import {
 	extractPlanTitle,
 	formatPlansList,
 	getPlansDir,
+	isCompletePlan,
 	isPlanMarkdown,
 	listPlans,
 	planSlug,
@@ -49,6 +50,29 @@ describe("Ciel plans", () => {
 		expect(isPlanMarkdown("Uma resposta comum sem plano.")).toBe(false);
 	});
 
+	it("requires a real title and populated numbered phases outside code blocks for autosave", () => {
+		expect(isCompletePlan(plan)).toBe(true);
+		expect(isCompletePlan("# Design\r\n## Phase 1: UI\r\n- Render the panel.")).toBe(true);
+		expect(isCompletePlan("# Teste\n## Etapa 2\nTestar.")).toBe(true);
+		for (const text of [
+			"Qual opção?",
+			"# Plano\n## Objetivo\nDecidir.",
+			"# Exemplo\n```md\n## Fase 1\nExemplo\n```",
+			"## Fase 1\nPasso sem título",
+			"# Plano\n## Fase 1\nQual arquivo?",
+			`${plan}\n## Fase 2\n`,
+			`${plan}\n~~~ts\nunfinished`,
+		])
+			expect(isCompletePlan(text)).toBe(false);
+	});
+
+	it("saves and renders numbered phases without requiring a translated keyword", () => {
+		const text = "# 移行手順\n\n## 1 — 準備\n\n- 設定を確認する。";
+		expect(isCompletePlan(text)).toBe(true);
+		expect(transformPlanMarkdown(text, 80)).toContain("---\n\n## 1 — 準備");
+		expect(isCompletePlan(`${text}\n## 2 — 検証`)).toBe(false);
+	});
+
 	it("saves in the profile project library and exports under project plan/", () => {
 		root = mkdtempSync(join(tmpdir(), "ciel-plans-"));
 		const agentDir = join(root, "agent");
@@ -60,6 +84,9 @@ describe("Ciel plans", () => {
 		expect(readFileSync(saved.path, "utf-8")).toContain("# Organização da TUI");
 		const again = savePlan(plan, { cwd, agentDir, now });
 		expect(again.path).toBe(saved.path);
+		const tomorrow = new Date("2026-12-18T12:00:00Z");
+		expect(savePlan(plan, { cwd, agentDir, now: tomorrow }).path).toBe(saved.path);
+		expect(savePlan(plan, { cwd: root, agentDir, now: tomorrow }).path).not.toBe(saved.path);
 		const changed = savePlan(plan.replace("Deixar", "Manter"), { cwd, agentDir, now });
 		expect(changed.path).toBe(join(getPlansDir(cwd, agentDir), "2026-12-17-organizacao-da-tui-2.md"));
 		expect(saved.path.startsWith(join(agentDir, "projects"))).toBe(true);

@@ -163,7 +163,7 @@ describe("AssistantMessageComponent", () => {
 			undefined,
 			"",
 		);
-		expect(withText.render(80).map((line) => stripAnsi(line).trim())).toEqual(["", "answer"]);
+		expect(withText.render(80).map((line) => stripAnsi(line).trim())).toEqual(["", "gpt-4o-mini", "answer"]);
 	});
 
 	test("keeps label row and spacing for hidden thinking with a label", () => {
@@ -176,7 +176,13 @@ describe("AssistantMessageComponent", () => {
 			]),
 			true,
 		);
-		expect(component.render(80).map((line) => stripAnsi(line).trim())).toEqual(["", "Thinking...", "", "answer"]);
+		expect(component.render(80).map((line) => stripAnsi(line).trim())).toEqual([
+			"",
+			"Thinking...",
+			"",
+			"gpt-4o-mini",
+			"answer",
+		]);
 	});
 
 	test("collapses individual thinking runs when clicked", () => {

@@ -1,0 +1,1 @@
+Three consecutive searches returned no matches. Check the original request for an explicit path. Ignore rules can hide files. Verify the expected directory once; if the requested file is still missing, stop and notify the user.

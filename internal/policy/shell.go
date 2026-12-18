@@ -438,7 +438,8 @@ func (i *inspection) files(c command) error {
 		}
 	case "mv", "cp", "install", "ln":
 		if flag(args, "t", "--target-directory") {
-			return errTarget
+			i.add(Deny, "target-directory", "Cannot verify -t/--target-directory. Put the existing destination directory last, after all explicit sources. Preserve overwrite safeguards.", c.head, c.head)
+			return nil
 		}
 		if len(pos) >= 2 {
 			dest, err := canonical(c.cwd, pos[len(pos)-1])

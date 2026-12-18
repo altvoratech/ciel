@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { collectTurnMetrics, formatRequestMetrics, latestTurnMetrics } from "../src/core/request-metrics.ts";
+import {
+	collectTurnMetrics,
+	formatRequestMetrics,
+	latestTurnMetrics,
+	requestProgress,
+} from "../src/core/request-metrics.ts";
 import type { SessionEntry } from "../src/core/session-manager.ts";
 
 function usage(input: number, output: number, cost: number) {
@@ -63,7 +68,31 @@ describe("request metrics in the transcript", () => {
 
 	it("formats metrics as a single compact line", () => {
 		const first = collectTurnMetrics(entries).get("a1-final")!;
-		expect(formatRequestMetrics(first)).toBe("10.0s · 350 tokens · 1 chamada · 1 erro · $0.300");
+		expect(formatRequestMetrics(first)).toBe("10.0s · 350 tokens · 1 call · 1 error · $0.300");
+	});
+
+	it("counts nested calls like the digest without charging their usage twice", () => {
+		const batch = entry("batch", "2026-12-17T10:00:04.000Z", {
+			role: "toolResult",
+			toolName: "ciel_consulta",
+			isError: false,
+			usage: usage(10, 5, 0.01),
+			nestedCalls: {
+				complete: true,
+				calls: [
+					{ name: "read", status: "error" },
+					{ name: "read", status: "ok" },
+				],
+			},
+		});
+		const running = [entries[0], batch];
+		expect(requestProgress(running)).toMatchObject({
+			calls: 3,
+			errors: 1,
+			tools: "ciel_consulta, read ×2",
+			tokens: 15,
+		});
+		expect(latestTurnMetrics([...running, entries[3]])).toMatchObject({ calls: 3, errors: 1, tokens: 245 });
 	});
 
 	it("includes usage entries and ignores unfinished tool-call-only turns", () => {
@@ -93,5 +122,34 @@ describe("request metrics in the transcript", () => {
 			}),
 		];
 		expect(latestTurnMetrics(unfinished)).toBeUndefined();
+	});
+
+	it("reports the latest request while it still runs", () => {
+		const running: SessionEntry[] = [
+			...entries,
+			entry("u3", "2026-12-17T10:02:00.000Z", { role: "user", content: "third" }),
+			entry("a3-tool", "2026-12-17T10:02:02.000Z", {
+				role: "assistant",
+				content: [{ type: "toolCall", id: "call-3", name: "bash", arguments: {} }],
+				usage: usage(10, 5, 0.01),
+			}),
+			entry("tr3", "2026-12-17T10:02:04.000Z", {
+				role: "toolResult",
+				toolCallId: "call-3",
+				toolName: "bash",
+				content: [],
+				isError: false,
+			}),
+		];
+		expect(requestProgress(running)).toEqual({
+			durationMs: 4_000,
+			tokens: 15,
+			calls: 1,
+			errors: 0,
+			tools: "bash",
+			cost: 0.01,
+		});
+		expect(requestProgress(running.slice(0, -2))).toBeUndefined();
+		expect(requestProgress([])).toBeUndefined();
 	});
 });

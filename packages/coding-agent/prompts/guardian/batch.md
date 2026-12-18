@@ -1,0 +1,1 @@
+Nested operations recorded: {{total}}; failed: {{failed}}; unfinished: {{unfinished}}. Script completion does not imply successful operations. Preserve successful results, diagnose failures before retrying, and report incomplete coverage.

@@ -98,11 +98,13 @@ export const codemodeRenderers: Pick<
 			if (shown.length < calls.length) {
 				const hidden = calls.length - shown.length;
 				const failures = calls.slice(0, hidden).filter((call) => call.status === "error").length;
-				const summary = failures ? theme.fg("error", `${failures} ${failures === 1 ? "falha" : "falhas"} · `) : "";
-				const label = hidden === 1 ? "chamada anterior" : "chamadas anteriores";
+				const summary = failures
+					? theme.fg("error", `${failures} ${failures === 1 ? "failure" : "failures"} · `)
+					: "";
+				const label = hidden === 1 ? "earlier call" : "earlier calls";
 				component.addChild(
 					new Text(
-						`${summary}${theme.fg("muted", `… ${hidden} ${label}`)} · ${keyHint("app.tools.expand", "para expandir")}`,
+						`${summary}${theme.fg("muted", `… ${hidden} ${label}`)} · ${keyHint("app.tools.expand", "to expand")}`,
 						0,
 						0,
 					),

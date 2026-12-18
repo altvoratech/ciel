@@ -33,6 +33,7 @@ const env = {
 
 const requests = [];
 const blocked = Promise.withResolvers();
+const plan = "# Plano de teste\n\n## Fase 1 — Leitura\n\n1. Conferir o arquivo.";
 function messageText({ content }) {
 	return Array.isArray(content) ? content.map((part) => part.text).join("") : content;
 }
@@ -65,7 +66,7 @@ const server = createServer(async (request, response) => {
 			},
 		];
 	} else {
-		delta.content = "smoke-ok";
+		delta.content = messageText(requests.at(-1).messages.at(-1)) === "Plan the test" ? plan : "smoke-ok";
 	}
 	const choice = { index: 0, delta, finish_reason: delta.tool_calls ? "tool_calls" : "stop" };
 	const event = { id: `chatcmpl-${requests.length}`, object: "chat.completion.chunk", model: "local", choices: [choice] };
@@ -211,6 +212,12 @@ try {
 	assert.match(messageText(requests.at(-1).messages.at(-1)), /Read-only/);
 	assert.ok(!existsSync(join(cwd, "generated")));
 	console.log("Ciel: print resumed Plan and blocked an undeclared write.");
+	assert.equal(await run([...args, "--continue", "Plan the test"]), plan);
+	const afterPlan = requests.length;
+	assert.match(await run([...args, "--continue", "/planos"]), /Plano de teste · pessoal/);
+	assert.equal(requests.length, afterPlan);
+	assert.ok(!existsSync(join(cwd, "plan")));
+	console.log("Ciel: Plan autosave preserved stdout and reopened the personal library in another process.");
 	const state = JSON.parse(
 		await run(["--continue", "--no-extensions"], { entry: rpc, input: '{"id":"state","type":"get_state"}\n' }),
 	);
@@ -238,6 +245,7 @@ try {
 		assert.equal(memory.sessionFile, undefined);
 		assert.equal(memory.messageCount, 0);
 		assert.equal(requests.length, calls);
+		assert.equal(await query("prompt", "--continue", "/plano"), plan);
 		assert.equal(await query("prompt", "--continue", "/ciel modo status", "/ciel modo build"), "Modo Ciel: Planejamento\nModo Ciel: Implementação");
 		assert.equal(requests.length, calls);
 		console.log("Ciel Go: RPC state and resume matched the TypeScript runtime without model calls.");

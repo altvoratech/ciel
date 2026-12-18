@@ -8,9 +8,13 @@ import { VirtualTerminal } from "../../tui/test/virtual-terminal.ts";
 import type { AutocompleteProviderFactory } from "../src/core/extensions/types.ts";
 import type { QuietStartup } from "../src/core/settings-manager.ts";
 import type { SourceInfo } from "../src/core/source-info.ts";
+import { withBuiltInRenderers } from "../src/core/tools/renderers/index.ts";
 import type { AuthSelectorProvider } from "../src/modes/interactive/components/oauth-selector.ts";
+import { ToolExecutionComponent } from "../src/modes/interactive/components/tool-execution.ts";
+import { ToolGroupComponent } from "../src/modes/interactive/components/tool-group.ts";
 import { InteractiveMode } from "../src/modes/interactive/interactive-mode.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
+import { stripAnsi } from "../src/utils/ansi.ts";
 
 function renderLastLine(container: Container, width = 120): string {
 	const last = container.children[container.children.length - 1];
@@ -156,7 +160,7 @@ describe("InteractiveMode.setToolsExpanded", () => {
 			chatContainer: { children: [chatChild] },
 			pendingMessagesContainer: { children: [] },
 			ui: { requestRender: vi.fn() },
-			showStatus: vi.fn(),
+			showNotice: vi.fn(),
 		};
 
 		(InteractiveMode as any).prototype.setToolsExpanded.call(fakeThis, true);
@@ -165,7 +169,7 @@ describe("InteractiveMode.setToolsExpanded", () => {
 		expect(header.setExpanded).toHaveBeenCalledWith(true);
 		expect(loadedResourcesChild.setExpanded).toHaveBeenCalledWith(true);
 		expect(chatChild.setExpanded).toHaveBeenCalledWith(true);
-		expect(fakeThis.showStatus).toHaveBeenCalledWith("Tool output: expanded");
+		expect(fakeThis.showNotice).toHaveBeenCalledWith("Tool output: expanded");
 	});
 });
 
@@ -187,10 +191,11 @@ describe("InteractiveMode pending user bash output", () => {
 			pendingBashComponents,
 			compactionQueuedMessages: [],
 			session: { getSteeringMessages: () => ["steer"], getFollowUpMessages: () => [] },
+			sessionManager: { getBranch: () => [] },
 			footer: { invalidate: vi.fn() },
 			programStatus: { handleEvent: vi.fn() },
 			ui: { requestRender: vi.fn() },
-			showStatus: vi.fn(),
+			showNotice: vi.fn(),
 			checkShutdownRequested: vi.fn(async () => {}),
 			getAppKeyDisplay: () => "alt+up",
 		};
@@ -989,7 +994,7 @@ describe("InteractiveMode.showLoadedResources", () => {
 			force: false,
 		});
 
-		expect(normalizeRenderedOutput(fakeThis.loadedResourcesContainer, 40)).toBe("[Skills] 78 · sob demanda");
+		expect(normalizeRenderedOutput(fakeThis.loadedResourcesContainer, 40)).toBe("[Skills] 78 · on demand");
 	});
 
 	test("shows full resource listing when expanded", () => {
@@ -1546,5 +1551,38 @@ describe("InteractiveMode.showLoadedResources", () => {
 		const output = renderAll(fakeThis.loadedResourcesContainer);
 		expect(output).toContain("[Skill warnings]");
 		expect(output).not.toContain("[Skills]");
+	});
+});
+
+describe("InteractiveMode.addToolComponent", () => {
+	test("keeps the expansion hint on the newest tool group only", () => {
+		initTheme("dark");
+		const fakeThis: any = {
+			chatContainer: new Container(),
+			toolGroups: new Map(),
+			activeToolGroup: undefined,
+			lastToolGroup: undefined,
+		};
+		const add = (name: string) => {
+			const component = new ToolExecutionComponent(
+				name,
+				`${name}-${fakeThis.chatContainer.children.length}`,
+				{ path: "a.ts", command: "true" },
+				{},
+				withBuiltInRenderers(name, undefined),
+				{ requestRender: vi.fn() } as unknown as TUI,
+				".",
+			);
+			component.updateResult({ content: [{ type: "text", text: "ok" }], isError: false, durationMs: 1 });
+			(InteractiveMode as any).prototype.addToolComponent.call(fakeThis, component);
+		};
+		add("read");
+		add("bash");
+		add("read");
+		const groups = fakeThis.chatContainer.children.filter((child: unknown) => child instanceof ToolGroupComponent);
+		expect(groups).toHaveLength(2);
+		const headings = groups.map((group: ToolGroupComponent) => stripAnsi(group.render(80)[0] ?? ""));
+		expect(headings[0]).not.toContain("to expand");
+		expect(headings[1]).toContain("to expand");
 	});
 });

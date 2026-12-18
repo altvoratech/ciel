@@ -8,6 +8,16 @@ import { visibleWidth } from "../src/utils.ts";
 const chalk = new Chalk({ level: 3 });
 
 describe("TruncatedText component", () => {
+	it("keeps styled metadata whole across resizes, even with wide text and padding", () => {
+		const suffix = chalk.green("12 linhas");
+		const text = new TruncatedText("界界界界界界", 2, 0, suffix);
+		for (const width of [0, 1, 3, 15, 16, 20, 80]) {
+			const [line] = text.render(width);
+			assert.equal(visibleWidth(line), width);
+			assert.equal(line.endsWith(`${suffix}  `), width >= 16);
+		}
+	});
+
 	it("pads output lines to exactly match width", () => {
 		const text = new TruncatedText("Hello world", 1, 0);
 		const lines = text.render(50);

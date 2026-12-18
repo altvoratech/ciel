@@ -1,4 +1,6 @@
 // Branch preferences are state entries, never instructions supplied by the model.
+import { goReaders } from "./ciel-readers.ts";
+import { Guardian } from "./guardian.ts";
 import { BuiltinPrompts } from "./prompts/loader.ts";
 import type { SessionManager } from "./session-manager.ts";
 import type { NormalizedBuildSystemPromptOptions } from "./system-prompt.ts";
@@ -21,6 +23,7 @@ export const readerNames = new Set([
 	"ciel_skill_search",
 	"ask_question",
 	"tasklist",
+	...goReaders.map((reader) => reader.name),
 ]);
 export const listerNames = ["ls", "find", "grep"];
 
@@ -43,9 +46,12 @@ export class CielPreferences {
 	/** Listers the current read-only mode activated; the return to Build deactivates them. */
 	listers: string[] = [];
 	private readonly prompts = new BuiltinPrompts();
+	private manager?: SessionManager;
+	guardian?: Guardian;
 
 	beginRun(): void {
 		this.prompts.beginRun();
+		this.guardian = this.manager && new Guardian(this.manager);
 	}
 
 	status(model: string, customPrompt?: string): string {
@@ -57,6 +63,8 @@ export class CielPreferences {
 	}
 
 	restore(manager: SessionManager): void {
+		this.manager = manager;
+		this.guardian = undefined;
 		this.mode = "build";
 		this.enabled = true;
 		this.listers = [];
@@ -132,6 +140,7 @@ export class CielPreferences {
 			);
 		}
 		sections[modeSection] = mode.join("\n\n");
+		this.guardian?.apply(options, this.prompts);
 		// Forced prompts are projected separately. Keep the recorded sections stable.
 		if (options.customPrompt) return;
 		const core = selectedTools.length ? [this.prompts.read("core/tool-policy")] : [];

@@ -58,6 +58,9 @@ versão do pacote interno, não uma versão publicada do fork.
 - `/plano` abre, salva, exporta, revisa e executa planos por projeto. A biblioteca
   fica em `~/.ciel/agent/projects/<hash>/plans/` e a apresentação converte fases
   e tabelas largas em uma leitura compacta no terminal.
+- Planejamento salva automaticamente planos estruturados concluídos em sessões
+  persistentes. `/plano` recupera o plano do ramo e `/planos` lista a biblioteca
+  pessoal do projeto. A exportação para `plan/` continua explícita.
 - [Session Digest](docs/ciel.md#session-digest-export-para-revisão) experimental:
   `ciel digest` extrai pedidos e respostas finais de um export Markdown do
   OpenCode para revisão local, com referências às linhas de origem e sem LLM.

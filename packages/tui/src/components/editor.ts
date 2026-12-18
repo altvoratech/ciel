@@ -355,7 +355,7 @@ export class Editor implements Component, Focusable {
 	private lastWidth: number = 80;
 	// Cursor movement and rendering share it; without it every key wrapped the whole text several times.
 	private visualLayout?: VisualLayout;
-	private renderedVisibleLineCount = 1;
+	protected renderedVisibleLineCount = 1;
 	private renderedAutocompleteHeight = 0;
 
 	// Vertical scrolling support

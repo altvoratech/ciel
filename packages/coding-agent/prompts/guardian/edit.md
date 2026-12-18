@@ -1,0 +1,1 @@
+The edit failed before writing. Do not resend the full batch or overwrite the file. Read the affected lines with surrounding context, then fix one conflicting region using unique, current text. The remaining edits are still pending.

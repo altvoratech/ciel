@@ -1,0 +1,1 @@
+Path lookup failed. Working directory: {{cwd}}. Git root: {{root}}. Relative paths start at the working directory. Check the intended project and verify one explicit path before repeating a batch. Do not silently switch projects.

@@ -129,7 +129,6 @@ function parsePathPrefix(prefix: string): { rawPrefix: string; isAtPrefix: boole
 // `@` only opens a file search, and models copy a leading `@` into tool paths (#12758): file items mark it as their
 // trigger, so the Editor keeps it out of the text.
 const AT_TRIGGER = "@";
-const SKILL_NAMESPACE = "skill:";
 
 // A file directly under `/` (`/export`): the only absolute path a slash command could take for its name.
 const singleSegmentAbsolutePathRegex = /^\/[^/]+$/;
@@ -372,34 +371,47 @@ export class CombinedAutocompleteProvider implements AutocompleteProvider {
 					};
 				});
 
-				const expanded = prefix.toLowerCase().startsWith(SKILL_NAMESPACE);
-				const namespaceMatch = SKILL_NAMESPACE.startsWith(prefix.toLowerCase());
-				const skills = commandItems.filter((item) => item.value.startsWith(SKILL_NAMESPACE));
-				const query = expanded ? prefix.slice(SKILL_NAMESPACE.length) : namespaceMatch ? "" : prefix;
-				const matches = fuzzyFilter(skills, query, (item) => item.value.slice(SKILL_NAMESPACE.length));
-				// Rank bare names before shorthand like /skbra for skill:brainstorm.
-				if (!SKILL_NAMESPACE.startsWith(query.toLowerCase())) {
-					const bare = new Set(matches);
-					matches.push(
-						...fuzzyFilter(
-							skills.filter((item) => !bare.has(item)),
-							query,
-							(item) => item.value,
-						),
-					);
+				// The application declares namespaces through `group:name` commands.
+				const groups = new Map<string, AutocompleteItem[]>();
+				const plain: AutocompleteItem[] = [];
+				for (const item of commandItems) {
+					const colon = item.value.indexOf(":");
+					if (colon <= 0 || colon === item.value.length - 1) {
+						plain.push(item);
+						continue;
+					}
+					const namespace = item.value.slice(0, colon + 1);
+					const members = groups.get(namespace);
+					if (members) members.push(item);
+					else groups.set(namespace, [item]);
 				}
-				const filtered: AutocompleteItem[] = expanded
-					? matches
-					: fuzzyFilter(
-							commandItems.filter((item) => !item.value.startsWith(SKILL_NAMESPACE)),
-							prefix,
-							(item) => item.value,
+				let filtered = fuzzyFilter(plain, prefix, (item) => item.value);
+				const lower = prefix.toLowerCase();
+				for (const [namespace, members] of groups) {
+					const name = namespace.toLowerCase();
+					const expanded = lower.startsWith(name);
+					const namespaceMatch = name.startsWith(lower);
+					const query = expanded ? prefix.slice(name.length) : namespaceMatch ? "" : prefix;
+					const matches = fuzzyFilter(members, query, (item) => item.value.slice(namespace.length));
+					if (!name.startsWith(query.toLowerCase())) {
+						const bare = new Set(matches);
+						matches.push(
+							...fuzzyFilter(
+								members.filter((item) => !bare.has(item)),
+								query,
+								(item) => item.value,
+							),
 						);
-				if (!expanded && matches.length) {
+					}
+					if (expanded) {
+						filtered = matches;
+						break;
+					}
+					if (!matches.length) continue;
 					const group = {
-						value: SKILL_NAMESPACE,
-						label: SKILL_NAMESPACE,
-						description: `${matches.length} ${matches.length === 1 ? "skill" : "skills"}`,
+						value: namespace,
+						label: namespace,
+						description: `${matches.length} ${namespace.slice(0, -1)}${matches.length === 1 ? "" : "s"}`,
 					};
 					if (namespaceMatch) filtered.unshift(group);
 					else filtered.push(group);
@@ -469,12 +481,12 @@ export class CombinedAutocompleteProvider implements AutocompleteProvider {
 		// Slash commands are at the start of the line and don't contain path separators after the first /
 		const isSlashCommand = prefix.startsWith("/") && beforePrefix.trim() === "" && !prefix.slice(1).includes("/");
 		if (isSlashCommand) {
-			// A namespace row (`skill:`) completes without a space so the user can keep narrowing inside it.
+			// Preserve a bare search when opening a namespace.
 			const suffix = item.value.endsWith(":") ? "" : " ";
 			const query = prefix.slice(1);
 			const value =
-				item.value === SKILL_NAMESPACE && !SKILL_NAMESPACE.startsWith(query.toLowerCase())
-					? SKILL_NAMESPACE + query
+				item.value.endsWith(":") && !item.value.toLowerCase().startsWith(query.toLowerCase())
+					? item.value + query
 					: item.value;
 			const newLine = `${beforePrefix}/${value}${suffix}${adjustedAfterCursor}`;
 			const newLines = [...lines];

@@ -143,58 +143,23 @@ fn collect(
     Some(())
 }
 
+// A stage shows its command exactly as written, so the row names what Bash ran.
 fn stage(node: Node, source: &str) -> Option<Value> {
-    let original = &source[node.byte_range()];
-    let text = match node.kind() {
-        "command" => {
-            let name = node.child_by_field_name("name")?;
-            if name.start_byte() != node.start_byte()
-                || node.child_by_field_name("redirect").is_some()
-            {
-                original.to_owned()
-            } else {
-                let args: Vec<_> = node
-                    .children_by_field_name("argument", &mut node.walk())
-                    .map(|arg| &source[arg.byte_range()])
-                    .collect();
-                match &source[name.byte_range()] {
-                    "echo" | "printf" if !args.first().is_some_and(|arg| arg.starts_with('-')) => {
-                        format!("print({})", args.join(", "))
-                    }
-                    "head" | "tail" => {
-                        let count = match args.as_slice() {
-                            [] => Some("10"),
-                            [n] => n.strip_prefix("-n").or_else(|| n.strip_prefix('-')),
-                            ["-n", n] => Some(*n),
-                            _ => None,
-                        };
-                        match count
-                            .filter(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
-                        {
-                            Some(n) if original.starts_with("head") => format!("primeiras {n}"),
-                            Some(n) => format!("últimas {n}"),
-                            None => original.to_owned(),
-                        }
-                    }
-                    _ => original.to_owned(),
-                }
-            }
-        }
-        "redirected_statement" if node.child_by_field_name("body")?.kind() == "command" => {
-            original.to_owned()
-        }
+    let shown = match node.kind() {
+        "command" => node.child_by_field_name("name").is_some(),
+        "redirected_statement" => node.child_by_field_name("body")?.kind() == "command",
         "variable_assignment"
         | "declaration_command"
         | "test_command"
         | "unset_command"
         | "for_statement"
         | "if_statement"
-        | "while_statement" => original.to_owned(),
-        _ => return None,
+        | "while_statement" => true,
+        _ => false,
     };
-    Some(
-        json!({"text": text, "first": node.start_position().row + 1, "last": node.end_position().row + 1}),
-    )
+    shown.then(|| {
+        json!({"text": &source[node.byte_range()], "first": node.start_position().row + 1, "last": node.end_position().row + 1})
+    })
 }
 
 #[cfg(test)]
@@ -205,13 +170,13 @@ mod tests {
     fn separates_three_stage_pipelines_from_conditionals() {
         let rows = view("set -o pipefail\necho 'um | dois' | grep tres | tail -n 2\nfalse && echo pulado || echo fim").unwrap();
         assert_eq!(rows.len(), 5);
-        assert_eq!(rows[1]["stages"][2]["text"], "últimas 2");
+        assert_eq!(rows[1]["stages"][2]["text"], "tail -n 2");
         assert_eq!(rows[2]["stages"][0]["text"], "false");
         assert_eq!(rows[2]["stages"][0]["first"], 3);
         let rows = view("a | b | c && echo 'd\ne'").unwrap();
         assert_eq!(rows[0]["stages"].as_array().unwrap().len(), 3);
         assert_eq!(rows[1]["condition"], "&&");
-        assert_eq!(rows[1]["stages"][0]["text"], "print('d\ne')");
+        assert_eq!(rows[1]["stages"][0]["text"], "echo 'd\ne'");
     }
 
     #[test]
@@ -219,19 +184,19 @@ mod tests {
         let rows =
             view("echo 'a | b; c' && git diff | tail -n 2 || printf '%s' \"$(a | b)\"").unwrap();
         assert_eq!(rows.len(), 3);
-        assert_eq!(rows[0]["stages"][0]["text"], "print('a | b; c')");
+        assert_eq!(rows[0]["stages"][0]["text"], "echo 'a | b; c'");
         assert_eq!(rows[1]["condition"], "&&");
-        assert_eq!(rows[1]["stages"][1]["text"], "últimas 2");
+        assert_eq!(rows[1]["stages"][1]["text"], "tail -n 2");
         assert_eq!(rows[2]["condition"], "||");
-        assert_eq!(rows[2]["stages"][0]["text"], "print('%s', \"$(a | b)\")");
+        assert_eq!(rows[2]["stages"][0]["text"], "printf '%s' \"$(a | b)\"");
     }
 
     #[test]
-    fn preserves_targets_and_ambiguous_options() {
+    fn keeps_commands_and_redirections_as_written() {
         let rows =
             view("echo ok > out\ncat a | head -3 > b\ntail -f file\nprintf -v dst ok").unwrap();
         assert_eq!(rows[0]["stages"][0]["text"], "echo ok > out");
-        assert_eq!(rows[1]["stages"][1]["text"], "primeiras 3 > b");
+        assert_eq!(rows[1]["stages"][1]["text"], "head -3 > b");
         assert_eq!(rows[2]["stages"][0]["text"], "tail -f file");
         assert_eq!(rows[2]["stages"][0]["first"], 3);
         assert_eq!(rows[3]["stages"][0]["text"], "printf -v dst ok");

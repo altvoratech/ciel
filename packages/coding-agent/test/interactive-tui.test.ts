@@ -264,7 +264,7 @@ describe("InteractiveMode right-click paste", () => {
 type CopyCommandContext = {
 	session: { getLastAssistantText: () => string | undefined };
 	ui: ReturnType<typeof createInteractiveTui>;
-	showStatus: (message: string) => void;
+	showNotice: (message: string) => void;
 	showError: (message: string) => void;
 };
 
@@ -292,12 +292,12 @@ describe("InteractiveMode copy confirmation", () => {
 			fullscreenCopyOnSelect: false,
 		});
 		const getLastAssistantText = vi.fn(() => "assistant response");
-		const showStatus = vi.fn();
+		const showNotice = vi.fn();
 		const showError = vi.fn();
 		const context: CopyCommandContext = {
 			session: { getLastAssistantText },
 			ui,
-			showStatus,
+			showNotice,
 			showError,
 		};
 		ui.addChild(new Text("alpha\nbeta\ngamma\ndelta", 0, 0));
@@ -317,7 +317,7 @@ describe("InteractiveMode copy confirmation", () => {
 			expect(clipboardMocks.copyToClipboard).toHaveBeenCalledOnce();
 			expect(clipboardMocks.copyToClipboard).toHaveBeenCalledWith("alpha\nbeta");
 			expect(getLastAssistantText).not.toHaveBeenCalled();
-			expect(showStatus).not.toHaveBeenCalled();
+			expect(showNotice).not.toHaveBeenCalled();
 			expect(showError).not.toHaveBeenCalled();
 			expect(terminal.getViewport().some((line) => line.includes("Copied!"))).toBe(true);
 		} finally {
@@ -334,12 +334,12 @@ describe("InteractiveMode copy confirmation", () => {
 			terminal,
 		});
 		const getLastAssistantText = vi.fn(() => "assistant response");
-		const showStatus = vi.fn();
+		const showNotice = vi.fn();
 		const showError = vi.fn();
 		const context: CopyCommandContext = {
 			session: { getLastAssistantText },
 			ui,
-			showStatus,
+			showNotice,
 			showError,
 		};
 		ui.addChild(new Text("alpha\nbeta\ngamma\ndelta", 0, 0));
@@ -359,7 +359,7 @@ describe("InteractiveMode copy confirmation", () => {
 			expect(clipboardMocks.copyToClipboard).toHaveBeenCalledOnce();
 			expect(clipboardMocks.copyToClipboard).toHaveBeenCalledWith("assistant response");
 			expect(getLastAssistantText).toHaveBeenCalledOnce();
-			expect(showStatus).not.toHaveBeenCalled();
+			expect(showNotice).not.toHaveBeenCalled();
 			expect(showError).not.toHaveBeenCalled();
 			expect(terminal.getViewport().some((line) => line.includes("Copied!"))).toBe(true);
 		} finally {
@@ -375,12 +375,12 @@ describe("InteractiveMode copy confirmation", () => {
 			logDirectory: "/tmp",
 			terminal,
 		});
-		const showStatus = vi.fn();
+		const showNotice = vi.fn();
 		const showError = vi.fn();
 		const context: CopyCommandContext = {
 			session: { getLastAssistantText: () => "assistant response" },
 			ui,
-			showStatus,
+			showNotice,
 			showError,
 		};
 
@@ -391,7 +391,7 @@ describe("InteractiveMode copy confirmation", () => {
 			await terminal.waitForRender();
 
 			expect(clipboardMocks.copyToClipboard).toHaveBeenCalledWith("assistant response");
-			expect(showStatus).not.toHaveBeenCalled();
+			expect(showNotice).not.toHaveBeenCalled();
 			expect(showError).not.toHaveBeenCalled();
 			expect(terminal.getViewport().some((line) => line.includes("Copied!"))).toBe(true);
 		} finally {
@@ -406,18 +406,18 @@ describe("InteractiveMode copy confirmation", () => {
 			logDirectory: "/tmp",
 			terminal: new RecordingTerminal(),
 		});
-		const showStatus = vi.fn();
+		const showNotice = vi.fn();
 		const showError = vi.fn();
 		const context: CopyCommandContext = {
 			session: { getLastAssistantText: () => "assistant response" },
 			ui,
-			showStatus,
+			showNotice,
 			showError,
 		};
 
 		await copyCommandPrototype.handleCopyCommand.call(context, { flashConfirmation: true, preferSelection: true });
 
-		expect(showStatus).toHaveBeenCalledWith("Copied last agent message to clipboard");
+		expect(showNotice).toHaveBeenCalledWith("Copied last agent message to clipboard");
 		expect(showError).not.toHaveBeenCalled();
 	});
 });

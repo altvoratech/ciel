@@ -86,6 +86,8 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 		unsubscribe = session.subscribe((event) => {
 			if (mode === "json") {
 				writeRawStdout(`${JSON.stringify(toJsonEvent(event))}\n`);
+			} else if (event.type === "ciel_plan_error") {
+				console.error(event.text);
 			} else if (event.type === "ciel_status") {
 				localStatus = true;
 				writeRawStdout(`${event.text}\n`);

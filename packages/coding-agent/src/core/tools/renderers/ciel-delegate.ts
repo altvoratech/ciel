@@ -5,13 +5,13 @@ import type { ToolRenderers } from "../../extensions/types.ts";
 import { formatToolCallWithArgs, formatToolDuration, getTextOutput, toolActivity } from "../render-utils.ts";
 
 const states = new Map<string, [string, TreeStatus]>([
-	["queued", ["na fila", "pending"]],
-	["running", ["em andamento", "running"]],
-	["ok", ["concluída", "success"]],
-	["error", ["erro", "error"]],
-	["timeout", ["prazo esgotado", "error"]],
-	["cancelled", ["cancelada", "cancelled"]],
-	["budget", ["limite atingido", "warning"]],
+	["queued", ["queued", "pending"]],
+	["running", ["running", "running"]],
+	["ok", ["done", "success"]],
+	["error", ["error", "error"]],
+	["timeout", ["timed out", "error"]],
+	["cancelled", ["cancelled", "cancelled"]],
+	["budget", ["limit reached", "warning"]],
 ]);
 
 function progress(details: unknown): TreeRow[] {
@@ -27,7 +27,7 @@ function progress(details: unknown): TreeRow[] {
 		)
 			return [];
 		const duration = task.durationMs ? ` · ${formatToolDuration(task.durationMs)}` : "";
-		const calls = task.calls === 1 ? "1 chamada" : `${task.calls} chamadas`;
+		const calls = task.calls === 1 ? "1 call" : `${task.calls} calls`;
 		const [label, status] = states.get(task.status) ?? ["?", "warning"];
 		return [{ status, text: `${index + 1}. ${label} · ${calls} · ${task.tokens} tokens${duration}` }];
 	});
@@ -55,7 +55,7 @@ export const delegateRenderers: ToolRenderers = {
 	renderCall(args, theme, context) {
 		return new Text(
 			toolActivity(context, theme) +
-				formatToolCallWithArgs("Investigações", context.expanded ? args : {}, theme, context.expanded),
+				formatToolCallWithArgs("Investigations", context.expanded ? args : {}, theme, context.expanded),
 			0,
 			0,
 		);
@@ -65,15 +65,13 @@ export const delegateRenderers: ToolRenderers = {
 		const panel = new Container();
 		const color = context.isError ? "error" : "toolOutput";
 		if (rows.length) {
-			panel.addChild(new Text(theme.fg(color, `Investigações: ${rows.length} em paralelo`), 0, 0));
+			panel.addChild(new Text(theme.fg(color, `Investigations: ${rows.length} in parallel`), 0, 0));
 			panel.addChild(new Tree(rows, getTreeTheme(theme)));
 		}
 		if (!rows.length || options.expanded)
 			panel.addChild(new Text(theme.fg(color, answers(getTextOutput(result, false))), 0, 0));
 		else if (!options.isPartial)
-			panel.addChild(
-				new Text(theme.fg("dim", `${context.keyText("app.tools.expand")} para ver as respostas`), 0, 0),
-			);
+			panel.addChild(new Text(theme.fg("dim", `${context.keyText("app.tools.expand")} to expand`), 0, 0));
 		return panel;
 	},
 };

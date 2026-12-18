@@ -11,7 +11,8 @@ export const tasklist = {
 	label: "Tarefas",
 	exposure: "model-only",
 	executionMode: "sequential",
-	description: "Omit tasks to read this branch's list, send the full list to replace it, or [] to clear.",
+	description:
+		"Track tasks for the current branch. Omit tasks to read the list, send the complete list to replace it, or send [] to clear it.",
 	promptSnippet: "Track meaningful steps for nontrivial multi-step work",
 	promptGuidelines: [
 		"Keep tasks short and update them as work changes. Show blocked dependencies and mark outcomes completed only after verification. Send an update together with the next real tool call; it never takes a turn of its own.",

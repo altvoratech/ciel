@@ -162,6 +162,20 @@ export const writeRenderers: Pick<ToolDefinition<any, any>, "renderCall" | "rend
 		const fileContent = str(renderArgs?.content);
 		const component =
 			(context.lastComponent as WriteCallRenderComponent | undefined) ?? new WriteCallRenderComponent();
+		if (
+			!context.isPartial &&
+			!context.isError &&
+			!context.expanded &&
+			fileContent !== null &&
+			renderArgs?.content !== undefined
+		) {
+			const count = fileContent ? fileContent.split("\n").length - Number(fileContent.endsWith("\n")) : 0;
+			component.cache = undefined;
+			component.setText(
+				`${toolActivity(context, theme)}${theme.fg("toolTitle", theme.bold("write"))} ${renderToolPath(rawPath, theme, context.cwd)} · ${count} ${count === 1 ? "line" : "lines"} · ${keyHint("app.tools.expand", "to expand")}`,
+			);
+			return component;
+		}
 		component.cache =
 			fileContent !== null && !context.argsComplete
 				? updateWriteHighlightCacheIncremental(component.cache, rawPath, fileContent, component.highlighter)

@@ -68,13 +68,13 @@ describe.skipIf(process.platform !== "linux").each(["node", "rust"])("Bash view 
 		);
 		component.updateResult({ ...result, isError: true, durationMs: 100 });
 		const display = () => stripAnsi(component.render(120).join("\n"));
-		expect(display()).toContain('print("$v")');
-		expect(display()).toContain("grep missing saída 1 → últimas 2");
-		expect(display()).toContain("não executado");
-		expect(display()).not.toContain("tail -n 2");
+		expect(display()).toContain('echo "$v"');
+		expect(display()).toContain("grep missing exit 1 → tail -n 2");
+		expect(display()).toContain("skipped");
+		expect(display()).not.toContain("Original command");
 		expect(component.render(38).every((line) => visibleWidth(line) <= 38)).toBe(true);
 		component.setExpanded(true);
-		expect(display()).toContain("Bash original");
+		expect(display()).toContain("Original command");
 		for (const line of command.split("\n")) expect(display()).toContain(line);
 	});
 
@@ -114,7 +114,7 @@ describe.skipIf(process.platform !== "linux").each(["node", "rust"])("Bash view 
 		component.updateResult({ ...result, isError: false, durationMs: 100 });
 		component.setExpanded(true);
 		const expanded = stripAnsi(component.render(120).join("\n"));
-		expect(expanded.split("Bash original")[1]).toContain(`$ ${prefix}`);
+		expect(expanded.split("Original command")[1]).toContain(`$ ${prefix}`);
 	});
 
 	it("does not alter the last argument or assign a later failure to a loop on the same line", async () => {
@@ -154,7 +154,7 @@ describe.skipIf(process.platform !== "linux").each(["node", "rust"])("Bash view 
 		expect(readdirSync(cwd).filter((name) => name.startsWith("ciel-bash-"))).toEqual([]);
 		const next = await tool.execute("next", { command: "echo recovered" });
 		expect(next.structuredContent).toMatchObject({ output: "recovered\n", exit_code: 0 });
-		expect(next.details?.rows).toMatchObject([{ commands: ["print(recovered)"], result: { codes: [0] } }]);
+		expect(next.details?.rows).toMatchObject([{ commands: ["echo recovered"], result: { codes: [0] } }]);
 	});
 
 	it("discards an incomplete trace instead of replaying the script or inventing results", async () => {

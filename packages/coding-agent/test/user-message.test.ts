@@ -17,6 +17,7 @@ describe("UserMessageComponent", () => {
 
 		expect(lines).toHaveLength(3);
 		expect(lines[0]).toContain(OSC133_ZONE_START);
+		expect(stripAnsi(lines[0])).toContain("You");
 		expect(lines[0].endsWith(BG_RESET)).toBe(true);
 		expect(lines[0]).not.toContain(OSC133_ZONE_END);
 		expect(lines[1]).toContain("hello");

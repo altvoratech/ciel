@@ -34,7 +34,8 @@ export class TruncatedText implements Component {
 		}
 
 		// Calculate available width after horizontal padding
-		const availableWidth = Math.max(1, width - this.paddingX * 2);
+		const padding = Math.min(this.paddingX, Math.max(0, Math.floor((width - 1) / 2)));
+		const availableWidth = Math.max(0, width - padding * 2);
 
 		// Take only the first line (stop at newline)
 		let singleLineText = this.text;
@@ -53,8 +54,8 @@ export class TruncatedText implements Component {
 		);
 
 		// Add horizontal padding
-		const leftPadding = " ".repeat(this.paddingX);
-		const rightPadding = " ".repeat(this.paddingX);
+		const leftPadding = " ".repeat(padding);
+		const rightPadding = " ".repeat(padding);
 		const lineWithPadding = leftPadding + displayText + rightPadding;
 
 		// Pad line to exactly width characters

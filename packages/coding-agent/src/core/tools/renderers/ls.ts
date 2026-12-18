@@ -13,15 +13,21 @@ import type { ToolDefinition, ToolRenderResultOptions } from "../../extensions/t
 import type { LsToolDetails } from "../ls.ts";
 import { getTextOutput, renderToolPath, str, toolActivity } from "../render-utils.ts";
 import { DEFAULT_MAX_BYTES, formatSize } from "../truncate.ts";
+import { compactGroup, groupedSearch } from "./grouped-row.ts";
 
-function formatLsCall(args: { path?: string; limit?: number } | undefined, theme: Theme, cwd: string): string {
+type LsArgs = { path?: string; limit?: number } | undefined;
+
+/** The listed directory, without the verb; a grouped row leaves the limit to the expanded view. */
+function formatLsTarget(args: LsArgs, theme: Theme, cwd: string, withLimit: boolean): string {
 	const limit = args?.limit;
-	const pathDisplay = renderToolPath(str(args?.path), theme, cwd, { emptyFallback: "." });
-	let text = `${theme.fg("toolTitle", theme.bold("ls"))} ${pathDisplay}`;
-	if (limit !== undefined) {
+	let text = renderToolPath(str(args?.path), theme, cwd, { emptyFallback: "." });
+	if (withLimit && limit !== undefined) {
 		text += theme.fg("toolOutput", ` (limit ${limit})`);
 	}
 	return text;
+}
+function formatLsCall(args: LsArgs, theme: Theme, cwd: string): string {
+	return `${theme.fg("toolTitle", theme.bold("ls"))} ${formatLsTarget(args, theme, cwd, true)}`;
 }
 function formatLsResult(
 	result: {
@@ -58,15 +64,22 @@ function formatLsResult(
 
 export const lsRenderers: Pick<ToolDefinition<any, any>, "renderCall" | "renderResult"> = {
 	renderCall(args, theme, context) {
+		if (compactGroup(context)) return new Text("", 0, 0);
 		const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
-		text.setText(
-			toolActivity(context, theme) + formatLsCall(args as Parameters<typeof formatLsCall>[0], theme, context.cwd),
-		);
+		text.setText(toolActivity(context, theme) + formatLsCall(args as LsArgs, theme, context.cwd));
 		return text;
 	},
 	renderResult(result, options, theme, context) {
-		const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
-		text.setText(formatLsResult(result as any, options, theme, context.showImages));
-		return text;
+		if (compactGroup(context)) {
+			const details: LsToolDetails | undefined = result.details;
+			return groupedSearch(
+				"ls",
+				formatLsTarget(context.args as LsArgs, theme, context.cwd, false),
+				getTextOutput(result, context.showImages).trim(),
+				!!(details?.entryLimitReached || details?.truncation?.truncated),
+				theme,
+			);
+		}
+		return new Text(formatLsResult(result, options, theme, context.showImages), 0, 0);
 	},
 };

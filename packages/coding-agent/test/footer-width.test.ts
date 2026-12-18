@@ -131,9 +131,9 @@ describe("FooterComponent width handling", () => {
 		expect(stripAnsi(formatContextMeter(12, 10))).toBe("━─────────");
 	});
 
-	it("counts completed tools and costs only since the active branch's last request", () => {
+	it("follows the running request on the active branch and leaves finished ones to the transcript", () => {
 		const manager = SessionManager.inMemory("/tmp/project");
-		const session = Object.assign(createSession({ sessionName: "" }), { sessionManager: manager, isIdle: true });
+		const session = Object.assign(createSession({ sessionName: "" }), { sessionManager: manager, isIdle: false });
 		const provider = createFooterData(1);
 		provider.getExtensionStatuses = () =>
 			new Map([
@@ -163,18 +163,21 @@ describe("FooterComponent width handling", () => {
 		const lines = footer.render(120).map((line) => stripAnsi(line));
 		expect(lines[0]).toContain("modo: Plan");
 		expect(lines[1]).toContain("$0.369");
-		expect(lines[0]).toMatch(/Pedido: 2 chamadas · 1 erro .*~\$0.123 · read ×2/);
+		expect(lines[0]).toMatch(/Request: 2 calls · 1 error · \$0.123 · read ×2/);
 		expect(lines[2]).toBe("connected");
 		const compact = footer.render(55).map((line) => stripAnsi(line));
-		expect(compact[0]).toContain("Pedido: 2 chamadas · 1 erro");
+		expect(compact[0]).toContain("Request: 2 calls · 1 error");
 		expect(compact[0]).not.toContain("…");
 		expect(compact[1]).toContain("$0.369");
 		expect(compact[1]).toContain("━");
 		for (const line of footer.render(26)) expect(visibleWidth(line)).toBeLessThanOrEqual(26);
 		manager.branch(sibling);
-		expect(stripAnsi(footer.render(120)[0])).toMatch(/Pedido: 1 chamada .*bash/);
+		expect(stripAnsi(footer.render(120)[0])).toMatch(/Request: 1 call .*bash/);
+		session.isIdle = true;
+		expect(footer.render(120).join("\n")).not.toContain("Request:");
+		session.isIdle = false;
 		manager.appendMessage(user);
-		expect(footer.render(120).join("\n")).not.toContain("Pedido:");
+		expect(footer.render(120).join("\n")).not.toContain("Request:");
 	});
 
 	it("keeps live progress, mode and context visible without rescanning history on each frame", () => {
@@ -200,7 +203,7 @@ describe("FooterComponent width handling", () => {
 			expect(lines).toHaveLength(2);
 			for (const line of lines) expect(visibleWidth(line)).toBeLessThanOrEqual(width);
 			if (width >= 36) {
-				expect(stripAnsi(lines[0])).toMatch(/modo: Análise .*Pensando 2.2k · 28s$/);
+				expect(stripAnsi(lines[0])).toMatch(/modo: Análise .*Thinking 2.2k · 28s$/);
 				expect(stripAnsi(lines[1])).toContain("ctx 12.3%/200k (auto) +~550");
 			}
 		}
@@ -236,6 +239,28 @@ describe("FooterComponent width handling", () => {
 		footer.dispose();
 		vi.advanceTimersByTime(1000);
 		expect(draw).toHaveBeenCalledTimes(2);
+		vi.useRealTimers();
+	});
+
+	it("shows a notice in the status slot until it expires, below a wait for the user", () => {
+		vi.useFakeTimers();
+		const live = new LiveRun();
+		const draw = vi.fn();
+		const footer = new FooterComponent(createSession({ sessionName: "" }), createFooterData(1), live, draw);
+		footer.showNotice("Thinking level:\nhigh");
+		expect(stripAnsi(footer.render(80)[0])).toMatch(/ Thinking level: high$/);
+		live.setBlocked("permission");
+		expect(stripAnsi(footer.render(80)[0])).toMatch(/Waiting for approval$/);
+		live.setBlocked(undefined);
+		vi.advanceTimersByTime(3999);
+		expect(draw).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(1);
+		expect(draw).toHaveBeenCalledOnce();
+		expect(stripAnsi(footer.render(80)[0])).toMatch(/Ready$/);
+		footer.showNotice("Model: a");
+		footer.dispose();
+		vi.advanceTimersByTime(4000);
+		expect(draw).toHaveBeenCalledOnce();
 		vi.useRealTimers();
 	});
 

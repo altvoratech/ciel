@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"time"
 
 	"github.com/altvoratech/ciel/internal/history"
 	"github.com/altvoratech/ciel/internal/metrics"
@@ -36,14 +37,25 @@ type toolCount struct {
 	Failures int `json:"failures"`
 }
 
+type modelStep struct {
+	ModelMs float64 `json:"modelMs"`
+	Direct  int     `json:"direct"`
+	Nested  int     `json:"nested"`
+	Advised bool    `json:"advised,omitempty"`
+}
+
 type activity struct {
-	Entry   int      `json:"entry"`
-	EntryID string   `json:"entryId,omitempty"`
-	Prompt  string   `json:"prompt,omitempty"`
-	Answer  string   `json:"answer,omitempty"`
-	Outcome string   `json:"outcome"`
-	Steps   int      `json:"steps"`
-	Signals []string `json:"signals,omitempty"`
+	Timeline  []modelStep `json:"timeline,omitempty"`
+	ModelMs   float64     `json:"modelMs"`
+	ElapsedMs int64       `json:"elapsedMs"`
+	start     time.Time
+	Entry     int      `json:"entry"`
+	EntryID   string   `json:"entryId,omitempty"`
+	Prompt    string   `json:"prompt,omitempty"`
+	Answer    string   `json:"answer,omitempty"`
+	Outcome   string   `json:"outcome"`
+	Steps     int      `json:"steps"`
+	Signals   []string `json:"signals,omitempty"`
 	toolCount
 	answerEntry int
 }
@@ -105,9 +117,20 @@ func (c *collector) message(session string, entry history.Entry, raw []byte, eve
 	// User messages don't generate metrics. Other unmetered roles (e.g. system,
 	// bashExecution) must not open a turn or contribute any text.
 	if len(events) == 0 {
-		var envelope struct{ Message struct{ Role string } }
+		var envelope struct {
+			Message struct {
+				Role     string
+				Sections map[string]json.RawMessage
+			}
+		}
 		if json.Unmarshal(raw, &envelope) != nil {
 			return errors.New("mensagem inválida")
+		}
+		if envelope.Message.Role == "system" && c.turn != nil && c.turn.Steps > 0 {
+			var hint string
+			if json.Unmarshal(envelope.Message.Sections["ciel-guardian"], &hint) == nil && hint != "" {
+				c.turn.Timeline[c.turn.Steps-1].Advised = true
+			}
 		}
 		if envelope.Message.Role != "user" {
 			return nil
@@ -117,13 +140,28 @@ func (c *collector) message(session string, entry history.Entry, raw []byte, eve
 	}
 	if c.turn == nil {
 		c.turn = &activity{Entry: entry.Seq, EntryID: entry.ID, Outcome: "Sem resposta final"}
+		c.turn.start, _ = time.Parse(time.RFC3339Nano, entry.Timestamp)
 		c.Activity = append(c.Activity, c.turn)
 	}
 	if len(events) == 0 {
 		return c.collectText(entry.ID, raw, &c.turn.Prompt)
 	}
+	if end, err := time.Parse(time.RFC3339Nano, entry.Timestamp); err == nil && !c.turn.start.IsZero() && !end.Before(c.turn.start) {
+		c.turn.ElapsedMs = end.Sub(c.turn.start).Milliseconds()
+	}
 	if events[0].Kind == "tool" {
 		for _, e := range events {
+			if e.Kind != "tool" {
+				continue
+			}
+			if c.turn.Steps > 0 {
+				step := &c.turn.Timeline[c.turn.Steps-1]
+				if e.ParentCall == "" {
+					step.Direct++
+				} else {
+					step.Nested++
+				}
+			}
 			c.observe(c.turn, &c.runs, e, c.inputs[e.Call])
 			delete(c.inputs, e.Call)
 		}
@@ -132,6 +170,8 @@ func (c *collector) message(session string, entry history.Entry, raw []byte, eve
 	delete(c.targets, c.answerID)
 	c.turn.Answer, c.turn.answerEntry, c.inputs = "", 0, nil
 	c.turn.Steps++
+	c.turn.ModelMs += events[0].DurationMs
+	c.turn.Timeline = append(c.turn.Timeline, modelStep{ModelMs: events[0].DurationMs})
 	c.turn.Outcome = outcome(events[0].Status)
 	if events[0].Status == "stop" {
 		c.answerID, c.turn.answerEntry = entry.ID, entry.Seq

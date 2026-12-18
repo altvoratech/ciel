@@ -317,14 +317,12 @@ export class ToolExecutionComponent extends Container {
 
 	private updateDisplay(): void {
 		this.argsPending = false;
-		const bgFn =
-			this.grouped && !this.isPartial && !this.result?.isError
-				? undefined
-				: this.isPartial
-					? (text: string) => theme.bg("toolPendingBg", text)
-					: this.result?.isError
-						? (text: string) => theme.bg("toolErrorBg", text)
-						: (text: string) => theme.bg("toolSuccessBg", text);
+		// Success is the common outcome and needs no emphasis; only running and failed calls get a background.
+		const bgFn = this.isPartial
+			? (text: string) => theme.bg("toolPendingBg", text)
+			: this.result?.isError
+				? (text: string) => theme.bg("toolErrorBg", text)
+				: undefined;
 
 		let hasContent = false;
 		this.hideComponent = false;
@@ -332,7 +330,8 @@ export class ToolExecutionComponent extends Container {
 			const renderContainer = this.getRenderShell() === "self" ? this.selfRenderContainer : this.contentBox;
 			if (renderContainer instanceof Box) {
 				renderContainer.setBgFn(bgFn);
-				renderContainer.setPaddingX(this.outputPad);
+				// A grouped row sits under the group's own gutter and reaches the same right edge as its heading.
+				renderContainer.setPaddingX(this.grouped ? 0 : this.outputPad);
 			}
 			renderContainer.clear();
 

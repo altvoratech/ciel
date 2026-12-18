@@ -8,9 +8,12 @@
 
 ### Added
 
-- Added the built-in `ciel` theme, based on `docs/ciel.svg`, and the `>_ Ciel` wordmark; tool rows use compact dividers and consecutive read/list/search calls form a `Leitura (N)` or `Busca (N)` group, tasks render as a tree in the transcript and above the editor, and the editor renders the status bar with a proportional context gauge.
+- Empty `find` results give the model recovery guidance once per directory and pattern per request, including how to check for files excluded by `.gitignore`.
+- Guardian now advises the next inference after repeated calls, consecutive failures, empty searches, truncated matches, policy denials and missing paths. It reports nested failures even when a script succeeds. Request counts include recorded nested calls, as in the digest.
+- Added the built-in `ciel` theme, based on `docs/ciel.svg`, and the `>_ Ciel` wordmark; tool rows use compact dividers and consecutive read/list/search calls form a `Read (N)` or `Search (N)` group, tasks render as a tree in the transcript and above the editor, and the editor renders the status bar with a proportional context gauge.
 - Added per-request metrics after each final reply in the transcript (duration, tokens, calls, errors and cost), recomputed from the active branch on resume.
 - Added `/plano`, `/planos` and the per-project plan library under `~/.ciel/agent/projects/<hash>/plans/`; plans can be opened, saved, exported to `plan/`, revised or executed in Build, with phases and wide tables adapted to the terminal.
+- Persistent Plan sessions now save completed, structured plans to the personal project library automatically. `/plano` can recover the last saved plan on the active branch after compaction. Exporting into the checkout remains explicit.
 - Added opt-in `ciel_delegate` for bounded, read-only parallel investigations in Build, with per-task progress, usage and replay.
 - Added partial Rust module indexing and numbered import traces to `ciel_map`.
 - Added the `markdown.showLinkUrls` setting ("Show link URLs" in `/settings`) to print link targets next to clickable links
@@ -26,7 +29,8 @@
 
 ### Changed
 
-- The slash-command menu collapses skills into one `skill:` row with the skill count; selecting it keeps the menu open, while typing a skill name or `/skill:<name>` still completes directly. The Ciel status bar sits above the editor and the task panel hides once all tasks finish.
+- Tool blocks share one layout: grouped `read`/`ls`/`grep`/`find` rows read `✓ verb target` with a fixed verb column, paths relative to the working directory (or `~`) and the count at the right edge, in the same margin and column as the group heading. Only the newest group shows the expansion hint. Standalone blocks show `✓`, `◉`, `○` or `×` instead of `OK`, and `edit` drops its blank rows. The `Ciel` answer label keeps the blank line above it.
+- The slash-command menu collapses skills into one `skill:` row with the skill count; selecting it keeps the menu open, while typing a skill name or `/skill:<name>` still completes directly. The Ciel status bar sits above the editor and the task panel hides once all tasks finish. With the status bar, the editor draws a closed rounded box with a space inside each rail; clicks are offset to match, and terminals under 20 columns keep the plain rules.
 - `@` file completion in the editor inserts selected files and folders as plain paths, without the `@` ([#12758](https://github.com/earendil-works/pi/issues/12758))
 - The `powershell` tool sets `POWERSHELL_TELEMETRY_OPTOUT=1` unless the environment already sets it: PowerShell 7 (`pwsh`) skips its startup telemetry, which saves ~25 ms of the ~330 ms each `pwsh` command takes to start
 - Extension and resource paths (settings, `--extension`, package manifests) no longer have their Unicode spaces replaced with ASCII spaces, so `my　extension.ts` (U+3000) loads; leading and trailing whitespace is still trimmed as before. The `normalizeUnicodeSpaces` option of the internal path helpers is removed
@@ -43,6 +47,10 @@
 - The default system prompt follows oh-my-pi's structure: `prompts/core/tool-policy.md`, `delivery.md` and `communication.md` replace `engineering.md` and `tool-use.md`, and `modes/build.md` holds the edit and verification workflow. The preamble names Ciel's assistant, and appended instructions, skills and project context come after Ciel's sections
 - The shell rules no longer suggest `ls`/`find` for exploration or mention `PI_*` variables, and the default rules no longer repeat "Be concise" and "Show file paths"
 - `ciel_skill_search` maps `teste` to `test`, matches related name forms such as `testing`, and drops description-only hits once a name matches
+- The terminal session display uses English: tool rows and groups, the footer status, request metrics, the task, question, `ciel_map`, `ciel_delegate` and `codemode` summaries, the startup hints and the `You` label. Every tool expansion hint reads `ctrl+o to expand`. Mode names, commands and dialogs stay in Portuguese
+- Bash rows show each stage as written instead of `print(...)`, `primeiras N` or `últimas N`, fit the terminal width, and keep the last stage's exit code and time at the right edge
+- Successful tool blocks no longer get a background in any theme; only running and failed calls do. `toolSuccessBg` remains for extensions and the HTML export
+- The footer shows request counts (`Request: N calls`) only while a request runs, with the same accounting as the transcript's metrics line, which covers finished requests. Confirmations of settings and copies (thinking level, model, tool output expansion, thinking blocks, TUI mode, cache warming, HTTP idle timeout) appear for four seconds in the footer's status slot instead of the transcript; with an extension footer they stay in the transcript
 
 ### Fixed
 
@@ -68,6 +76,7 @@
 - Fixed missing built-in prompt files failing with a bare `ENOENT`; the error names the file and how to restore it
 - Fixed rebuilding the checkout breaking open sessions when they first loaded a provider. Old hashed chunks now remain until an explicit clean.
 - Fixed `ciel_consulta` and the map example omitting the `tools.read({ path })` call form and how to pass `nextOffset`
+- Fixed the HTML export showing `codemode` and `ciel_consulta` scripts as an escaped JSON string; they now show as highlighted JavaScript, and their output without the `Script completed` header. The codemode guidance tells the model to emit excerpts as plain text instead of arrays, which `text()` serializes as escaped JSON
 - Fixed switching back to Build silently removing the read-only mode section. The system prompt now names the active mode on every switch.
 
 ## [1.10.0] - 2026-12-11

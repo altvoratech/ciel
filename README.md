@@ -113,7 +113,7 @@ Para recompilar só o TypeScript da CLI, use `npm run build:ciel:offline`.
 | Reabrir uma recusa no ramo atual | `/ciel reabrir <id>` no terminal |
 | Consultar as tarefas do ramo sem chamar o modelo | `/ciel tarefas` |
 | Abrir o plano atual | `/plano` |
-| Salvar o plano na biblioteca pessoal | `/plano salvar` |
+| Salvar o plano manualmente com outro nome | `/plano salvar [nome]` |
 | Exportar o plano para `plan/` do projeto | `/plano exportar` |
 | Listar e abrir planos salvos | `/planos` |
 | Revisar ou executar um plano | `/plano revisar` ou `/plano executar` |
@@ -121,7 +121,7 @@ Para recompilar só o TypeScript da CLI, use `npm run build:ciel:offline`.
 
 ### Acompanhar o trabalho no terminal
 
-Na inicialização, `[Skills] 78 · sob demanda` indica quantas skills foram
+Na inicialização, `[Skills] 78 · on demand` indica quantas skills foram
 descobertas. **Ctrl+O** abre a lista. O modelo pode buscar uma skill pela
 tarefa ou pelo nome. No menu `/`, as skills ficam agrupadas em `skill:` com a
 quantidade disponível; selecione essa entrada e continue digitando para
@@ -226,10 +226,15 @@ tabelas largas convertidas em cartões verticais. Use:
 | `/plano revisar [instrução]` | Volta a Planejamento e pede a revisão do plano |
 | `/plano executar [nome ou caminho]` | Pede confirmação, troca para Implementação e inicia a execução |
 
-A biblioteca fica em `~/.ciel/agent/projects/<hash>/plans/`; exportar para o
-projeto grava em `plan/`. Salvar é uma ação local e explícita e não inicia o
-modelo. Ao executar, o modelo confere arquivos e premissas atuais antes de
-editar, usando `tasklist` para acompanhar as etapas.
+Em sessões persistentes, o Ciel salva automaticamente a resposta final de
+Planejamento quando ela traz um título `#` e fases numeradas `## Fase 1` com
+conteúdo. A biblioteca pessoal fica em `~/.ciel/agent/projects/<hash>/plans/`.
+Use `/planos` para consultar os arquivos em outra sessão do mesmo projeto.
+Revisões diferentes preservam o original; repetir o plano não cria outra cópia.
+
+Respostas interrompidas e sessões `--no-session` não geram salvamento automático.
+`/plano salvar` continua disponível para outros formatos. Só `/plano exportar`
+grava em `plan/` no projeto. Salvar não chama o modelo nem inicia a execução.
 
 ### Mapa do projeto
 

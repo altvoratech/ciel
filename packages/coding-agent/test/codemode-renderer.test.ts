@@ -93,13 +93,13 @@ describe("codemode renderer", () => {
 		const result = { content: [], details };
 		for (const width of [55, 80, 120]) {
 			const compact = render(result, false, false, width);
-			expect(compact).toContain("1 falha · … 1 chamada anterior");
+			expect(compact).toContain("1 failure · … 1 earlier call");
 			expect(compact.match(/✓ read 12ms/g)).toHaveLength(8);
 			expect(compact).not.toContain("missing");
 			expect(compact.split("\n").at(-1)).toMatch(/^└─ ✓ read 12ms/);
 			const expanded = render(result, false, true, width);
 			expect(expanded).toContain("├─ × read missing\n│    ENOENT\n│    check path");
-			expect(expanded).not.toContain("chamada anterior");
+			expect(expanded).not.toContain("earlier call");
 		}
 	});
 

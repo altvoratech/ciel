@@ -6,18 +6,18 @@ import type { ReadonlySessionManager } from "../../session-manager.ts";
 import { branchTasks, storedTasks, type Tasks } from "../conversation.ts";
 import { getTextOutput, toolActivity } from "../render-utils.ts";
 
-const labels = { pending: "Pendente", in_progress: "Em andamento", completed: "Concluída", blocked: "Bloqueada" };
+const labels = { pending: "Pending", in_progress: "In progress", completed: "Completed", blocked: "Blocked" };
 const states = { pending: "pending", in_progress: "running", completed: "success", blocked: "warning" } as const;
 
 function progress(tasks: Tasks): string {
-	return `Tarefas: ${tasks.filter((task) => task.status === "completed").length}/${tasks.length}`;
+	return `Tasks: ${tasks.filter((task) => task.status === "completed").length}/${tasks.length}`;
 }
 
 /** Tree rows shared by the transcript list and the persistent todo dock above the editor. */
 function taskRows(tasks: Tasks, limit = tasks.length, start = 0, withLabels = false): TreeRow[] {
 	const visible = tasks.slice(start, start + limit);
 	const rows: TreeRow[] = [];
-	if (start > 0) rows.push({ text: `… ${start} ${start === 1 ? "anterior" : "anteriores"}` });
+	if (start > 0) rows.push({ text: `… ${start} earlier` });
 	for (const task of visible) {
 		rows.push({
 			status: states[task.status],
@@ -25,12 +25,12 @@ function taskRows(tasks: Tasks, limit = tasks.length, start = 0, withLabels = fa
 		});
 	}
 	const remaining = tasks.length - start - visible.length;
-	if (remaining > 0) rows.push({ text: `… mais ${remaining} ${remaining === 1 ? "tarefa" : "tarefas"}` });
+	if (remaining > 0) rows.push({ text: `… ${remaining} more ${remaining === 1 ? "task" : "tasks"}` });
 	return rows;
 }
 
 export function formatTasks(tasks: Tasks): string {
-	if (!tasks.length) return "Nenhuma tarefa neste ramo.";
+	if (!tasks.length) return "No tasks on this branch.";
 	return [progress(tasks), ...new Tree(taskRows(tasks, tasks.length, 0, true)).render(Infinity)].join("\n");
 }
 
@@ -69,11 +69,11 @@ function textResult(output: string, expanded: boolean, theme: Theme, context: To
 	const preview =
 		expanded || lines.length <= 6
 			? output
-			: `${lines.slice(0, 6).join("\n")}\n${context.keyText("app.tools.expand")} para ver tudo`;
+			: `${lines.slice(0, 6).join("\n")}\n${context.keyText("app.tools.expand")} to expand`;
 	return new Text(theme.fg(context.isError ? "error" : "toolOutput", preview), 0, 0);
 }
 
-export const questionRenderers = renderers("Pergunta", (result, options, theme, context) => {
+export const questionRenderers = renderers("Question", (result, options, theme, context) => {
 	const details = result.details;
 	if (
 		context.isError ||
@@ -84,17 +84,17 @@ export const questionRenderers = renderers("Pergunta", (result, options, theme, 
 	)
 		return textResult(getTextOutput(result, context.showImages), options.expanded, theme, context);
 	const answer =
-		"answer" in details && typeof details.answer === "string" ? `Resposta: ${details.answer}` : "Pergunta pulada.";
+		"answer" in details && typeof details.answer === "string" ? `Answer: ${details.answer}` : "Question skipped.";
 	return textResult(`${details.question}\n${answer}`, options.expanded, theme, context);
 });
 
-export const taskRenderers = renderers("Tarefas", (result, options, theme, context) => {
+export const taskRenderers = renderers("Tasks", (result, options, theme, context) => {
 	const tasks = context.isError ? undefined : storedTasks(result.details);
 	if (!tasks) return textResult(getTextOutput(result, context.showImages), options.expanded, theme, context);
 	if (!tasks.length) return new Text(theme.fg("toolOutput", formatTasks(tasks)), 0, 0);
 	const limit = options.expanded ? tasks.length : 5;
 	const panel = taskPanel(tasks, taskRows(tasks, limit, 0, true), theme, !options.expanded);
 	if (tasks.length > limit)
-		panel.addChild(new Text(theme.fg("dim", `${context.keyText("app.tools.expand")} para ver tudo`), 0, 0));
+		panel.addChild(new Text(theme.fg("dim", `${context.keyText("app.tools.expand")} to expand`), 0, 0));
 	return panel;
 });

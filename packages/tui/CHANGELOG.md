@@ -15,7 +15,7 @@
 
 ### Changed
 
-- Slash-command completion keeps matching skills in one `skill:` row while filtering commands. Accepting the row opens `/skill:` with the current skill-name search.
+- Slash-command completion groups `group:name` commands by namespace. Accepting a row such as `skill:` preserves the current search inside that group.
 - `@` file completion inserts selected files and directories as plain paths, without the `@`: models copied the `@` into tool paths. After a directory, the search continues inside it while the cursor stays in that path. An `@` that is part of the name stays (`@types/global.d.ts`). A path that would read as a command at the start of a prompt is written as a path: `./!date`, `"/export"` ([#12758](https://github.com/earendil-works/pi/issues/12758))
 - Markdown links whose href is not an http, https, mailto or file URL (or not resolved by `resolveLink`) now render as plain text followed by the target instead of as a dead clickable link
 - `Box` no longer calls its background function on every render to detect a changed background: it paints again after `setBgFn()` (also with the same function), `invalidate()`, or a change of children, width or padding. A background function whose output changes on its own, such as one reading the current theme, needs `invalidate()`, which pi calls on theme changes ([#13061](https://github.com/earendil-works/pi/pull/13061))

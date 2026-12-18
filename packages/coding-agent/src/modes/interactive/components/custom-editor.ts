@@ -11,6 +11,11 @@ import {
 import type { AppKeybinding, KeybindingsManager } from "../../../core/keybindings.ts";
 import type { StatusIndicator } from "./status-indicator.ts";
 
+/** Columns taken by the box around the input: a rail and a space on each side. */
+const BOX_CHROME = 4;
+/** Narrower terminals keep the plain rules so the text still has room. */
+const BOX_MIN_WIDTH = 20;
+
 export type CustomEditorOptions = EditorOptions & {
 	/** Render working, compaction, summarization, and retry status in the editor's top border. */
 	embedWorkingStatus?: boolean;
@@ -24,6 +29,7 @@ export class CustomEditor extends Editor {
 	private workingStatusIndicator: StatusIndicator | undefined;
 	private statusLine: Component | undefined;
 	private renderedStatusHeight = 0;
+	private boxed = false;
 	public readonly embedWorkingStatus: boolean;
 	public actionHandlers: Map<AppKeybinding, () => void> = new Map();
 
@@ -56,19 +62,38 @@ export class CustomEditor extends Editor {
 	}
 
 	override render(width: number): string[] {
-		const editorLines = super.render(width);
+		this.boxed = this.statusLine !== undefined && width >= BOX_MIN_WIDTH;
+		const editorLines = this.boxed ? this.renderBox(width) : super.render(width);
 		const statusLines = width > 0 ? (this.statusLine?.render(width) ?? []) : [];
 		this.renderedStatusHeight = statusLines.length;
 		if (statusLines.length === 0) return editorLines;
 		return [...statusLines, ...editorLines];
 	}
 
+	/**
+	 * Draw the input inside rounded corners and side rails. The editor lays its text out in the four
+	 * columns left over by the rails and their inner spaces, so the cursor never touches a border.
+	 */
+	private renderBox(width: number): string[] {
+		const lines = super.render(width - BOX_CHROME);
+		const bottom = this.renderedVisibleLineCount + 1;
+		const edge = (text: string) => this.borderColor(text);
+		return lines.map((line, index) => {
+			if (index === 0) return `${edge("╭─")}${line}${edge("─╮")}`;
+			if (index < bottom) return `${edge("│")} ${line} ${edge("│")}`;
+			if (index === bottom) return `${edge("╰─")}${line}${edge("─╯")}`;
+			// The autocomplete list sits below the box, aligned with its text.
+			return `  ${line}  `;
+		});
+	}
+
 	override handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
+		const inner = this.boxed ? { x: event.x - BOX_CHROME / 2, width: Math.max(1, event.width - BOX_CHROME) } : {};
 		if (this.renderedStatusHeight > 0) {
 			if (event.y < this.renderedStatusHeight) return { handled: true, focus: true };
-			return super.handleMouse({ ...event, y: event.y - this.renderedStatusHeight });
+			return super.handleMouse({ ...event, ...inner, y: event.y - this.renderedStatusHeight });
 		}
-		return super.handleMouse(event);
+		return super.handleMouse({ ...event, ...inner });
 	}
 
 	protected override renderTopBorder(width: number, hiddenLineCount: number): string {

@@ -1,11 +1,14 @@
 import { isAbsolute, relative, resolve, sep } from "node:path";
-import { type Component, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { type Component, truncateToWidth, unicodeTreeSymbols, visibleWidth } from "@earendil-works/pi-tui";
+import { APP_TITLE } from "../../../config.ts";
 import type { AgentSession } from "../../../core/agent-session.ts";
 import { modeEntry } from "../../../core/ciel-mode.ts";
 import { areExperimentalFeaturesEnabled } from "../../../core/experimental.ts";
 import type { ContextUsage } from "../../../core/extensions/types.ts";
 import type { ReadonlyFooterDataProvider } from "../../../core/footer-data-provider.ts";
-import { formatTokens, formatToolDuration } from "../../../core/tools/render-utils.ts";
+import { type RequestProgress, requestProgress } from "../../../core/request-metrics.ts";
+import type { SessionEntry } from "../../../core/session-manager.ts";
+import { formatTokens } from "../../../core/tools/render-utils.ts";
 import { addUsageToTotals, createUsageTotals, type UsageTotals } from "../../../core/usage-totals.ts";
 import type { LiveRun } from "../live-run.ts";
 import { theme } from "../theme/theme.ts";
@@ -23,6 +26,9 @@ function sanitizeStatusText(text: string): string {
 }
 
 export { formatTokens };
+
+/** How long a notice stays in the status slot. */
+const NOTICE_MS = 4000;
 
 /** A compact Ciel context gauge: filled cells follow usage, the rest stays as a quiet rule. */
 export function formatContextMeter(percent: number | null | undefined, cells: number): string {
@@ -62,48 +68,19 @@ interface SessionStats {
 	usageTotals: UsageTotals;
 	latestCacheHitRate: number | undefined;
 	contextUsage: ContextUsage | undefined;
-	request?: RequestStats;
-}
-
-interface RequestStats {
-	calls: number;
-	errors: number;
-	tools: string;
-	durationMs: number;
-	cost: number;
+	request?: RequestProgress;
 }
 
 // Follow parents, not append order: switching branches must not attribute a sibling's work to this request.
-function lastRequest(session: AgentSession, leafId: string | null): RequestStats | undefined {
+function currentRequest(session: AgentSession, leafId: string | null): RequestProgress | undefined {
 	const manager = session.sessionManager;
-	const counts = new Map<string, number>();
-	let calls = 0;
-	let errors = 0;
-	let cost = 0;
-	let last: string | undefined;
-	let id = leafId;
-	while (id) {
+	const path: SessionEntry[] = [];
+	for (let id = leafId; id; ) {
 		const entry = manager.getEntry(id);
 		if (!entry) break;
+		path.push(entry);
+		if (entry.type === "message" && entry.message.role === "user") return requestProgress(path.reverse());
 		id = entry.parentId;
-		if (entry.type !== "message") continue;
-		const message = entry.message;
-		if (message.role === "user") {
-			if (!calls || !last) return undefined;
-			const tools = Array.from(counts, ([name, n]) => (n > 1 ? `${name} ×${n}` : name))
-				.reverse()
-				.join(", ");
-			return { calls, errors, tools, cost, durationMs: Date.parse(last) - Date.parse(entry.timestamp) };
-		}
-		if (message.role === "toolResult") {
-			calls++;
-			if (message.isError) errors++;
-			counts.set(message.toolName, (counts.get(message.toolName) ?? 0) + 1);
-		}
-		if (message.role === "assistant" || message.role === "toolResult") {
-			last ??= entry.timestamp;
-			cost += message.usage?.cost.total ?? 0;
-		}
 	}
 	return undefined;
 }
@@ -120,6 +97,7 @@ export class FooterComponent implements Component {
 	private readonly live?: LiveRun;
 	private readonly requestRender?: () => void;
 	private clock?: NodeJS.Timeout;
+	private notice?: { text: string; timer: NodeJS.Timeout };
 
 	constructor(
 		session: AgentSession,
@@ -152,6 +130,18 @@ export class FooterComponent implements Component {
 	dispose(): void {
 		clearTimeout(this.clock);
 		this.clock = undefined;
+		clearTimeout(this.notice?.timer);
+		this.notice = undefined;
+	}
+
+	/** A short confirmation in the status slot, cleared after {@link NOTICE_MS}. A newer notice replaces it. */
+	showNotice(text: string): void {
+		clearTimeout(this.notice?.timer);
+		const timer = setTimeout(() => {
+			this.notice = undefined;
+			this.requestRender?.();
+		}, NOTICE_MS).unref();
+		this.notice = { text: sanitizeStatusText(text), timer };
 	}
 
 	/**
@@ -210,7 +200,7 @@ export class FooterComponent implements Component {
 			usageTotals,
 			latestCacheHitRate,
 			contextUsage,
-			request: lastRequest(this.session, leafId),
+			request: currentRequest(this.session, leafId),
 		};
 		return this.sessionStats;
 	}
@@ -300,12 +290,13 @@ export class FooterComponent implements Component {
 		// Keep context and the streaming estimate, then fit complete counters alongside the model.
 		const room = width - minPadding - visibleWidth(rightSideWithoutProvider);
 		let statsLeftWidth = visibleWidth(statsLeft);
+		let counters = "";
 		// Reserve a readable meter before filling the remaining cells with optional counters.
 		const meterReserve = room - statsLeftWidth >= 8 ? 8 : 0;
 		for (const field of statsParts) {
 			const fieldWidth = 1 + visibleWidth(field);
 			if (statsLeftWidth + fieldWidth + meterReserve > room) break;
-			statsLeft += ` ${field}`;
+			counters += ` ${field}`;
 			statsLeftWidth += fieldWidth;
 		}
 		if (statsLeftWidth > width) {
@@ -332,7 +323,8 @@ export class FooterComponent implements Component {
 		const gaugeWidth = visibleWidth(gauge);
 		const model = truncateToWidth(rightSide, Math.max(0, width - statsLeftWidth - gaugeWidth - minPadding), "…");
 		const gap = " ".repeat(Math.max(0, width - statsLeftWidth - gaugeWidth - visibleWidth(model)));
-		const statsLine = theme.fg("dim", statsLeft) + gauge + gap + theme.fg("text", model);
+		const statsLine =
+			theme.fg("muted", statsLeft) + gauge + theme.fg("dim", counters) + gap + theme.fg("text", model);
 
 		const extensionStatuses = this.footerData.getExtensionStatuses();
 		const mode = extensionStatuses.get(modeEntry);
@@ -348,20 +340,31 @@ export class FooterComponent implements Component {
 		const modeText = mode ? sanitizeStatusText(mode) : "";
 		const shortMode = modeText.split(" · ", 1)[0];
 		const reserve = shortMode && width >= visibleWidth(shortMode) + 10 ? visibleWidth(shortMode) + 2 : 0;
-		const right = status ? truncateToWidth(theme.fg(status.color, status.text), width - reserve, "…") : "";
+		const indicator =
+			status && width >= 55
+				? `${status.timed ? unicodeTreeSymbols.status.running : unicodeTreeSymbols.status.pending} `
+				: "";
+		// A wait for the user (approval, answer, sign-in) outranks a notice.
+		const notice = this.notice && status?.color !== "warning" ? this.notice.text : undefined;
+		const right = notice
+			? truncateToWidth(theme.fg("accent", notice), width - reserve, "…")
+			: status
+				? truncateToWidth(theme.fg(status.color, indicator + status.text), width - reserve, "…")
+				: "";
 		const available = Math.max(0, width - visibleWidth(right) - (right ? 2 : 0));
-		const brand = width >= 78 ? `${theme.fg("accent", " >_")} ${theme.bold(theme.fg("text", "Ciel"))}  ` : "";
+		const brand = width >= 55 ? `${theme.fg("accent", " >_")} ${theme.bold(theme.fg("text", APP_TITLE))}  ` : "";
+		// A finished request has its summary line in the transcript; the footer only follows one that runs.
+		const running = request && request.calls > 0 && !this.session.isIdle ? request : undefined;
 		const parts: string[] = [];
-		if (request) {
-			const { calls, errors, tools, durationMs, cost } = request;
-			parts.push(`Pedido: ${calls} ${calls === 1 ? "chamada" : "chamadas"}`);
-			if (errors) parts.push(theme.fg("error", `${errors} ${errors === 1 ? "erro" : "erros"}`));
-			if (this.session.isIdle && durationMs >= 0) parts.push(formatToolDuration(durationMs));
-			if (cost > 0) parts.push(`~$${cost.toFixed(3)}`);
+		if (running) {
+			const { calls, errors, tools, cost } = running;
+			parts.push(`Request: ${calls} ${calls === 1 ? "call" : "calls"}`);
+			if (errors) parts.push(theme.fg("error", `${errors} ${errors === 1 ? "error" : "errors"}`));
+			if (cost > 0) parts.push(`$${cost.toFixed(3)}`);
 			parts.push(theme.fg("dim", tools.replace(/[\p{Cc}\p{Cf}]/gu, "")));
 		}
 		// Keep the mode and request counts ahead of instruction labels and long tool lists.
-		const counts = parts.slice(0, request?.errors ? 2 : 1).join(" · ");
+		const counts = parts.slice(0, running?.errors ? 2 : 1).join(" · ");
 		const prefix = visibleWidth(`${brand}${modeText}  ${counts}`) <= available ? modeText : shortMode;
 		let left = brand + (prefix ? theme.fg("accent", prefix) : "");
 		if (visibleWidth(left) > available) left = truncateToWidth(theme.fg("accent", shortMode), available, "…");
@@ -371,7 +374,7 @@ export class FooterComponent implements Component {
 			left = next;
 		}
 		const pathRoom = available - visibleWidth(left) - (left ? 2 : 0);
-		if (pathRoom >= (request ? visibleWidth(pwd) : 5)) {
+		if (pathRoom >= (running ? visibleWidth(pwd) : 5)) {
 			left += (left ? "  " : "") + theme.fg("dim", truncateToWidth(pwd, pathRoom, "…"));
 		}
 		const padding = right ? " ".repeat(Math.max(0, width - visibleWidth(left) - visibleWidth(right))) : "";

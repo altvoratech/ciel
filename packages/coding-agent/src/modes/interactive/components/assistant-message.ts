@@ -7,6 +7,7 @@ import {
 	MouseRegion,
 	Spacer,
 	Text,
+	TruncatedText,
 } from "@earendil-works/pi-tui";
 import type { MarkdownTransformer } from "../../../core/extensions/types.ts";
 import { getMarkdownTheme, theme } from "../theme/theme.ts";
@@ -143,10 +144,18 @@ export class AssistantMessageComponent extends Container {
 		// line before the first visible block and after each visible thinking run that is followed
 		// by more visible content, while hidden thinking runs without a label contribute nothing.
 		let needsSpacer = true;
-		const addVisibleChild = (child: Component) => {
+		let labelled = false;
+		const addVisibleChild = (child: Component, answer = false) => {
 			if (needsSpacer) {
 				this.contentContainer.addChild(new Spacer(1));
 				needsSpacer = false;
+			}
+			// The label heads the first answer block, below the blank line that sets it apart from earlier output.
+			if (answer && !labelled) {
+				this.contentContainer.addChild(
+					new TruncatedText(theme.bold(theme.fg("accent", message.model)), this.outputPad),
+				);
+				labelled = true;
 			}
 			this.contentContainer.addChild(child);
 		};
@@ -175,6 +184,7 @@ export class AssistantMessageComponent extends Container {
 								),
 							}),
 					),
+					true,
 				);
 			} else if (content.type === "thinking") {
 				const thinkingBlocks: string[] = [];

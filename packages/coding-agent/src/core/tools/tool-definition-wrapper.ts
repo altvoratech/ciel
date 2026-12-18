@@ -4,7 +4,7 @@ import type { ExtensionToolContext, ToolDefinition } from "../extensions/types.t
 
 /** Display metadata only. Keep it first so the terminal can show it while arguments stream. */
 export const toolIntent = Type.Optional(
-	Type.String({ description: "Short purpose of this call in the user's language (2–6 words)." }),
+	Type.String({ description: "Purpose of this call in the reply language (2–6 words)." }),
 );
 
 /**

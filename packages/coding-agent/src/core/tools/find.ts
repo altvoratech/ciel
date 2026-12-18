@@ -5,7 +5,7 @@ import path from "path";
 import { type Static, Type } from "typebox";
 import { ensureTool } from "../../utils/tools-manager.ts";
 import type { SearchSpawn } from "../executor.ts";
-import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
+import type { ExtensionToolContext, ToolDefinition } from "../extensions/types.ts";
 import { existing, findExisting, localEntry, lookupFailure, pathExists, readCandidates } from "./path-utils.ts";
 import { findRenderers } from "./renderers/find.ts";
 import { type TypeBoxAgentTool, toolIntent, wrapToolDefinition } from "./tool-definition-wrapper.ts";
@@ -44,6 +44,7 @@ export type FindToolInput = Static<typeof findSchema>;
 const DEFAULT_LIMIT = 1000;
 
 export interface FindToolDetails {
+	empty?: boolean;
 	truncation?: TruncationResult;
 	resultLimitReached?: number;
 }
@@ -76,6 +77,40 @@ export function createFindToolDefinition(
 	options?: FindToolOptions,
 ): ToolDefinition<typeof findSchema, FindToolDetails | undefined> {
 	const customOps = options?.operations;
+	// All calls in a request, including parallel and nested ones, share the same user entry.
+	const warned = new WeakMap<object, Map<string, Set<string>>>();
+	function emptyResult(ctx: ExtensionToolContext | undefined, root: string, pattern: string) {
+		const content = [{ type: "text" as const, text: "No files found matching pattern" }];
+		const manager = ctx?.sessionManager;
+		let request = manager?.getLeafEntry();
+		while (request && !(request.type === "message" && request.message.role === "user")) {
+			request = request.parentId ? manager?.getEntry(request.parentId) : undefined;
+		}
+		if (!request || !ctx) return { content, details: undefined };
+		const roots = warned.get(request) ?? new Map<string, Set<string>>();
+		const patterns = roots.get(root) ?? new Set<string>();
+		if (patterns.has(pattern)) return { content, details: undefined };
+		patterns.add(pattern);
+		roots.set(root, patterns);
+		warned.set(request, roots);
+
+		const tools = new Set(ctx.tools.map((tool) => tool.name));
+		content.push({
+			type: "text",
+			text: [
+				"[Exception: Empty search result]",
+				"If looking for a requested file, it may be excluded by .gitignore.",
+				tools.has("ls") && "Use ls to check the expected directory.",
+				tools.has("grep") && "Use grep with the explicit file path to search its contents.",
+				tools.has("read") && "Use read to retrieve its contents.",
+				"If the requested file cannot be located, STOP and notify the user. Do not repeat unsuccessful searches.",
+				"Repeated attempts may trigger the anti-loop policy.",
+			]
+				.filter(Boolean)
+				.join("\n"),
+		});
+		return { content, details: { empty: true } };
+	}
 	return {
 		name: "find",
 		label: "find",
@@ -87,7 +122,7 @@ export function createFindToolDefinition(
 			{ pattern, path: searchDir, limit }: { pattern: string; path?: string; limit?: number },
 			signal?: AbortSignal,
 			_onUpdate?,
-			ctx?: ExtensionContext,
+			ctx?: ExtensionToolContext,
 		) {
 			return new Promise((resolve, reject) => {
 				if (signal?.aborted) {
@@ -151,12 +186,7 @@ export function createFindToolDefinition(
 								return;
 							}
 							if (results.length === 0) {
-								settle(() =>
-									resolve({
-										content: [{ type: "text", text: "No files found matching pattern" }],
-										details: undefined,
-									}),
-								);
+								settle(() => resolve(emptyResult(ctx, searchPath, pattern)));
 								return;
 							}
 
@@ -328,12 +358,7 @@ export function createFindToolDefinition(
 								return;
 							}
 							if (resultCount === 0) {
-								settle(() =>
-									resolve({
-										content: [{ type: "text", text: "No files found matching pattern" }],
-										details: undefined,
-									}),
-								);
+								settle(() => resolve(emptyResult(ctx, searchPath, pattern)));
 								return;
 							}
 

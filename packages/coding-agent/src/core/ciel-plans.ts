@@ -66,14 +66,45 @@ export function planSlug(title: string, maxLength = 64): string {
 	return slug || "plano";
 }
 
+const numberedHeading = /^##[ \t]+\d+[ \t]+—[ \t]+\S/m;
+
 /** Plans carry structured headings; this distinguishes them from ordinary assistant replies. */
 export function isPlanMarkdown(markdown: string): boolean {
+	if (/^#[ \t]+\S/.test(markdown.trimStart()) && numberedHeading.test(markdown)) return true;
 	return (
 		/(?:^|\n)#{1,6}\s+\S/.test(markdown) &&
 		/(?:^|\n)#{1,6}\s*(?:Fase|Phase|Etapa|Step|Objetivo|Objective|Goal|Plano|Plan|Crit[ée]rios?\s+de\s+aceite|Acceptance\s+Criteria)\b/i.test(
 			markdown,
 		)
 	);
+}
+
+/** Automatic persistence is stricter than display: require a title and populated numbered phases. */
+export function isCompletePlan(markdown: string): boolean {
+	const lines = markdown.trim().split(/\r?\n/);
+	if (!/^#\s+\S/.test(lines[0])) return false;
+	let fence: string | undefined;
+	let inPhase = false;
+	let hasSteps = false;
+	let phases = 0;
+	for (const line of lines) {
+		const trimmed = line.trim();
+		if (fence) {
+			if (trimmed.startsWith(fence) && /^(`+|~+)$/.test(trimmed)) fence = undefined;
+			continue;
+		}
+		fence = trimmed.match(/^(`{3,}|~{3,})/)?.[1];
+		if (fence) continue;
+		if (/^#{1,2}\s/.test(line)) {
+			if (inPhase && !hasSteps) return false;
+			inPhase = numberedHeading.test(line) || /^##\s+(?:Fase|Phase|Etapa|Step)\s+\d+\b/i.test(line);
+			if (inPhase) phases++;
+			hasSteps = false;
+		} else if (inPhase && !trimmed.startsWith("#") && /[\p{L}\p{N}]/u.test(trimmed) && !trimmed.endsWith("?")) {
+			hasSteps = true;
+		}
+	}
+	return !fence && phases > 0 && (!inPhase || hasSteps);
 }
 
 function splitTableRow(line: string): string[] {
@@ -159,7 +190,7 @@ export function transformPlanMarkdown(markdown: string, availableWidth: number):
 			continue;
 		}
 		const phaseHeading = line.match(/^##\s+(?:Fase|Phase|Etapa|Step)\b/i);
-		if (phaseHeading) {
+		if (phaseHeading || numberedHeading.test(line)) {
 			pushBlank();
 			output.push("---", "");
 			output.push(line);
@@ -178,14 +209,19 @@ export function transformPlanMarkdown(markdown: string, availableWidth: number):
 		.trimEnd();
 }
 
-function nextAvailablePath(directory: string, base: string, content: string): { path: string; write: boolean } {
+function writePlan(directory: string, base: string, content: string): string {
 	mkdirSync(directory, { recursive: true });
 	for (let suffix = 1; ; suffix++) {
 		const name = suffix === 1 ? `${base}.md` : `${base}-${suffix}.md`;
 		const candidate = join(directory, name);
-		if (!existsSync(candidate)) return { path: candidate, write: true };
 		try {
-			if (readFileSync(candidate, "utf-8") === content) return { path: candidate, write: false };
+			writeFileSync(candidate, content, { encoding: "utf-8", flag: "wx" });
+			return candidate;
+		} catch (error) {
+			if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
+		}
+		try {
+			if (readFileSync(candidate, "utf-8") === content) return candidate;
 		} catch {
 			// Try the next name if the existing entry is unreadable.
 		}
@@ -199,9 +235,19 @@ export function savePlan(markdown: string, options: PlanSaveOptions = {}): Saved
 	const slug = planSlug(options.name || title);
 	const directory = getPlansDir(options.cwd ?? process.cwd(), options.agentDir ?? getAgentDir());
 	const day = now.toISOString().slice(0, 10);
-	const target = nextAvailablePath(directory, `${day}-${slug}`, content);
-	if (target.write) writeFileSync(target.path, content, { encoding: "utf-8", flag: "wx" });
-	return { id: slug, title, path: target.path, scope: "library", updatedAt: now.getTime() };
+	// Replaying a plan on another day must not create a new dated copy.
+	if (!options.name && existsSync(directory)) {
+		const pattern = new RegExp(`^\\d{4}-\\d{2}-\\d{2}-${slug}(?:-\\d+)?\\.md$`);
+		for (const file of readdirSync(directory, { withFileTypes: true })) {
+			if (!file.isFile() || !pattern.test(file.name)) continue;
+			const path = join(directory, file.name);
+			if (readFileSync(path, "utf-8") === content) {
+				return { id: slug, title, path, scope: "library", updatedAt: statSync(path).mtimeMs };
+			}
+		}
+	}
+	const path = writePlan(directory, `${day}-${slug}`, content);
+	return { id: slug, title, path, scope: "library", updatedAt: now.getTime() };
 }
 
 export function exportPlan(markdown: string, options: PlanSaveOptions = {}): SavedPlan {
@@ -210,9 +256,8 @@ export function exportPlan(markdown: string, options: PlanSaveOptions = {}): Sav
 	const title = extractPlanTitle(content);
 	const slug = planSlug(options.name || title);
 	const directory = join(options.cwd ?? process.cwd(), "plan");
-	const target = nextAvailablePath(directory, slug, content);
-	if (target.write) writeFileSync(target.path, content, { encoding: "utf-8", flag: "wx" });
-	return { id: slug, title, path: target.path, scope: "project", updatedAt: now.getTime() };
+	const path = writePlan(directory, slug, content);
+	return { id: slug, title, path, scope: "project", updatedAt: now.getTime() };
 }
 
 function readPlanMeta(path: string, scope: SavedPlan["scope"], fallbackTitle: string): SavedPlan | undefined {

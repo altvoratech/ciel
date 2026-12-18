@@ -1,15 +1,32 @@
 import { pathToFileURL } from "node:url";
 import type { ImageContent, TextContent } from "@earendil-works/pi-ai";
-import { getCapabilities, getImageDimensions, hyperlink, imageFallback, truncateToWidth } from "@earendil-works/pi-tui";
+import {
+	getCapabilities,
+	getImageDimensions,
+	hyperlink,
+	imageFallback,
+	truncateToWidth,
+	unicodeTreeSymbols,
+} from "@earendil-works/pi-tui";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
 import { stripAnsi } from "../../utils/ansi.ts";
-import { resolvePath, shortenHomePath } from "../../utils/paths.ts";
+import { getCwdRelativePath, resolvePath, shortenHomePath } from "../../utils/paths.ts";
 import { sanitizeBinaryOutput } from "../../utils/shell.ts";
 import type { ToolRenderContext } from "../extensions/types.ts";
 
 export function shortenPath(path: unknown): string {
 	if (typeof path !== "string") return "";
 	return shortenHomePath(path);
+}
+
+/** A path as the transcript shows it: relative inside the working directory, with `~` elsewhere. */
+export function displayPath(path: string, cwd: string): string {
+	try {
+		return getCwdRelativePath(path, cwd) ?? shortenHomePath(path);
+	} catch {
+		// A path still streaming in can be malformed, such as a `file://` prefix with no host.
+		return shortenHomePath(path);
+	}
 }
 
 export function linkPath(styledText: string, rawPath: string, cwd: string): string {
@@ -145,11 +162,13 @@ export function toolActivity(context: ToolRenderContext<unknown, unknown>, theme
 				"…",
 			)
 		: "";
+	// The same markers as the grouped rows and the footer, with a word where the state needs attention.
+	const symbols = unicodeTreeSymbols.status;
 	const state = context.isPartial
-		? theme.fg("warning", context.executionStarted ? "Em andamento" : "Preparando")
+		? theme.fg("warning", context.executionStarted ? `${symbols.running} Running` : `${symbols.pending} Preparing`)
 		: context.isError
-			? theme.fg("error", "Erro")
-			: theme.fg("success", "OK");
+			? theme.fg("error", `${symbols.error} Error`)
+			: theme.fg("success", symbols.success);
 	const ms = context.durationMs;
 	const time =
 		ms === undefined ? "" : theme.fg("dim", ` ${ms < 1000 ? `${Math.round(ms)} ms` : formatToolDuration(ms)}`);
@@ -211,5 +230,5 @@ export function renderToolPath(
 	if (rawPath === null) return invalidArgText(theme);
 	const value = rawPath || options?.emptyFallback;
 	if (!value) return theme.fg("toolOutput", "...");
-	return linkPath(theme.fg("accent", shortenPath(value)), value, cwd);
+	return linkPath(theme.fg("accent", displayPath(value, cwd)), value, cwd);
 }

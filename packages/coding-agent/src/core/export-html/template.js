@@ -1159,6 +1159,15 @@
                 const output = getResultText();
                 if (output) html += formatExpandableOutput(output, 10);
               }
+            } else if ((name === 'codemode' || name === 'ciel_consulta') && typeof args.code === 'string') {
+              // Scripts as code, not as an escaped JSON string.
+              html += `<div class="tool-header"><span class="tool-name">${escapeHtml(name)}</span></div>`;
+              html += formatExpandableOutput(args.code.replace(/\r/g, '').trimEnd(), 10, 'javascript');
+              if (result) {
+                // Like the TUI renderer, drop the status header the row already shows.
+                const output = getResultText().replace(/^Script (completed|failed)\nWall time [\d.]+ seconds\nOutput:\n/, '').trim();
+                if (output) html += formatExpandableOutput(output, 10);
+              }
             } else {
               // Fallback to JSON display (existing behavior)
               html += `<div class="tool-header"><span class="tool-name">${escapeHtml(name)}</span></div>`;

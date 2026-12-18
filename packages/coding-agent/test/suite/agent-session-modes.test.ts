@@ -274,12 +274,12 @@ describe("Ciel modes", () => {
 				.map((line) => stripTerminalSequences(line).trimEnd());
 		};
 		const live = widgetLines();
-		expect(live).toEqual(["Tarefas: 1/2", "├─ ✓ Ler", "└─ ◉ Comparar"]);
+		expect(live).toEqual(["Tasks: 1/2", "├─ ✓ Ler", "└─ ◉ Comparar"]);
 		const branch = manager.getLeafId()!;
 		await invoke("tasklist", { tasks: [] });
 		expect(setWidget).toHaveBeenLastCalledWith("ciel-tarefas", undefined);
 		await h.session.prompt("/ciel tarefas");
-		expect(h.eventsOfType("ciel_status").at(-1)?.text).toContain("Nenhuma tarefa");
+		expect(h.eventsOfType("ciel_status").at(-1)?.text).toContain("No tasks");
 		await h.session.navigateTree(branch);
 		expect(widgetLines()).toEqual(live);
 		await invoke("tasklist", { tasks: [{ content: " ", status: "pending" }] });
@@ -289,7 +289,7 @@ describe("Ciel modes", () => {
 		await h.session.bindExtensions({ mode: "tui", uiContext: ui });
 		expect(widgetLines()).toEqual(live);
 		await h.session.prompt("/ciel tarefas");
-		expect(h.eventsOfType("ciel_status").at(-1)?.text).toContain("Concluída · Ler");
+		expect(h.eventsOfType("ciel_status").at(-1)?.text).toContain("Completed · Ler");
 		expect((await invoke("tasklist", {})).result.details).toEqual({ tasks });
 	});
 

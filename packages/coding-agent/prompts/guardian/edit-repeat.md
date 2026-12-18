@@ -1,0 +1,1 @@
+Edits to the same file failed again. Stop retrying the batch. Use a single verified replacement anchored in the enclosing function or test. If the target is still ambiguous, report the blocker and the pending changes.

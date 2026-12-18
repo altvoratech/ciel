@@ -72,7 +72,15 @@ import { inventory } from "./changes.ts";
 import { exportDigest } from "./ciel-digest.ts";
 import { CielMap } from "./ciel-map.ts";
 import { CielPreferences, listerNames, modeEntry, modeLabels, readerNames } from "./ciel-mode.ts";
-import { exportPlan, formatPlansList, isPlanMarkdown, listPlans, resolveSavedPlan, savePlan } from "./ciel-plans.ts";
+import {
+	exportPlan,
+	formatPlansList,
+	isCompletePlan,
+	isPlanMarkdown,
+	listPlans,
+	resolveSavedPlan,
+	savePlan,
+} from "./ciel-plans.ts";
 import { CielSkills } from "./ciel-skills.ts";
 import {
 	type CompactionPreparation,
@@ -240,6 +248,8 @@ export type AgentSessionEvent =
 	| { type: "compaction_start"; reason: "manual" | "threshold" | "overflow" }
 	| { type: "entry_appended"; entry: SessionEntry }
 	| { type: "ciel_status"; text: string }
+	| { type: "ciel_thinking_loop" }
+	| { type: "ciel_plan_error"; text: string }
 	| { type: "ciel_tool_checked"; toolCallId: string; toolName: string; args: unknown; parentToolCallId?: string }
 	| { type: "session_info_changed"; name: string | undefined }
 	| { type: "thinking_level_changed"; level: ThinkingLevel }
@@ -287,6 +297,7 @@ export interface AgentSessionConfig {
 	sessionManager: SessionManager;
 	settingsManager: SettingsManager;
 	cwd: string;
+	agentDir?: string;
 	/** Models to cycle through with Ctrl+P (from --models flag) */
 	scopedModels?: Array<{ model: Model<any>; thinkingLevel?: ThinkingLevel }>;
 	/** Resource loader for extensions, skills, prompts, themes, context files, and system prompt */
@@ -511,6 +522,7 @@ export class AgentSession {
 	private _customTools: ToolDefinition[];
 	private _baseToolDefinitions: Map<string, ToolDefinition> = new Map();
 	private _cwd: string;
+	private readonly _agentDir?: string;
 	private _extensionRunnerRef?: { current?: ExtensionRunner };
 	private _initialActiveToolNames?: string[];
 	/**
@@ -580,6 +592,7 @@ export class AgentSession {
 		this._resourceLoader = config.resourceLoader;
 		this._customTools = config.customTools ?? [];
 		this._cwd = config.cwd;
+		this._agentDir = config.agentDir;
 		this._modelRuntime = config.modelRuntime;
 		this._cacheWarmer = config.cacheWarmer;
 		if (this._cacheWarmer) {
@@ -1306,6 +1319,7 @@ export class AgentSession {
 
 	/** Internal handler for agent events - shared by subscribe and reconnect */
 	private _handleAgentEvent = async (event: AgentEvent): Promise<void> => {
+		if (this._ciel.guardian?.observeStream(event)) this._emit({ type: "ciel_thinking_loop" });
 		// An abort requested while the run was starting, e.g. during before_agent_start, stops it
 		// here. agent_start is awaited before the first request.
 		if (event.type === "agent_start" && this._agentRunAbortRequested) this.agent.abort();
@@ -2062,6 +2076,25 @@ export class AgentSession {
 		options.hiddenTools = [...this._hiddenDeclarations];
 		// The model may have changed since the options were built (setModel, cycleModel, extensions).
 		this._applyCielPrompt(options);
+		// Refresh the hint against the actual declarations on tool-loop continuations.
+		const analysisHint = "ciel-analysis-tools";
+		if (
+			!options.customPrompt &&
+			options.forceSystemPrompt === undefined &&
+			(prompt === undefined ? options.sections[analysisHint] : /^\s*an[aá]lise(?![\p{L}\p{M}\p{N}_])/iu.test(prompt))
+		) {
+			const readers = options.selectedTools.filter(
+				(name) =>
+					readerNames.has(name) &&
+					name !== "ask_question" &&
+					name !== "tasklist" &&
+					this._isBuiltin(name) &&
+					!this._hiddenDeclarations.has(name),
+			);
+			if (readers.length)
+				options.sections[analysisHint] = `Available tools for this analysis: ${readers.join(", ")}.`;
+			else delete options.sections[analysisHint];
+		}
 		if (prompt !== undefined && this.getToolDefinition(this._skills.tool.name) === this._skills.tool)
 			this._skills.compact(options, prompt);
 		const sections = diffSystemPromptSections(
@@ -2210,12 +2243,19 @@ export class AgentSession {
 		try {
 			await this.agent.prompt(messages);
 			while (!this._agentRunAbortRequested) {
+				const reply = this._lastAssistantMessage;
 				if (await this._handlePostAgentRun()) {
 					if (this._agentRunAbortRequested) break;
 					await this.agent.continue();
 					continue;
 				}
-				if (this._agentRunAbortRequested || !(await this._runBeforeSettleBoundary())) break;
+				if (this._agentRunAbortRequested) break;
+				if (!(await this._runBeforeSettleBoundary())) {
+					if (!this._agentRunAbortRequested && trigger.messageType === "user" && reply?.stopReason === "stop") {
+						this._saveCompletedPlan(reply);
+					}
+					break;
+				}
 				if (this._agentRunAbortRequested) break;
 				await this.agent.continue();
 			}
@@ -2332,6 +2372,29 @@ export class AgentSession {
 		// The low-level loop drains both queues before agent_end. Messages queued by
 		// agent_end handlers require a fresh run before pre-settlement handlers fire.
 		return !this._agentRunAbortRequested && this.agent.hasQueuedMessages();
+	}
+
+	private _saveCompletedPlan(reply: AssistantMessage): void {
+		if (this._ciel.mode !== "plan" || !this.sessionManager.isPersisted()) return;
+		const markdown = contentText(reply.content, "");
+		if (!isCompletePlan(markdown)) return;
+		const messageId = this._entryIdsByMessage.get(reply);
+		let path: string | undefined;
+		try {
+			const plan = savePlan(markdown, { cwd: this._cwd, agentDir: this._agentDir });
+			path = plan.path;
+			const id = this.sessionManager.appendCustomEntry("ciel-plan", { messageId, path, title: plan.title });
+			this._emit({ type: "entry_appended", entry: this.sessionManager.getEntry(id)! });
+		} catch (error) {
+			const reason = error instanceof Error ? error.message : String(error);
+			const text = path
+				? `Plano salvo em ${path}, mas a referência não foi registrada na sessão: ${reason}`
+				: `Falha ao salvar o plano automaticamente: ${reason}. Tente /plano salvar.`;
+			this._emit({ type: "ciel_plan_error", text });
+			if (this._extensionMode === "tui") this._extensionUIContext?.notify(text, "warning");
+			return;
+		}
+		if (this._extensionMode === "tui") this._extensionUIContext?.notify(`Plano salvo em: ${path}`, "info");
 	}
 
 	private async _runBeforeSettleBoundary(): Promise<boolean> {
@@ -2561,7 +2624,7 @@ export class AgentSession {
 		}
 
 		if (commandName === "planos") {
-			const statusText = formatPlansList(listPlans(this._cwd));
+			const statusText = formatPlansList(listPlans(this._cwd, this._agentDir));
 			if (this._extensionMode === "tui") this._extensionUIContext?.notify(statusText, "info");
 			this._emit({ type: "ciel_status", text: statusText });
 			return true;
@@ -2575,26 +2638,22 @@ export class AgentSession {
 			let statusText: string;
 			if (action === "abrir" || action === "mostrar") {
 				if (argument) {
-					const found = resolveSavedPlan(argument, this._cwd);
+					const found = resolveSavedPlan(argument, this._cwd, this._agentDir);
 					if (!found) {
 						throw new Error(`Plano não encontrado: ${argument}`);
 					}
 					statusText = found.text;
 				} else {
-					const planText = this.getLastAssistantText();
-					statusText =
-						planText && (isPlanMarkdown(planText) || this._ciel.mode === "plan")
-							? planText
-							: formatPlansList(listPlans(this._cwd));
+					statusText = this.getCurrentPlanText() ?? formatPlansList(listPlans(this._cwd, this._agentDir));
 				}
 			} else if (action === "salvar" || action === "exportar") {
-				const planText = this.getLastAssistantText();
-				if (!planText || (!isPlanMarkdown(planText) && this._ciel.mode !== "plan")) {
+				const planText = this.getCurrentPlanText();
+				if (!planText) {
 					throw new Error("Nenhum plano atual para salvar. Gere um plano em Planejamento primeiro.");
 				}
 				const saved =
 					action === "salvar"
-						? savePlan(planText, { cwd: this._cwd, name: argument || undefined })
+						? savePlan(planText, { cwd: this._cwd, agentDir: this._agentDir, name: argument || undefined })
 						: exportPlan(planText, { cwd: this._cwd, name: argument || undefined });
 				statusText = action === "salvar" ? `Plano salvo em: ${saved.path}` : `Plano exportado para: ${saved.path}`;
 			} else if (action === "revisar" || action === "executar") {
@@ -5076,6 +5135,22 @@ export class AgentSession {
 	// =========================================================================
 	// Utilities
 	// =========================================================================
+
+	/** Recover the branch's plan even after follow-up questions or compaction. Never follow a stored file path. */
+	getCurrentPlanText(): string | undefined {
+		const last = this.getLastAssistantText();
+		if (last && isPlanMarkdown(last)) return last;
+		for (const entry of this.sessionManager.getBranch().reverse()) {
+			if (entry.type !== "custom" || entry.customType !== "ciel-plan") continue;
+			const data = entry.data;
+			if (!data || typeof data !== "object" || !("messageId" in data) || typeof data.messageId !== "string")
+				continue;
+			const source = this.sessionManager.getEntry(data.messageId);
+			if (source?.type === "message" && source.message.role === "assistant")
+				return contentText(source.message.content, "").trim();
+		}
+		return this._ciel.mode === "plan" ? last : undefined;
+	}
 
 	/**
 	 * Get text content of the last assistant reply.

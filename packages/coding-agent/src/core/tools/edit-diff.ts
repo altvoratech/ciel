@@ -361,16 +361,19 @@ export function applyEditsToNormalizedContent(
 	const replacementBaseContent = usedFuzzyMatch ? normalizeForFuzzyMatch(normalizedContent) : normalizedContent;
 
 	const matchedEdits: MatchedEdit[] = [];
+	const problems: Error[] = [];
 	for (let i = 0; i < normalizedEdits.length; i++) {
 		const edit = normalizedEdits[i];
 		const matchResult = fuzzyFindText(replacementBaseContent, edit.oldText);
 		if (!matchResult.found) {
-			throw getNotFoundError(path, i, normalizedEdits.length);
+			problems.push(getNotFoundError(path, i, normalizedEdits.length));
+			continue;
 		}
 
 		const occurrences = countOccurrences(replacementBaseContent, edit.oldText);
 		if (occurrences > 1) {
-			throw getDuplicateError(path, i, normalizedEdits.length, occurrences);
+			problems.push(getDuplicateError(path, i, normalizedEdits.length, occurrences));
+			continue;
 		}
 
 		matchedEdits.push({
@@ -386,10 +389,18 @@ export function applyEditsToNormalizedContent(
 		const previous = matchedEdits[i - 1];
 		const current = matchedEdits[i];
 		if (previous.matchIndex + previous.matchLength > current.matchIndex) {
-			throw new Error(
-				`edits[${previous.editIndex}] and edits[${current.editIndex}] overlap in ${path}. Merge them into one edit or target disjoint regions.`,
+			problems.push(
+				new Error(
+					`edits[${previous.editIndex}] and edits[${current.editIndex}] overlap in ${path}. Merge them into one edit or target disjoint regions.`,
+				),
 			);
 		}
+	}
+	if (problems.length === 1) throw problems[0];
+	if (problems.length) {
+		const shown = problems.slice(0, 12).map((problem) => problem.message);
+		if (problems.length > shown.length) shown.push(`${problems.length - shown.length} more conflicts.`);
+		throw new Error(`No edits applied. ${shown.join("\n")}`);
 	}
 
 	const baseContent = normalizedContent;

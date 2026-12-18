@@ -120,4 +120,15 @@ describe("CombinedAutocompleteProvider slash-command filter", () => {
 		const items = await suggestionsFor("skill:skbra");
 		assert.ok(items.includes("skill:brainstorm"));
 	});
+
+	it("opens an independent namespace with the original query", async () => {
+		const provider = new CombinedAutocompleteProvider([...commands, { name: "task:deploy" }], process.cwd());
+		const result = await provider.getSuggestions(["/deploy"], 0, 7, { signal: new AbortController().signal });
+		assert.ok(result);
+		assert.equal(result.items[0]?.value, "task:");
+		assert.equal(
+			provider.applyCompletion(["/deploy"], 0, 7, result.items[0]!, result.prefix).lines[0],
+			"/task:deploy",
+		);
+	});
 });

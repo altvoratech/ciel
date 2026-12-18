@@ -1,0 +1,1 @@
+Your last reasoning repeated without clear progress. Reuse the evidence already gathered. If a specific fact is still missing, check it directly; otherwise answer now. Do not restart the same analysis.

@@ -7,6 +7,7 @@ type PromptFile =
 	| `modes/${"analysis" | "plan" | "read-only" | "build"}`
 	| `models/${"gpt" | "claude" | "open-reasoning"}`
 	| "policy/approvals"
+	| `guardian/${"repeat" | "failures" | "search" | "batch" | "paths" | "policy" | "partial" | "pace" | "thinking" | "edit" | "edit-repeat"}`
 	| `tools/${"codemode" | "project-map"}`;
 
 /** One snapshot per run, including subsequent calls in the same tool loop. */

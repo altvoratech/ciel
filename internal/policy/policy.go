@@ -72,8 +72,12 @@ func (i *inspection) inspect() error {
 	case "build":
 		// Apply the regular policy below.
 	case "ask", "plan":
-		if !i.Builtin || i.Destructive || !slices.Contains([]string{"read", "ls", "find", "grep", "ciel_map", "ciel_consulta", "ciel_skill_search", "ask_question", "tasklist"}, tool) {
-			i.add(Deny, "modo", "Read-only mode blocks this tool. Leave implementation to Build.", tool, i.Mode, tool)
+		if !i.Builtin || i.Destructive || !slices.Contains([]string{"read", "ls", "find", "grep", "ciel_map", "ciel_consulta", "ciel_skill_search", "ask_question", "tasklist", "ciel_history", "ciel_metrics"}, tool) {
+			reason := "Read-only mode blocks this tool. Leave implementation to Build."
+			if tool == "bash" || tool == "powershell" {
+				reason += " Do not retry the shell. Use declared readers for inspection; try a supplied path directly before searching."
+			}
+			i.add(Deny, "modo", reason, tool, i.Mode, tool)
 		}
 		return nil
 	default:
@@ -143,7 +147,17 @@ func (i *inspection) inspect() error {
 }
 
 func (i *inspection) unknown(rule string) {
-	i.add(Deny, rule, "The target could not be verified. Specify explicit paths.", "", rule)
+	reason := map[string]string{
+		"alvo-indireto":            "Cannot inspect targets supplied through xargs. Pass each path explicitly.",
+		"comando-dinamico":         "Cannot resolve the executable. Use a literal command name.",
+		"git-alvo-indireto":        "Cannot resolve the Git working tree or subcommand. Use an explicit repository and literal subcommand.",
+		"escrita-alvo-dinamico":    "Cannot resolve the output path. Use a literal destination without wildcards.",
+		"sudo-executavel-indireto": "Use a direct executable with explicit arguments instead of a shell or wrapper.",
+	}[rule]
+	if reason == "" {
+		reason = "The target could not be verified. Specify explicit paths."
+	}
+	i.add(Deny, rule, reason, "", rule)
 }
 
 func (i *inspection) add(outcome Outcome, rule, reason, detail string, resource ...string) {

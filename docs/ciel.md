@@ -166,7 +166,12 @@ token a cada quatro caracteres até chegar o consumo registrado. Com ferramentas
 em paralelo, mostra a mais recente ainda ativa e quantas outras estão abertas.
 O relógio do Bash desconta a espera por aprovação. Após 45 s sem atualização
 do modelo, o terminal avisa sem cancelar o pedido. `CIEL_STALL_WARN_MS` ajusta
-esse intervalo em milissegundos; `0` desativa o aviso.
+esse intervalo em milissegundos; `0` desativa o aviso. Enquanto o pedido roda,
+o rodapé também mostra chamadas concluídas, erros, custo e ferramentas
+(`Request: 3 calls · $0.038 · bash ×3`). Ao terminar, a linha de métricas do
+transcript assume esse resumo, com a mesma contagem. Confirmações de ajustes e
+de cópia, como `Thinking level: high`, ocupam o lugar do status por 4 s e não
+entram no transcript. Com um rodapé de extensão, elas continuam no transcript.
 
 `/ciel instrucoes on|off|status` controla os perfis de GPT, Claude e das
 famílias Qwen, GLM e DeepSeek, inclusive em IDs com prefixo de gateway.
@@ -210,7 +215,11 @@ A TUI mantém a implementação TypeScript do Pi. O tema embutido `ciel` aplica 
 paleta de `docs/ciel.svg`, com a marca `>_ Ciel`; o editor renderiza a barra de
 status como parte da própria moldura, com medidor proporcional de contexto. As
 ferramentas mostram divisórias e leituras ou buscas consecutivas formam um grupo
-expansível (`Leitura (N)` ou `Busca (N)`). Cada resposta final recebe a linha de
+expansível (`Read (N)` ou `Search (N)`). Só chamadas em andamento ou com erro
+recebem fundo; o sucesso fica sem fundo em qualquer tema. A exibição da sessão
+(ferramentas, rodapé, status, métricas e rótulos) usa inglês, e toda dica de
+expansão diz `ctrl+o to expand`. Nomes de modo, comandos e diálogos seguem em
+português. Cada resposta final recebe a linha de
 métricas do pedido no transcript, recalculada a partir do ramo ao retomar. O
 painel `tasklist` e o histórico da conversa usam a mesma árvore de tarefas.
 
@@ -219,13 +228,17 @@ Por exemplo, `/mo` sugere `/model` antes da pilha de skills encontradas.
 Selecionar a pilha abre `/skill:mo` com a busca preservada. `/skill:` mostra
 todas as skills.
 
-Em Planejamento, (`packages/coding-agent/src/core/ciel-plans.ts`) extrai o título,
-grava e lista planos por projeto em `~/.ciel/agent/projects/<hash>/plans/` e
-exporta para `plan/` quando pedido. O Markdown do plano é transformado na
-apresentação, mas o arquivo salvo preserva o original. `/plano executar` salva o
-plano atual se necessário, pede confirmação, muda para Implementação e instrui o
-modelo a reler o arquivo e usar `tasklist`. O modelo não grava arquivos de plano
-diretamente: o comando local executa a escrita.
+No fim de um pedido do usuário em Planejamento, `AgentSession` salva apenas a
+resposta final concluída com título e fases numeradas preenchidas. A biblioteca
+pessoal fica em `~/.ciel/agent/projects/<hash>/plans/`. A entrada `ciel-plan`
+registra o título, caminho e ID da mensagem no ramo. A retomada usa a mensagem,
+não o caminho gravado. Falhas geram `ciel_plan_error` sem substituir a resposta.
+Sessões em memória não salvam automaticamente.
+
+A apresentação no terminal não altera o Markdown salvo. O runtime grava o plano,
+não o modelo. Só `/plano exportar` grava em `plan/` no projeto. `/plano executar`
+pede confirmação, salva o plano se necessário, muda para Implementação e instrui
+o modelo a reler o arquivo e usar `tasklist`.
 
 ### Delegação
 
@@ -399,7 +412,9 @@ caminhos `crate::` e `super::`, grupos `use crate::{a, b}` e as raízes de
 `make build` compila o [analisador Rust](../cmd/ciel-bash-view/src/main.rs).
 A política Go avalia o script original com `shellCommandPrefix` antes da
 execução. A aprovação mostra esse mesmo texto com caracteres de controle
-escapados. A representação semântica serve só para exibição.
+escapados. O analisador só separa etapas e condições para exibição: cada etapa
+aparece como foi escrita. Cada linha cabe na largura do terminal, com o código
+de saída da última etapa e a duração na borda direita.
 
 Por exemplo, `echo 'ok' | grep outro | tail -1` pode terminar com código 0.
 O terminal mostra que `grep` retornou 1 e que as outras duas etapas retornaram

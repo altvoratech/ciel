@@ -6,7 +6,7 @@
  * definition, so the tool's public shape is unchanged.
  */
 
-import { Box, Container, Spacer, Text } from "@earendil-works/pi-tui";
+import { Box, Container, Text } from "@earendil-works/pi-tui";
 import { renderDiff } from "../../../modes/interactive/components/diff.ts";
 import type { Theme } from "../../../modes/interactive/theme/theme.ts";
 import type { ToolDefinition } from "../../extensions/types.ts";
@@ -37,7 +37,7 @@ type EditCallRenderComponent = Box & {
 	settledError?: boolean;
 };
 function createEditCallRenderComponent(): EditCallRenderComponent {
-	return Object.assign(new Box(1, 1, (text: string) => text), {
+	return Object.assign(new Box(1, 0, (text: string) => text), {
 		preview: undefined as EditPreview | undefined,
 		previewArgsKey: undefined as string | undefined,
 		previewPending: false,
@@ -122,7 +122,8 @@ function getEditHeaderBg(
 		if ("error" in preview) {
 			return (text: string) => theme.bg("toolErrorBg", text);
 		}
-		return (text: string) => theme.bg("toolSuccessBg", text);
+		// A diff that applies needs no emphasis, like any successful call.
+		return (text: string) => text;
 	}
 	if (settledError) {
 		return (text: string) => theme.bg("toolErrorBg", text);
@@ -139,15 +140,22 @@ function buildEditCallComponent(
 	component.setBgFn(getEditHeaderBg(component.preview, component.settledError, theme));
 	component.setPaddingX(outputPad);
 	component.clear();
-	component.addChild(new Text((component.activity ?? "") + formatEditCall(args, theme, cwd), 0, 0));
+	let header = (component.activity ?? "") + formatEditCall(args, theme, cwd);
+	let body: string | undefined;
+	if (component.preview && "error" in component.preview) {
+		body = theme.fg("error", component.preview.error);
+	} else if (component.preview) {
+		const diff = component.preview.diff;
+		body = renderDiff(diff);
+		const added = diff.match(/^\+/gm)?.length ?? 0;
+		const removed = diff.match(/^-/gm)?.length ?? 0;
+		header += `  ${theme.fg("success", `+${added}`)} ${theme.fg("error", `-${removed}`)}`;
+	}
+	component.addChild(new Text(header, 0, 0));
 
-	if (!component.preview) {
+	if (!body) {
 		return component;
 	}
-
-	const body =
-		"error" in component.preview ? theme.fg("error", component.preview.error) : renderDiff(component.preview.diff);
-	component.addChild(new Spacer(1));
 	component.addChild(new Text(body, 0, 0));
 	return component;
 }
@@ -247,7 +255,6 @@ export const editRenderers: Pick<ToolDefinition<any, any>, "renderCall" | "rende
 		if (!output) {
 			return component;
 		}
-		component.addChild(new Spacer(1));
 		component.addChild(new Text(output, context.outputPad, 0));
 		return component;
 	},

@@ -6,7 +6,7 @@
  * tool definition, so the tool's public shape is unchanged.
  */
 
-import { Container, Spacer, Text, truncateToWidth } from "@earendil-works/pi-tui";
+import { type Component, Container, Text, TruncatedText } from "@earendil-works/pi-tui";
 import { keyHint } from "../../../modes/interactive/components/keybinding-hints.ts";
 import { VisualLinePreview } from "../../../modes/interactive/components/visual-truncate.ts";
 import { theme } from "../../../modes/interactive/theme/theme.ts";
@@ -31,30 +31,42 @@ function visibleCommand(text: string): string {
 	return text.replace(/[^\S\n ]|[\p{Cf}\p{Cc}]/gu, (c) => (c === "\n" ? c : `\\u{${c.codePointAt(0)?.toString(16)}}`));
 }
 
-function renderRows(rows: BashRow[], expanded: boolean): string {
-	const lines: string[] = [];
+function exitStatus(code: number | undefined): string {
+	if (code === undefined) return "";
+	return code === 0 ? theme.fg("success", "✓") : theme.fg("error", `exit ${code}`);
+}
+
+/**
+ * One component per row. Collapsed, a row is one line cut to the terminal width; the last stage's status
+ * and the time sit at the right edge, so a long command cannot push them out of view.
+ */
+function rowComponents(rows: BashRow[], expanded: boolean): Component[] {
+	const components: Component[] = [];
 	const hidden = expanded ? 0 : Math.max(0, rows.length - 10);
-	if (hidden) lines.push(theme.fg("muted", `… ${hidden} anteriores`));
+	if (hidden) components.push(new Text(theme.fg("muted", `… ${hidden} earlier`), 0, 0));
 	for (const { condition, commands, result } of rows.slice(hidden)) {
+		const codes = result.kind === "done" ? result.codes : [];
 		const stages = commands.map((command, i) => {
-			const code = result.kind === "done" ? result.codes[i] : undefined;
 			const text = visibleCommand(command);
-			const label = expanded ? text : truncateToWidth(text.replaceAll("\n", " ↵ "), 100, "…");
-			const status =
-				code === undefined ? "" : code === 0 ? theme.fg("success", " ✓") : theme.fg("error", ` saída ${code}`);
-			return theme.fg(code === undefined ? "dim" : "toolTitle", label) + status;
+			const label = theme.fg(
+				result.kind === "done" ? "toolTitle" : "dim",
+				expanded ? text : text.replaceAll("\n", " ↵ "),
+			);
+			const status = i < commands.length - 1 ? exitStatus(codes[i]) : "";
+			return status ? `${label} ${status}` : label;
 		});
+		const line = (condition ? theme.fg("accent", `${condition} `) : "") + stages.join(theme.fg("accent", " → "));
+		const status = exitStatus(codes.at(-1));
 		const time =
 			result.kind === "done"
-				? `  ${result.ms < 1000 ? `${result.ms || "<1"} ms` : formatToolDuration(result.ms)}`
-				: "  não executado";
-		lines.push(
-			(condition ? theme.fg("accent", `${condition} `) : "") +
-				stages.join(theme.fg("accent", " → ")) +
-				theme.fg("muted", time),
-		);
+				? result.ms < 1000
+					? `${result.ms || "<1"} ms`
+					: formatToolDuration(result.ms)
+				: "skipped";
+		const summary = `${status ? `${status}  ` : ""}${theme.fg("muted", time)}`;
+		components.push(expanded ? new Text(`${line} ${summary}`, 0, 0) : new TruncatedText(line, 0, 0, summary));
 	}
-	return lines.join("\n");
+	return components;
 }
 
 function formatShellCall(args: { command?: string; timeout?: number } | undefined, prompt: string): string {
@@ -99,7 +111,6 @@ function rebuildBashResultRenderComponent(
 		if (options.expanded) {
 			component.addChild(new Text(`\n${styledOutput}`, 0, 0));
 		} else {
-			component.addChild(new Spacer(1));
 			component.addChild(
 				new VisualLinePreview({
 					text: styledOutput,
@@ -140,11 +151,12 @@ export function createShellRenderers(prompt: string): Pick<ToolDefinition<any, a
 	return {
 		renderCall(args, _theme, context) {
 			startToolTimer(context);
-			const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
-			context.state.header = text;
+			const header = (context.lastComponent as Container | undefined) ?? new Container();
+			context.state.header = header;
 			const command = formatShellCall(args as Parameters<typeof formatShellCall>[0], prompt);
-			text.setText(toolActivity(context, theme) + command);
-			return text;
+			header.clear();
+			header.addChild(new Text(toolActivity(context, theme) + command, 0, 0));
+			return header;
 		},
 		renderResult(result, options, _theme, context) {
 			// Always settle the live timer. A recorded duration already appears in the header.
@@ -157,19 +169,28 @@ export function createShellRenderers(prompt: string): Pick<ToolDefinition<any, a
 			if (prompt === "$" && state.header && details && (details.rows?.length || details.commandPrefix)) {
 				const args = context.args as { command: string; timeout?: number };
 				const command = details.commandPrefix ? `${details.commandPrefix}\n${args.command}` : args.command;
+				const header = state.header;
+				header.clear();
 				if (!details.rows?.length) {
-					state.header.setText(toolActivity(context, theme) + formatShellCall({ ...args, command }, prompt));
+					header.addChild(
+						new Text(toolActivity(context, theme) + formatShellCall({ ...args, command }, prompt), 0, 0),
+					);
 					component.invalidate();
 					return component;
 				}
 				const timeout = args.timeout ? ` · timeout ${args.timeout}s` : "";
-				const original = options.expanded
-					? `\n${theme.fg("muted", "Bash original")}\n${theme.fg("toolTitle", `$ ${visibleCommand(command)}`)}`
-					: "";
-				const hint = options.expanded ? "" : ` · ${keyHint("app.tools.expand", "ver original")}`;
-				state.header.setText(
-					`${toolActivity(context, theme)}${theme.bold("Bash")}${timeout}${hint}\n${renderRows(details.rows, options.expanded)}${original}`,
-				);
+				const hint = options.expanded ? "" : ` · ${keyHint("app.tools.expand", "to expand")}`;
+				header.addChild(new Text(`${toolActivity(context, theme)}${theme.bold("Bash")}${timeout}${hint}`, 0, 0));
+				for (const row of rowComponents(details.rows, options.expanded)) header.addChild(row);
+				if (options.expanded) {
+					header.addChild(
+						new Text(
+							`${theme.fg("muted", "Original command")}\n${theme.fg("toolTitle", `$ ${visibleCommand(command)}`)}`,
+							0,
+							0,
+						),
+					);
+				}
 			}
 			component.invalidate();
 			return component;

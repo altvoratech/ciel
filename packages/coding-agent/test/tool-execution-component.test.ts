@@ -58,12 +58,12 @@ describe("ToolExecutionComponent parity", () => {
 		);
 		const text = () => stripAnsi(component.render(120).join("\n"));
 		component.updateArgs({ i: "Validando\n\u001b[31mtestes" });
-		expect(text()).toContain("Preparando  Validando testes");
+		expect(text()).toContain("Preparing  Validando testes");
 		component.updateArgs({ i: "Validando testes", command: "go test ./..." });
 		component.markExecutionStarted();
-		expect(text()).toContain("Em andamento  Validando testes");
+		expect(text()).toContain("Running  Validando testes");
 		component.updateResult({ content: [{ type: "text", text: "FAIL policy" }], isError: true, durationMs: 14 });
-		expect(text()).toContain("Erro 14 ms  Validando testes");
+		expect(text()).toContain("Error 14 ms  Validando testes");
 		expect(text()).toContain("$ go test ./...");
 		expect(text()).toContain("FAIL policy");
 		expect(text()).not.toContain("Took");
@@ -86,10 +86,10 @@ describe("ToolExecutionComponent parity", () => {
 			if (definition) component.markExecutionStarted();
 			component.updateResult({ content: [{ type: "text", text: output }], isError: false, durationMs: 42 });
 			const text = stripAnsi(component.render(120).join("\n"));
-			expect(text).toContain("OK 42 ms  Mapeando o projeto");
+			expect(text).toContain("✓ 42 ms  Mapeando o projeto");
 			expect(text).toContain('ciel_map action="overview"');
-			expect(text).toContain("9.429 arquivos · 2.056.463 linhas");
-			expect(text).toContain("Imports resolvidos: 37.193 · não resolvidos: 267");
+			expect(text).toContain("9,429 files · 2,056,463 lines");
+			expect(text).toContain("Imports: 37,193 resolved · 267 missing");
 			expect(text).not.toContain("unresolved");
 			component.setExpanded(true);
 			const expanded = stripAnsi(component.render(100).join("\n"));
@@ -113,7 +113,7 @@ describe("ToolExecutionComponent parity", () => {
 			content: [{ type: "text", text: JSON.stringify({ items, count: 9, nextOffset: 4 }) }],
 			isError: false,
 		});
-		expect(text()).toContain("9 resultados · 4 nesta página · próximo offset=4");
+		expect(text()).toContain("9 results · 4 on this page · next offset=4");
 		expect(text()).toContain("One · lib.ts");
 		expect(text()).not.toContain("Four");
 		component.setExpanded(true);
@@ -122,7 +122,7 @@ describe("ToolExecutionComponent parity", () => {
 		component.updateResult({ content: [{ type: "text", text: "legacy output" }], isError: false });
 		expect(text()).toContain("legacy output");
 		component.updateResult({ content: [{ type: "text", text: "unknown file" }], isError: true });
-		expect(text()).toContain("Erro");
+		expect(text()).toContain("Error");
 		expect(text()).toContain("unknown file");
 	});
 
@@ -135,7 +135,7 @@ describe("ToolExecutionComponent parity", () => {
 		const component = new ToolExecutionComponent("read", "notes", args, {}, tool, createFakeTui(), ".");
 		component.updateResult({ ...result, isError: false });
 		const text = stripAnsi(component.render(120).join("\n"));
-		expect(text).toContain("2 linhas · leitura parcial");
+		expect(text).toContain("2 lines · partial read");
 		expect(text).not.toContain("one");
 		component.setExpanded(true);
 		expect(stripAnsi(component.render(120).join("\n"))).toContain("Use offset=3");
@@ -381,8 +381,8 @@ describe("ToolExecutionComponent parity", () => {
 			component.updateResult({ content: [], isError: false, durationMs: 4_200 }, false);
 			return stripAnsi(component.render(120).join("\n"));
 		};
-		expect(render(true)).toContain("OK 4.2s  $ sleep 4");
-		expect(render(false)).toContain("OK 4.2s  $ sleep 4");
+		expect(render(true)).toContain("✓ 4.2s  $ sleep 4");
+		expect(render(false)).toContain("✓ 4.2s  $ sleep 4");
 	});
 
 	test("does not duplicate built-in headers when passed the active built-in definition", () => {

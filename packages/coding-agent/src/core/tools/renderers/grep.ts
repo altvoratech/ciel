@@ -11,27 +11,29 @@ import { keyHint } from "../../../modes/interactive/components/keybinding-hints.
 import type { Theme } from "../../../modes/interactive/theme/theme.ts";
 import type { ToolDefinition, ToolRenderResultOptions } from "../../extensions/types.ts";
 import type { GrepToolDetails } from "../grep.ts";
-import { getTextOutput, invalidArgText, shortenPath, str, toolActivity } from "../render-utils.ts";
+import { displayPath, getTextOutput, invalidArgText, str, toolActivity } from "../render-utils.ts";
 import { DEFAULT_MAX_BYTES, formatSize } from "../truncate.ts";
+import { compactGroup, groupedSearch } from "./grouped-row.ts";
 
-function formatGrepCall(
-	args: { pattern: string; path?: string; glob?: string; limit?: number } | undefined,
-	theme: Theme,
-): string {
+type GrepArgs = { pattern: string; path?: string; glob?: string; limit?: number } | undefined;
+
+/** What the call searched, without the verb; a grouped row leaves the limit to the expanded view. */
+function formatGrepTarget(args: GrepArgs, theme: Theme, cwd: string, withLimit: boolean): string {
 	const pattern = str(args?.pattern);
 	const rawPath = str(args?.path);
-	const path = rawPath !== null ? shortenPath(rawPath || ".") : null;
+	const path = rawPath !== null ? displayPath(rawPath || ".", cwd) : null;
 	const glob = str(args?.glob);
 	const limit = args?.limit;
 	const invalidArg = invalidArgText(theme);
 	let text =
-		theme.fg("toolTitle", theme.bold("grep")) +
-		" " +
 		(pattern === null ? invalidArg : theme.fg("accent", `/${pattern || ""}/`)) +
 		theme.fg("toolOutput", ` in ${path === null ? invalidArg : path}`);
 	if (glob) text += theme.fg("toolOutput", ` (${glob})`);
-	if (limit !== undefined) text += theme.fg("toolOutput", ` limit ${limit}`);
+	if (withLimit && limit !== undefined) text += theme.fg("toolOutput", ` limit ${limit}`);
 	return text;
+}
+function formatGrepCall(args: GrepArgs, theme: Theme, cwd: string): string {
+	return `${theme.fg("toolTitle", theme.bold("grep"))} ${formatGrepTarget(args, theme, cwd, true)}`;
 }
 function formatGrepResult(
 	result: {
@@ -70,13 +72,22 @@ function formatGrepResult(
 
 export const grepRenderers: Pick<ToolDefinition<any, any>, "renderCall" | "renderResult"> = {
 	renderCall(args, theme, context) {
+		if (compactGroup(context)) return new Text("", 0, 0);
 		const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
-		text.setText(toolActivity(context, theme) + formatGrepCall(args as Parameters<typeof formatGrepCall>[0], theme));
+		text.setText(toolActivity(context, theme) + formatGrepCall(args as GrepArgs, theme, context.cwd));
 		return text;
 	},
 	renderResult(result, options, theme, context) {
-		const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
-		text.setText(formatGrepResult(result as any, options, theme, context.showImages));
-		return text;
+		if (compactGroup(context)) {
+			const details: GrepToolDetails | undefined = result.details;
+			return groupedSearch(
+				"grep",
+				formatGrepTarget(context.args as GrepArgs, theme, context.cwd, false),
+				getTextOutput(result, context.showImages).trim(),
+				!!(details?.matchLimitReached || details?.linesTruncated || details?.truncation?.truncated),
+				theme,
+			);
+		}
+		return new Text(formatGrepResult(result, options, theme, context.showImages), 0, 0);
 	},
 };
