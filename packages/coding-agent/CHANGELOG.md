@@ -8,6 +8,7 @@
 
 ### Added
 
+- Every run records a trace in the session runtime (terminal, print and RPC): a hidden `ciel-run-trace` entry summarizes requests, retries (provider HTTP retries and session auto-retries, which are linked by `sessionRetries`), time to first chunk, largest stream gap, stalls (`CIEL_STALL_WARN_MS`), tools and reasoning size, and `<session>.trace.ndjson` keeps one line per request. `/ciel trace` shows the last run, `npm run trace` reads the detail, and `CIEL_TRACE_PAYLOAD=1` also writes provider payloads to `<session>.payload.ndjson`.
 - Empty `find` results give the model recovery guidance once per directory and pattern per request, including how to check for files excluded by `.gitignore`.
 - Guardian now advises the next inference after repeated calls, consecutive failures, empty searches, truncated matches, policy denials and missing paths. It reports nested failures even when a script succeeds. Request counts include recorded nested calls, as in the digest.
 - Added the built-in `ciel` theme, based on `docs/ciel.svg`, and the `>_ Ciel` wordmark; tool calls render in boxes and consecutive read/list/search calls form a `Read (N)` or `Search (N)` group, tasks render as a tree in the transcript and above the editor, and the editor renders the status bar with a proportional context gauge.
@@ -29,6 +30,7 @@
 
 ### Changed
 
+- `scripts/ciel-dev.sh` rebuilds the changed Go and Rust binaries before starting (`make build-executor`, which now installs Go binaries with `go install` so an unchanged rebuild takes under a second), announces a build that takes longer than a second, and stops on a compile error instead of running stale binaries. `./test.sh` passes the real Go caches to the isolated home.
 - `edit` reports every conflicting `edits[i]` in one error (`No edits applied.`, up to 12, then a count) instead of stopping at the first; a single conflict keeps its own message. Guardian reads these messages to advise one anchored retry per file.
 - Tool blocks share one layout: grouped `read`/`ls`/`grep`/`find` rows read `✓ verb target` with a fixed verb column, paths relative to the working directory (or `~`) and the count at the right edge, in the same margin and column as the group heading. Only the newest group shows the expansion hint. Standalone blocks show `✓`, `◉`, `○` or `×` instead of `OK`, and `edit` drops its blank rows. The `Ciel` answer label (the app name, as `You` heads user messages) keeps the blank line above it; the model ID stays in the status line below the editor.
 - The slash-command menu collapses skills into one `skill:` row with the skill count; selecting it keeps the menu open, while typing a skill name or `/skill:<name>` still completes directly. The Ciel status bar sits below the editor and the task panel hides once all tasks finish. With the status bar, the editor draws a closed rounded box with a space inside each rail, and its top border carries the `>_ Ciel` brand, the project name and the mode, shortened or dropped when the terminal is narrow; clicks are offset to match, and terminals under 20 columns keep the plain rules.

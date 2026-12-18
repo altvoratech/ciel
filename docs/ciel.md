@@ -173,6 +173,28 @@ transcript assume esse resumo, com a mesma contagem. Confirmações de ajustes e
 de cópia, como `Thinking level: high`, ocupam o lugar do status por 4 s e não
 entram no transcript. Com um rodapé de extensão, elas continuam no transcript.
 
+O `AgentSession` mede cada run em [`run-trace.ts`](../packages/coding-agent/src/core/run-trace.ts),
+igual no terminal, em `-p` e no RPC. Uma requisição começa no `onPayload` do
+provedor, ou no início da resposta quando o provedor não o chama, e termina no
+`message_end` do assistente. Um novo `onPayload` com uma requisição aberta a
+fecha como `superseded` e conta um retry. Os provedores repetem 429 e 5xx
+dentro do mesmo payload e só avisam pelo status no `onResponse`: cada status de
+erro seguido de outra resposta conta como `httpRetries` da requisição e entra
+em `retries`; o TTFB dessas requisições inclui a espera entre tentativas. Um
+run que termina com `willRetry` (retry automático da sessão) fica marcado, e o
+run seguinte guarda em `sessionRetries` quantas tentativas o antecederam. O
+aquecimento de cache usa só os ganchos de extensão, então não entra no trace. Cada `message_update` conta como
+pedaço do stream: o primeiro dá o TTFB, e o maior intervalo entre eles, o gap.
+Um intervalo de pelo menos `CIEL_STALL_WARN_MS` conta como travamento quando
+termina, sem timer. No `agent_end`, o resumo vira a entrada oculta
+`ciel-run-trace`, que não chega ao modelo. O detalhe vai para
+`<sessão>.trace.ndjson`, e `CIEL_TRACE_PAYLOAD=1` acrescenta
+`<sessão>.payload.ndjson`. A extensão não é `.jsonl` porque as listagens de
+sessão e o índice Go leem todo `*.jsonl` da pasta como sessão. Sessões em
+memória gravam só o resumo. Uma falha de gravação é avisada uma vez em `stderr`
+e não interrompe o run. `/ciel trace` mostra o último run, e
+`npm run trace` lê o arquivo de detalhe.
+
 `/ciel instrucoes on|off|status` controla os perfis de GPT, Claude e das
 famílias Qwen, GLM e DeepSeek, inclusive em IDs com prefixo de gateway.
 Quando CodeMode está ativo, o prompt sugere comparar arquivos e filtrar

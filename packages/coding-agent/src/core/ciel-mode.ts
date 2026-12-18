@@ -119,7 +119,7 @@ export class CielPreferences {
 			}
 			return `Instruções por modelo: ${this.enabled ? "ativadas" : "desativadas"} · ${familyOf(model) ?? "sem perfil específico"}`;
 		}
-		return "Uso: /ciel modo analise|plan|build|status · instrucoes on|off|status · tarefas · mudancas · reabrir <id>";
+		return "Uso: /ciel modo analise|plan|build|status · instrucoes on|off|status · tarefas · mudancas · trace · reabrir <id>";
 	}
 
 	apply(options: NormalizedBuildSystemPromptOptions): void {

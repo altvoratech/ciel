@@ -140,6 +140,7 @@ import type { ModelRuntime } from "./model-runtime.ts";
 import { NestedToolCallRunner } from "./nested-tool-calls.ts";
 import { expandPromptTemplate, type PromptTemplate } from "./prompt-templates.ts";
 import type { ResourceExtensionPaths, ResourceLoader } from "./resource-loader.ts";
+import { createTraceFile, RunTrace } from "./run-trace.ts";
 import { secureSudo } from "./secure-sudo.ts";
 import { exportSessionToJsonl } from "./session-export.ts";
 import {
@@ -548,6 +549,11 @@ export class AgentSession {
 	private _extensionUIContext?: ExtensionUIContext;
 	private _extensionMode: ExtensionMode = "print";
 	private readonly _governance: Governance;
+	private readonly _traceFile = createTraceFile(() => this.sessionManager.getSessionFile());
+	private readonly _trace = new RunTrace({
+		write: (record) => this._traceFile.write(record),
+		stallWarnMs: Number(process.env.CIEL_STALL_WARN_MS ?? 45_000),
+	});
 	private readonly _ciel = new CielPreferences();
 	private readonly _skills = new CielSkills();
 	private readonly _map = new CielMap();
@@ -784,6 +790,19 @@ export class AgentSession {
 		this.agent.beforeToolCall = (context, signal) => this._beforeToolCall(context, signal);
 		this.agent.afterToolCall = (context) => this._afterToolCall(context);
 		this.agent.missingToolError = (toolCall) => this._directCallError(toolCall.name);
+		// Each payload opens a request; providers report their own 429/5xx retries only through onResponse.
+		const onPayload = this.agent.onPayload;
+		const onResponse = this.agent.onResponse;
+		this.agent.onPayload = async (payload, model) => {
+			const sent = (await onPayload?.(payload, model)) ?? payload;
+			const n = this._trace.requestStart(`${model.provider}/${model.id}`);
+			if (n !== undefined) this._traceFile.writePayload(n, sent);
+			return sent;
+		};
+		this.agent.onResponse = async (response, model) => {
+			this._trace.response(response.status);
+			await onResponse?.(response, model);
+		};
 	}
 
 	/** The parent's checks for a call another session makes on behalf of `parentToolCallId`, such as a delegated task. */
@@ -1255,9 +1274,55 @@ export class AgentSession {
 
 	/** Emit an event to all listeners */
 	private _emit(event: AgentSessionEvent): void {
+		this._traceEvent(event);
 		for (const l of this._eventListeners) {
 			l(event);
 		}
+		if (event.type === "agent_end") this._endTraceRun(event.willRetry);
+	}
+
+	private _traceEvent(event: AgentSessionEvent): void {
+		switch (event.type) {
+			case "agent_start": {
+				const model = this.agent.state.model;
+				this._trace.startRun(`${model.provider}/${model.id}`);
+				break;
+			}
+			case "turn_start":
+				this._trace.turn();
+				break;
+			case "message_start":
+				if (event.message.role === "assistant") {
+					const model = this.agent.state.model;
+					this._trace.ensureRequest(`${model.provider}/${model.id}`);
+				}
+				break;
+			case "message_update":
+				this._trace.chunk();
+				break;
+			case "message_end":
+				if (event.message.role === "assistant") this._trace.requestEnd(event.message);
+				break;
+			case "tool_execution_start":
+				this._trace.toolStart(event.toolCallId);
+				break;
+			case "tool_execution_end":
+				this._trace.toolEnd(event.toolCallId, event.toolName, event.isError, event.parentToolCallId);
+				break;
+		}
+	}
+
+	/** Record the run summary as a hidden entry; the detail is already in the trace file. */
+	private _endTraceRun(willRetry: boolean): void {
+		const summary = this._trace.endRun(willRetry);
+		if (!summary) return;
+		const entry = this.sessionManager.getEntry(this.sessionManager.appendCustomEntry("ciel-run-trace", summary));
+		if (entry) this._emit({ type: "entry_appended", entry });
+	}
+
+	/** Resolves once queued trace lines are written. */
+	flushRunTrace(): Promise<void> {
+		return this._traceFile.flush();
 	}
 
 	private _emitQueueUpdate(): void {
@@ -2663,6 +2728,13 @@ export class AgentSession {
 			}
 			if (this._extensionMode === "tui") this._extensionUIContext?.notify(statusText, "info");
 			this._emit({ type: "ciel_status", text: statusText });
+			return true;
+		}
+
+		if (commandName === "ciel" && args.trim() === "trace") {
+			const text = this._trace.describe();
+			if (this._extensionMode === "tui") this._extensionUIContext?.notify(text, "info");
+			this._emit({ type: "ciel_status", text });
 			return true;
 		}
 

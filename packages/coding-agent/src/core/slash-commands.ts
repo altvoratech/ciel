@@ -19,8 +19,8 @@ export interface BuiltinSlashCommand {
 export const BUILTIN_SLASH_COMMANDS: ReadonlyArray<BuiltinSlashCommand> = [
 	{
 		name: "ciel",
-		description: "Modo, instruções, tarefas, mudanças Git e aprovações",
-		argumentHint: "modo|instrucoes|tarefas|mudancas|reabrir",
+		description: "Modo, instruções, tarefas, mudanças Git, trace e aprovações",
+		argumentHint: "modo|instrucoes|tarefas|mudancas|trace|reabrir",
 	},
 	{ name: "settings", description: "Open settings menu" },
 	{ name: "model", description: "Select model (opens selector UI)", argumentHint: "<provider/model>" },

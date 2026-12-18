@@ -2,8 +2,9 @@
 
 BASH_VIEW = --locked --manifest-path cmd/ciel-bash-view/Cargo.toml --target-dir .artifacts/bash-view
 
+# go install skips the link step when a binary is current, so an unchanged rebuild takes a fraction of a second.
 build:
-	go build -o .artifacts/ ./cmd/...
+	GOBIN=$(CURDIR)/.artifacts go install ./cmd/...
 	cargo build $(BASH_VIEW) --release
 
 ciel: build-executor

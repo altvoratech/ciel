@@ -27,6 +27,10 @@ A primeira instalação, a obtenção dos catálogos e a compilação do daemon 
 precisar de rede. Após mudar TypeScript, rode `npm run build:offline` para
 atualizar `dist/` com os dados locais. `make build` compila os binários Go e
 o visualizador Bash em Rust. `make build-executor` inclui também o daemon.
+`./scripts/ciel-dev.sh` roda `make build-executor` antes de abrir: testa o
+código Go e Rust atual junto com o TypeScript, sem bundle. Teste a lógica de
+cada linguagem com `go test ./internal/<pacote>` e `cargo test`; o lançador
+dev cobre a integração; `make ciel-offline` e o smoke cobrem o bundle.
 
 ### Build local da CLI
 

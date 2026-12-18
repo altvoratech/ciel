@@ -83,6 +83,11 @@ value="${NODE_EXTRA_CA_CERTS-}"
 
 # The pi-env tests build their daemon with cargo, whose toolchains live under the real home.
 test_env+=("RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}" "CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}")
+# Go keeps its build and module caches under the real home too; without them a source run (scripts/ciel-dev.sh
+# rebuilds the Go binaries) would recompile everything and download modules.
+if command -v go >/dev/null; then
+	test_env+=("GOCACHE=$(go env GOCACHE)" "GOMODCACHE=$(go env GOMODCACHE)" "GOPATH=$(go env GOPATH)")
+fi
 # Their daemon build reuses a build of the same sources from the real home's cache (packages/env/scripts/build-daemon.mjs).
 test_env+=("PI_ENV_DAEMON_CACHE=${PI_ENV_DAEMON_CACHE:-$HOME/.cache/pi-env-daemon}")
 

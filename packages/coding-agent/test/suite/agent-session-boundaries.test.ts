@@ -261,7 +261,12 @@ describe("AgentSession actionable boundaries", () => {
 		});
 		harnesses.push(harness);
 		harness.session.subscribe((event) => {
-			if (event.type === "entry_appended") snapshots.push(JSON.stringify(harness.session.messages));
+			// Skip the run's ciel-run-trace summary, appended at agent_end.
+			if (
+				event.type === "entry_appended" &&
+				!(event.entry.type === "custom" && event.entry.customType === "ciel-run-trace")
+			)
+				snapshots.push(JSON.stringify(harness.session.messages));
 		});
 		harness.setResponses([fauxAssistantMessage("done")]);
 

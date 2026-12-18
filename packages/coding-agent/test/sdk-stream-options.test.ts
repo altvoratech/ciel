@@ -9,8 +9,9 @@ import {
 	normalizeContext,
 	type SimpleStreamOptions,
 } from "@earendil-works/pi-ai";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthStorage } from "../src/core/auth-storage.ts";
+import { CacheWarmer } from "../src/core/cache-warmer.ts";
 import type { ExtensionFactory } from "../src/core/extensions/types.ts";
 import { DefaultResourceLoader } from "../src/core/resource-loader.ts";
 import { createAgentSession } from "../src/core/sdk.ts";
@@ -196,6 +197,21 @@ describe("createAgentSession stream options", () => {
 			expect(fixture.session.cacheWarmingStatus?.nextWarmAt).toBeGreaterThan(Date.now());
 			fixture.session.agent.state.messages = fixture.session.agent.state.messages.slice(1);
 			expect(fixture.session.cacheWarmingStatus?.reason).toBe("conversation context changed");
+		} finally {
+			fixture.dispose();
+		}
+	});
+
+	it("warms without the session's trace hooks", async () => {
+		const start = vi.spyOn(CacheWarmer.prototype, "start");
+		const fixture = await createCacheWarmingSession();
+		try {
+			await fixture.session.prompt("test");
+			const options = start.mock.calls.at(-1)?.[0].options;
+			expect(options).toBeDefined();
+			// The trace wraps the agent hooks; a warm request must not count as a session request.
+			expect(options?.onPayload).not.toBe(fixture.session.agent.onPayload);
+			expect(options?.onResponse).not.toBe(fixture.session.agent.onResponse);
 		} finally {
 			fixture.dispose();
 		}

@@ -88,6 +88,10 @@ Para recompilar só o TypeScript da CLI, use `npm run build:ciel:offline`.
 `make build-executor` inclui também o daemon Rust necessário para `ciel_map`,
 `/ciel mudancas` e as ferramentas selecionadas por `CIEL_EXECUTOR`. Tanto
 `make ciel` quanto `make ciel-offline` já incluem o daemon.
+Para desenvolver, `./scripts/ciel-dev.sh` roda o TypeScript do código-fonte e,
+antes de abrir, recompila só o Go e o Rust que mudaram (`make build-executor`,
+menos de um segundo sem mudanças). Um erro de compilação interrompe a abertura,
+em vez de rodar binários antigos de `.artifacts/`.
 
 ## Comandos
 
@@ -118,6 +122,7 @@ Para recompilar só o TypeScript da CLI, use `npm run build:ciel:offline`.
 | Listar e abrir planos salvos | `/planos` |
 | Revisar ou executar um plano | `/plano revisar` ou `/plano executar` |
 | Ver mudanças Git sem chamar o modelo | `/ciel mudancas` na raiz do projeto, após `make build-executor` |
+| Ver TTFB, retries e travamentos do último run | `/ciel trace`, ou `npm run trace` no checkout |
 
 ### Acompanhar o trabalho no terminal
 
@@ -158,6 +163,17 @@ execução e a espera por aprovação. `+~` indica uma estimativa de tokens dura
 a resposta. Após 45 segundos sem atualização do modelo, o terminal avisa e
 continua aguardando. Ajuste o intervalo com `CIEL_STALL_WARN_MS` ou use `0`
 para desativar o aviso.
+
+Cada execução também deixa um trace, no terminal, em `-p` e no RPC. Ao fim
+do pedido, uma entrada oculta `ciel-run-trace` resume o run na sessão:
+requisições, retries (do provedor e da sessão), tempo até a primeira resposta
+(TTFB), maior intervalo do stream, travamentos, ferramentas e tamanho do
+raciocínio. O detalhe por
+requisição fica em `<sessão>.trace.ndjson`, ao lado do arquivo da sessão.
+`/ciel trace` mostra o último run, e `npm run trace -- [--follow] [--run <id>]
+[--json] [sessão]` lê o detalhe da sessão mais recente do diretório.
+`CIEL_TRACE_PAYLOAD=1` grava também o payload enviado ao provedor em
+`<sessão>.payload.ndjson`.
 
 **Pedido** conta as chamadas com resultado no ramo atual desde a última
 mensagem do usuário. Mostra erros, duração ao terminar e custo estimado

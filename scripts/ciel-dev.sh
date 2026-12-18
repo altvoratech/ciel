@@ -80,6 +80,27 @@ if [[ "$NO_ENV" == "true" ]]; then
   echo "Running without API keys..."
 fi
 
+# Run the Go and Rust code of this checkout too: rebuild what changed (a no-op takes under a second) and stop on a
+# compile error instead of starting with stale binaries from .artifacts.
+build_log="$(mktemp)"
+make -s -C "$ROOT" build-executor >"$build_log" 2>&1 &
+build_pid=$!
+# Stay quiet for a no-op; announce a build that takes longer, so the wait does not look like a hang.
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  kill -0 "$build_pid" 2>/dev/null || break
+  sleep 0.1
+done
+if kill -0 "$build_pid" 2>/dev/null; then
+  echo "Building the changed Go/Rust binaries..." >&2
+fi
+if ! wait "$build_pid"; then
+  cat "$build_log" >&2
+  rm -f "$build_log"
+  echo "Go/Rust build failed; fix the error above and start again." >&2
+  exit 1
+fi
+rm -f "$build_log"
+
 # --import takes a module specifier, so pass the resolver as a file URL (raw paths break on #, ?, %).
 RESOLVER_URL="$(node -p 'require("node:url").pathToFileURL(process.argv[1]).href' "$ROOT/packages/coding-agent/src/experimental/source-resolver.ts")"
 node --import "$RESOLVER_URL" "$ROOT/packages/coding-agent/src/cli.ts" ${ARGS[@]+"${ARGS[@]}"}

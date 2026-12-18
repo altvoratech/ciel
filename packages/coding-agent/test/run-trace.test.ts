@@ -1,0 +1,233 @@
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fauxAssistantMessage, fauxText, fauxThinking } from "@earendil-works/pi-ai";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+	createTraceFile,
+	formatTraceRecord,
+	RunTrace,
+	type RunTraceRecord,
+	thinkingMetrics,
+} from "../src/core/run-trace.ts";
+
+function setup(stallWarnMs = 0) {
+	const records: RunTraceRecord[] = [];
+	const clock = { now: 0 };
+	const trace = new RunTrace({
+		write: (record) => records.push(record),
+		now: () => clock.now,
+		stallWarnMs,
+		newId: () => "run-1",
+	});
+	const of = <T extends RunTraceRecord["type"]>(type: T) =>
+		records.filter((record): record is Extract<RunTraceRecord, { type: T }> => record.type === type);
+	return { trace, clock, records, of };
+}
+
+describe("thinkingMetrics", () => {
+	it("counts reasoning, self-interruptions and a restated request", () => {
+		const message = fauxAssistantMessage([fauxThinking("The user asks X. Wait, hmm."), fauxText("ok")]);
+		expect(thinkingMetrics(message.content)).toEqual({
+			thinkingChars: 27,
+			textChars: 2,
+			selfInterruptions: 2,
+			restatesUser: true,
+		});
+	});
+});
+
+describe("RunTrace", () => {
+	it("measures time to first chunk and the largest gap", () => {
+		const { trace, clock, of } = setup();
+		trace.startRun("faux/m");
+		trace.turn();
+		trace.requestStart("faux/m");
+		for (const at of [100, 150, 400]) {
+			clock.now = at;
+			trace.chunk();
+		}
+		clock.now = 450;
+		trace.requestEnd(fauxAssistantMessage("ok"));
+		const [end] = of("request_end");
+		expect(end).toMatchObject({ n: 1, turn: 1, ttfbMs: 100, maxGapMs: 250, chunks: 3, durationMs: 450 });
+	});
+
+	it("ensureRequest opens a request only when none is open", () => {
+		const { trace, of } = setup();
+		trace.startRun("faux/m");
+		trace.ensureRequest("faux/m");
+		trace.ensureRequest("faux/m");
+		expect(of("request_start")).toHaveLength(1);
+		trace.requestEnd(fauxAssistantMessage("ok"));
+		trace.ensureRequest("faux/m");
+		expect(of("request_start")).toHaveLength(2);
+	});
+
+	it("closes an open request as superseded and counts a retry", () => {
+		const { trace, of } = setup();
+		trace.startRun("faux/m");
+		trace.requestStart("faux/m");
+		trace.requestStart("faux/m");
+		trace.requestEnd(fauxAssistantMessage("ok"));
+		expect(of("request_end").map((record) => record.stopReason)).toEqual(["superseded", "stop"]);
+		expect(trace.endRun()).toMatchObject({ requests: 2, retries: 1 });
+	});
+
+	it("counts provider HTTP retries reported by status", () => {
+		const { trace, of } = setup();
+		trace.startRun("faux/m");
+		trace.requestStart("faux/m");
+		trace.response(429);
+		trace.response(503);
+		trace.response(200);
+		trace.requestEnd(fauxAssistantMessage("ok"));
+		expect(of("http_error")).toHaveLength(2);
+		expect(of("request_end")[0]).toMatchObject({ status: 200, httpRetries: 2 });
+		expect(trace.endRun()).toMatchObject({ requests: 1, retries: 2 });
+	});
+
+	it("links runs the session retries to the run that ends the request", () => {
+		const { trace } = setup();
+		trace.startRun("faux/m");
+		expect(trace.endRun(true)).toMatchObject({ willRetry: true, sessionRetries: 0 });
+		trace.startRun("faux/m");
+		expect(trace.endRun(true)).toMatchObject({ willRetry: true, sessionRetries: 1 });
+		trace.startRun("faux/m");
+		expect(trace.endRun()).toMatchObject({ willRetry: false, sessionRetries: 2 });
+		expect(trace.describe()).toContain("2 tentativa(s) anteriores repetidas pela sessão");
+		trace.startRun("faux/m");
+		expect(trace.endRun()).toMatchObject({ sessionRetries: 0 });
+	});
+
+	it("records a provider error without chunks", () => {
+		const { trace, clock, of } = setup(1000);
+		trace.startRun("faux/m");
+		trace.requestStart("faux/m");
+		clock.now = 10;
+		trace.requestEnd(fauxAssistantMessage("", { stopReason: "error", errorMessage: "boom" }));
+		expect(of("request_end")[0]).toMatchObject({ ttfbMs: null, error: "boom", stopReason: "error" });
+		expect(trace.endRun()).toMatchObject({ errors: ["boom"], stalls: 0 });
+	});
+
+	it("records a stall when a gap reaches the threshold", () => {
+		const { trace, clock, of } = setup(1000);
+		trace.startRun("faux/m");
+		trace.requestStart("faux/m");
+		clock.now = 100;
+		trace.chunk();
+		clock.now = 1200;
+		trace.chunk();
+		expect(of("stall")).toEqual([expect.objectContaining({ n: 1, idleMs: 1100, phase: "mid-stream" })]);
+		expect(trace.endRun()).toMatchObject({ stalls: 1 });
+	});
+
+	it("records no stall when the threshold is zero", () => {
+		const { trace, clock, of } = setup(0);
+		trace.startRun("faux/m");
+		trace.requestStart("faux/m");
+		clock.now = 100_000;
+		trace.chunk();
+		expect(of("stall")).toEqual([]);
+	});
+
+	it("closes the open request as aborted when the run ends", () => {
+		const { trace, of } = setup();
+		trace.startRun("faux/m");
+		trace.requestStart("faux/m");
+		expect(trace.endRun()).toMatchObject({ run: "run-1", requests: 1 });
+		expect(of("request_end")[0]?.stopReason).toBe("aborted");
+		expect(of("run_summary")).toHaveLength(1);
+		expect(trace.endRun()).toBeUndefined();
+	});
+
+	it("counts tools, child calls and tool errors", () => {
+		const { trace, clock } = setup();
+		trace.startRun("faux/m");
+		trace.toolStart("a");
+		clock.now = 30;
+		trace.toolEnd("a", "read", false);
+		trace.toolStart("b");
+		trace.toolEnd("b", "bash", true, "a");
+		expect(trace.endRun()).toMatchObject({ tools: 2, childCalls: 1, toolErrors: 1, toolMaxMs: 30 });
+	});
+
+	it("sums reasoning metrics in the run summary", () => {
+		const { trace } = setup();
+		trace.startRun("faux/m");
+		trace.requestStart("faux/m");
+		trace.requestEnd(fauxAssistantMessage([fauxThinking("Wait, check."), fauxText("ok")]));
+		expect(trace.endRun()).toMatchObject({ thinkingChars: 12, maxThinkingChars: 12, selfInterruptions: 1 });
+	});
+});
+
+describe("formatTraceRecord", () => {
+	it("prints one line for a finished request", () => {
+		const { trace, clock, of } = setup();
+		trace.startRun("faux/m");
+		trace.requestStart("faux/m");
+		clock.now = 100;
+		trace.chunk();
+		clock.now = 350;
+		trace.chunk();
+		trace.requestEnd(fauxAssistantMessage("ok"));
+		const line = formatTraceRecord(of("request_end")[0]!);
+		expect(line).toContain("#1");
+		expect(line).toContain("ttfb 100ms");
+		expect(line).toContain("gap 250ms");
+	});
+});
+
+describe("createTraceFile", () => {
+	const dirs: string[] = [];
+	const tempDir = () => {
+		const dir = mkdtempSync(join(tmpdir(), "ciel-trace-"));
+		dirs.push(dir);
+		return dir;
+	};
+	const record: RunTraceRecord = { ts: "2026-12-18T00:00:00.000Z", run: "r", type: "run_start", model: "faux/m" };
+	afterEach(() => {
+		for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+	});
+
+	it("writes next to the session file", async () => {
+		const dir = tempDir();
+		const file = createTraceFile(() => join(dir, "s.jsonl"));
+		file.write(record);
+		await file.flush();
+		const lines = readFileSync(join(dir, "s.trace.ndjson"), "utf8").trim().split("\n");
+		expect(lines.map((line) => JSON.parse(line))).toEqual([record]);
+	});
+
+	it("writes nothing for an in-memory session", async () => {
+		const dir = tempDir();
+		const file = createTraceFile(() => undefined);
+		file.write(record);
+		await file.flush();
+		expect(readdirSync(dir)).toEqual([]);
+	});
+
+	it("reports a write failure once and never rejects", async () => {
+		const dir = tempDir();
+		writeFileSync(join(dir, "arquivo"), "");
+		const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+		const file = createTraceFile(() => join(dir, "arquivo", "s.jsonl"));
+		file.write(record);
+		file.write(record);
+		await expect(file.flush()).resolves.toBeUndefined();
+		const warnings = stderr.mock.calls.filter(([text]) => String(text).includes("s.trace.ndjson"));
+		expect(warnings).toHaveLength(1);
+	});
+
+	it("writes payloads only with CIEL_TRACE_PAYLOAD=1", async () => {
+		const dir = tempDir();
+		const file = createTraceFile(() => join(dir, "s.jsonl"));
+		file.writePayload(1, { a: 1 });
+		await file.flush();
+		expect(readdirSync(dir)).toEqual([]);
+		vi.stubEnv("CIEL_TRACE_PAYLOAD", "1");
+		file.writePayload(2, { b: 2 });
+		await file.flush();
+		expect(JSON.parse(readFileSync(join(dir, "s.payload.ndjson"), "utf8"))).toEqual({ n: 2, payload: { b: 2 } });
+	});
+});
