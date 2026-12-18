@@ -10,6 +10,8 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"github.com/altvoratech/ciel/internal/storage"
 )
 
 type Query struct {
@@ -23,7 +25,7 @@ type Query struct {
 }
 
 type response struct {
-	Totals totals            `json:"totals"`
+	Totals *totals           `json:"totals,omitempty"`
 	Items  []json.RawMessage `json:"items"`
 	Count  int               `json:"count"`
 	Next   int               `json:"nextOffset,omitempty"`
@@ -53,11 +55,18 @@ func (i *Index) Run(ctx context.Context, q Query) ([]byte, error) {
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
+	// Space left by replaced and deleted facts; the answer does not depend on it.
+	_ = storage.Compact(ctx, i.db)
 	return result, queryErr
 }
 
 func (p *project) answer(ctx context.Context, tx *sql.Tx, q Query) ([]byte, error) {
-	res := response{Totals: p.Totals, Items: []json.RawMessage{}}
+	res := response{Items: []json.RawMessage{}}
+	// Totals describe the whole project; other actions answer about a subset.
+	if q.Action == "overview" || q.Action == "inspect" {
+		t := p.Totals
+		res.Totals = &t
+	}
 	size := 0
 	add := func(item any) {
 		res.Count++
@@ -79,16 +88,37 @@ func (p *project) answer(ctx context.Context, tx *sql.Tx, q Query) ([]byte, erro
 	term := strings.ToLower(q.Query)
 	switch q.Action {
 	case "overview":
-		dirs := map[string]int{}
-		for file := range p.Files {
-			dir, _, ok := strings.Cut(file, "/")
-			if !ok {
-				dir = "."
-			}
-			dirs[dir]++
+		// A workspace is the useful unit in a monorepo; other files group by top-level directory.
+		type group struct {
+			Path   string `json:"path"`
+			Files  int    `json:"files"`
+			Lines  int    `json:"lines"`
+			Assets int    `json:"assets,omitempty"`
 		}
-		for _, dir := range slices.Sorted(maps.Keys(dirs)) {
-			add(map[string]int{dir: dirs[dir]})
+		groups := map[string]*group{}
+		for name, f := range p.Files {
+			key := f.Workspace
+			if key == "" || key == "." {
+				if dir, _, ok := strings.Cut(name, "/"); ok {
+					key = dir
+				} else {
+					key = "."
+				}
+			}
+			g := groups[key]
+			if g == nil {
+				g = &group{Path: key}
+				groups[key] = g
+			}
+			if f.Role == "asset" {
+				g.Assets++
+			} else {
+				g.Files++
+				g.Lines += f.Lines
+			}
+		}
+		for _, key := range slices.Sorted(maps.Keys(groups)) {
+			add(groups[key])
 		}
 	case "files", "symbols", "orphans":
 		for _, file := range slices.Sorted(maps.Keys(p.Files)) {
@@ -119,17 +149,22 @@ func (p *project) answer(ctx context.Context, tx *sql.Tx, q Query) ([]byte, erro
 			if err := rows.Scan(&id, &stamp, &digest, &raw); err != nil {
 				return nil, err
 			}
-			var changes []change
-			if err := json.Unmarshal(raw, &changes); err != nil {
+			v, err := readVisit(raw)
+			if err != nil {
 				return nil, err
 			}
+			total := v.Added + v.Modified + v.Deleted
 			if q.Action == "diff" {
-				for _, c := range changes {
+				for _, c := range v.Paths {
 					add(c)
+				}
+				if v.Truncated {
+					add(map[string]int{"omitted": total - len(v.Paths)})
 				}
 				break
 			}
-			add(map[string]any{"id": id, "utc": stamp, "digest": digest, "changes": len(changes)})
+			add(map[string]any{"id": id, "utc": stamp, "digest": digest, "changes": total,
+				"added": v.Added, "modified": v.Modified, "deleted": v.Deleted})
 		}
 		if err := rows.Err(); err != nil {
 			return nil, err

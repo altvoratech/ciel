@@ -58,6 +58,11 @@ func Open(ctx context.Context, p config.Project, list Inventory) (*Index, error)
 		root.Close()
 		return nil, err
 	}
+	if err := boundVisits(ctx, db); err != nil {
+		db.Close()
+		root.Close()
+		return nil, err
+	}
 	profile, err := filepath.EvalSymlinks(p.Profile)
 	if err != nil {
 		db.Close()
@@ -81,6 +86,97 @@ type change struct {
 	Kind string `json:"kind"`
 }
 
+// visitPaths bounds one scan's stored paths; a checkout reorganization would otherwise keep thousands.
+const visitPaths = 200
+
+// visit is the stored form of one scan's changes. Scans before it stored a bare JSON array of changes.
+type visit struct {
+	Added     int      `json:"added"`
+	Modified  int      `json:"modified"`
+	Deleted   int      `json:"deleted"`
+	Paths     []change `json:"paths"`
+	Truncated bool     `json:"truncated,omitempty"`
+}
+
+func summarize(changes []change) visit {
+	v := visit{Paths: changes}
+	for _, c := range changes {
+		switch c.Kind {
+		case "added":
+			v.Added++
+		case "modified":
+			v.Modified++
+		default:
+			v.Deleted++
+		}
+	}
+	if len(changes) > visitPaths {
+		v.Paths, v.Truncated = changes[:visitPaths], true
+	}
+	if v.Paths == nil {
+		v.Paths = []change{}
+	}
+	return v
+}
+
+// boundVisits rewrites scans stored before visit as bounded summaries, then releases the space.
+func boundVisits(ctx context.Context, db *sql.DB) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx, "SELECT id, changes FROM visits WHERE substr(CAST(changes AS TEXT), 1, 1) = '['")
+	if err != nil {
+		return err
+	}
+	legacy := map[int][]byte{}
+	for rows.Next() {
+		var id int
+		var raw []byte
+		if err := rows.Scan(&id, &raw); err != nil {
+			rows.Close()
+			return err
+		}
+		legacy[id] = raw
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil || len(legacy) == 0 {
+		return err
+	}
+	for id, raw := range legacy {
+		v, err := readVisit(raw)
+		if err != nil {
+			return err
+		}
+		bounded, err := json.Marshal(v)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE visits SET changes = ? WHERE id = ?", bounded, id); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	return storage.Compact(ctx, db)
+}
+
+// readVisit accepts both stored formats (see visit).
+func readVisit(raw []byte) (visit, error) {
+	if trimmed := bytes.TrimSpace(raw); bytes.HasPrefix(trimmed, []byte("[")) || bytes.Equal(trimmed, []byte("null")) {
+		var changes []change
+		if err := json.Unmarshal(raw, &changes); err != nil {
+			return visit{}, err
+		}
+		return summarize(changes), nil
+	}
+	var v visit
+	err := json.Unmarshal(raw, &v)
+	return v, err
+}
+
 func (i *Index) allowed(name string) bool {
 	if !fs.ValidPath(name) || name == "." || strings.Contains(name, `\`) || strings.HasPrefix(name, "sessions/") || i.profile == "." || strings.HasPrefix(name, i.profile+"/") {
 		return false
@@ -93,10 +189,35 @@ func (i *Index) allowed(name string) bool {
 	return true
 }
 
+// Assets stay listed but are never read: they have no imports and would only inflate the totals.
+var (
+	assetExts = []string{".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".bmp", ".avif", ".woff", ".woff2", ".ttf", ".otf", ".eot",
+		".zip", ".gz", ".tgz", ".tar", ".xz", ".zst", ".7z", ".node", ".wasm", ".so", ".dylib", ".dll", ".exe", ".pdf",
+		".sqlite", ".db", ".mp3", ".mp4", ".wav", ".mov", ".webm"}
+	lockfiles = []string{"package-lock.json", "go.sum", "Cargo.lock", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "uv.lock", "poetry.lock"}
+	dataExts  = []string{".json", ".jsonl", ".ndjson", ".sse", ".csv", ".tsv"}
+)
+
+// dataLimit separates ordinary configuration from large recorded data.
+const dataLimit = 256 << 10
+
+func asset(name string, size int64) bool {
+	ext := strings.ToLower(path.Ext(name))
+	// The Code Mode lab loads lab/catalog/*.json as MCP tool lists, regardless of size.
+	if ext == ".json" && strings.HasSuffix("/"+path.Dir(name), "/lab/catalog") {
+		return true
+	}
+	return slices.Contains(assetExts, ext) || slices.Contains(lockfiles, path.Base(name)) ||
+		(slices.Contains(dataExts, ext) && size > dataLimit)
+}
+
 // Excluded applies to both the Rust walk and its recursive watcher.
 var Excluded = []string{".git", ".ciel", ".pi", ".agents", ".claude", ".artifacts", "node_modules", "dist", "build", "out", ".turbo", ".next", ".astro", ".wrangler", ".venv", "__pycache__", "target", "coverage"}
 
 func (i *Index) read(name string, info os.FileInfo) ([]byte, string, error) {
+	if asset(name, info.Size()) {
+		return nil, fmt.Sprintf("asset:%d:%d", info.Size(), info.ModTime().UnixNano()), nil
+	}
 	if info.Size() > parseLimit {
 		return nil, fmt.Sprintf("large:%d:%d", info.Size(), info.ModTime().UnixNano()), nil
 	}
@@ -119,10 +240,13 @@ func (i *Index) read(name string, info os.FileInfo) ([]byte, string, error) {
 	return b, fmt.Sprintf("%x", sha256.Sum256(b)), nil
 }
 
-func parse(name string, b []byte, pool *parsers) (facts, error) {
+func parse(name string, digest string, b []byte, pool *parsers) (facts, error) {
 	data := facts{Path: name}
 	if path.Ext(name) == ".rs" {
 		data.RustParser = rustParser
+	}
+	if strings.HasPrefix(digest, "asset:") {
+		return data, nil
 	}
 	if b == nil {
 		data.Signals = []string{"above 4 MiB"}
@@ -210,7 +334,7 @@ func (i *Index) sources(ctx context.Context, infos map[string]os.FileInfo, diges
 					// Reparse Rust entries of an older parser without changing the content history.
 					if s.err == nil && (s.digest != digests[name] || json.Unmarshal(cache[name], &s.data) != nil || (path.Ext(name) == ".rs" && s.data.RustParser != rustParser)) {
 						s.changed = true
-						s.data, s.err = parse(name, b, &pool)
+						s.data, s.err = parse(name, s.digest, b, &pool)
 					}
 				}
 				select {
@@ -274,7 +398,7 @@ func (i *Index) refresh(ctx context.Context, tx *sql.Tx) (*project, error) {
 		}
 		name := s.name
 		next[name] = s.digest
-		files[name] = &file{Path: name, Role: role(name), Bytes: infos[name].Size()}
+		files[name] = &file{Path: name, Role: role(name, infos[name].Size()), Bytes: infos[name].Size()}
 		if s.config != nil {
 			configs[name] = s.config
 		}
@@ -283,14 +407,16 @@ func (i *Index) refresh(ctx context.Context, tx *sql.Tx) (*project, error) {
 			if err != nil {
 				return nil, err
 			}
-			if _, err := tx.ExecContext(ctx, "INSERT OR REPLACE INTO facts_v1 VALUES(?,?,?)", name, s.digest, raw); err != nil {
+			if _, err := tx.ExecContext(ctx, "INSERT INTO facts_v1 VALUES(?,?,?) ON CONFLICT(path) DO UPDATE SET digest=excluded.digest, data=excluded.data", name, s.digest, raw); err != nil {
 				return nil, err
 			}
 			kind := "modified"
 			if digests[name] == "" {
 				kind = "added"
 			}
-			if s.digest != digests[name] {
+			// A file that became or stopped being an asset changed its digest format, not its content.
+			migrated := digests[name] != "" && strings.HasPrefix(s.digest, "asset:") != strings.HasPrefix(digests[name], "asset:")
+			if s.digest != digests[name] && !migrated {
 				changes = append(changes, change{name, kind})
 			}
 		}
@@ -323,7 +449,7 @@ func (i *Index) refresh(ctx context.Context, tx *sql.Tx) (*project, error) {
 		} else {
 			slices.SortFunc(changes, func(a, b change) int { return strings.Compare(a.Path, b.Path) })
 		}
-		raw, err := json.Marshal(changes)
+		raw, err := json.Marshal(summarize(changes))
 		if err != nil {
 			return nil, err
 		}

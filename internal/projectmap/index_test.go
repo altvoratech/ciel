@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -183,5 +185,127 @@ func TestRollbackIsolationAndConcurrentReaders(t *testing.T) {
 	}
 	if got := run(t, j, Query{Action: "diff"}); got.Count != 1 || string(got.Items[0]) != `{"path":"package.json","kind":"added"}` {
 		t.Fatal(got)
+	}
+}
+
+func TestAssetsAreListedWithoutReading(t *testing.T) {
+	p := config.Project{CWD: t.TempDir(), Profile: t.TempDir()}
+	put(t, p.CWD, "packages/a/package.json", `{"name":"a"}`)
+	put(t, p.CWD, "package.json", `{"workspaces":["packages/*"]}`)
+	put(t, p.CWD, "packages/a/index.ts", "export const A = 1\n")
+	put(t, p.CWD, "packages/a/logo.png", "png")
+	put(t, p.CWD, "package-lock.json", "{}")
+	put(t, p.CWD, "test/fixtures/large.jsonl", strings.Repeat("{}\n", dataLimit))
+	// Unreadable: indexing must not open it.
+	if err := os.Chmod(filepath.Join(p.CWD, "packages/a/logo.png"), 0); err != nil {
+		t.Fatal(err)
+	}
+	i := openTest(t, p)
+	res := run(t, i, Query{Action: "overview"})
+	if res.Totals == nil || res.Totals.Assets != 3 || res.Totals.Files != 3 || res.Totals.Lines != 3 {
+		t.Fatalf("%+v %+v", res, res.Totals)
+	}
+	if got := string(res.Items[1]); got != `{"path":"packages/a","files":2,"lines":2,"assets":1}` {
+		t.Fatal(got)
+	}
+	if i.last.Files["packages/a/logo.png"].Role != "asset" || len(i.last.Files["package-lock.json"].Signals) != 0 {
+		t.Fatal(i.last.Files["packages/a/logo.png"], i.last.Files["package-lock.json"])
+	}
+	if got := run(t, i, Query{Action: "symbols", Query: "a"}); got.Totals != nil {
+		t.Fatal("totals only belong to overview and inspect")
+	}
+	// A digest stored before assets existed is a format change, not a content change.
+	if _, err := i.db.Exec(`UPDATE facts_v1 SET digest = 'sha' WHERE path = 'package-lock.json'`); err != nil {
+		t.Fatal(err)
+	}
+	put(t, p.CWD, "README.md", "new")
+	diff := run(t, openTest(t, p), Query{Action: "diff"})
+	if diff.Count != 1 || string(diff.Items[0]) != `{"path":"README.md","kind":"added"}` {
+		t.Fatal(diff)
+	}
+}
+
+func TestLabCatalogAssets(t *testing.T) {
+	p := config.Project{CWD: t.TempDir(), Profile: t.TempDir()}
+	const lab = "packages/coding-agent/lab/"
+	put(t, p.CWD, "package.json", `{"workspaces":["packages/*"]}`)
+	put(t, p.CWD, "packages/coding-agent/package.json", `{"name":"coding-agent"}`)
+	put(t, p.CWD, lab+"catalog.ts", "export const catalog = 1\n")
+	put(t, p.CWD, lab+"catalog/helper.ts", "export const helper = 1\n")
+	put(t, p.CWD, lab+"catalog-backup/config.json", "{}")
+	put(t, p.CWD, "packages/coding-agent/src/catalog/config.json", "{}")
+	for _, size := range []int{dataLimit - 1, dataLimit, dataLimit + 1} {
+		name := fmt.Sprintf("%d.json", size)
+		body := "{}" + strings.Repeat(" ", size-2)
+		put(t, p.CWD, lab+"catalog/"+name, body)
+		put(t, p.CWD, lab+name, body)
+	}
+	i := openTest(t, p)
+	res := run(t, i, Query{Action: "overview"})
+	if res.Totals.Assets != 4 || res.Totals.AssetBytes != 4*dataLimit+1 || res.Totals.Files != 8 || res.Totals.Lines != 8 {
+		t.Fatalf("unexpected totals: %+v", res.Totals)
+	}
+	if got := string(res.Items[1]); got != `{"path":"packages/coding-agent","files":7,"lines":7,"assets":4}` {
+		t.Fatal(got)
+	}
+	for name, f := range i.last.Files {
+		if strings.HasPrefix(name, lab+"catalog/") && strings.HasSuffix(name, ".json") && (f.Role != "asset" || f.Lines != 0) {
+			t.Errorf("%s: %+v", name, f)
+		}
+	}
+}
+
+func TestHistoryKeepsCountsAndBoundedPaths(t *testing.T) {
+	p := config.Project{CWD: t.TempDir(), Profile: t.TempDir()}
+	put(t, p.CWD, "main.go", "package main")
+	for n := range 250 {
+		put(t, p.CWD, fmt.Sprintf("gen/f%03d.ts", n), strings.Repeat("export const X = 1\n", 200))
+	}
+	i := openTest(t, p)
+	run(t, i, Query{Action: "overview"})
+	if err := os.RemoveAll(filepath.Join(p.CWD, "gen")); err != nil {
+		t.Fatal(err)
+	}
+	history := run(t, i, Query{Action: "history"})
+	var latest map[string]any
+	if json.Unmarshal(history.Items[0], &latest) != nil || latest["changes"] != 250.0 || latest["deleted"] != 250.0 {
+		t.Fatal(history)
+	}
+	diff := run(t, i, Query{Action: "diff", Limit: 100, Offset: 200})
+	if diff.Count != 201 || string(diff.Items[0]) != `{"omitted":50}` {
+		t.Fatal(diff)
+	}
+	var pages, free int
+	if i.db.QueryRow("PRAGMA page_count").Scan(&pages) != nil || i.db.QueryRow("PRAGMA freelist_count").Scan(&free) != nil || free*4 > pages {
+		t.Fatal(pages, free)
+	}
+}
+
+func TestLegacyVisitsBecomeBoundedSummaries(t *testing.T) {
+	p := config.Project{CWD: t.TempDir(), Profile: t.TempDir()}
+	put(t, p.CWD, "main.go", "package main")
+	i := openTest(t, p)
+	run(t, i, Query{Action: "overview"})
+	changes := make([]change, 300)
+	for n := range changes {
+		changes[n] = change{fmt.Sprintf("old/f%03d.ts", n), "deleted"}
+	}
+	raw, _ := json.Marshal(changes)
+	if _, err := i.db.Exec("INSERT INTO visits(digest, changes) VALUES('legacy', ?)", raw); err != nil {
+		t.Fatal(err)
+	}
+	reopened := openTest(t, p)
+	var stored string
+	if err := reopened.db.QueryRow("SELECT changes FROM visits WHERE digest = 'legacy'").Scan(&stored); err != nil || !strings.HasPrefix(stored, `{"added":0,"modified":0,"deleted":300,`) {
+		t.Fatal(err, stored[:min(len(stored), 80)])
+	}
+	history := run(t, reopened, Query{Action: "history"})
+	found := false
+	for _, item := range history.Items {
+		var v map[string]any
+		found = found || json.Unmarshal(item, &v) == nil && v["digest"] == "legacy" && v["deleted"] == 300.0
+	}
+	if !found {
+		t.Fatal(history)
 	}
 }

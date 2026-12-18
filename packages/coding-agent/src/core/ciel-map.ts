@@ -1,6 +1,6 @@
 // One lazy project map per session. Neither the root nor the profile is a tool argument.
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { Type } from "typebox";
 import { getPackageDir } from "../config.ts";
 import { ExecutorConnection } from "./executor-connection.ts";
@@ -46,7 +46,7 @@ export class CielMap {
 
 	available(cwd: string): boolean {
 		const daemon = process.platform === "win32" ? "pi-env.exe" : "pi-env";
-		if (!existsSync(join(getPackageDir(), "../env/daemon/target/debug", daemon))) return false;
+		if (!existsSync(resolve(getPackageDir(), "../../.artifacts", daemon))) return false;
 		return [".git", "go.mod", "package.json", "pyproject.toml", "Cargo.toml"].some((name) =>
 			existsSync(join(cwd, name)),
 		);

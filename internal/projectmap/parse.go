@@ -59,11 +59,11 @@ const pyQuery = `
 `
 
 // Bump rustParser when Rust facts change meaning, so cached files are parsed again.
-const rustParser = 2
+const rustParser = 3
 
 const rustQuery = `
 (mod_item !body) @rust_module
-(source_file (use_declaration argument: (_) @rust_use))
+(use_declaration argument: (_) @rust_use)
 (source_file (_ (visibility_modifier) name: (_) @rust_symbol))
 `
 
@@ -153,7 +153,7 @@ func (g grammar) parse(f *facts, b []byte) {
 			case "rust_module":
 				f.rustModule(n, b)
 			case "rust_use":
-				f.Rust = append(f.Rust, rustUses(n.Utf8Text(b))...)
+				f.Rust = append(f.Rust, rustUsesAt(n.Utf8Text(b), rustInlineModDepth(n))...)
 			case "rust_symbol":
 				f.Exports = append(f.Exports, n.Utf8Text(b))
 			case "io":
@@ -268,22 +268,48 @@ func rustCustomPath(n *tree_sitter.Node, b []byte) bool {
 	return false
 }
 
+func rustInlineModDepth(n *tree_sitter.Node) int {
+	depth := 0
+	for p := n.Parent(); p != nil; p = p.Parent() {
+		if p.Kind() == "mod_item" {
+			depth++
+		}
+	}
+	return depth
+}
+
 // rustUses returns the first module of each `crate::` or `super::` path of a use declaration:
 // `crate::a::{b, c}` gives "crate::a"; `crate::{a, b::c}` gives "crate::a" and "crate::b";
 // `super::super::a` gives "super::super::a". Paths from other crates and `self::` (already
 // linked by the `mod` declaration) give nothing.
 func rustUses(text string) []string {
+	return rustUsesAt(text, 0)
+}
+
+func rustUsesAt(text string, inlineMods int) []string {
 	text = strings.Join(strings.Fields(text), " ")
+	if group, ok := strings.CutPrefix(text, "{"); ok && strings.HasSuffix(group, "}") {
+		var specs []string
+		for _, item := range splitRustGroup(strings.TrimSuffix(group, "}")) {
+			specs = append(specs, rustUsesAt(item, inlineMods)...)
+		}
+		return specs
+	}
 	prefix := ""
 	if rest, ok := strings.CutPrefix(text, "crate::"); ok {
 		prefix, text = "crate::", rest
 	} else {
+		supers := 0
 		for {
 			rest, ok := strings.CutPrefix(text, "super::")
 			if !ok {
 				break
 			}
-			prefix, text = prefix+"super::", rest
+			supers++
+			text = rest
+		}
+		if supers > inlineMods {
+			prefix = strings.Repeat("super::", supers-inlineMods)
 		}
 	}
 	if prefix == "" {

@@ -17,12 +17,12 @@ func TestRustModuleGraph(t *testing.T) {
 	put(t, p.CWD, "src/other.rs", `pub struct Other;`)
 	i := openTest(t, p)
 	res := run(t, i, Query{Action: "impact", Path: "src/text.rs"})
-	if res.Count != 2 || res.Totals.ImportsMissing != 1 || !slices.Equal(i.last.Files["src/text.rs"].Exports, []string{"read"}) {
+	if res.Count != 2 || i.last.Totals.ImportsMissing != 1 || !slices.Equal(i.last.Files["src/text.rs"].Exports, []string{"read"}) {
 		t.Fatal(res, i.last.Files["src/text.rs"])
 	}
 	put(t, p.CWD, "src/text/decoder.rs", `pub fn decode() {}`)
 	trace := run(t, i, Query{Action: "trace", Path: "src/io/mod.rs", To: "src/text/decoder.rs"})
-	if trace.Count != 3 || trace.Totals.ImportsMissing != 0 || len(i.last.Files["src/other.rs"].UsedBy) != 0 {
+	if trace.Count != 3 || i.last.Totals.ImportsMissing != 0 || len(i.last.Files["src/other.rs"].UsedBy) != 0 {
 		t.Fatal(trace)
 	}
 }
@@ -92,9 +92,39 @@ func TestRustUses(t *testing.T) {
 		"self::a":                             nil,
 		"std::fs":                             nil,
 		"crate::r#type":                       {"crate::type"},
+		"{crate::a, super::b::c}":             {"crate::a", "super::b"},
 	} {
 		if got := rustUses(text); !slices.Equal(got, want) {
 			t.Errorf("rustUses(%q) = %v, want %v", text, got, want)
 		}
+	}
+	if got := rustUsesAt("super::*", 1); got != nil {
+		t.Errorf("rustUsesAt(super::*, 1) = %v, want nil", got)
+	}
+	if got := rustUsesAt("super::super::b::Item", 1); !slices.Equal(got, []string{"super::b"}) {
+		t.Errorf("rustUsesAt(super::super::b::Item, 1) = %v, want [super::b]", got)
+	}
+	if got := rustUsesAt("{crate::a, super::super::b}", 1); !slices.Equal(got, []string{"crate::a", "super::b"}) {
+		t.Errorf("rustUsesAt({crate::a, super::super::b}, 1) = %v, want [crate::a super::b]", got)
+	}
+}
+
+func TestRustInlineModUses(t *testing.T) {
+	p := config.Project{CWD: t.TempDir(), Profile: t.TempDir()}
+	put(t, p.CWD, "src/lib.rs", `mod a; mod b; mod helper;`)
+	put(t, p.CWD, "src/a.rs", `pub fn run() {}
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use super::super::b::Item;
+	use crate::helper::assist;
+}`)
+	put(t, p.CWD, "src/b.rs", `pub struct Item;`)
+	put(t, p.CWD, "src/helper.rs", `pub fn assist() {}`)
+	i := openTest(t, p)
+	run(t, i, Query{Action: "overview"})
+	want := []string{"src/b.rs", "src/helper.rs"}
+	if got := slices.Compact(i.last.Files["src/a.rs"].Imports); !slices.Equal(got, want) {
+		t.Fatalf("src/a.rs imports %v, want %v", got, want)
 	}
 }

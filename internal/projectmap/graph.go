@@ -18,9 +18,12 @@ type project struct {
 	Workspaces map[string]*workspace `json:"workspaces"`
 }
 
+// Files, Bytes and Lines count code, configuration and documents; assets are counted apart.
 type totals struct {
 	Files           int   `json:"files"`
 	Bytes           int64 `json:"bytes"`
+	Assets          int   `json:"assets"`
+	AssetBytes      int64 `json:"assetBytes"`
 	Resolved        int   `json:"resolved"`
 	ImportsResolved int   `json:"importsResolved"`
 	ImportsMissing  int   `json:"importsMissing"`
@@ -61,10 +64,12 @@ func sorted(items []string) []string {
 	return slices.Compact(items)
 }
 
-func role(name string) string {
+func role(name string, size int64) string {
 	base := path.Base(name)
 	p := "/" + name
 	switch {
+	case asset(name, size):
+		return "asset"
 	case base == "package.json" || base == "go.mod" || strings.HasPrefix(base, "tsconfig") || strings.Contains(base, ".config."):
 		return "config"
 	case strings.Contains(p, "/test/"), strings.Contains(p, "/tests/"), strings.Contains(p, "/e2e/"),
@@ -108,7 +113,7 @@ func role(name string) string {
 	case ".sh":
 		return "script"
 	default:
-		return "asset"
+		return "other"
 	}
 }
 
@@ -233,9 +238,14 @@ func analyze(files map[string]*file, inputs map[string]facts, configs map[string
 		f.Exports = sorted(f.Exports)
 		f.Signals = sorted(f.Signals)
 		f.Orphan = len(f.UsedBy) == 0 && (f.Role == "module" || f.Role == "component" || f.Role == "python") && !slices.Contains(f.Signals, "entry point") && !strings.HasPrefix(path.Base(f.Path), "__")
-		p.Totals.Files++
-		p.Totals.Bytes += f.Bytes
-		p.Totals.Lines += f.Lines
+		if f.Role == "asset" {
+			p.Totals.Assets++
+			p.Totals.AssetBytes += f.Bytes
+		} else {
+			p.Totals.Files++
+			p.Totals.Bytes += f.Bytes
+			p.Totals.Lines += f.Lines
+		}
 		p.Totals.Unresolved += len(f.Unresolved)
 	}
 	for dir, w := range p.Workspaces {
