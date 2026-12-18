@@ -312,6 +312,13 @@ O teste verifica o isolamento do atualizador e executa a seguinte sequência:
 Para verificar a CLI TypeScript com o avaliador Go, rode `make build` seguido
 de `node scripts/ciel-smoke.mjs`. A suíte de ferramentas requer `ciel-policy`
 mesmo quando a entrada principal é Node.
+
+O smoke executa o bundle `packages/coding-agent/dist/bundle`, não o código-fonte:
+rode `make ciel-offline` antes, ou ele testa o build anterior. Sem argumento, o
+script cobre só a CLI TypeScript. Os passos da CLI Go acima, além de `history`,
+`metrics`, `digest` e `memory`, só rodam com o caminho do binário:
+`CIEL_EXECUTOR=rust node scripts/ciel-smoke.mjs .artifacts/ciel`, o mesmo que
+`make test-integration` executa.
 Para testar o lançador direto do código-fonte em um perfil temporário:
 
 ```sh
