@@ -25,7 +25,7 @@ func main() {
 	if runtime.GOOS == "windows" {
 		name += ".exe"
 	}
-	path := filepath.Join(filepath.Dir(bin), "..", "packages", "env", "daemon", "target", "debug", name)
+	path := filepath.Join(filepath.Dir(bin), name)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	client, err := executor.Start(ctx, path)

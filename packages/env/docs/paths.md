@@ -1,9 +1,8 @@
 # Where Pi's tools keep their files
 
-> Upstream layout reference. Only the daemon's [Rust implementation](../daemon/src/paths.rs)
-> and its [fixture](platform-paths.json) apply here. Paths mentioning p4, the Mac app,
-> the installer or the TypeScript client refer to the Pi checkout. For Ciel profiles
-> and local indexes, see [the CLI guide](../../../README.md#onde-ficam-os-dados).
+> Upstream Pi layout reference. The [fixture](platform-paths.json) is retained for reference;
+> Ciel does not include Pi's installer or `daemon/src/paths.rs`. For Ciel profiles and local indexes,
+> see [the CLI guide](../../../README.md#onde-ficam-os-dados).
 
 Every Pi tool (p4, pi-env, the Mac app) puts each kind of file where its platform expects it: Apple's folders on
 macOS, the XDG base directories on Linux, `%LOCALAPPDATA%` on Windows; on macOS and Windows the config is in

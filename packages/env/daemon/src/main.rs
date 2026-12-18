@@ -1,24 +1,15 @@
-//! pi-env: a small daemon that gives a Pi Durable host an execution environment on this machine over stdin/stdout
-//! (docs/protocol.md). Started as `pi-env serve --token <hex>`, usually through `ssh`; `pi-env agent` serves the same
-//! sessions through a Radius relay instead (docs/agent.md), and `pi-env http` makes HTTP requests from this machine
-//! (docs/http.md).
+//! pi-env: a small local execution environment daemon over stdin/stdout (docs/protocol.md).
+//! Started as `pi-env serve --token <hex>`.
 
-mod agent;
 mod decode;
 mod errors;
 mod exec;
 mod frame;
 mod fs;
-mod http;
-mod http1;
-mod kept;
 mod link;
 mod list;
-mod net;
 mod output;
-mod paths;
 mod process;
-mod pty;
 mod scan;
 mod search;
 mod sys;
@@ -41,18 +32,8 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 
 const PROTOCOL: u64 = 1;
-/// Operations added after protocol 1's first release; clients check `hello.features` before using them. `pty` marks
-/// terminals on every system (Windows' daemons before it answered `pty` with `ENOTSUP`), `keptPty` kept terminals
-/// (Windows' daemons before it had none).
-const FEATURES: &[&str] = &[
-    "listFiles",
-    "readText",
-    "process",
-    "fsyncdir",
-    "search",
-    "pty",
-    "keptPty",
-];
+/// Operations added after protocol 1's first release; clients check `hello.features` before using them.
+const FEATURES: &[&str] = &["listFiles", "readText", "process", "fsyncdir", "search"];
 /// The npm package version this daemon ships with (build.rs).
 const VERSION: &str = env!("PI_ENV_VERSION");
 const SCAN_CHUNK: usize = 64 * 1024;
@@ -93,14 +74,11 @@ type Job = Box<dyn FnOnce() + Send>;
 
 struct Server {
     output: Arc<Output>,
-    /// The agent's port forwards: only sessions of `pi-env agent` have the `forwards` operations.
-    forwards: Option<Arc<agent::Forwards>>,
     tmpdir: String,
     handles: Mutex<HashMap<u64, Handle>>,
     next_handle: AtomicU64,
     controls: Mutex<HashMap<u32, Arc<Control>>>,
     groups: exec::Groups,
-    terminals: pty::Terminals,
     processes: process::Processes,
 }
 
@@ -186,13 +164,7 @@ impl Server {
         let op = json["op"].as_str().unwrap_or_default();
         let plain = |value: Result<Value, Failure>| value.map(|value| (value, Vec::new()));
         match op {
-            "hello" => plain(Ok(hello(
-                &self.tmpdir,
-                &match self.forwards {
-                    Some(_) => [FEATURES, &["forwards"]].concat(),
-                    None => FEATURES.to_vec(),
-                },
-            ))),
+            "hello" => plain(Ok(hello(&self.tmpdir, FEATURES))),
             "lstat" => plain(fs::lstat(field(json, "path")?)),
             "realpath" => plain(fs::realpath(field(json, "path")?)),
             "write" => {
@@ -311,30 +283,6 @@ impl Server {
                 &self.groups,
             )),
             "watch" => plain(watch::run(id, json, &self.output, control)),
-            "pty" if !json["keep"].is_null() => plain(kept::start(
-                id,
-                json,
-                &self.output,
-                control,
-                &self.terminals,
-            )),
-            "pty" => plain(pty::run(
-                id,
-                pty::PtyRequest::from_json(json)?,
-                &self.output,
-                control,
-                &self.groups,
-                &self.terminals,
-            )),
-            "ptyAttach" => plain(kept::attach(
-                id,
-                json,
-                &self.output,
-                control,
-                &self.terminals,
-            )),
-            "ptyList" => plain(kept::list(json)),
-            "ptyClose" => plain(kept::close(json)),
             "process" => plain(process::run(
                 id,
                 process::ProcessRequest::from_json(json)?,
@@ -343,9 +291,6 @@ impl Server {
                 &self.groups,
                 &self.processes,
             )),
-            "forwards" | "forwardSet" | "forwardRemove" if self.forwards.is_some() => {
-                plain(self.forwards.as_ref().unwrap().handle(op, json))
-            }
             _ => Err(Failure::new("EINVAL", format!("unknown operation {op}"))),
         }
     }
@@ -416,10 +361,7 @@ fn start_workers() -> Sender<Job> {
 }
 
 fn respond(server: &Server, id: u32, request: Frame, control: Arc<Control>) {
-    let is_exec = matches!(
-        request.json["op"].as_str(),
-        Some("exec" | "pty" | "ptyAttach" | "process")
-    );
+    let is_exec = matches!(request.json["op"].as_str(), Some("exec" | "process"));
     let reply = match server.dispatch(id, &request.json, request.payload, &control) {
         Ok((json, payload)) => Frame::with_payload(RESULT, id, json, payload),
         Err(failure) => Frame::new(ERROR, id, failure.to_json()),
@@ -467,42 +409,23 @@ fn serve_frames(server: &Arc<Server>, input: &mut dyn Read) -> io::Result<()> {
             REQUEST
                 if matches!(
                     request.json["op"].as_str(),
-                    Some(
-                        "ptyWrite"
-                            | "ptyResize"
-                            | "ptyForeground"
-                            | "processWrite"
-                            | "processCloseStdin"
-                    )
+                    Some("processWrite" | "processCloseStdin")
                 ) =>
             {
-                // Answered here, in arrival order: through the worker pool, two writes could swap. `None`: a kept
-                // terminal's holder answers on its own.
+                // Answered here, in arrival order: through the worker pool, two writes could swap.
                 let reply = match request.json["op"].as_str() {
-                    Some("ptyWrite") => Some(pty::write(
-                        &server.terminals,
-                        &request.json,
-                        request.payload,
-                    )),
-                    Some("ptyResize") => Some(pty::resize(&server.terminals, &request.json)),
-                    Some("processWrite") => Some(process::write(
-                        &server.processes,
-                        &request.json,
-                        request.payload,
-                    )),
-                    Some("processCloseStdin") => {
-                        Some(process::close_stdin(&server.processes, &request.json))
+                    Some("processWrite") => {
+                        process::write(&server.processes, &request.json, request.payload)
                     }
-                    _ => pty::foreground(&server.terminals, &request.json, request.id).transpose(),
+                    _ => process::close_stdin(&server.processes, &request.json),
                 };
                 match reply {
-                    Some(Ok(json)) => server.output.control(Frame::new(RESULT, request.id, json)),
-                    Some(Err(failure)) => {
+                    Ok(json) => server.output.control(Frame::new(RESULT, request.id, json)),
+                    Err(failure) => {
                         server
                             .output
                             .control(Frame::new(ERROR, request.id, failure.to_json()))
                     }
-                    None => {}
                 }
             }
             REQUEST => {
@@ -513,7 +436,7 @@ fn serve_frames(server: &Arc<Server>, input: &mut dyn Read) -> io::Result<()> {
                 // Commands and watchers last; they get their own threads (watchers recurse through trees).
                 if matches!(
                     request.json["op"].as_str(),
-                    Some("exec" | "watch" | "pty" | "ptyAttach" | "process")
+                    Some("exec" | "watch" | "process")
                 ) {
                     let worker = server.clone();
                     let spawned = thread::Builder::new()
@@ -571,50 +494,24 @@ fn serve(token: &str) -> io::Result<()> {
             std::process::exit(0);
         }
     };
-    let session = Session {
-        groups,
-        forwards: None,
-    };
     link::stdio(token, silent, |output, input| {
-        serve_session(output, input, session)
-    })
-}
-
-/// What a session of `run_session` shares with its caller: the commands it started, and the agent's forwards.
-struct Session {
-    groups: exec::Groups,
-    forwards: Option<Arc<agent::Forwards>>,
-}
-
-/// Serve one client's frames from `input`, writing replies to the writer `writer` makes (on the writer's own thread),
-/// until input ends; then kill everything the session started. `silent` runs once when no byte arrived for 30 seconds.
-fn run_session<W: Write>(
-    input: impl Read,
-    writer: impl FnOnce() -> W + Send + 'static,
-    session: Session,
-    silent: impl FnOnce() + Send + 'static,
-) -> io::Result<()> {
-    link::run(input, writer, silent, |output, input| {
-        serve_session(output, input, session)
+        serve_session(output, input, groups)
     })
 }
 
 /// Answer the frames of one session's link until input ends; then kill everything the session started.
-fn serve_session(output: &Arc<Output>, input: &mut dyn Read, session: Session) -> io::Result<()> {
+fn serve_session(output: &Arc<Output>, input: &mut dyn Read, groups: exec::Groups) -> io::Result<()> {
     let server = Arc::new(Server {
         output: output.clone(),
-        forwards: session.forwards,
         tmpdir: sys::tmpdir(),
         handles: Mutex::new(HashMap::new()),
         next_handle: AtomicU64::new(1),
         controls: Mutex::new(HashMap::new()),
-        groups: session.groups,
-        terminals: Arc::new(Mutex::new(HashMap::new())),
+        groups,
         processes: Arc::new(Mutex::new(HashMap::new())),
     });
     let result = serve_frames(&server, input);
-    // However input ended, the client is gone: stop everything it started. Cancelling every request also ends the
-    // attachments to kept terminals, which only detach, in a process that lives on (`pi-env agent`).
+    // However input ended, the client is gone: stop everything it started.
     exec::kill_all(&server.groups);
     for control in server.controls.lock().unwrap().values() {
         control.cancel(false);
@@ -625,20 +522,16 @@ fn serve_session(output: &Arc<Output>, input: &mut dyn Read, session: Session) -
 fn main() {
     let args: Vec<String> = env::args().collect();
     match args.get(1).map(String::as_str) {
-        Some(mode @ ("serve" | "http")) => {
+        Some("serve") => {
             let token = args
                 .iter()
                 .position(|arg| arg == "--token")
                 .and_then(|index| args.get(index + 1));
             let Some(token) = token else {
-                eprintln!("usage: pi-env {mode} --token <hex>");
+                eprintln!("usage: pi-env serve --token <hex>");
                 std::process::exit(2);
             };
-            let served = match mode {
-                "serve" => serve(token),
-                _ => http::serve(token),
-            };
-            if let Err(error) = served {
+            if let Err(error) = serve(token) {
                 eprintln!("pi-env: {error}");
                 std::process::exit(1);
             }
@@ -646,16 +539,8 @@ fn main() {
             std::process::exit(0);
         }
         Some("--version") => println!("pi-env {VERSION}"),
-        Some("hold") => std::process::exit(kept::hold(&args[2..])),
-        Some(command @ ("agent" | "install" | "enroll" | "status" | "uninstall" | "paths")) => {
-            std::process::exit(agent::main(command, &args[2..]));
-        }
         _ => {
             eprintln!("usage: pi-env serve --token <hex>");
-            eprintln!("       pi-env http --token <hex> (docs/http.md)");
-            eprintln!(
-                "       pi-env agent|install|enroll|status|uninstall|paths [options] (docs/agent.md)"
-            );
             std::process::exit(2);
         }
     }

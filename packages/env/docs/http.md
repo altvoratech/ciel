@@ -1,8 +1,8 @@
 # pi-env http
 
-> Upstream protocol reference. Ciel keeps the Rust mode and its unit tests.
-> The p4 example, TypeScript client and TypeScript tests below are upstream
-> only. The [local executor](../../../contracts/README.md#executor-privado) uses stdio.
+> Upstream Pi reference only. Ciel does not include the HTTP mode, its client or its tests.
+> The [local executor](../../../contracts/README.md#executor-privado) starts `pi-env serve` over stdio.
+> All commands and source paths below refer to Pi.
 
 `pi-env http` makes HTTP requests from the machine it runs on, for a client on another machine. A client (p4) reaches
 a machine through a pi-env connection, but some servers are reachable only from that machine: a server on its

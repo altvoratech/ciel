@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+The HTTP, Radius, terminal and Pi platform layout entries below describe upstream Pi only. See [the local protocol](docs/protocol.md) for Ciel's supported operations.
+
 ### Breaking Changes
 
 - `RemoteTerminal.foreground()` answers a tagged `TerminalForeground`: `{ kind: "program" }` (a shell at its prompt; before, `undefined`), `{ kind: "job", pid, name? }` (before, `{ pid, name? }`) or `{ kind: "unknown" }`, which a Windows daemon answers since Windows has no process groups. Treat `unknown` as possibly busy. The daemon's `ptyForeground` answers the same tagged shape (`{ kind, pid?, name? }`) instead of `{ foreground }`.
@@ -19,6 +21,8 @@
 - `piFoldersOn` puts the config family folder on Windows in `<home>\.config\pi`, as on macOS (`docs/paths.md`).
 - The folders below Pi's family folders are lower case on every system: `Pi/env` and `Pi/tools` on macOS, `Pi\env`, `Pi\tools`, `Pi\logs` and `Pi\cache` on Windows, as on Linux (`docs/paths.md`). macOS's and Windows' file systems ignore case by default, so existing folders keep working.
 
+- Ciel's `make build-executor` now places the release binary in `.artifacts/pi-env` at the repository root instead of `packages/env/daemon/target/debug/pi-env`. Protocol tests can override it with `PI_ENV_DAEMON`.
+
 ### Fixed
 
 - A daemon that takes longer than 30 s to answer `hello` (a VM booting without KVM, say) no longer fails with `pi-env connection timed out`: the 30 s silence limit starts after `hello`, and only the 60 s start limit bounds the start ([#12648](https://github.com/earendil-works/pi/issues/12648)).
@@ -26,6 +30,10 @@
 - On Windows, aborting an `exec` command, its timeout and a lost connection kill everything the command started. Before, processes whose parent had already exited, such as `sleep` under Git Bash's `bash.exe` launcher, kept running. Each command now starts suspended and runs once it is in a job object of its own, so not even a child started at once escapes the job; kills no longer start `taskkill`. The Store's PowerShell and WinGet keep their children in the job (they left every job). Where no job can be set up, `exec` and `process` run the program anyway instead of failing. Closing a connection on Windows gives the daemon up to 2 s to end what its commands started before it is terminated, as `SIGTERM` does elsewhere. What a command leaves in the background after it settled keeps running, as before.
 - On Windows, a background process an `exec` command left running no longer keeps the daemon's stdout open after the daemon exits, which kept an SSH connection open until that process ended: commands inherit only their own standard handles.
 - A kept terminal's holder that can't take a connection (out of file descriptors, say) waits a second and tries again instead of retrying at once at full CPU.
+
+### Removed
+
+- Removed the Radius agent and service commands, port forwarding, `pi-env http`, and regular and kept pseudo-terminals from Ciel's daemon. Use `serve` over stdio and check `hello.features` before requesting optional operations. `process` uses pipes, not a terminal.
 
 ## [1.10.0] - 2026-12-11
 

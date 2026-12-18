@@ -16,7 +16,7 @@ import (
 )
 
 func TestInventoryLosesDaemon(t *testing.T) {
-	bin := "../../packages/env/daemon/target/debug/pi-env"
+	bin := "../../.artifacts/pi-env"
 	if runtime.GOOS == "windows" {
 		bin += ".exe"
 	}

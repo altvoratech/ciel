@@ -1,8 +1,7 @@
 # pi-env agent
 
-> Upstream Radius mode, included in the Rust sources. Ciel starts only the local
-> [stdio daemon](protocol.md). References to p2 and service validation below
-> describe the upstream project.
+> Upstream Pi reference only. Ciel's [local daemon](protocol.md) does not include the Radius agent,
+> its service commands or port forwarding. The commands and source paths below refer to Pi.
 
 `pi-env agent` keeps a machine permanently reachable for its owner through Radius, without SSH: the same binary as
 `pi-env serve`, run as a user service, connected outbound to the owner's Radius relay. Through it the owner's Pi (p2)
@@ -243,6 +242,6 @@ this on every start, whether or not a service started it, so changes to the logi
 
 ## Development
 
-From the Ciel root, `make build-executor` builds `daemon/target/debug/pi-env`
-under `packages/env`. `make test-rust` runs the daemon's Rust tests. The Radius
-relay and service integration suites belong to the upstream Pi checkout.
+From the Ciel root, `make build-executor` places the local release binary at `.artifacts/pi-env`.
+`make test-rust` runs the Rust tests and `make test-contract` checks the local executor.
+Use the upstream Pi checkout for Radius relay and service integration tests.

@@ -1,8 +1,8 @@
-// `npm run build:daemon`: builds the local pi-env daemon (`cargo build --locked` in `daemon/`), reusing a build of the
-// same sources. Each checkout or worktree would otherwise compile the daemon from scratch (~10 s, a minute of CPU)
-// although it rarely changes. A build is kept in the user's cache folder under a hash of everything it is built from
-// (the crate's sources and manifests, the toolchain file, the package version build.rs reads, the platform); a
-// checkout whose daemon hashes the same gets a copy at `daemon/target/debug/`, where `localDaemon()` finds it.
+// `npm run build:daemon`: builds the local pi-env daemon (`cargo build --locked --release` in `daemon/`), reusing a
+// build of the same sources. Each checkout or worktree would otherwise compile the daemon from scratch although it
+// rarely changes. A build is kept in the user's cache folder under a hash of everything it is built from (the crate's
+// sources and manifests, the toolchain file, the package version build.rs reads, the platform, the profile); a checkout
+// whose daemon hashes the same gets a copy at `<repo>/.artifacts/pi-env`.
 // Usage: node scripts/build-daemon.mjs
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -14,16 +14,17 @@ import { fileURLToPath } from "node:url";
 const PACKAGE = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DAEMON = join(PACKAGE, "daemon");
 const BINARY = process.platform === "win32" ? "pi-env.exe" : "pi-env";
-const BUILT = join(DAEMON, "target", "debug", BINARY);
+const BUILT = join(DAEMON, "target", "release", BINARY);
+const ARTIFACT = join(PACKAGE, "..", "..", ".artifacts", BINARY);
 
 const cached = join(cacheFolder(), sourceHash(), BINARY);
 if (existsSync(cached)) {
-	place(cached, BUILT);
+	place(cached, ARTIFACT);
 	console.log(`pi-env daemon: reused the build of these sources (${cached})`);
 	process.exit(0);
 }
 
-const cargo = spawnSync("cargo", ["build", "--locked"], { cwd: DAEMON, stdio: "inherit" });
+const cargo = spawnSync("cargo", ["build", "--locked", "--release"], { cwd: DAEMON, stdio: "inherit" });
 if (cargo.error?.code === "ENOENT") {
 	console.error("The pi-env daemon is built with cargo, which is not installed: see https://rustup.rs");
 	process.exit(1);
@@ -31,11 +32,13 @@ if (cargo.error?.code === "ENOENT") {
 if (cargo.error) throw cargo.error;
 if (cargo.status !== 0) process.exit(cargo.status ?? 1);
 place(BUILT, cached);
+place(BUILT, ARTIFACT);
 
 /** The hash of what the daemon is built from: every file under `src/`, the manifests, build.rs and its input. */
 function sourceHash() {
 	const hash = createHash("sha256");
 	hash.update(`${process.platform} ${process.arch}\n`);
+	hash.update("release\n");
 	const files = [
 		"Cargo.toml",
 		"Cargo.lock",

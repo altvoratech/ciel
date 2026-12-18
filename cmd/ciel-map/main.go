@@ -45,7 +45,7 @@ func run(ctx context.Context) error {
 	if runtime.GOOS == "windows" {
 		name += ".exe"
 	}
-	client, err := executor.Start(ctx, filepath.Join(filepath.Dir(bin), "..", "packages", "env", "daemon", "target", "debug", name))
+	client, err := executor.Start(ctx, filepath.Join(filepath.Dir(bin), name))
 	if err != nil {
 		return fmt.Errorf("start pi-env: %w", err)
 	}

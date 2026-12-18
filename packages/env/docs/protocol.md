@@ -2,7 +2,12 @@
 
 Version 1. Ciel's [Go client](../../../internal/executor/client.go) starts `pi-env serve --token <hex>` locally and
 talks to it over the process's stdin and stdout. stderr is diagnostic text for logs only. See the
-[local semantics](semantics.md). The following two modes belong to the upstream daemon; Ciel uses neither.
+[local semantics](semantics.md).
+
+Ciel implements only `serve`. Its `hello.features` lists `listFiles`, `readText`, `process`, `fsyncdir` and
+`search`. Use `process` for programs that communicate over pipes. Ciel does not implement pseudo-terminals,
+kept terminals or port forwarding. All references to those operations, `agent` and `http` below describe
+upstream Pi only.
 
 `pi-env agent` serves the same byte stream over a Radius env channel instead of stdio ([agent.md](agent.md)): the
 client's text head `{"type":"pi-env","token":"<hex>"}` takes the place of `--token`, the client's binary messages are
@@ -90,11 +95,9 @@ The first request. `version` is the npm package version the daemon shipped with;
 `nodePlatform` maps to Node's names; `dataHome` is `LOCALAPPDATA` on Windows (left out elsewhere and when unset), which
 places Pi's folders there ([paths.md](paths.md)); `tmpdir` follows the remote Node's `os.tmpdir()` rules; `cwd` and
 `driveCwds` (Windows' `=C:` variables) are what Node's `path.resolve` falls back to for drive-relative paths. `exe` is
-the full path of the running binary, which a client runs to start its other modes (`pi-env http`); older daemons omit
-it, and so does a system that cannot tell. `features` lists operations added to protocol 1 after its first release
-(`listFiles`, `readText`, `process`, `fsyncdir`, `search`, `pty`, `keptPty`); older daemons omit the field and refuse those operations as
-unknown, so clients check it first. `pty` marks a daemon that runs terminals on every system: Unix daemons always did,
-Windows daemons before it answered `pty` with `ENOTSUP`. Sessions of `pi-env agent` also list `forwards`; `serve` never does.
+the full path of the running binary, omitted when unavailable. `features` lists operations added to protocol 1
+since its first release. Check it before using an optional operation; older daemons may omit the field.
+Upstream Pi can also advertise `pty` and `keptPty` for terminals, and `forwards` in agent sessions.
 
 File operations take `{ path }` (and the listed fields) and return `{}` unless noted:
 
@@ -180,6 +183,8 @@ follows; then `{ kind: "change", paths }` or `{ kind: "change", overflow: true, 
 failed), or `{ kind: "error", code, message }`, after which nothing follows. The request lasts until cancelled.
 Failing to establish coverage is an error of the request.
 
+## Pseudo-terminals (upstream Pi only)
+
 `pty { argv?, cwd, env, inheritEnv, cols, rows }` runs a program in a new pseudo-terminal of `cols` × `rows` cells
 (1 to 4096), as the leader of a new session with the terminal as its controlling terminal. Without `argv`, it runs
 `SHELL` (from `env`, else the daemon's environment, else `/bin/sh`) as a login shell (`-` before its name). The
@@ -216,7 +221,7 @@ build) from the prompt; background jobs are not reported. It fails with `EBADF` 
 no process groups, so a Windows daemon can't tell a job from the prompt: it always answers `{ kind: "unknown" }`, and a
 client treats the terminal as possibly busy (asks before killing it).
 
-## Kept terminals
+## Kept terminals (upstream Pi only)
 
 With feature `keptPty` (a Windows daemon released before Windows' kept terminals omits it and answers these operations
 with `ENOTSUP`), a terminal's program can outlive the connection, as under `dtach` or `abduco`: the machine keeps it, not the connection.
@@ -297,6 +302,8 @@ A holder lives in the cgroup of whoever started the daemon. Under a systemd unit
 an agent restart or upgrade ends its kept terminals. On Windows a daemon started in a job that forbids leaving it keeps
 its holders in that job, which may end them with the daemon's session (an SSH server's job for a connection, say).
 
+## Processes over pipes
+
 `process { argv, cwd, env, inheritEnv }` runs a program with plain pipes for stdin, stdout and stderr (feature
 `process`), for programs that speak a protocol on stdin and stdout, such as MCP servers. `argv` is required and runs
 directly, without a shell, resolved and started as an `exec` argv command is (its own process group, the same
@@ -318,7 +325,7 @@ request. Both return `{}` at once; input is queued and written in order, waiting
 Input queued after `processCloseStdin` is dropped; once stdin is closed, and once the program has ended, both fail
 with `EBADF`.
 
-## Forwards (agent only)
+## Forwards (upstream Pi agent only)
 
 With feature `forwards`, sessions of `pi-env agent` manage the machine's port forwards: HTTP services on its
 `localhost` that the owner reaches at their own Radius origins. They are stored in the agent's `forwards.json` and
