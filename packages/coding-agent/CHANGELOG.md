@@ -8,6 +8,9 @@
 
 ### Added
 
+- Added the built-in `ciel` theme, based on `docs/ciel.svg`, and the `>_ Ciel` wordmark; tool rows use compact dividers and consecutive read/list/search calls form a `Leitura (N)` or `Busca (N)` group, tasks render as a tree in the transcript and above the editor, and the editor renders the status bar with a proportional context gauge.
+- Added per-request metrics after each final reply in the transcript (duration, tokens, calls, errors and cost), recomputed from the active branch on resume.
+- Added `/plano`, `/planos` and the per-project plan library under `~/.ciel/agent/projects/<hash>/plans/`; plans can be opened, saved, exported to `plan/`, revised or executed in Build, with phases and wide tables adapted to the terminal.
 - Added opt-in `ciel_delegate` for bounded, read-only parallel investigations in Build, with per-task progress, usage and replay.
 - Added partial Rust module indexing and numbered import traces to `ciel_map`.
 - Added the `markdown.showLinkUrls` setting ("Show link URLs" in `/settings`) to print link targets next to clickable links
@@ -19,9 +22,11 @@
 - Added `/digest` to save the export viewer personalized with the active branch's digest report, with download buttons for the filtered Markdown dialogue and the JSON report, through the local Go CLI
 - Added live turn, streaming, tool and approval progress to the terminal, with a warning after 45 seconds of provider silence
 - Added Rust-based Bash summaries with command timings, pipeline stage exit codes and the original script in expanded output and approvals
+- Added `gpt-6.3-astra-fast` to `/model` for OpenAI and OpenAI Codex. It requests priority processing with the same reasoning levels as GPT-6.3 Astra.
 
 ### Changed
 
+- The slash-command menu collapses skills into one `skill:` row with the skill count; selecting it keeps the menu open, while typing a skill name or `/skill:<name>` still completes directly. The Ciel status bar sits above the editor and the task panel hides once all tasks finish.
 - `@` file completion in the editor inserts selected files and folders as plain paths, without the `@` ([#12758](https://github.com/earendil-works/pi/issues/12758))
 - The `powershell` tool sets `POWERSHELL_TELEMETRY_OPTOUT=1` unless the environment already sets it: PowerShell 7 (`pwsh`) skips its startup telemetry, which saves ~25 ms of the ~330 ms each `pwsh` command takes to start
 - Extension and resource paths (settings, `--extension`, package manifests) no longer have their Unicode spaces replaced with ASCII spaces, so `my　extension.ts` (U+3000) loads; leading and trailing whitespace is still trimmed as before. The `normalizeUnicodeSpaces` option of the internal path helpers is removed
@@ -34,6 +39,10 @@
 - Ciel's prompt sections are named `ciel-mode`, `ciel-model-instructions` and `ciel-map`; the branch entries keep their recorded types
 - `/ciel modo` also accepts `planejamento` and `implementacao`; an unknown name in `CIEL_EXECUTOR` stops the session from starting
 - The extension confirm dialog offers "Sim" and "Não"
+- Ciel activates `codemode` with its default tools (`ciel_consulta` in read-only modes); `-codemode` removes it. A `defaultTools` setting of only `+name`/`-name` entries now keeps Ciel's own defaults (`ask_question`, `tasklist`, `ciel_map`, `codemode`) instead of dropping them
+- The default system prompt follows oh-my-pi's structure: `prompts/core/tool-policy.md`, `delivery.md` and `communication.md` replace `engineering.md` and `tool-use.md`, and `modes/build.md` holds the edit and verification workflow. The preamble names Ciel's assistant, and appended instructions, skills and project context come after Ciel's sections
+- The shell rules no longer suggest `ls`/`find` for exploration or mention `PI_*` variables, and the default rules no longer repeat "Be concise" and "Show file paths"
+- `ciel_skill_search` maps `teste` to `test`, matches related name forms such as `testing`, and drops description-only hits once a name matches
 
 ### Fixed
 
@@ -57,7 +66,9 @@
 - Fixed `ciel_delegate` child calls reaching the parent's policy, extensions and RPC events without the delegate call's ID, and a batch stopped only by task budgets being marked as an error
 - Fixed the MCP servers section offering `codemode` while its declaration was hidden, which also dropped servers that codemode would have listed
 - Fixed missing built-in prompt files failing with a bare `ENOENT`; the error names the file and how to restore it
+- Fixed rebuilding the checkout breaking open sessions when they first loaded a provider. Old hashed chunks now remain until an explicit clean.
 - Fixed `ciel_consulta` and the map example omitting the `tools.read({ path })` call form and how to pass `nextOffset`
+- Fixed switching back to Build silently removing the read-only mode section. The system prompt now names the active mode on every switch.
 
 ## [1.10.0] - 2026-12-11
 

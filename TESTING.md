@@ -107,6 +107,14 @@ pendências, mesma contagem do Project Map de referência. O `scan --no-history`
 externo levou 15,79 s e 106 MiB, incluindo geração de HTML e JSON e mais 20
 arquivos em `.pi` e `build`. Os trabalhos não são idênticos.
 
+Tamanho do índice em 17/12/2026, cópia de `map.sqlite` deste checkout com 2.378
+arquivos. Antes: 4,6 MB, com 568 de 1.126 páginas livres e uma varredura antiga
+de 497 KB com a lista completa da redução do checkout. Depois de abrir com
+`auto_vacuum` incremental, resumir as varreduras antigas e consultar `overview`:
+1,15 MB, 281 páginas e nenhuma livre. Os totais passaram de 29,5 MB e 628 mil
+linhas para 20,3 MB e 537 mil linhas de código, mais 28 assets (9,1 MB) listados
+sem leitura.
+
 ### Investigação em Implementação
 
 No checkout de 17/12/2026, `internal/session` continha apenas `state.go`.
@@ -242,6 +250,24 @@ O teste mede o texto de sistema, sem os esquemas das ferramentas. O valor de
 20.524 caracteres da [base reduzida](#base-reduzida) inclui o contexto do
 repositório. Os dois ensaios não medem custo nem qualidade da resposta.
 
+Em 17/12/2026, a estrutura do oh-my-pi e o CodeMode padrão foram medidos com
+as extensões embutidas carregadas (sem `--no-extensions`), somando os seis
+modelos de cada modo. "Texto" é `messages[0].content`; "ferramentas" é o JSON
+de `tools`.
+
+| Modo | Texto antes | Texto depois, sem CodeMode | Texto depois, padrão com CodeMode | Ferramentas antes → padrão |
+| --- | ---: | ---: | ---: | ---: |
+| Análise | 24.152 | 24.380 (+0,9%) | 27.404 | 29.448 → 32.304 |
+| Planejamento | 24.542 | 24.230 (−1,3%) | 27.254 | 29.448 → 32.304 |
+| Implementação | 31.250 | 30.932 (−1,0%) | 35.558 | 28.764 → 38.574 |
+
+Com as mesmas ferramentas, o texto ficou praticamente igual. O CodeMode padrão
+acrescenta cerca de 770 caracteres de texto e 1.600 de esquema por pedido em
+Implementação (cerca de 600 tokens estimados); em Análise e Planejamento, o
+`ciel_consulta` acrescenta cerca de 500 e 480. Antes da mudança, `--tools +codemode`
+custava o mesmo. `npm run investigate` usa listas fixas de ferramentas e não
+muda com o padrão.
+
 ## Escolher a suíte
 
 | Comando | Quando usar |
@@ -299,12 +325,21 @@ Para verificar a apresentação sem chamar um provedor, a partir da raiz:
 ```sh
 cd packages/coding-agent
 ../../test.sh node ../../node_modules/vitest/dist/cli.js --run \
-  test/tool-execution-component.test.ts test/footer-width.test.ts
+  test/tool-execution-component.test.ts test/footer-width.test.ts \
+  test/ciel-plans.test.ts test/ciel-theme.test.ts
 ```
 
 Os testes simulam argumentos parciais, erro de comando, leitura limitada,
 paginação do mapa e retomada sem o processo do mapa. O rodapé deve separar
 o custo acumulado da sessão do pedido atual, inclusive ao trocar de ramo.
+Os testes de planos conferem a biblioteca por projeto, a exportação para
+`plan/` e a conversão de fases e tabelas largas; o teste de tema confirma a
+paleta `ciel`. `tool-group.test.ts` cobre o agrupamento de leituras e buscas,
+`request-metrics.test.ts` cobre a linha de métricas por pedido e
+`custom-editor-status.test.ts` confirma a barra renderizada pelo editor com
+coordenadas de mouse ajustadas. No terminal interativo, vale verificar que a
+barra acompanha o editor, que o painel de tarefas some ao concluir tudo e que
+`/` mostra uma única linha `skill:` expansível.
 
 Em Linux com Bash 5+, `make test-integration` também executa os
 [testes de visualização do Bash](packages/coding-agent/test/bash-view.test.ts).

@@ -109,8 +109,8 @@ terceiros conservam o idioma original.
 
 | Origem | O que fornece |
 | --- | --- |
-| [core](../packages/coding-agent/prompts/core/) | Investigação, comunicação e uso geral das ferramentas. |
-| [modes](../packages/coding-agent/prompts/modes/) | Análise (`ask`) explica; Planejamento (`plan`) entrega um plano na conversa; Implementação (`build`) executa e verifica mudanças. |
+| [core](../packages/coding-agent/prompts/core/) | `tool-policy`: entrada direta, leituras agrupadas, sem exploração às cegas nem releitura. `delivery`: só o que foi observado, sem stubs, falha de verificação não é bloqueio. `communication`: idioma do usuário e respostas que começam pelo resultado. |
+| [modes](../packages/coding-agent/prompts/modes/) | Análise (`ask`) explica sem executar nada para confirmar; Planejamento (`plan`) entrega um plano na conversa; Implementação (`build`) segue as convenções, edita e verifica conforme o tipo de mudança: estática para mudanças sem efeito de comportamento, testes do que mudou e de quem consome, cada caso pedido depois da última edição. |
 | [models](../packages/coding-agent/prompts/models/) | Complemento por família quando habilitado e reconhecido. |
 | [policy](../packages/coding-agent/prompts/policy/) | Como reagir a bloqueios. A [política Go](../internal/policy/policy.go) decide se a chamada pode prosseguir. |
 | [tools](../packages/coding-agent/prompts/tools/) | Uso de scripts e exemplo do mapa quando disponíveis. Cada ferramenta define seu próprio esquema, descrição e orientações específicas. |
@@ -128,7 +128,11 @@ ou vazio gera um erro com o caminho. Esses arquivos não viram comandos
    `APPEND_SYSTEM.md` segue a mesma prioridade entre projeto e perfil. O suplemento,
    os arquivos de contexto e as skills elegíveis continuam em seções próprias.
 3. O [compositor](../packages/coding-agent/src/core/system-prompt.ts) usa as
-   ferramentas declaradas no pedido. A sessão rejeita colisões com as seções
+   ferramentas declaradas no pedido. As seções do Ciel vêm primeiro; suplemento,
+   skills e as instruções do projeto (`AGENTS.md`) vêm por último, o que mantém as
+   regras do harness à frente e o mesmo prefixo em cache entre projetos. O preâmbulo
+   identifica o assistente como o do Ciel: com OAuth da Anthropic, o provedor antepõe
+   uma linha de produto própria, que descreve só a conexão. A sessão rejeita colisões com as seções
    internas, inclusive `ciel` e `ciel-*` (`ciel-mode`, `ciel-model-instructions`,
    `ciel-codemode` e `ciel-map`). Uma extensão pode substituir explicitamente
    o texto enviado ao provedor em `before_agent_start`. A árvore mantém as
@@ -172,7 +176,10 @@ Com `ciel_map` disponível, um exemplo mostra como consultar consumidores e
 usar `nextOffset` em `codemode` (Implementação) ou `ciel_consulta` (Análise e Planejamento).
 O catálogo MCP indica a via ativa de descoberta (`codemode` ou `tool_search`)
 e sai do prompt quando nenhuma das duas está disponível.
-O modelo escolhe a estratégia. `CIEL_CODEMODE_PROMPT=0` desliga o complemento.
+O modelo escolhe a estratégia. `CodeMode` faz parte da seleção padrão do Ciel;
+`--tools -codemode` o retira. `CIEL_CODEMODE_PROMPT=0` desliga só os
+complementos `ciel-codemode` e `ciel-map`; a seção `codemode` da extensão
+continua enquanto a ferramenta estiver ativa.
 
 O terminal resume as skills descobertas em uma linha. Expanda com **Ctrl+O**
 ou use `--verbose` para ver os caminhos. Com `ciel_skill_search` disponível
@@ -191,6 +198,34 @@ após combinar os catálogos e antes dos ajustes do usuário. O Qwen 3.8 recebe
 esforço sem orçamento adicional. GLM 5.2 e DeepSeek V4 Pro e Flash 0731
 aceitam orçamento; GLM 5.3 e 5.4 exigem raciocínio ligado. `CIEL_QWEN=0`
 desliga os ajustes do fork.
+
+Em `/model`, `openai-codex/gpt-6.3-astra-fast` e `openai/gpt-6.3-astra-fast`
+solicitam `gpt-6.3-astra` com `service_tier: "priority"`. A sessão guarda o ID
+Fast para a retomada. Os níveis de esforço e os limites são os do Astra do
+respectivo provedor. A disponibilidade da prioridade depende da conta.
+
+### TUI e planos
+
+A TUI mantém a implementação TypeScript do Pi. O tema embutido `ciel` aplica a
+paleta de `docs/ciel.svg`, com a marca `>_ Ciel`; o editor renderiza a barra de
+status como parte da própria moldura, com medidor proporcional de contexto. As
+ferramentas mostram divisórias e leituras ou buscas consecutivas formam um grupo
+expansível (`Leitura (N)` ou `Busca (N)`). Cada resposta final recebe a linha de
+métricas do pedido no transcript, recalculada a partir do ramo ao retomar. O
+painel `tasklist` e o histórico da conversa usam a mesma árvore de tarefas.
+
+O autocomplete de `/` mantém as skills agrupadas em `skill:` durante a busca.
+Por exemplo, `/mo` sugere `/model` antes da pilha de skills encontradas.
+Selecionar a pilha abre `/skill:mo` com a busca preservada. `/skill:` mostra
+todas as skills.
+
+Em Planejamento, (`packages/coding-agent/src/core/ciel-plans.ts`) extrai o título,
+grava e lista planos por projeto em `~/.ciel/agent/projects/<hash>/plans/` e
+exporta para `plan/` quando pedido. O Markdown do plano é transformado na
+apresentação, mas o arquivo salvo preserva o original. `/plano executar` salva o
+plano atual se necessário, pede confirmação, muda para Implementação e instrui o
+modelo a reler o arquivo e usar `tasklist`. O modelo não grava arquivos de plano
+diretamente: o comando local executa a escrita.
 
 ### Delegação
 
@@ -331,13 +366,17 @@ serve de referência para comparar os resultados.
 
 `ciel_map` consulta o índice interno do Ciel. Ele se atualiza sob demanda e
 não gera os relatórios do Project Map em `project-map/out/`. O `map.sqlite`
-do perfil guarda também as dez últimas varreduras com mudança de conteúdo.
-Reindexar o estado atual não restaura esse histórico de `history` e `diff`.
+do perfil guarda também as dez últimas varreduras com mudança de conteúdo,
+cada uma com as contagens e até 200 caminhos. Reindexar o estado atual não
+restaura esse histórico de `history` e `diff`. O SQLite usa `auto_vacuum`
+incremental: depois de cada consulta, se mais de um quarto das páginas estiver
+livre, o arquivo devolve esse espaço. Um índice antigo é convertido uma vez ao abrir.
 
 O [cliente da sessão](../packages/coding-agent/src/core/ciel-map.ts) enfileira
 consultas e inicia um processo persistente na primeira chamada. O Rust lista
 arquivos e monitora mudanças. O [índice Go](../internal/projectmap/) guarda
-os dados sintáticos por arquivo, não uma cópia do código. Até quatro
+os dados sintáticos por arquivo, não uma cópia do código. Imagens, binários,
+lockfiles e dados grandes aparecem na listagem sem ser lidos. Até quatro
 analisadores trabalham em paralelo; só o dono da transação escreve no SQLite.
 
 Por exemplo, mover `lib.ts` pode quebrar um import em `main.ts` sem que

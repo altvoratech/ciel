@@ -112,18 +112,33 @@ Para recompilar só o TypeScript da CLI, use `npm run build:ciel:offline`.
 | Ligar ou desligar as instruções da família do modelo | `/ciel instrucoes on` ou `/ciel instrucoes off` |
 | Reabrir uma recusa no ramo atual | `/ciel reabrir <id>` no terminal |
 | Consultar as tarefas do ramo sem chamar o modelo | `/ciel tarefas` |
+| Abrir o plano atual | `/plano` |
+| Salvar o plano na biblioteca pessoal | `/plano salvar` |
+| Exportar o plano para `plan/` do projeto | `/plano exportar` |
+| Listar e abrir planos salvos | `/planos` |
+| Revisar ou executar um plano | `/plano revisar` ou `/plano executar` |
 | Ver mudanças Git sem chamar o modelo | `/ciel mudancas` na raiz do projeto, após `make build-executor` |
 
 ### Acompanhar o trabalho no terminal
 
 Na inicialização, `[Skills] 78 · sob demanda` indica quantas skills foram
 descobertas. **Ctrl+O** abre a lista. O modelo pode buscar uma skill pela
-tarefa ou pelo nome. Para escolher uma diretamente, use `/skill:nome`.
+tarefa ou pelo nome. No menu `/`, as skills ficam agrupadas em `skill:` com a
+quantidade disponível; selecione essa entrada e continue digitando para
+percorrer o catálogo. Digitar o nome de uma skill também funciona, e
+`/skill:nome` escolhe uma diretamente.
+
+O tema embutido `ciel` usa a paleta de `docs/ciel.svg`, com a marca `>_ Ciel`,
+sem fontes especiais. Escolha-o em `/settings` ou `/theme`. A barra de status
+fica logo acima do editor, com modelo, modo, caminho, branch, custo e uma
+régua proporcional de contexto.
 
 Cada chamada nativa mostra o comando ou alvo e o estado da execução. Quando o
-modelo informa uma finalidade, ela aparece acima da operação. **OK** indica
-que a ferramenta terminou sem erro. Uma busca com zero resultados também pode
-terminar com **OK**.
+modelo informa uma finalidade, ela aparece acima da operação e o resultado fica
+compacto sob uma divisória. Leituras ou buscas consecutivas se agrupam em
+**Leitura (N)** ou **Busca (N)**, preservando a expansão individual. **OK**
+indica que a ferramenta terminou sem erro. Uma busca com zero resultados também
+pode terminar com **OK**.
 
 `read` indica quantas linhas retornou e avisa se há mais conteúdo. `ciel_map`
 mostra os totais do projeto ou uma prévia dos resultados. Clique em uma chamada
@@ -134,26 +149,39 @@ com o resultado de cada etapa e o tempo do pipeline inteiro. **Ctrl+O** mostra
 o Bash original, incluindo o prefixo configurado. O diálogo de aprovação
 sempre usa o comando original. [Veja quais scripts têm medição por comando](docs/ciel.md#visualização-do-bash).
 
-O rodapé acompanha o turno, a resposta do modelo, as ferramentas em execução
-e a espera por aprovação. `+~` indica uma estimativa de tokens durante a
-resposta. Após 45 segundos sem atualização do modelo, o terminal avisa e
+A barra de status acompanha o turno, a resposta do modelo, as ferramentas em
+execução e a espera por aprovação. `+~` indica uma estimativa de tokens durante
+a resposta. Após 45 segundos sem atualização do modelo, o terminal avisa e
 continua aguardando. Ajuste o intervalo com `CIEL_STALL_WARN_MS` ou use `0`
 para desativar o aviso.
 
 **Pedido** conta as chamadas com resultado no ramo atual desde a última
 mensagem do usuário. Mostra erros, duração ao terminar e custo estimado
-quando disponível. Os totais de tokens e custo acumulam a sessão inteira.
+quando disponível. Cada resposta final também recebe no transcript uma linha
+com duração, tokens, chamadas, erros e custo do pedido, inclusive ao retomar a
+sessão. Os totais de tokens e custo acumulam a sessão inteira.
 
 Em trabalhos com várias etapas, o modelo pode usar `tasklist`. O terminal
-mostra o progresso e a tarefa atual, por exemplo **Tarefas: 1/3 · Em andamento ·
-Conferir consumidores**. Use `/ciel tarefas` para ver a lista completa, inclusive
-as tarefas bloqueadas. Cada ramo recupera a própria lista com `/tree` e `--continue`.
+mostra o histórico em árvore na conversa e um painel compacto acima do editor
+com as tarefas abertas, o andamento e o progresso. O painel fica oculto quando
+todas as tarefas terminam; o histórico permanece acessível. Use `/ciel tarefas`
+para ver a lista completa, inclusive as bloqueadas. Cada ramo recupera a
+própria lista com `/tree` e `--continue`.
 
 Quando uma escolha depende de você, `ask_question` abre uma **Pergunta do modelo**.
 Escolha uma opção, escreva outra resposta ou pressione **Esc** para pular.
 A resposta faz parte da conversa. Só o diálogo de aprovação autoriza uma operação.
 As duas ferramentas estão disponíveis na seleção padrão do terminal. Para
 desativá-las, use `ciel --tools -ask_question,-tasklist`.
+
+`codemode` também faz parte da seleção padrão. O modelo escreve um script que
+combina leituras e filtra resultados antes de devolvê-los; cada chamada do
+script passa pela mesma política e aprovação. Em Análise e Planejamento, o
+`ciel_consulta` só lê. Para desligar, use `ciel --tools -codemode` ou
+`"defaultTools": ["-codemode"]` em `~/.ciel/agent/settings.json`. Uma lista
+só de `+nome`/`-nome` ajusta a seleção padrão e mantém `ask_question`,
+`tasklist`, `ciel_map` e `codemode`; uma lista com nomes simples define
+exatamente as ferramentas.
 
 ### Modos da conversa
 
@@ -182,6 +210,26 @@ O shell, inclusive `!`, fica bloqueado nos dois modos de leitura.
 O Ciel orienta o modelo a usar seu idioma nas respostas, perguntas, opções,
 tarefas e atividades. Consulte a [composição das instruções](docs/ciel.md#modos-e-contexto)
 para personalizar o prompt ou criar comandos próprios.
+
+### Planos
+
+Em Planejamento, o modelo entrega o plano em Markdown com fases numeradas e o
+Ciel adapta a apresentação ao terminal: separadores de fase, etapas compactas e
+tabelas largas convertidas em cartões verticais. Use:
+
+| Comando | Efeito |
+| --- | --- |
+| `/plano` | Abre o plano atual ou o seletor de planos salvos |
+| `/plano salvar [nome]` | Grava na biblioteca pessoal do projeto |
+| `/plano exportar [nome]` | Grava em `plan/` do projeto |
+| `/planos` | Lista planos da biblioteca e da pasta `plan/` do projeto |
+| `/plano revisar [instrução]` | Volta a Planejamento e pede a revisão do plano |
+| `/plano executar [nome ou caminho]` | Pede confirmação, troca para Implementação e inicia a execução |
+
+A biblioteca fica em `~/.ciel/agent/projects/<hash>/plans/`; exportar para o
+projeto grava em `plan/`. Salvar é uma ação local e explícita e não inicia o
+modelo. Ao executar, o modelo confere arquivos e premissas atuais antes de
+editar, usando `tasklist` para acompanhar as etapas.
 
 ### Mapa do projeto
 
@@ -328,7 +376,7 @@ Para habilitar a ferramenta privilegiada no terminal local, configure
 | Credenciais | `~/.ciel/agent/auth.json` |
 | Preferências e modelos | `~/.ciel/agent/settings.json` e `models.json` |
 | Conversas por projeto | `~/.ciel/agent/sessions/` |
-| Índices e notas por projeto | `~/.ciel/agent/projects/<hash>/` |
+| Índices, notas e planos por projeto | `~/.ciel/agent/projects/<hash>/` |
 | Preferências do projeto | `.ciel/settings.json` |
 
 O perfil é próprio. O Ciel não importa automaticamente as credenciais do Pi.

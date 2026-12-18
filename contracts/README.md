@@ -199,14 +199,19 @@ o diretório e o perfil. Não é necessário ligar `CIEL_EXECUTOR`.
 
 | `action` | Entrada e resultado |
 | --- | --- |
-| `overview` | Totais e distribuição por diretório de primeiro nível. |
+| `overview` | Totais e, por workspace JS ou diretório de primeiro nível, `files`, `lines` e `assets`. |
 | `files`, `symbols`, `orphans` | Filtros opcionais `path` e `query`. Órfãos são candidatos sem consumidores conhecidos. |
 | `inspect`, `deps`, `impact` | `path` relativo ou workspace JS por pasta ou nome. `all:true` segue dependências ou consumidores indiretos. |
 | `trace` | Caminho mínimo do arquivo `path` ao arquivo `to`, na direção dos imports. |
-| `history`, `diff` | Até dez estados distintos recentes e alterações entre os dois últimos. Uma movimentação aparece como exclusão e inclusão. Não consulta commits. |
+| `history`, `diff` | Até dez estados distintos recentes, com `added`, `modified` e `deleted`, e alterações entre os dois últimos. Cada varredura guarda até 200 caminhos; `diff` termina com `{"omitted": n}` quando há mais. Uma movimentação aparece como exclusão e inclusão. Não consulta commits. |
 
-Resposta: `totals`, `items`, `count` e, se houver outra página, `nextOffset`
-para usar em `offset`. `limit` é 30 por padrão, até 100; cerca de 24 KB por página.
+Resposta: `items`, `count` e, se houver outra página, `nextOffset` para usar
+em `offset`. Só `overview` e `inspect` incluem `totals`. Imagens, fontes,
+binários, arquivos compactados, lockfiles e dados JSON/JSONL/CSV acima de
+256 KiB são listados com papel `asset`, sem leitura. Os catálogos MCP do
+laboratório (`lab/catalog/*.json`) recebem esse papel em qualquer tamanho.
+`totals` os conta em `assets` e `assetBytes`, fora de `files`, `bytes` e `lines`.
+`limit` é 30 por padrão, até 100; cerca de 24 KB por página.
 Cada consulta atualiza o inventário. Uma lista truncada falha antes de atualizar
 `map.sqlite` no diretório de dados do projeto. Apagar esse índice com as sessões
 fechadas descarta o histórico de varreduras e permite reconstruir o mapa atual.
@@ -266,6 +271,15 @@ reenvio da operação afetada.
    houver, resultado, regras e motivos estáticos. Os detalhes de revisão
    não são copiados para a auditoria. Ações comuns liberadas não geram entrada.
 
+Para `git commit` e `git push` identificados na chamada, inclusive `--amend` e
+`--force-with-lease`, o avaliador exige aprovação individual. Duas dessas operações
+na mesma chamada são bloqueadas. A revisão mostra o comando, a pasta, o ramo e
+`HEAD`; para commit, conta entradas preparadas e reavalia seu estado ao aprovar.
+Para push, a comparação com o upstream é local e não determina o destino de um
+refspec explícito. Essa inspeção de comandos não é um hook global do Git: não
+intercepta operações internas de programas arbitrários. Reinicie a CLI após
+recompilar para substituir o avaliador de uma sessão já aberta.
+
 O RPC envia `extension_ui_request` com `method: "approval"`, `toolName`,
 `title` e `timeout: 120000` em milissegundos. A resposta é
 `{"type":"extension_ui_response","id":"…","decision":"approve"}` ou
@@ -301,8 +315,8 @@ decide sobre cada chamada com os argumentos efetivos.
 
 `CIEL_EXECUTOR=rust` seleciona as oito implementações nativas. Uma lista
 separada por vírgulas seleciona ferramentas individuais e `node` mantém o
-padrão; um nome desconhecido impede o início da sessão. A seleção não altera a lista de ferramentas ativas. `make build-executor` compila Go e o daemon de
-desenvolvimento em `packages/env/daemon/target/debug`.
+padrão; um nome desconhecido impede o início da sessão. A seleção não altera a lista de ferramentas ativas. `make build-executor` compila Go e o daemon release
+em `.artifacts/pi-env`.
 
 Uma conexão privada por sessão, com frames binários de até 16 MiB. O Go reserva
 o ID 1 para `hello`, exige protocolo 1, versão não vazia e recurso `process`.

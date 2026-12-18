@@ -49,8 +49,15 @@ versão do pacote interno, não uma versão publicada do fork.
 - Webchat React no `ciel-server`, com streaming HTTP/SSE, painel de execução,
   aprovações e retomada das conversas do terminal com modo e modelo por sessão.
 - Terminal interativo com finalidade opcional por chamada, estado, duração,
-  prévias do mapa e contagem de linhas lidas. O rodapé resume as ferramentas,
-  erros e custo estimado do último pedido no ramo ativo.
+  prévias do mapa e contagem de linhas lidas. As métricas de cada pedido são
+  recalculadas ao retomar o ramo ativo.
+- Tema embutido `ciel` com a paleta do `docs/ciel.svg`, barra de status
+  renderizada pelo próprio editor com régua de contexto, tarefas em árvore,
+  agrupamento de leituras/buscas consecutivas, métricas do pedido no transcript
+  após cada resposta e autocomplete que agrupa skills na entrada `skill:`.
+- `/plano` abre, salva, exporta, revisa e executa planos por projeto. A biblioteca
+  fica em `~/.ciel/agent/projects/<hash>/plans/` e a apresentação converte fases
+  e tabelas largas em uma leitura compacta no terminal.
 - [Session Digest](docs/ciel.md#session-digest-export-para-revisão) experimental:
   `ciel digest` extrai pedidos e respostas finais de um export Markdown do
   OpenCode para revisão local, com referências às linhas de origem e sem LLM.
@@ -71,6 +78,9 @@ versão do pacote interno, não uma versão publicada do fork.
 - `make verify-cli` verifica a CLI sem instalar a web. `npm run investigate`
   compara leituras, mapa e delegação em [14 sessões offline](TESTING.md#ensaio-da-fase-7).
   O modo `--live` exige perfil temporário, modelo, esforço, prazo e limite de custo entre sessões.
+
+- `/model` oferece `gpt-6.3-astra-fast` em OpenAI e OpenAI Codex. A opção
+  solicita processamento prioritário com os níveis de raciocínio do Astra.
 
 ### Changed
 
@@ -116,6 +126,28 @@ versão do pacote interno, não uma versão publicada do fork.
   `use crate::{a, b}` e as raízes de `src/bin`, `examples`, `tests` e `benches`.
   Índices existentes reprocessam os arquivos Rust na próxima consulta.
 - A CI instala Go e Rust pelas versões fixadas no checkout.
+- `codemode` faz parte da seleção padrão (Análise e Planejamento usam
+  `ciel_consulta`). `--tools -codemode` ou `"defaultTools": ["-codemode"]` o
+  retiram. Uma lista de `defaultTools` só com `+nome`/`-nome` ajusta a seleção
+  padrão sem desligar `ask_question`, `tasklist`, `ciel_map` e `codemode`.
+- O prompt de sistema segue a estrutura do oh-my-pi: política de ferramentas
+  (entrada direta, leituras agrupadas, sem exploração às cegas), entrega
+  (só o observado, sem stubs) e, em Implementação, verificação conforme o tipo
+  de mudança. O `AGENTS.md` do projeto vai para o fim do prompt e o preâmbulo
+  identifica o assistente do Ciel.
+- O `overview` do mapa agrupa por workspace e mostra `files`, `lines` e `assets`.
+  Só `overview` e `inspect` repetem os totais.
+- As skills do checkout ficam em `.ciel/skills`. `ciel_skill_search` entende
+  `teste`, relaciona `test` a `testing` e descarta resultados só por descrição
+  quando algum nome casa com o pedido.
+- `make build-executor` coloca o daemon Rust de produção em `.artifacts/pi-env`.
+  O executor e o mapa usam esse binário local pelo comando `serve`.
+- A política exige uma aprovação por `git commit` ou `git push` identificado,
+  inclusive com `--force-with-lease`. Envie essas operações separadamente.
+  Sem interface de aprovação, a execução é bloqueada. Após recompilar, reinicie
+  a CLI para carregar o novo avaliador.
+- O HTML do digest usa a paleta `ciel`. Na exportação HTML, ferramentas com
+  fundo transparente no terminal recebem um fundo visível.
 
 ### Fixed
 
@@ -143,6 +175,18 @@ versão do pacote interno, não uma versão publicada do fork.
   execução e, com `--live`, interrompe a execução ao atingir o limite em USD.
 - Após atualizar, recompile com `make ciel`: um `ciel-policy` anterior a
   `reasonCode` bloqueia todas as chamadas em revisão.
+- O índice do mapa não cresce mais com espaço livre: os bancos SQLite usam
+  `auto_vacuum` incremental e são convertidos uma vez ao abrir. O índice deste
+  checkout caiu de 4,6 MB para 1,15 MB. Imagens, binários, lockfiles e dados
+  grandes são listados sem leitura e saem dos totais de código. Isso também
+  vale para os catálogos MCP de `lab/catalog/*.json`, mesmo os de até 256 KiB.
+  Cada varredura
+  guarda as contagens e até 200 caminhos; varreduras antigas são resumidas.
+- Ao voltar para Implementação, o prompt informa o modo ativo em vez de apenas
+  retirar as instruções de leitura. No webchat, escolher o modelo de uma nova
+  conversa preserva o modo selecionado.
+- Recompilar a CLI não apaga os módulos que sessões abertas ainda podem
+  carregar. A remoção fica para a limpeza explícita do build.
 
 ### Removed
 
@@ -152,3 +196,7 @@ versão do pacote interno, não uma versão publicada do fork.
 - Scripts de publicação e de compatibilidade com versões publicadas do Pi
   (`release-packages`, `check:released-changelogs`, `check:model-catalog-compat`,
   `auto-pi.sh`), os fluxos de triagem do Pi e o modelo de issue de pacotes do pi.dev.
+- O daemon local não inclui mais o agente Radius, a instalação do serviço,
+  o encaminhamento de portas, o modo HTTP nem os pseudoterminais comuns ou
+  persistentes. A operação `process` continua disponível para programas que
+  se comunicam por entrada e saída padrão.
