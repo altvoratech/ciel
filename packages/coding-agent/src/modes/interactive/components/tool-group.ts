@@ -2,6 +2,7 @@ import { Container, type TuiMouseEvent, treePrefix, truncateToWidth, visibleWidt
 import { formatToolDuration } from "../../../core/tools/render-utils.ts";
 import { theme } from "../theme/theme.ts";
 import { getTreeTheme } from "../theme/tree.ts";
+import { keyText } from "./keybinding-hints.ts";
 import type { ToolExecutionComponent } from "./tool-execution.ts";
 
 export type ToolGroupKind = "read" | "search";
@@ -59,7 +60,9 @@ export class ToolGroupComponent extends Container {
 		const title = `${LABELS[this.kind]} (${tools.length})${duration}`;
 		const shown = truncateToWidth(title, Math.max(1, width - 4), "…");
 		const fill = Math.max(0, width - 3 - visibleWidth(shown));
-		const rule = fill >= 2 ? ` ${theme.fg("border", "─".repeat(fill - 1))}` : "";
+		const hint = this.kind === "read" && !running ? ` ${keyText("app.tools.expand")} detalhes` : "";
+		const suffix = hint && fill >= visibleWidth(hint) + 4 ? theme.fg("dim", hint) : "";
+		const rule = fill >= 2 ? ` ${theme.fg("border", "─".repeat(fill - visibleWidth(suffix) - 1))}${suffix}` : "";
 		const lines = [
 			truncateToWidth(`${theme.fg("border", "── ")}${theme.fg("accent", theme.bold(shown))}${rule}`, width, "…"),
 		];

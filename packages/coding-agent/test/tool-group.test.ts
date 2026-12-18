@@ -29,7 +29,7 @@ describe("ToolGroupComponent", () => {
 			const component = new ToolExecutionComponent(
 				"read",
 				path,
-				{ path },
+				{ path, i: "Inspecionar arquivo", offset: 1, limit: 2 },
 				{},
 				withBuiltInRenderers("read", undefined),
 				createFakeTui(),
@@ -46,15 +46,18 @@ describe("ToolGroupComponent", () => {
 		for (const width of [55, 80, 120]) {
 			group.setExpanded(false);
 			const lines = group.render(width);
+			expect(lines).toHaveLength(3);
 			for (const line of lines) expect(visibleWidth(line)).toBeLessThanOrEqual(width);
 			const text = lines.map((line) => stripAnsi(line)).join("\n");
 			expect(stripAnsi(lines[0] ?? "")).toContain("Leitura (2)");
-			expect(text).toMatch(/^├─ .*a\.ts/m);
-			expect(text).toMatch(/^└─ .*b\.ts/m);
+			expect(text).toMatch(/^├─ +✓ a\.ts:1-2 +2 linhas *$/m);
+			expect(text).toMatch(/^└─ +✓ b\.ts:1-2 +2 linhas *$/m);
+			expect(text).not.toContain("Inspecionar arquivo");
 			expect(text).not.toContain("── OK");
 			expect(text).not.toContain("one");
 			group.setExpanded(true);
 			const expanded = stripAnsi(group.render(width).join("\n"));
+			expect(expanded).toContain("Inspecionar arquivo");
 			expect(expanded).toMatch(/^│ .*one/m);
 			expect(expanded).toMatch(/^ {3}.*one/m);
 		}

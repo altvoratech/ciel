@@ -69,6 +69,12 @@ oito chamadas mais recentes em `Tree`, com a contagem de falhas ocultas.
 Ao expandir, exibe os argumentos e erros disponíveis em cada ramo. Os testes
 `tool-group.test.ts` e `codemode-renderer.test.ts` cobrem as três larguras.
 
+### Terceira entrega — densidade de leitura (concluída)
+
+Leituras agrupadas mostram caminho, intervalo e contagem em uma linha, sem
+fundo de sucesso. O rodapé reserva espaço para o medidor de contexto e prioriza
+custo e falhas. A orientação comum sugere tabelas Markdown para comparações.
+
 **Depois:** revisar o acoplamento inverso:
 `packages/tui/src/autocomplete.ts` conhece `skill:`. O agente pode declarar
 o grupo e a TUI cuidar da navegação, da busca e da conclusão sem espaço.

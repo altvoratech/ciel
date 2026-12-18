@@ -165,6 +165,11 @@ describe("FooterComponent width handling", () => {
 		expect(lines[1]).toContain("$0.369");
 		expect(lines[0]).toMatch(/Pedido: 2 chamadas · 1 erro .*~\$0.123 · read ×2/);
 		expect(lines[2]).toBe("connected");
+		const compact = footer.render(55).map((line) => stripAnsi(line));
+		expect(compact[0]).toContain("Pedido: 2 chamadas · 1 erro");
+		expect(compact[0]).not.toContain("…");
+		expect(compact[1]).toContain("$0.369");
+		expect(compact[1]).toContain("━");
 		for (const line of footer.render(26)) expect(visibleWidth(line)).toBeLessThanOrEqual(26);
 		manager.branch(sibling);
 		expect(stripAnsi(footer.render(120)[0])).toMatch(/Pedido: 1 chamada .*bash/);

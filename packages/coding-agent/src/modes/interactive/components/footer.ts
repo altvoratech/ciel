@@ -254,7 +254,7 @@ export class FooterComponent implements Component {
 			: false;
 		if (usageTotals.cost || usingSubscription) {
 			const costStr = `$${usageTotals.cost.toFixed(3)}${usingSubscription ? " (sub)" : ""}`;
-			statsParts.push(costStr);
+			statsParts.unshift(costStr);
 		}
 
 		// Colorize context percentage based on usage
@@ -300,9 +300,11 @@ export class FooterComponent implements Component {
 		// Keep context and the streaming estimate, then fit complete counters alongside the model.
 		const room = width - minPadding - visibleWidth(rightSideWithoutProvider);
 		let statsLeftWidth = visibleWidth(statsLeft);
+		// Reserve a readable meter before filling the remaining cells with optional counters.
+		const meterReserve = room - statsLeftWidth >= 8 ? 8 : 0;
 		for (const field of statsParts) {
 			const fieldWidth = 1 + visibleWidth(field);
-			if (statsLeftWidth + fieldWidth > room) break;
+			if (statsLeftWidth + fieldWidth + meterReserve > room) break;
 			statsLeft += ` ${field}`;
 			statsLeftWidth += fieldWidth;
 		}
@@ -315,7 +317,7 @@ export class FooterComponent implements Component {
 		let rightSide = rightSideWithoutProvider;
 		if (this.footerData.getAvailableProviderCount() > 1 && state.model) {
 			rightSide = `(${state.model.provider}) ${rightSideWithoutProvider}`;
-			if (statsLeftWidth + minPadding + visibleWidth(rightSide) > width) {
+			if (statsLeftWidth + minPadding + meterReserve + visibleWidth(rightSide) > width) {
 				// Too wide, fall back
 				rightSide = rightSideWithoutProvider;
 			}
@@ -330,7 +332,7 @@ export class FooterComponent implements Component {
 		const gaugeWidth = visibleWidth(gauge);
 		const model = truncateToWidth(rightSide, Math.max(0, width - statsLeftWidth - gaugeWidth - minPadding), "…");
 		const gap = " ".repeat(Math.max(0, width - statsLeftWidth - gaugeWidth - visibleWidth(model)));
-		const statsLine = theme.fg("dim", statsLeft) + gauge + gap + theme.fg("dim", model);
+		const statsLine = theme.fg("dim", statsLeft) + gauge + gap + theme.fg("text", model);
 
 		const extensionStatuses = this.footerData.getExtensionStatuses();
 		const mode = extensionStatuses.get(modeEntry);
@@ -348,21 +350,30 @@ export class FooterComponent implements Component {
 		const reserve = shortMode && width >= visibleWidth(shortMode) + 10 ? visibleWidth(shortMode) + 2 : 0;
 		const right = status ? truncateToWidth(theme.fg(status.color, status.text), width - reserve, "…") : "";
 		const available = Math.max(0, width - visibleWidth(right) - (right ? 2 : 0));
-		let summary = "";
+		const brand = width >= 78 ? `${theme.fg("accent", " >_")} ${theme.bold(theme.fg("text", "Ciel"))}  ` : "";
+		const parts: string[] = [];
 		if (request) {
 			const { calls, errors, tools, durationMs, cost } = request;
-			const parts = [`Pedido: ${calls} ${calls === 1 ? "chamada" : "chamadas"}`];
+			parts.push(`Pedido: ${calls} ${calls === 1 ? "chamada" : "chamadas"}`);
 			if (errors) parts.push(theme.fg("error", `${errors} ${errors === 1 ? "erro" : "erros"}`));
 			if (this.session.isIdle && durationMs >= 0) parts.push(formatToolDuration(durationMs));
 			if (cost > 0) parts.push(`~$${cost.toFixed(3)}`);
 			parts.push(theme.fg("dim", tools.replace(/[\p{Cc}\p{Cf}]/gu, "")));
-			summary = parts.join(" · ");
 		}
-		const prefix =
-			visibleWidth(modeText) + Math.min(30, visibleWidth(summary)) + 2 > available ? shortMode : modeText;
-		const brand = width >= 78 ? `${theme.fg("accent", " >_")} ${theme.bold(theme.fg("text", "Ciel"))}  ` : "";
-		const fields = [theme.fg("accent", prefix), summary, theme.fg("dim", pwd)].filter((field) => visibleWidth(field));
-		const left = truncateToWidth(brand + fields.join("  "), available, "…");
+		// Keep the mode and request counts ahead of instruction labels and long tool lists.
+		const counts = parts.slice(0, request?.errors ? 2 : 1).join(" · ");
+		const prefix = visibleWidth(`${brand}${modeText}  ${counts}`) <= available ? modeText : shortMode;
+		let left = brand + (prefix ? theme.fg("accent", prefix) : "");
+		if (visibleWidth(left) > available) left = truncateToWidth(theme.fg("accent", shortMode), available, "…");
+		for (const [index, part] of parts.entries()) {
+			const next = left + (index ? " · " : left ? "  " : "") + part;
+			if (visibleWidth(next) > available) break;
+			left = next;
+		}
+		const pathRoom = available - visibleWidth(left) - (left ? 2 : 0);
+		if (pathRoom >= (request ? visibleWidth(pwd) : 5)) {
+			left += (left ? "  " : "") + theme.fg("dim", truncateToWidth(pwd, pathRoom, "…"));
+		}
 		const padding = right ? " ".repeat(Math.max(0, width - visibleWidth(left) - visibleWidth(right))) : "";
 		const lines = [left + padding + right, statsLine];
 

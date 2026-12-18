@@ -8,7 +8,7 @@
 
 import { basename, dirname, isAbsolute, relative, resolve as resolvePath, sep } from "node:path";
 import type { ImageContent, TextContent } from "@earendil-works/pi-ai";
-import { Text } from "@earendil-works/pi-tui";
+import { Text, TruncatedText, unicodeTreeSymbols } from "@earendil-works/pi-tui";
 import { getReadmePath } from "../../../config.ts";
 import { keyHint, keyText } from "../../../modes/interactive/components/keybinding-hints.ts";
 import { getLanguageFromPath, highlightCode, type Theme } from "../../../modes/interactive/theme/theme.ts";
@@ -163,6 +163,10 @@ export const readRenderers: Pick<ToolDefinition<any, ReadToolDetails | undefined
 	renderCall(rawArgs, theme, context) {
 		const args = rawArgs as ReadRenderArgs | undefined;
 		const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
+		if (context.grouped && !context.expanded && !context.isPartial && !context.isError) {
+			text.setText("");
+			return text;
+		}
 		const classification = !context.expanded ? getCompactReadClassification(args, context.cwd) : undefined;
 		text.setText(
 			toolActivity(context, theme) +
@@ -173,18 +177,17 @@ export const readRenderers: Pick<ToolDefinition<any, ReadToolDetails | undefined
 		return text;
 	},
 	renderResult(result, options, theme, context) {
-		const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
-		text.setText(
-			formatReadResult(
-				context.args as ReadRenderArgs | undefined,
-				result,
-				options,
-				theme,
-				context.showImages,
-				context.cwd,
-				context.isError,
-			),
-		);
-		return text;
+		const args = context.args as ReadRenderArgs | undefined;
+		const summary = formatReadResult(args, result, options, theme, context.showImages, context.cwd, context.isError);
+		if (context.grouped && !options.expanded && !options.isPartial && !context.isError) {
+			const classification = getCompactReadClassification(args, context.cwd);
+			const path = classification
+				? theme.fg("customMessageLabel", `[${classification.kind}] `) + theme.fg("accent", classification.label)
+				: renderToolPath(str(args?.file_path ?? args?.path), theme, context.cwd);
+			const label = `${theme.fg("success", unicodeTreeSymbols.status.success)} ${path}${styledReadLineRange(args, theme)}`;
+			if (result.details?.imageUnsupportedByModel) return new Text(label + summary, 0, 0);
+			return new TruncatedText(label, 0, 0, summary);
+		}
+		return new Text(summary, 0, 0);
 	},
 };

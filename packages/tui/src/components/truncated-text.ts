@@ -8,11 +8,14 @@ export class TruncatedText implements Component {
 	private text: string;
 	private paddingX: number;
 	private paddingY: number;
+	private readonly suffix: string;
 
-	constructor(text: string, paddingX: number = 0, paddingY: number = 0) {
+	/** Optional right-aligned metadata is kept whole when at least one label cell fits. */
+	constructor(text: string, paddingX: number = 0, paddingY: number = 0, suffix = "") {
 		this.text = text;
 		this.paddingX = paddingX;
 		this.paddingY = paddingY;
+		this.suffix = suffix;
 	}
 
 	invalidate(): void {
@@ -41,7 +44,13 @@ export class TruncatedText implements Component {
 		}
 
 		// Truncate text if needed (accounting for ANSI codes)
-		const displayText = truncateToWidth(singleLineText, availableWidth);
+		const suffixWidth = visibleWidth(this.suffix);
+		const suffix = suffixWidth && availableWidth >= suffixWidth + 3 ? this.suffix : "";
+		const displayText = truncateToWidth(
+			singleLineText,
+			suffix ? availableWidth - suffixWidth - 2 : availableWidth,
+			this.suffix ? "…" : "...",
+		);
 
 		// Add horizontal padding
 		const leftPadding = " ".repeat(this.paddingX);
@@ -50,8 +59,8 @@ export class TruncatedText implements Component {
 
 		// Pad line to exactly width characters
 		const lineVisibleWidth = visibleWidth(lineWithPadding);
-		const paddingNeeded = Math.max(0, width - lineVisibleWidth);
-		const finalLine = lineWithPadding + " ".repeat(paddingNeeded);
+		const paddingNeeded = Math.max(0, width - lineVisibleWidth - (suffix ? suffixWidth : 0));
+		const finalLine = leftPadding + displayText + " ".repeat(paddingNeeded) + suffix + rightPadding;
 
 		result.push(finalLine);
 
