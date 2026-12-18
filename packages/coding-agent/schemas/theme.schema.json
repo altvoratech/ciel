@@ -185,7 +185,7 @@
         },
         "toolSuccessBg": {
           "$ref": "#/$defs/ColorValue",
-          "description": "Success background for extensions and HTML export; terminal tool boxes draw none on success"
+          "description": "Tool execution box (success state)"
         },
         "toolErrorBg": {
           "$ref": "#/$defs/ColorValue",

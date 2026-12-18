@@ -527,10 +527,15 @@ export interface ToolRenderContext<TState = any, TArgs = any> extends Keybinding
 	 * for results stored before durations were recorded.
 	 */
 	durationMs: number | undefined;
-	/** Horizontal padding configured by the outputPad setting. Renderers with `renderShell: "self"` apply it themselves. */
+	/**
+	 * Horizontal padding configured by the outputPad setting. Renderers with `renderShell: "self"` apply it themselves;
+	 * inside a framed block it is 0, since the box keeps the margin.
+	 */
 	outputPad: number;
 	/** The row is nested inside a grouped tool run; omit the standalone divider. */
 	grouped?: boolean;
+	/** The block is drawn inside a box whose top border shows the status, duration and intent; omit them. */
+	framed?: boolean;
 }
 
 /**

@@ -4,6 +4,10 @@ import { theme } from "../theme/theme.ts";
 import { getTreeTheme } from "../theme/tree.ts";
 import { keyText } from "./keybinding-hints.ts";
 import type { ToolExecutionComponent } from "./tool-execution.ts";
+import { frameLines } from "./tool-frame.ts";
+
+/** Narrower groups keep a plain heading line instead of a box. */
+const MIN_FRAME_WIDTH = 8;
 
 export type ToolGroupKind = "read" | "search";
 
@@ -21,10 +25,9 @@ export function toolGroupKind(toolName: string): ToolGroupKind | undefined {
 
 export class ToolGroupComponent extends Container {
 	readonly kind: ToolGroupKind;
-	private childBounds: { height: number; indent: number }[] = [];
+	private childBounds: { height: number; indent: number; width: number }[] = [];
 	private showHint = true;
 	private outputPad: number;
-	private renderedPad = 0;
 
 	constructor(kind: ToolGroupKind, outputPad = 1) {
 		super();
@@ -60,15 +63,15 @@ export class ToolGroupComponent extends Container {
 	override render(outerWidth: number): string[] {
 		const tools = this.children as ToolExecutionComponent[];
 		this.childBounds = [];
-		this.renderedPad = 0;
 		if (tools.length === 0 || outerWidth < 1) return [];
 		const pad = Math.min(this.outputPad, Math.max(0, Math.floor((outerWidth - 1) / 2)));
 		const width = outerWidth - pad * 2;
-		this.renderedPad = pad;
 		let totalDuration = 0;
 		let running = false;
+		let failed = false;
 		for (const tool of tools) {
 			if (tool.isPending()) running = true;
+			if (tool.isError()) failed = true;
 			const duration = tool.getDurationMs();
 			if (duration !== undefined) totalDuration += duration;
 		}
@@ -76,28 +79,43 @@ export class ToolGroupComponent extends Container {
 			!running && totalDuration > 0
 				? ` · ${totalDuration < 1000 ? `${Math.round(totalDuration)} ms` : formatToolDuration(totalDuration)}`
 				: "";
-		const title = `${LABELS[this.kind]} (${tools.length})${duration}`;
-		const shown = truncateToWidth(title, Math.max(1, width - 4), "…");
-		const fill = Math.max(0, width - 3 - visibleWidth(shown));
-		const hint = this.showHint && !running ? ` ${keyText("app.tools.expand")} to expand` : "";
-		const suffix = hint && fill >= visibleWidth(hint) + 4 ? theme.fg("dim", hint) : "";
-		const rule = fill >= 2 ? ` ${theme.fg("border", "─".repeat(fill - visibleWidth(suffix) - 1))}${suffix}` : "";
-		const lines = [
-			truncateToWidth(`${theme.fg("border", "── ")}${theme.fg("accent", theme.bold(shown))}${rule}`, width, "…"),
-		];
+		const title = theme.fg("accent", theme.bold(`${LABELS[this.kind]} (${tools.length})${duration}`));
+		const framed = width >= MIN_FRAME_WIDTH;
+		// The rails take two columns on each side; the rows keep the group's tree prefixes inside them.
+		const inner = framed ? width - 4 : width;
+		const rows: string[] = [];
 		const treeTheme = getTreeTheme(theme);
 		for (const [index, tool] of tools.entries()) {
 			const prefix = treePrefix(treeTheme, index === tools.length - 1);
-			const indent = width > prefix.width ? prefix.width : 0;
-			const childLines = tool.render(width - indent);
-			this.childBounds.push({ height: childLines.length, indent: pad + indent });
+			const indent = inner > prefix.width ? prefix.width : 0;
+			const childLines = tool.render(inner - indent);
+			this.childBounds.push({
+				height: childLines.length,
+				indent: pad + (framed ? 2 : 0) + indent,
+				width: Math.max(1, inner - indent),
+			});
 			for (const [i, line] of childLines.entries()) {
-				lines.push(indent ? (i === 0 ? prefix.first : prefix.continuation) + line : line);
+				rows.push(indent ? (i === 0 ? prefix.first : prefix.continuation) + line : line);
 			}
+		}
+		let lines: string[];
+		if (framed) {
+			// The hint only takes the room the title leaves; the title always comes first.
+			const hint = this.showHint && !running ? `${keyText("app.tools.expand")} to expand` : "";
+			const right = hint && visibleWidth(title) + visibleWidth(hint) + 8 <= width ? theme.fg("dim", hint) : "";
+			const status = running ? "toolPendingBg" : failed ? "toolErrorBg" : "toolSuccessBg";
+			lines = frameLines([rows], width, {
+				title,
+				right,
+				border: (text) => theme.fg("border", text),
+				bg: (text) => theme.bg(status, text),
+			});
+		} else {
+			lines = [truncateToWidth(title, width, "…"), ...rows];
 		}
 		if (pad === 0) return lines;
 		const margin = " ".repeat(pad);
-		return lines.map((line) => margin + line);
+		return lines.map((line) => margin + line + margin);
 	}
 
 	override handleMouse(event: TuiMouseEvent): ReturnType<Container["handleMouse"]> {
@@ -106,16 +124,10 @@ export class ToolGroupComponent extends Container {
 		for (let index = 0; index < tools.length; index++) {
 			const bounds = this.childBounds[index];
 			if (!bounds) break;
-			const { height, indent } = bounds;
+			const { height, indent, width } = bounds;
 			if (event.y >= row && event.y < row + height) {
-				if (event.x < indent) return undefined;
-				return tools[index]?.handleMouse({
-					...event,
-					x: event.x - indent,
-					y: event.y - row,
-					width: Math.max(1, event.width - indent - this.renderedPad),
-					height,
-				});
+				if (event.x < indent || event.x >= indent + width) return undefined;
+				return tools[index]?.handleMouse({ ...event, x: event.x - indent, y: event.y - row, width, height });
 			}
 			row += height;
 		}

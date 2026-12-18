@@ -98,12 +98,14 @@ Os blocos isolados usavam a palavra `OK`, e o rótulo `Ciel` ocupava a linha em
 branco que o separava das ferramentas.
 
 ```text
- ── Read (2) · 6 ms ───────────────────────────────────────
- ├─ ✓ ls   src                                        1 item
- └─ ✓ read a.txt                                     3 lines
+ ┌ Read (2) · 6 ms ──────────────────── ctrl+o to expand ┐
+ │ ├─ ✓ ls   src                                  1 item │
+ │ └─ ✓ read a.txt                               3 lines │
+ └───────────────────────────────────────────────────────┘
 
- ── ✓ 4 ms  Ajustar a.txt
- edit a.txt  +1 -1
+ ┌ ✓ 4 ms  Ajustar a.txt ────────────────────────────────┐
+ │ edit a.txt  +1 -1                                     │
+ └───────────────────────────────────────────────────────┘
 ```
 
 - Linha agrupada: `✓ verbo alvo` com a coluna do verbo em quatro células,
@@ -128,6 +130,30 @@ preserva a busca ao abrir o grupo e não depende de `skill:`.
 Recursos Markdown do Pi: tabelas para comparações, listas para etapas,
 links para referências e blocos de código para exemplos. Diagramas simples
 podem usar texto monoespaçado; o terminal não interpreta Mermaid.
+
+### Sexta entrega — caixas com estado persistente
+
+Na sessão `01a28a21`, o fundo dos blocos de Bash só aparecia durante a execução
+e sumia no sucesso, que ficava indistinguível do texto ao redor. Cada bloco
+passa a seguir o `.tool-execution` do export HTML:
+
+```text
+ ┌ ✓ 17 ms  Classificar arquivos soltos ─────────────────┐
+ │ Bash · timeout 10s · ctrl+o to expand                 │
+ │ find /home/g -maxdepth 1 -type f → sort       ✓  4 ms │
+ ├───────────────────────────────────────────────────────┤
+ │ .zprofile   4 KB                                      │
+ └───────────────────────────────────────────────────────┘
+```
+
+- Estado, duração e finalidade na borda superior; chamada acima da régua e
+  resultado abaixo.
+- Fundo por estado, também depois de concluir: `toolPendingBg`,
+  `toolSuccessBg` e `toolErrorBg`. O grupo assume o pior estado dos filhos.
+- Comandos do Bash com realce de sintaxe; etapas não executadas ficam
+  atenuadas.
+- Os renderers recebem `framed` e `outputPad: 0`; `toolActivity()` devolve
+  vazio dentro da caixa, então extensões ganham o mesmo cabeçalho.
 
 ## Referência visual
 

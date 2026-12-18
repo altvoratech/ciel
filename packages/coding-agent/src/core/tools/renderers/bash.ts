@@ -9,7 +9,7 @@
 import { type Component, Container, Text, TruncatedText } from "@earendil-works/pi-tui";
 import { keyHint } from "../../../modes/interactive/components/keybinding-hints.ts";
 import { VisualLinePreview } from "../../../modes/interactive/components/visual-truncate.ts";
-import { theme } from "../../../modes/interactive/theme/theme.ts";
+import { highlightCode, theme } from "../../../modes/interactive/theme/theme.ts";
 import type { BashRow } from "../../bash-view.ts";
 import type { ToolDefinition, ToolRenderResultOptions } from "../../extensions/types.ts";
 import type { BashRenderState, BashToolDetails } from "../bash.ts";
@@ -31,6 +31,11 @@ function visibleCommand(text: string): string {
 	return text.replace(/[^\S\n ]|[\p{Cf}\p{Cc}]/gu, (c) => (c === "\n" ? c : `\\u{${c.codePointAt(0)?.toString(16)}}`));
 }
 
+/** The command with shell syntax colors, one entry per source line. */
+function highlightShell(text: string, prompt: string): string[] {
+	return highlightCode(visibleCommand(text), prompt === "$" ? "bash" : "powershell");
+}
+
 function exitStatus(code: number | undefined): string {
 	if (code === undefined) return "";
 	return code === 0 ? theme.fg("success", "✓") : theme.fg("error", `exit ${code}`);
@@ -47,11 +52,11 @@ function rowComponents(rows: BashRow[], expanded: boolean): Component[] {
 	for (const { condition, commands, result } of rows.slice(hidden)) {
 		const codes = result.kind === "done" ? result.codes : [];
 		const stages = commands.map((command, i) => {
-			const text = visibleCommand(command);
-			const label = theme.fg(
-				result.kind === "done" ? "toolTitle" : "dim",
-				expanded ? text : text.replaceAll("\n", " ↵ "),
-			);
+			// Stages that ran show shell syntax colors; skipped ones stay dim.
+			const label =
+				result.kind === "done"
+					? highlightShell(command, "$").join(expanded ? "\n" : theme.fg("dim", " ↵ "))
+					: theme.fg("dim", expanded ? visibleCommand(command) : visibleCommand(command).replaceAll("\n", " ↵ "));
 			const status = i < commands.length - 1 ? exitStatus(codes[i]) : "";
 			return status ? `${label} ${status}` : label;
 		});
@@ -74,8 +79,12 @@ function formatShellCall(args: { command?: string; timeout?: number } | undefine
 	const timeout = args?.timeout as number | undefined;
 	const timeoutSuffix = timeout ? theme.fg("muted", ` (timeout ${timeout}s)`) : "";
 	const commandDisplay =
-		command === null ? invalidArgText(theme) : command ? visibleCommand(command) : theme.fg("toolOutput", "...");
-	return theme.fg("toolTitle", theme.bold(`${prompt} ${commandDisplay}`)) + timeoutSuffix;
+		command === null
+			? invalidArgText(theme)
+			: command
+				? highlightShell(command, prompt).join("\n")
+				: theme.fg("toolOutput", "...");
+	return `${theme.fg("toolTitle", theme.bold(prompt))} ${commandDisplay}${timeoutSuffix}`;
 }
 function rebuildBashResultRenderComponent(
 	component: Container,

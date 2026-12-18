@@ -60,10 +60,7 @@ export const THEME_TOKENS = defineThemeTokens({
 	customMessageText: { slot: "foreground", description: "Custom message text color" },
 	customMessageLabel: { slot: "foreground", description: "Custom message type label color" },
 	toolPendingBg: { slot: "background", description: "Tool execution box (pending state)" },
-	toolSuccessBg: {
-		slot: "background",
-		description: "Success background for extensions and HTML export; terminal tool boxes draw none on success",
-	},
+	toolSuccessBg: { slot: "background", description: "Tool execution box (success state)" },
 	toolErrorBg: { slot: "background", description: "Tool execution box (error state)" },
 	toolTitle: { slot: "foreground", description: "Tool execution box title color" },
 	toolOutput: { slot: "foreground", description: "Tool execution box output text color" },

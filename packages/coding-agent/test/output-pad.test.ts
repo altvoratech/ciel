@@ -22,11 +22,20 @@ const tool: ToolDefinition = {
 
 type OutputPaddedComponent = Component & { setOutputPad(outputPad: number): void };
 
-/** Text lines without ANSI codes or trailing fill. Blank lines and full-width borders are skipped. */
+/**
+ * Text lines without ANSI codes or trailing fill. Blank lines and full-width borders are skipped, and a tool box's
+ * side rails are removed: the margin moves both rails, while the text inside shifts by the margin like any other line.
+ */
 function renderLines(component: Component): string[] {
 	return component
 		.render(60)
-		.map((line) => stripAnsi(line).trimEnd())
+		.map((line) =>
+			stripAnsi(line)
+				.trimEnd()
+				.replace(/^(\s*)│ /, "$1")
+				.replace(/ *│$/, "")
+				.replace(/ ─+┐$/, ""),
+		)
 		.filter((line) => /[\w$(]/.test(line));
 }
 

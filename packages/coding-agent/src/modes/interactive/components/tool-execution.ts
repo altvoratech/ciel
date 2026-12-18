@@ -1,5 +1,4 @@
 import {
-	Box,
 	type Component,
 	Container,
 	getCapabilities,
@@ -15,10 +14,15 @@ import type { ToolDefinition, ToolRenderContext, ToolRenderers } from "../../../
 /** What this component needs from a tool: how to draw it, without executing it. */
 export type { ToolRenderers };
 
-import { formatToolCallWithArgs, getTextOutput as getRenderedTextOutput } from "../../../core/tools/render-utils.ts";
+import {
+	formatToolCallWithArgs,
+	getTextOutput as getRenderedTextOutput,
+	toolStatusLabel,
+} from "../../../core/tools/render-utils.ts";
 import { ensurePngTranscoder } from "../../../utils/image-convert.ts";
 import { theme } from "../theme/theme.ts";
 import { keyHint, keyText } from "./keybinding-hints.ts";
+import { ToolFrame } from "./tool-frame.ts";
 
 const FALLBACK_PREVIEW_LINES = 10;
 
@@ -29,7 +33,8 @@ export interface ToolExecutionOptions {
 }
 
 export class ToolExecutionComponent extends Container {
-	private contentBox: Box;
+	/** The box around the call and its result; the shared shape of every block that does not draw its own. */
+	private frame = new ToolFrame();
 	private contentText: Text;
 	private contentTextRegion: MouseRegion;
 	private selfRenderContainer: Container;
@@ -91,18 +96,18 @@ export class ToolExecutionComponent extends Container {
 		this.leadingSpacer = new Spacer(1);
 		this.addChild(this.leadingSpacer);
 
-		// Always create all shell variants. contentBox is used for default renderer-based composition.
-		// selfRenderContainer is used when the tool renders its own framing.
-		// contentText is reserved for generic fallback rendering when no tool definition exists.
-		this.contentBox = new Box(1, 0, (text: string) => theme.bg("toolPendingBg", text));
-		this.contentText = new Text("", 1, 1, (text: string) => theme.bg("toolPendingBg", text));
+		// Always create all shell variants. The frame holds renderer-based composition and the generic fallback
+		// (contentText) of a call without a tool definition. selfRenderContainer is used when the tool renders its own
+		// framing.
+		this.contentText = new Text("", 0, 0);
 		this.contentTextRegion = this.createResultRegion(this.contentText);
 		this.selfRenderContainer = new Container();
 
-		if (this.hasRendererDefinition()) {
-			this.addChild(this.getRenderShell() === "self" ? this.selfRenderContainer : this.contentBox);
+		if (this.hasRendererDefinition() && this.getRenderShell() === "self") {
+			this.addChild(this.selfRenderContainer);
 		} else {
-			this.addChild(this.contentTextRegion);
+			if (!this.hasRendererDefinition()) this.frame.head.addChild(this.contentTextRegion);
+			this.addChild(this.frame);
 		}
 
 		this.updateDisplay();
@@ -118,6 +123,10 @@ export class ToolExecutionComponent extends Container {
 
 	isPending(): boolean {
 		return this.isPartial;
+	}
+
+	isError(): boolean {
+		return !this.isPartial && (this.result?.isError ?? false);
 	}
 
 	/** Nest this row under a shared read/search group; the group owns the surrounding spacing. */
@@ -150,7 +159,13 @@ export class ToolExecutionComponent extends Container {
 		return this.toolDefinition?.renderShell ?? "default";
 	}
 
+	/** A standalone block drawn in the shared box; grouped rows sit in their group's box instead. */
+	private isFramed(): boolean {
+		return !this.grouped && !(this.hasRendererDefinition() && this.getRenderShell() === "self");
+	}
+
 	private getRenderContext(lastComponent: Component | undefined): ToolRenderContext {
+		const framed = this.isFramed();
 		return {
 			args: this.args,
 			toolCallId: this.toolCallId,
@@ -168,8 +183,9 @@ export class ToolExecutionComponent extends Container {
 			showImages: this.showImages,
 			isError: this.result?.isError ?? false,
 			durationMs: this.isPartial ? undefined : this.result?.durationMs,
-			outputPad: this.outputPad,
+			outputPad: framed ? 0 : this.outputPad,
 			grouped: this.grouped,
+			framed,
 			keyText,
 			keyHint,
 		};
@@ -317,37 +333,40 @@ export class ToolExecutionComponent extends Container {
 
 	private updateDisplay(): void {
 		this.argsPending = false;
-		// Success is the common outcome and needs no emphasis; only running and failed calls get a background.
-		const bgFn = this.isPartial
-			? (text: string) => theme.bg("toolPendingBg", text)
-			: this.result?.isError
-				? (text: string) => theme.bg("toolErrorBg", text)
-				: undefined;
+		// The fill stays after the call settles: running, succeeded and failed blocks each keep their own color.
+		const status = this.isPartial ? "toolPendingBg" : this.result?.isError ? "toolErrorBg" : "toolSuccessBg";
+		const framed = this.isFramed();
+		this.frame.setFramed(framed);
+		// A grouped row sits under the group's own gutter and reaches the same right edge as its heading.
+		this.frame.setPad(this.grouped ? 0 : this.outputPad);
+		this.frame.setLook({
+			title: toolStatusLabel(this.getRenderContext(undefined), theme),
+			border: (text) => theme.fg("border", text),
+			bg: (text) => theme.bg(status, text),
+		});
 
 		let hasContent = false;
 		this.hideComponent = false;
 		if (this.hasRendererDefinition()) {
-			const renderContainer = this.getRenderShell() === "self" ? this.selfRenderContainer : this.contentBox;
-			if (renderContainer instanceof Box) {
-				renderContainer.setBgFn(bgFn);
-				// A grouped row sits under the group's own gutter and reaches the same right edge as its heading.
-				renderContainer.setPaddingX(this.grouped ? 0 : this.outputPad);
-			}
-			renderContainer.clear();
+			const self = this.getRenderShell() === "self";
+			const callContainer = self ? this.selfRenderContainer : this.frame.head;
+			const resultContainer = self ? this.selfRenderContainer : this.frame.body;
+			callContainer.clear();
+			resultContainer.clear();
 
 			const callRenderer = this.getCallRenderer();
 			if (!callRenderer) {
-				renderContainer.addChild(this.createResultRegion(this.createCallFallback()));
+				callContainer.addChild(this.createResultRegion(this.createCallFallback()));
 				hasContent = true;
 			} else {
 				try {
 					const component = callRenderer(this.args, theme, this.getRenderContext(this.callRendererComponent));
 					this.callRendererComponent = component;
-					renderContainer.addChild(this.createResultRegion(component));
+					callContainer.addChild(this.createResultRegion(component));
 					hasContent = true;
 				} catch {
 					this.callRendererComponent = undefined;
-					renderContainer.addChild(this.createResultRegion(this.createCallFallback()));
+					callContainer.addChild(this.createResultRegion(this.createCallFallback()));
 					hasContent = true;
 				}
 			}
@@ -357,7 +376,7 @@ export class ToolExecutionComponent extends Container {
 				if (!resultRenderer) {
 					const component = this.createResultFallback();
 					if (component) {
-						renderContainer.addChild(this.createResultRegion(component));
+						resultContainer.addChild(this.createResultRegion(component));
 						hasContent = true;
 					}
 				} else {
@@ -369,21 +388,19 @@ export class ToolExecutionComponent extends Container {
 							this.getRenderContext(this.resultRendererComponent),
 						);
 						this.resultRendererComponent = component;
-						renderContainer.addChild(this.createResultRegion(component));
+						resultContainer.addChild(this.createResultRegion(component));
 						hasContent = true;
 					} catch {
 						this.resultRendererComponent = undefined;
 						const component = this.createResultFallback();
 						if (component) {
-							renderContainer.addChild(this.createResultRegion(component));
+							resultContainer.addChild(this.createResultRegion(component));
 							hasContent = true;
 						}
 					}
 				}
 			}
 		} else {
-			this.contentText.setCustomBgFn(bgFn);
-			this.contentText.setPaddingX(this.outputPad);
 			this.contentText.setText(this.formatToolExecution());
 			hasContent = true;
 		}

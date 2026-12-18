@@ -37,6 +37,27 @@ function createFakeTui(): TUI {
 	} as unknown as TUI;
 }
 
+/** A framed block as plain text: the top border's title on its own line, then each content line without its rails. */
+function unframe(lines: readonly string[]): string {
+	return lines
+		.map((raw) => stripAnsi(raw).trimEnd())
+		.filter((line) => !/^\s*[├└]─*[┤┘]$/.test(line))
+		.map((line) => {
+			if (/^\s*┌/.test(line))
+				return line
+					.replace(/^\s*┌ ?/, "")
+					.replace(/ ?─*┐$/, "")
+					.replace(/ ─+ /, "  ");
+			return /^\s*│/.test(line)
+				? line
+						.replace(/^\s*│ /, "")
+						.replace(/ ?│$/, "")
+						.trimEnd()
+				: line;
+		})
+		.join("\n");
+}
+
 describe("ToolExecutionComponent parity", () => {
 	beforeAll(() => {
 		initTheme("dark");
@@ -92,7 +113,7 @@ describe("ToolExecutionComponent parity", () => {
 			expect(text).toContain("Imports: 37,193 resolved · 267 missing");
 			expect(text).not.toContain("unresolved");
 			component.setExpanded(true);
-			const expanded = stripAnsi(component.render(100).join("\n"));
+			const expanded = unframe(component.render(100));
 			expect(JSON.parse(expanded.slice(expanded.indexOf("{")))).toEqual(JSON.parse(output));
 		}
 	});
@@ -309,10 +330,10 @@ describe("ToolExecutionComponent parity", () => {
 		component.setExpanded(true);
 		component.updateResult({ ...result, isError: false }, false);
 
-		const rendered = stripAnsi(component.render(200).join("\n"));
+		const rendered = unframe(component.render(200));
 		expect(rendered.match(/Full output:/g)?.length ?? 0).toBe(1);
-		expect(rendered).toMatch(/line-4000[^\n]*\n[^\S\n]*\n \[Full output:/);
-		expect(rendered).not.toMatch(/line-4000[^\n]*\n[^\S\n]*\n[^\S\n]*\n \[Full output:/);
+		expect(rendered).toMatch(/line-4000\n\n\[Full output:/);
+		expect(rendered).not.toMatch(/line-4000\n\n\n\[Full output:/);
 		expect(rendered).toContain("Truncated: showing 2000 of 4000 lines");
 		expect(rendered).not.toContain("[Showing lines 2001-4000 of 4000. Full output:");
 	});
@@ -379,10 +400,11 @@ describe("ToolExecutionComponent parity", () => {
 				vi.advanceTimersByTime(3_600_000);
 			}
 			component.updateResult({ content: [], isError: false, durationMs: 4_200 }, false);
-			return stripAnsi(component.render(120).join("\n"));
+			return unframe(component.render(120));
 		};
-		expect(render(true)).toContain("✓ 4.2s  $ sleep 4");
-		expect(render(false)).toContain("✓ 4.2s  $ sleep 4");
+		// The status and duration head the box; the command opens its body.
+		expect(render(true)).toContain("✓ 4.2s\n$ sleep 4");
+		expect(render(false)).toContain("✓ 4.2s\n$ sleep 4");
 	});
 
 	test("does not duplicate built-in headers when passed the active built-in definition", () => {
@@ -572,13 +594,13 @@ describe("ToolExecutionComponent parity", () => {
 		expect(collapsed).not.toContain(longValue);
 
 		component.setExpanded(true);
-		const expanded = stripAnsi(component.render(300).join("\n"));
+		const expanded = unframe(component.render(300));
 		expect(expanded).toContain("  query: pi");
 		expect(expanded).toContain(longValue);
 		const expandedLines = expanded.split("\n").map((line) => line.trimEnd());
 		const textLine = expandedLines.findIndex((line) => line.endsWith("  text: line one"));
 		expect(textLine).toBeGreaterThan(-1);
-		expect(expandedLines[textLine + 1]).toMatch(/^\s+ {4}line two$/);
+		expect(expandedLines[textLine + 1]).toMatch(/^ {4}line two$/);
 	});
 
 	test("collapses fallback results until expanded", () => {

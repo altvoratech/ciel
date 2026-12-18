@@ -150,6 +150,19 @@ export function formatToolDuration(ms: number): string {
 
 /** The model supplies the purpose, but only a final tool result can supply the outcome. */
 export function toolActivity(context: ToolRenderContext<unknown, unknown>, theme: Theme): string {
+	// A framed block shows this label in its top border.
+	if (context.framed) return "";
+	const divider = context.grouped ? "" : theme.fg("border", "── ");
+	const { label, intent } = toolStatus(context, theme);
+	return `${divider}${label}${intent ? `\n` : "  "}`;
+}
+
+/** The status, duration and intent of a call on one line, as a framed block's top border shows it. */
+export function toolStatusLabel(context: ToolRenderContext<unknown, unknown>, theme: Theme): string {
+	return toolStatus(context, theme).label;
+}
+
+function toolStatus(context: ToolRenderContext<unknown, unknown>, theme: Theme): { label: string; intent: string } {
 	// Streamed arguments reach the renderer before schema validation.
 	const args = context.args;
 	const raw = args && typeof args === "object" && "i" in args ? str(args.i) : undefined;
@@ -172,8 +185,7 @@ export function toolActivity(context: ToolRenderContext<unknown, unknown>, theme
 	const ms = context.durationMs;
 	const time =
 		ms === undefined ? "" : theme.fg("dim", ` ${ms < 1000 ? `${Math.round(ms)} ms` : formatToolDuration(ms)}`);
-	const divider = context.grouped ? "" : theme.fg("border", "── ");
-	return `${divider}${state}${time}  ${intent ? `${theme.fg("accent", theme.bold(intent))}\n` : ""}`;
+	return { label: `${state}${time}${intent ? `  ${theme.fg("accent", theme.bold(intent))}` : ""}`, intent };
 }
 
 /** Renderer state of {@link startToolTimer} and {@link toolTimerText}, kept in `ToolRenderContext.state`. */

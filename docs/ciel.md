@@ -218,9 +218,14 @@ a borda superior do editor leva a marca e o nome do projeto à esquerda e o modo
 sem espaço encolhem (`ciel`) ou saem. A barra de status fica abaixo da caixa,
 com medidor proporcional de contexto. Um editor de extensão sem título de borda
 mantém marca e modo na barra de status. As
-ferramentas mostram divisórias e leituras ou buscas consecutivas formam um grupo
-expansível (`Read (N)` ou `Search (N)`). Só chamadas em andamento ou com erro
-recebem fundo; o sucesso fica sem fundo em qualquer tema. A exibição da sessão
+ferramentas aparecem numa caixa, no mesmo padrão dos blocos `.tool-execution` do
+export HTML: status, duração e finalidade na borda superior, a chamada acima de
+uma régua e o resultado abaixo. O fundo acompanha o estado e permanece depois da
+execução: `toolPendingBg` em andamento, `toolSuccessBg` no sucesso e
+`toolErrorBg` no erro; o tema `ciel` deixa os três vazios e mostra só a moldura.
+Comandos do Bash aparecem com realce de sintaxe. Leituras ou buscas consecutivas
+formam uma caixa expansível (`Read (N)` ou `Search (N)`) com o estado do
+conjunto. A exibição da sessão
 (ferramentas, rodapé, status, métricas e rótulos) usa inglês, e toda dica de
 expansão diz `ctrl+o to expand`. Nomes de modo, comandos e diálogos seguem em
 português. No transcript, `You` encabeça as mensagens do usuário e `Ciel` as

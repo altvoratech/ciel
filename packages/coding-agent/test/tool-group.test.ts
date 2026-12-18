@@ -48,12 +48,14 @@ describe("ToolGroupComponent", () => {
 		for (const width of [55, 80, 120]) {
 			group.setExpanded(false);
 			const lines = group.render(width);
-			expect(lines).toHaveLength(3);
+			// Top border with the heading, one row per call inside the rails, bottom border.
+			expect(lines).toHaveLength(4);
 			for (const line of lines) expect(visibleWidth(line)).toBeLessThanOrEqual(width);
 			const text = lines.map((line) => stripAnsi(line)).join("\n");
-			expect(stripAnsi(lines[0] ?? "")).toContain("Read (2)");
-			expect(text).toMatch(/^ ├─ ✓ read a\.ts:1-2 +2 lines$/m);
-			expect(text).toMatch(/^ └─ ✓ read b\.ts:1-2 +2 lines$/m);
+			expect(stripAnsi(lines[0] ?? "")).toMatch(/^ ┌ Read \(2\) · 3\.0s /);
+			expect(stripAnsi(lines[3] ?? "")).toMatch(/^ └─+┘ $/);
+			expect(text).toMatch(/^ │ ├─ ✓ read a\.ts:1-2 +2 lines │ $/m);
+			expect(text).toMatch(/^ │ └─ ✓ read b\.ts:1-2 +2 lines │ $/m);
 			expect(text).not.toContain("Inspecionar arquivo");
 			expect(text).not.toContain("── OK");
 			expect(text).not.toContain("one");
@@ -74,13 +76,13 @@ describe("ToolGroupComponent", () => {
 				})?.handled,
 			).toBe(true);
 			const individual = stripAnsi(group.render(width).join("\n"));
-			expect(individual).toMatch(/^ ├─ ✓ read a\.ts/m);
+			expect(individual).toMatch(/^ │ ├─ ✓ read a\.ts/m);
 			expect(individual).toContain("one");
 			group.setExpanded(true);
 			const expanded = stripAnsi(group.render(width).join("\n"));
 			expect(expanded).toContain("Inspecionar arquivo");
-			expect(expanded).toMatch(/^ │ .*one/m);
-			expect(expanded).toMatch(/^ {3}.*one/m);
+			expect(expanded).toMatch(/^ │ │ .*one/m);
+			expect(expanded).toMatch(/^ │ {4}.*one/m);
 		}
 	});
 
@@ -108,19 +110,19 @@ describe("ToolGroupComponent", () => {
 		}
 		for (const width of [55, 80, 120]) {
 			const lines = group.render(width).map((line) => stripAnsi(line));
-			expect(lines).toHaveLength(4);
-			// The group keeps the message margin, and every summary ends in the column where the heading rule ends.
-			for (const line of lines) expect(visibleWidth(line)).toBe(width - 1);
-			expect(lines[0]).toMatch(/^ ── Read \(3\).* to expand$/);
+			expect(lines).toHaveLength(5);
+			// The box keeps the message margin on both sides, and every summary ends at the right rail.
+			for (const line of lines) expect(visibleWidth(line)).toBe(width);
+			expect(lines[0]).toMatch(/^ ┌ Read \(3\).* to expand ┐ $/);
 			// One space after the connector, then a four-cell verb column, then the target relative to cwd.
-			expect(lines[1]).toMatch(/^ ├─ ✓ ls {3}src {2,}1 item$/);
-			expect(lines[2]).toMatch(/^ ├─ ✓ read src\/a\.ts {2,}3 lines$/);
-			expect(lines[3]).toMatch(/^ └─ ✓ ls {3}~\/\.config-elsewhere {2,}2 items$/);
+			expect(lines[1]).toMatch(/^ │ ├─ ✓ ls {3}src {2,}1 item │ $/);
+			expect(lines[2]).toMatch(/^ │ ├─ ✓ read src\/a\.ts {2,}3 lines │ $/);
+			expect(lines[3]).toMatch(/^ │ └─ ✓ ls {3}~\/\.config-elsewhere {2,}2 items │ $/);
 			expect(lines[1]).not.toContain("limit");
 		}
 		group.setHint(false);
 		expect(stripAnsi(group.render(80)[0] ?? "")).not.toContain("to expand");
-		expect(group.render(80)).toHaveLength(4);
+		expect(group.render(80)).toHaveLength(5);
 	});
 
 	it.each(["grep", "find", "ls"])("collapses %s and restores results and warnings on expansion", (name) => {
@@ -140,7 +142,7 @@ describe("ToolGroupComponent", () => {
 		tool.updateResult({ content, isError: false });
 		for (const width of [55, 80, 120]) {
 			const lines = group.render(width);
-			expect(lines).toHaveLength(2);
+			expect(lines).toHaveLength(3);
 			expect(stripAnsi(lines[1])).toContain(name === "grep" ? "2 lines" : "2 items");
 			expect(visibleWidth(lines[1])).toBeLessThanOrEqual(width);
 		}
@@ -189,6 +191,6 @@ describe("ToolGroupComponent", () => {
 		expect(stripAnsi(group.render(80)[0] ?? "")).toContain("Read (1)");
 		const standaloneLines = failed.render(80).map((line) => stripAnsi(line));
 		expect(standaloneLines[0]).toBe("");
-		expect(standaloneLines.join("\n")).toContain("── × Error");
+		expect(standaloneLines[1]).toMatch(/^ ┌ × Error 50 ms /);
 	});
 });

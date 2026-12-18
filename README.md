@@ -134,12 +134,15 @@ do editor mostra a marca, o nome do projeto e o modo. A barra de status fica
 logo abaixo do editor, com caminho, branch, estado do pedido, custo, modelo e
 uma régua proporcional de contexto.
 
-Cada chamada nativa mostra o comando ou alvo e o estado da execução. Quando o
-modelo informa uma finalidade, ela aparece acima da operação e o resultado fica
-compacto sob uma divisória. Leituras ou buscas consecutivas se agrupam em
-**Leitura (N)** ou **Busca (N)**, preservando a expansão individual. **OK**
-indica que a ferramenta terminou sem erro. Uma busca com zero resultados também
-pode terminar com **OK**.
+Cada chamada nativa aparece numa caixa: o estado (`✓`, `◉ Running`, `× Error`),
+a duração e a finalidade informada pelo modelo ficam na borda superior; o
+comando ou alvo, com realce de sintaxe no Bash, fica acima de uma régua e o
+resultado compacto abaixo dela. O fundo da caixa permanece depois da execução e
+muda com o estado: cinza em andamento, verde no sucesso e vermelho no erro, nos
+temas `dark` e `light`. Leituras ou buscas consecutivas se agrupam numa caixa
+**Read (N)** ou **Search (N)**, preservando a expansão individual. `✓` indica
+que a ferramenta terminou sem erro; uma busca com zero resultados também termina
+com `✓`.
 
 `read` indica quantas linhas retornou e avisa se há mais conteúdo. `ciel_map`
 mostra os totais do projeto ou uma prévia dos resultados. Clique em uma chamada
