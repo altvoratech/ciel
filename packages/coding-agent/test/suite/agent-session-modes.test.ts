@@ -9,6 +9,7 @@ import {
 	getCurrentTools,
 	type TranscriptContext,
 } from "@earendil-works/pi-ai";
+import { type Component, stripTerminalSequences } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ENV_AGENT_DIR } from "../../src/config.ts";
@@ -17,6 +18,7 @@ import { SessionManager } from "../../src/core/session-manager.ts";
 import { createSyntheticSourceInfo } from "../../src/core/source-info.ts";
 import { buildSystemPrompt } from "../../src/core/system-prompt.ts";
 import { createCodemodeExtension } from "../../src/extensions/codemode/index.ts";
+import { getThemeByName, type Theme } from "../../src/modes/interactive/theme/theme.ts";
 import { createTestResourceLoader } from "../utilities.ts";
 import { createHarness, createTestUiContext, getMessageText, getToolResult, type Harness } from "./harness.ts";
 
@@ -264,26 +266,28 @@ describe("Ciel modes", () => {
 		expect(first.tools).toContain("tasklist");
 		expect(first.result.details).toEqual({ tasks });
 		expect(JSON.parse(getMessageText(first.result))).toEqual({ tasks });
-		expect(setWidget).toHaveBeenLastCalledWith("ciel-tarefas", [
-			"Tarefas: 1/2",
-			"   ├─ [x] Ler",
-			"   └─ [>] Comparar",
-		]);
+		const widgetLines = () => {
+			expect(setWidget).toHaveBeenLastCalledWith("ciel-tarefas", expect.any(Function));
+			const factory: (ui: undefined, theme: Theme) => Component = setWidget.mock.lastCall![1];
+			return factory(undefined, getThemeByName("ciel")!)
+				.render(55)
+				.map((line) => stripTerminalSequences(line).trimEnd());
+		};
+		const live = widgetLines();
+		expect(live).toEqual(["Tarefas: 1/2", "├─ ✓ Ler", "└─ ◉ Comparar"]);
 		const branch = manager.getLeafId()!;
 		await invoke("tasklist", { tasks: [] });
 		expect(setWidget).toHaveBeenLastCalledWith("ciel-tarefas", undefined);
 		await h.session.prompt("/ciel tarefas");
 		expect(h.eventsOfType("ciel_status").at(-1)?.text).toContain("Nenhuma tarefa");
 		await h.session.navigateTree(branch);
-		expect(setWidget).toHaveBeenLastCalledWith(
-			"ciel-tarefas",
-			expect.arrayContaining([expect.stringContaining("Comparar")]),
-		);
+		expect(widgetLines()).toEqual(live);
 		await invoke("tasklist", { tasks: [{ content: " ", status: "pending" }] });
 		manager.appendCompaction("short", null, 10);
 		h.cleanup();
 		h = await createHarness({ sessionManager: SessionManager.open(manager.getSessionFile()!) });
 		await h.session.bindExtensions({ mode: "tui", uiContext: ui });
+		expect(widgetLines()).toEqual(live);
 		await h.session.prompt("/ciel tarefas");
 		expect(h.eventsOfType("ciel_status").at(-1)?.text).toContain("Concluída · Ler");
 		expect((await invoke("tasklist", {})).result.details).toEqual({ tasks });

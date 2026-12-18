@@ -7,18 +7,18 @@
  * Nested calls are not separate tool rows because they never reach the model as tool calls.
  */
 
-import { Container, Spacer, Text } from "@earendil-works/pi-tui";
+import { Container, Spacer, Text, Tree, type TreeRow } from "@earendil-works/pi-tui";
 import type { ToolDefinition } from "../../core/extensions/types.ts";
 import { getTextOutput, replaceTabs, startToolTimer, str, toolTimerText } from "../../core/tools/render-utils.ts";
 import { keyHint } from "../../modes/interactive/components/keybinding-hints.ts";
 import { VisualLinePreview } from "../../modes/interactive/components/visual-truncate.ts";
 import { CodeHighlighter, type Theme } from "../../modes/interactive/theme/theme.ts";
+import { getTreeTheme } from "../../modes/interactive/theme/tree.ts";
 import type { CodemodeNestedCall, CodemodeToolDetails } from "./tool.ts";
 
 const CODE_PREVIEW_LINES = 10;
 const CALL_PREVIEW_COUNT = 8;
 const OUTPUT_PREVIEW_LINES = 5;
-const COLLAPSED_ARGS_CHARS = 80;
 const SCRIPT_HEADER = /^Script (completed|failed)\nWall time [\d.]+ seconds\nOutput:\n$/;
 
 /** Renderer state of a codemode row. */
@@ -41,31 +41,15 @@ function formatCost(cost: number): string {
 	return `$${cost >= 0.01 ? cost.toFixed(2) : cost.toPrecision(2)}`;
 }
 
-function statusIcon(call: CodemodeNestedCall, theme: Theme): string {
-	switch (call.status) {
-		case "running":
-			return theme.fg("warning", "…");
-		case "ok":
-			return theme.fg("success", "✓");
-		case "error":
-			return theme.fg("error", "✗");
-		case "cancelled":
-			return theme.fg("muted", "⊘");
-	}
-}
-
-function formatCall(call: CodemodeNestedCall, theme: Theme, expanded: boolean): string {
-	const args =
-		!expanded && call.args.length > COLLAPSED_ARGS_CHARS
-			? `${call.args.slice(0, COLLAPSED_ARGS_CHARS - 3)}...`
-			: call.args;
+function formatCall(call: CodemodeNestedCall, theme: Theme, expanded: boolean): TreeRow {
+	const args = call.args ? ` ${theme.fg("muted", call.args)}` : "";
 	const duration = formatDuration(call.durationMs);
-	let line = `${statusIcon(call, theme)} ${theme.fg("toolTitle", call.name)}`;
-	if (args) line += ` ${theme.fg("muted", args)}`;
-	if (duration) line += ` ${theme.fg("dim", duration)}`;
-	if (call.cost) line += ` ${theme.fg("dim", formatCost(call.cost))}`;
-	if (expanded && call.error) line += `\n    ${theme.fg("error", call.error.split("\n").join("\n    "))}`;
-	return line;
+	let metrics = duration ? ` ${theme.fg("dim", duration)}` : "";
+	if (call.cost) metrics += ` ${theme.fg("dim", formatCost(call.cost))}`;
+	// Keep metrics visible when compact rows truncate long arguments.
+	let text = theme.fg("toolTitle", call.name) + (expanded ? args + metrics : metrics + args);
+	if (expanded && call.error) text += `\n${theme.fg("error", call.error)}`;
+	return { status: call.status === "ok" ? "success" : call.status, text };
 }
 
 export const codemodeRenderers: Pick<
@@ -110,20 +94,33 @@ export const codemodeRenderers: Pick<
 		const calls = result.details?.calls ?? [];
 		if (calls.length > 0) {
 			const shown = options.expanded ? calls : calls.slice(-CALL_PREVIEW_COUNT);
-			const lines = shown.map((call) => formatCall(call, theme, options.expanded));
+			component.addChild(new Spacer(1));
 			if (shown.length < calls.length) {
-				lines.unshift(
-					`${theme.fg("muted", `... (${calls.length - shown.length} earlier calls,`)} ${keyHint("app.tools.expand", "to expand")}${theme.fg("muted", ")")}`,
+				const hidden = calls.length - shown.length;
+				const failures = calls.slice(0, hidden).filter((call) => call.status === "error").length;
+				const summary = failures ? theme.fg("error", `${failures} ${failures === 1 ? "falha" : "falhas"} · `) : "";
+				const label = hidden === 1 ? "chamada anterior" : "chamadas anteriores";
+				component.addChild(
+					new Text(
+						`${summary}${theme.fg("muted", `… ${hidden} ${label}`)} · ${keyHint("app.tools.expand", "para expandir")}`,
+						0,
+						0,
+					),
 				);
 			}
+			component.addChild(
+				new Tree(
+					shown.map((call) => formatCall(call, theme, options.expanded)),
+					getTreeTheme(theme),
+					!options.expanded,
+				),
+			);
 			// Collapsed rows hide earlier calls, so the total covers every call.
 			const priced = calls.filter((call) => call.cost);
 			if (priced.length > 1) {
 				const total = priced.reduce((sum, call) => sum + (call.cost ?? 0), 0);
-				lines.push(theme.fg("muted", `Model calls: ${formatCost(total)}`));
+				component.addChild(new Text(theme.fg("muted", `Model calls: ${formatCost(total)}`), 0, 0));
 			}
-			component.addChild(new Spacer(1));
-			component.addChild(new Text(lines.join("\n"), 0, 0));
 		}
 
 		// Drop the "Script completed\nWall time ...\nOutput:\n" header. Rejected input (invalid options)

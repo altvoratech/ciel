@@ -1,22 +1,23 @@
 // Both live updates and JSONL replay use the same per-task counters.
-import { Text } from "@earendil-works/pi-tui";
+import { Container, Text, Tree, type TreeRow, type TreeStatus } from "@earendil-works/pi-tui";
+import { getTreeTheme } from "../../../modes/interactive/theme/tree.ts";
 import type { ToolRenderers } from "../../extensions/types.ts";
 import { formatToolCallWithArgs, formatToolDuration, getTextOutput, toolActivity } from "../render-utils.ts";
 
-const labels = new Map([
-	["queued", "na fila"],
-	["running", "em andamento"],
-	["ok", "concluída"],
-	["error", "erro"],
-	["timeout", "prazo esgotado"],
-	["cancelled", "cancelada"],
-	["budget", "limite atingido"],
+const states = new Map<string, [string, TreeStatus]>([
+	["queued", ["na fila", "pending"]],
+	["running", ["em andamento", "running"]],
+	["ok", ["concluída", "success"]],
+	["error", ["erro", "error"]],
+	["timeout", ["prazo esgotado", "error"]],
+	["cancelled", ["cancelada", "cancelled"]],
+	["budget", ["limite atingido", "warning"]],
 ]);
 
-function progress(details: unknown): string[] {
+function progress(details: unknown): TreeRow[] {
 	if (!details || typeof details !== "object" || !("tasks" in details) || !Array.isArray(details.tasks)) return [];
 	const tasks = details.tasks;
-	const rows = tasks.flatMap((task, index) => {
+	return tasks.flatMap((task, index) => {
 		if (
 			!task ||
 			typeof task.status !== "string" ||
@@ -27,13 +28,9 @@ function progress(details: unknown): string[] {
 			return [];
 		const duration = task.durationMs ? ` · ${formatToolDuration(task.durationMs)}` : "";
 		const calls = task.calls === 1 ? "1 chamada" : `${task.calls} chamadas`;
-		const marker = index === tasks.length - 1 ? "└─" : "├─";
-		return [
-			`   ${marker} ${index + 1}. ${labels.get(task.status) ?? "?"} · ${calls} · ${task.tokens} tokens${duration}`,
-		];
+		const [label, status] = states.get(task.status) ?? ["?", "warning"];
+		return [{ status, text: `${index + 1}. ${label} · ${calls} · ${task.tokens} tokens${duration}` }];
 	});
-	if (!rows.length) return [];
-	return [`Investigações: ${rows.length} em paralelo`, ...rows];
 }
 
 function answers(output: string): string {
@@ -64,10 +61,19 @@ export const delegateRenderers: ToolRenderers = {
 		);
 	},
 	renderResult(result, options, theme, context) {
-		const lines = progress(result.details);
-		if (!lines.length || options.expanded) lines.push(answers(getTextOutput(result, false)));
+		const rows = progress(result.details);
+		const panel = new Container();
+		const color = context.isError ? "error" : "toolOutput";
+		if (rows.length) {
+			panel.addChild(new Text(theme.fg(color, `Investigações: ${rows.length} em paralelo`), 0, 0));
+			panel.addChild(new Tree(rows, getTreeTheme(theme)));
+		}
+		if (!rows.length || options.expanded)
+			panel.addChild(new Text(theme.fg(color, answers(getTextOutput(result, false))), 0, 0));
 		else if (!options.isPartial)
-			lines.push(theme.fg("dim", `${context.keyText("app.tools.expand")} para ver as respostas`));
-		return new Text(theme.fg(context.isError ? "error" : "toolOutput", lines.join("\n")), 0, 0);
+			panel.addChild(
+				new Text(theme.fg("dim", `${context.keyText("app.tools.expand")} para ver as respostas`), 0, 0),
+			);
+		return panel;
 	},
 };

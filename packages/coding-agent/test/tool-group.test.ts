@@ -43,16 +43,21 @@ describe("ToolGroupComponent", () => {
 			});
 			group.addTool(component);
 		}
-		const lines = group.render(80);
-		for (const line of lines) expect(visibleWidth(line)).toBeLessThanOrEqual(80);
-		const text = lines.map((line) => stripAnsi(line)).join("\n");
-		expect(stripAnsi(lines[0] ?? "")).toContain("Leitura (2)");
-		expect(text).toContain("  ");
-		expect(text).not.toContain("── OK");
-		expect(text).not.toContain("one");
-		group.setExpanded(true);
-		expect(lines.length).toBeGreaterThan(1);
-		expect(stripAnsi(group.render(80).join("\n"))).toContain("one");
+		for (const width of [55, 80, 120]) {
+			group.setExpanded(false);
+			const lines = group.render(width);
+			for (const line of lines) expect(visibleWidth(line)).toBeLessThanOrEqual(width);
+			const text = lines.map((line) => stripAnsi(line)).join("\n");
+			expect(stripAnsi(lines[0] ?? "")).toContain("Leitura (2)");
+			expect(text).toMatch(/^├─ .*a\.ts/m);
+			expect(text).toMatch(/^└─ .*b\.ts/m);
+			expect(text).not.toContain("── OK");
+			expect(text).not.toContain("one");
+			group.setExpanded(true);
+			const expanded = stripAnsi(group.render(width).join("\n"));
+			expect(expanded).toMatch(/^│ .*one/m);
+			expect(expanded).toMatch(/^ {3}.*one/m);
+		}
 	});
 
 	it("supports removing a failed tool and restoring its standalone framing", () => {

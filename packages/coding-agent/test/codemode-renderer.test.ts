@@ -58,7 +58,7 @@ describe("codemode renderer", () => {
 			],
 			details: { calls: [{ id: "call/1", name: "read", args: '{"path":"a"}', status: "ok", durationMs: 5 }] },
 		});
-		expect(text).toBe('✓ read {"path":"a"} 5ms\n\nhello');
+		expect(text).toBe('└─ ✓ read {"path":"a"} 5ms\n\nhello');
 	});
 
 	it("shows the cost of model calls and their total", () => {
@@ -75,12 +75,32 @@ describe("codemode renderer", () => {
 		});
 		expect(text).toBe(
 			[
-				"✓ models.classify scorer/judge 5ms $0.000013",
-				"✓ models.classify scorer/judge 5ms $0.02",
-				"✓ models.classify scorer/judge 5ms",
+				"├─ ✓ models.classify scorer/judge 5ms $0.000013",
+				"├─ ✓ models.classify scorer/judge 5ms $0.02",
+				"└─ ✓ models.classify scorer/judge 5ms",
 				"Model calls: $0.02",
 			].join("\n"),
 		);
+	});
+
+	it("keeps failures visible outside the compact window and restores nested errors on expansion", () => {
+		const details: CodemodeToolDetails = {
+			calls: [{ id: "call/0", name: "read", args: "missing", status: "error", error: "ENOENT\ncheck path" }],
+		};
+		for (let i = 1; i <= 8; i++) {
+			details.calls.push({ id: `call/${i}`, name: "read", args: "abc".repeat(32), status: "ok", durationMs: 12 });
+		}
+		const result = { content: [], details };
+		for (const width of [55, 80, 120]) {
+			const compact = render(result, false, false, width);
+			expect(compact).toContain("1 falha · … 1 chamada anterior");
+			expect(compact.match(/✓ read 12ms/g)).toHaveLength(8);
+			expect(compact).not.toContain("missing");
+			expect(compact.split("\n").at(-1)).toMatch(/^└─ ✓ read 12ms/);
+			const expanded = render(result, false, true, width);
+			expect(expanded).toContain("├─ × read missing\n│    ENOENT\n│    check path");
+			expect(expanded).not.toContain("chamada anterior");
+		}
 	});
 
 	it("shows results without a header, such as rejected options", () => {

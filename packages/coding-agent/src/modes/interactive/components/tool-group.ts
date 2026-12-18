@@ -1,6 +1,7 @@
-import { Container, type TuiMouseEvent, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { Container, type TuiMouseEvent, treePrefix, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { formatToolDuration } from "../../../core/tools/render-utils.ts";
 import { theme } from "../theme/theme.ts";
+import { getTreeTheme } from "../theme/tree.ts";
 import type { ToolExecutionComponent } from "./tool-execution.ts";
 
 export type ToolGroupKind = "read" | "search";
@@ -19,7 +20,7 @@ export function toolGroupKind(toolName: string): ToolGroupKind | undefined {
 
 export class ToolGroupComponent extends Container {
 	readonly kind: ToolGroupKind;
-	private childHeights: number[] = [];
+	private childBounds: { height: number; indent: number }[] = [];
 
 	constructor(kind: ToolGroupKind) {
 		super();
@@ -42,7 +43,8 @@ export class ToolGroupComponent extends Container {
 
 	override render(width: number): string[] {
 		const tools = this.children as ToolExecutionComponent[];
-		if (tools.length === 0) return [];
+		this.childBounds = [];
+		if (tools.length === 0 || width < 1) return [];
 		let totalDuration = 0;
 		let running = false;
 		for (const tool of tools) {
@@ -58,14 +60,18 @@ export class ToolGroupComponent extends Container {
 		const shown = truncateToWidth(title, Math.max(1, width - 4), "…");
 		const fill = Math.max(0, width - 3 - visibleWidth(shown));
 		const rule = fill >= 2 ? ` ${theme.fg("border", "─".repeat(fill - 1))}` : "";
-		const lines = [`${theme.fg("border", "── ")}${theme.fg("accent", theme.bold(shown))}${rule}`];
-		const childWidth = Math.max(1, width - 2);
-		this.childHeights = [];
-		for (const tool of tools) {
-			const childLines = tool.render(childWidth);
-			this.childHeights.push(childLines.length);
-			// Box-backed rows pad to childWidth; the two-cell indent keeps the group scannable.
-			for (const line of childLines) lines.push(`  ${line}`);
+		const lines = [
+			truncateToWidth(`${theme.fg("border", "── ")}${theme.fg("accent", theme.bold(shown))}${rule}`, width, "…"),
+		];
+		const treeTheme = getTreeTheme(theme);
+		for (const [index, tool] of tools.entries()) {
+			const prefix = treePrefix(treeTheme, index === tools.length - 1);
+			const indent = width > prefix.width ? prefix.width : 0;
+			const childLines = tool.render(width - indent);
+			this.childBounds.push({ height: childLines.length, indent });
+			for (const [i, line] of childLines.entries()) {
+				lines.push(indent ? (i === 0 ? prefix.first : prefix.continuation) + line : line);
+			}
 		}
 		return lines;
 	}
@@ -74,13 +80,16 @@ export class ToolGroupComponent extends Container {
 		let row = 1;
 		const tools = this.children as ToolExecutionComponent[];
 		for (let index = 0; index < tools.length; index++) {
-			const height = this.childHeights[index] ?? 0;
+			const bounds = this.childBounds[index];
+			if (!bounds) break;
+			const { height, indent } = bounds;
 			if (event.y >= row && event.y < row + height) {
+				if (event.x < indent) return undefined;
 				return tools[index]?.handleMouse({
 					...event,
-					x: Math.max(0, event.x - 2),
+					x: event.x - indent,
 					y: event.y - row,
-					width: Math.max(1, event.width - 2),
+					width: Math.max(1, event.width - indent),
 					height,
 				});
 			}

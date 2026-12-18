@@ -68,6 +68,16 @@ export {
 export { type SettingItem, SettingsList, type SettingsListTheme } from "./components/settings-list.ts";
 export { Spacer } from "./components/spacer.ts";
 export { Text } from "./components/text.ts";
+export {
+	asciiTreeSymbols,
+	Tree,
+	type TreeRow,
+	type TreeStatus,
+	type TreeSymbols,
+	type TreeTheme,
+	treePrefix,
+	unicodeTreeSymbols,
+} from "./components/tree.ts";
 export { TruncatedText } from "./components/truncated-text.ts";
 export {
 	type StackChild,
