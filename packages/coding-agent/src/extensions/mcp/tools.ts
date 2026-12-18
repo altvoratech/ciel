@@ -37,7 +37,6 @@ import { keyHint } from "../../modes/interactive/components/keybinding-hints.ts"
 import { VisualLinePreview } from "../../modes/interactive/components/visual-truncate.ts";
 import { writeOutputFile } from "../../utils/output-files.ts";
 import type { McpExposure } from "./config.ts";
-import { recallDescriptions } from "./recall-descriptions.ts";
 
 /**
  * Tool exposure of an MCP exposure. `codemode` and `deferred` both leave tools undeclared, with only
@@ -135,12 +134,10 @@ export function createMcpToolDefinition(options: {
 	const title = tool.title ?? tool.annotations?.title;
 	const annotations = toToolAnnotations(tool);
 	const label = `${server}/${tool.name}`;
-	const description = tool.description?.trim();
-	const translation = server === "recall" && description ? recallDescriptions.get(description) : undefined;
 	return {
 		name: options.name,
 		label,
-		description: translation || description || title || `MCP tool ${tool.name} from server ${server}`,
+		description: tool.description?.trim() || title || `MCP tool ${tool.name} from server ${server}`,
 		// An object schema, which is what TypeBox schemas are at runtime.
 		parameters: normalizeMcpInputSchema(tool.inputSchema) as unknown as TSchema,
 		// A JSON schema object, which is what TypeBox schemas are at runtime.
