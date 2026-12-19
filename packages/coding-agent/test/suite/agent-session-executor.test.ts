@@ -1,6 +1,6 @@
 // Differential tests exercise the actual bridge and daemon under temporary profiles.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -52,6 +52,18 @@ describe("Ciel native executor", () => {
 		expect(readFileSync(join(cwd, path), "utf8")).toBe(`${large} ghi`);
 		await expect(native.edit.execute("4", edit)).rejects.toThrow();
 		expect(readFileSync(join(cwd, path), "utf8")).toBe(`${large} ghi`);
+	});
+
+	it("refuses to replace a symbolic link or a file with other hard links, and keeps the target", async () => {
+		const target = join(cwd, "secret");
+		writeFileSync(target, "keep");
+		symlinkSync(target, join(cwd, "link"));
+		linkSync(target, join(cwd, "hard"));
+		await expect(executor.writeBytes(join(cwd, "link"), Buffer.from("evil"), 0o644)).rejects.toThrow();
+		await expect(executor.writeBytes(join(cwd, "hard"), Buffer.from("evil"), 0o644)).rejects.toThrow();
+		expect(readFileSync(target, "utf8")).toBe("keep");
+		await executor.writeBytes(join(cwd, "fresh", "file"), Buffer.from("new"), 0o600);
+		expect(readFileSync(join(cwd, "fresh", "file"), "utf8")).toBe("new");
 	});
 
 	it("matches directory, fd and rg results, context, limits and errors", async () => {

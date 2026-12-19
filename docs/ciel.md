@@ -101,15 +101,24 @@ avaliador e as respostas pendentes.
 
 Duas variantes opcionais estendem a mesma política, sem registrar ferramentas
 ou carregar plugins. `CIEL_PERMISSION_GATE=1` exige aprovação para remoção
-recursiva no Bash (inclusive `rm -r` sem `-f`) e `chmod`/`chown` com `777`.
+recursiva no Bash (inclusive `rm -r` sem `-f`) e para tornar um alvo gravável
+por todos: `chmod` com modo `777`/`0777` ou simbólico (`a+w`, `o+w`, `+w`) e
+`install -m`/`mkdir -m` com esses modos. `chown` não dispara mais o portão.
 O parser inspeciona comandos, não texto citado. `sudo` no Bash continua negado:
 a variante nunca reduz uma recusa a uma pergunta. A fila usa a aprovação do
 Guardian, inclusive em RPC. Sem interface, a operação não é executada.
 
-`CIEL_PROTECTED_PATHS=1` nega `write` e `edit` para componentes com `.env`,
-`.git` ou `node_modules`, conferindo também o destino real de links. Não é um
-isolamento do sistema de arquivos: essa regra não inspeciona scripts arbitrários.
-Sem as variáveis, continua valendo a política original.
+`CIEL_PROTECTED_PATHS=1` protege os componentes de caminho `.git`,
+`node_modules`, `.envrc` e os arquivos de ambiente, em que `env` aparece como
+palavra inteira depois de um ponto (`.env`, `.env.local`, `prod.env`,
+`app.env.local`, `config.env.json`). Ficam liberados os modelos (`.example`,
+`.sample`, `.template`) e o código que carrega variáveis (`config.env.ts`,
+`load.env.js`, `.py`, `.go`, `.sh`…). A regra foi calibrada com o Gemini
+Decision e é a mesma em Go e TypeScript. Nega `write`, `edit` e a remoção, e também toda origem de escrita
+do Bash (redirecionamento, `cp`, `mv`, `tee`, `sed -i`) e as mutações MCP
+reconhecidas, conferindo também o destino real de links. Não é um isolamento do
+sistema de arquivos: essa regra não inspeciona scripts arbitrários. Sem as
+variáveis, continua valendo a política original.
 
 ### Comandos e controles opcionais da sessão
 
@@ -125,21 +134,28 @@ As três variantes abaixo ficam desligadas por padrão. Não exigem plugins.
 - `CIEL_CONFIRM_DESTRUCTIVE=1`: pede confirmação antes de uma nova sessão,
   de trocar ou importar uma sessão quando o ramo atual contém mensagens do
   usuário e de criar um fork. Sem interface mantém o comportamento original.
-- `CIEL_GIT_CHECKPOINT=1`: na raiz do repositório, captura o estado anterior a
-  cada mensagem de usuário na sessão viva. Um fork antes dessa mensagem oferece
-  restauração por arquivo. Preserva o índice real e não inclui arquivos não
-  rastreados, links, perfis, `.env` ou `node_modules`. Uma troca de HEAD, ramo
-  ou índice impede a restauração. Limites: 16 MiB por arquivo, 64 MiB por
-  captura. A sessão conserva até 64 capturas ou 128 MiB de conteúdo, descartando
-  primeiro as mais antigas. A restauração de vários arquivos não é atômica.
-  Não usa `git stash`.
+- `CIEL_GIT_CHECKPOINT=1`: a partir de qualquer subdiretório (resolve a raiz do
+  repositório), captura o estado anterior a cada mensagem de usuário na sessão
+  viva, lendo pelo executor. Um fork antes dessa mensagem oferece restauração por
+  arquivo e pode ser abortado (Esc) sem prender a sessão. As escritas da
+  restauração passam pela política Go e pelo executor, inclusive recriando
+  arquivos cujo diretório foi removido. Preserva o índice real e não inclui
+  arquivos não rastreados, links, perfis, `.env` ou `node_modules`. Uma troca de
+  HEAD, ramo ou índice impede a restauração. Uma falha de captura avisa uma vez e
+  segue. Limites: 16 MiB por arquivo, 64 MiB por captura. A sessão conserva até 64
+  capturas ou 128 MiB de conteúdo, descartando primeiro as mais antigas. A
+  restauração de vários arquivos não é atômica. Não usa `git stash`.
 - `CIEL_GIT_MERGE_AND_RESOLVE=1`: com Bash nativo ativo, ao fim de um pedido
-  concluído, consulta o upstream se a árvore estiver limpa. Pede confirmação
-  separada para fetch e merge sem commit. Com `CIEL_PROTECTED_PATHS=1`, mudanças
-  recebidas em caminhos protegidos impedem o merge. Um merge pendente dispensa nova busca.
-  Com confirmação envia ao modelo uma única continuação com arquivos e intervalos
-  de conflito por pedido. O usuário revisa o índice e finaliza o merge; não há
-  commit ou push automático.
+  concluído, consulta o upstream se a árvore estiver limpa. O `git fetch` e o
+  `git merge` passam pela política Go (revistos como uma chamada de Bash) e rodam
+  pelo executor, com hooks e fsmonitor desligados e `GIT_SSH_COMMAND=ssh -o
+  BatchMode=yes`. Pede confirmação separada para fetch e merge sem commit; um
+  avanço rápido usa `git merge --ff-only`, com texto de confirmação próprio. Com
+  `CIEL_PROTECTED_PATHS=1`, mudanças recebidas em caminhos protegidos impedem o
+  merge. Um merge pendente dispensa nova busca. Abortar não mata um merge já
+  iniciado; uma falha roda `git merge --abort`. Com confirmação envia ao modelo
+  uma única continuação com arquivos e intervalos de conflito por pedido. O
+  usuário revisa o índice e finaliza o merge; não há commit ou push automático.
 
 Os fluxos Git exigem Implementação, projeto confiável e terminal ou RPC
 interativo local. Não executam na impressão, no RPC headless ou no cliente web.
@@ -190,6 +206,12 @@ ao passar para Planejamento, `read` continua disponível e `write` deixa de ser 
 `write` ainda passa pela política Go e é bloqueada sem diálogo. Ao voltar
 para Implementação, `write` reaparece mesmo após reiniciar o processo.
 
+Os comandos diretos `/analise`, `/plan` e `/build` trocam o modo pelo mesmo
+caminho de `/ciel modo <x>`, exigem a sessão ociosa, não aceitam argumento e não
+gravam entrada ao repetir o modo atual. `/ciel modo` segue com autocompletar de
+argumento (`modo analise|plan|build|status`) e o servidor web o usa. Os três
+funcionam no terminal, na impressão e no RPC.
+
 [`ask_question`](../packages/coding-agent/src/core/tools/ask-question.ts) e
 [`tasklist`](../packages/coding-agent/src/core/tools/tasklist.ts) atualizam a conversa
 nos três modos. Só o modelo pode chamá-las diretamente. A sessão ativa
@@ -199,13 +221,18 @@ Em impressão e RPC sem interface, `tasklist` exige seleção explícita e não 
 grava aprovações. Ambas enviam JSON ao modelo; o [terminal](../packages/coding-agent/src/core/tools/renderers/conversation.ts)
 mostra a pergunta, a resposta e o progresso em vez do JSON.
 
-Para comparar as variantes nativas em Implementação, inicie o terminal ou RPC
-interativo com `--tools -ask_question,+question,+reload_runtime`. Sem esses
-modificadores, a seleção padrão não muda. `question` recebe opções com `label`
-e `description` opcional. O terminal mostra um editor na lista e o RPC oferece
-entrada de texto ao escolher a última opção. Ambas as ferramentas são exclusivas
-do modelo. Suas instruções acompanham as declarações ativas no prompt, sem
-arquivos em `.ciel/extensions/` ou dependência do catálogo de exemplos.
+`ask_question` faz uma pergunta (`question` com `options` opcionais) ou um
+questionário (`questions` com 2 a 5 itens). Cada opção tem um `label` e uma
+`description` opcional, mostrada abaixo do rótulo. Na TUI, uma pergunta com
+opções ou um questionário abrem o diálogo inline: o questionário usa uma aba por
+pergunta e uma aba de revisão que só envia quando todas têm resposta, avisando
+“Sem resposta: …”. “Escrever outra resposta” abre o editor embutido. Sem diálogo
+inline (RPC e texto livre), cada pergunta vira um seletor e uma entrada em
+sequência. O [renderizador](../packages/coding-agent/src/core/tools/renderers/conversation.ts)
+mostra a pergunta e as opções numeradas na chamada e, no resultado, “n. rótulo”,
+“(escrita) …” ou “Cancelada”. A ferramenta é exclusiva do modelo e suas
+instruções acompanham as declarações ativas no prompt, sem arquivos em
+`.ciel/extensions/` nem dependência do catálogo de exemplos.
 
 `reload_runtime` solicita a recarga e encerra a execução do modelo. Após
 `agent_settled`, a sessão descarta pedidos cancelados e executa uma única
@@ -216,17 +243,11 @@ recursos da sessão; mudanças no código compilado exigem novo build e reiníci
 `tasklist` sem `tasks` consulta o ramo. Com `tasks`, substitui a lista inteira
 (até 30 itens com `content` e `status`: `pending`, `in_progress`, `blocked` ou
 `completed`). `[]` limpa a lista. O último resultado válido no caminho até a
-raiz contém o estado, mesmo antes de uma compactação. `/ciel tarefas` consulta
-esse histórico localmente.
-
-A variante nativa `todo` mantém uma lista independente de `tasklist`. Use
-`--tools -tasklist,+todo` para comparar ou `--tools +todo` para manter ambas.
-O modelo usa `list`, `add` com `text`, `toggle` com `id` para concluir ou
-reabrir e `clear` para limpar e reiniciar os IDs em 1. Cada resultado válido
-guarda a lista do ramo no histórico da sessão. O comando `/todos` não chama
-o modelo: abre o painel no terminal (Esc ou Ctrl+C para fechar, por padrão)
-e publica o resumo em impressão e RPC. A ferramenta funciona nos três modos
-do Ciel quando selecionada explicitamente.
+raiz contém o estado, mesmo antes de uma compactação. Na chamada, o renderizador
+mostra a contagem concluída e a primeira tarefa em andamento. `/tarefas` consulta
+esse histórico localmente: na TUI abre uma sobreposição rolável (setas e
+PageUp/PageDown sobre as tarefas do ramo) e, em impressão e RPC, publica o
+resumo.
 
 O rodapé acompanha cada turno: mostra a fase, os caracteres de raciocínio
 ou escrita recebidos e o tempo desde o início da execução. `+~` estima um
@@ -341,40 +362,34 @@ não o modelo. Só `/plano exportar` grava em `plan/` no projeto. `/plano execut
 pede confirmação, salva o plano se necessário, muda para Implementação e instrui
 o modelo a reler o arquivo e usar `tasklist`.
 
-#### Comparar Planejamento A e B
+#### Acompanhamento do plano
 
-A continua em `/ciel modo plan`, com fases Markdown e `/plano`. Para B, use
-`/plan` no terminal, em impressão ou por `prompt` no RPC. É uma escolha do
-ramo, sem plugin, alteração de perfil ou dependência do catálogo. Repita `/plan`
-durante o planejamento para retornar ao modo anterior. B usa os leitores nativos
-do Guardian: ao contrário da lista de comandos do exemplo, **nenhum Bash** é
-liberado, nem para leitura. Escritas e ferramentas externas continuam bloqueadas.
+O Planejamento é um só modo. `/plan` (como `/analise` e `/build`) troca o modo
+pelo mesmo caminho de `/ciel modo <x>`; não há mais a variante “B” nem
+`plan-b.md`. A última seção `Plan:` ou `Plano:` da resposta pública final
+fornece os passos, um por linha (`1.` ou `1)`): use uma lista simples, a partir
+de 1, sem saltos nem repetições; sublistas não viram passos e blocos de código
+cercados e o raciocínio não participam.
 
-A ativação nativa é por comando: não registra a opção `--plan` nem o atalho
-`Ctrl+Alt+P` do exemplo. Assim, a seleção continua no ramo e não reserva teclas.
+Ao concluir uma resposta de planejamento, o terminal ou o RPC interativo
+oferecem **Continuar em Planejamento**, **Refinar** (abre o editor multilinha) e
+**Executar**. Sem diálogo, o plano fica pendente. `/plano status` mostra os
+passos sem chamar o modelo e `/plano executar` inicia a Implementação para
+executar o plano aprovado. Um novo pedido em Planejamento invalida a proposta
+anterior no ramo até surgir outra válida.
 
-1. Envie `/plan` e depois o pedido. A última seção `Plan:` ou `Plano:` da
-   resposta pública final fornece os passos, um por linha (`1.` ou `1)`).
-   Use uma lista simples, a partir de 1, sem saltos nem repetições. Sublistas
-   não viram passos. Blocos de código cercados e raciocínio não participam.
-2. No terminal ou RPC interativo, escolha continuar, refinar ou executar. Sem
-   diálogo, o plano fica pendente. `/plan status` mostra os passos sem chamar
-   o modelo; `/todos` continua consultando a ferramenta `todo`. Um novo pedido
-   em B invalida a proposta anterior no ramo até surgir outra válida.
-3. `/plan executar` ou a escolha de execução inicia Implementação com as
-   ferramentas anteriores. Isso **não** aprova operações do Guardian. A sessão
-   conta apenas linhas públicas sem recuo contendo só marcadores `[DONE:n]`,
-   fora de blocos de código. Não há conclusão por texto livre nem global.
-   O painel limita a exibição a cinco passos de até 64 colunas. `/plan status`
-   conserva a lista completa mesmo após a conclusão. Em JSON, `ciel_plan_complete`
-   indica a conclusão dos passos, não o sucesso do pedido. Em impressão de texto,
-   a resposta final e eventuais erros continuam sendo os do assistente.
-   `/plan off` encerra
-   o acompanhamento; `/ciel modo ...` também troca de modo sem manter B.
+A execução conta apenas linhas públicas sem recuo contendo só marcadores
+`[DONE:n]`, fora de blocos de código — não há conclusão por texto livre nem
+global. O rodapé mostra `modo: Implementação · plano n/m` enquanto o plano é
+executado. O painel limita a exibição a cinco passos de até 64 colunas e
+`/plano status` conserva a lista completa. Ao concluir todos os passos,
+`ciel_plan_complete` carrega os `steps`: a TUI mostra um cartão “Plano
+concluído” e a impressão, uma linha. Em impressão de texto, a resposta final e
+eventuais erros continuam sendo os do assistente.
 
 O JSONL do ramo guarda os passos e a transição para execução. Ao retomar, a
 sessão reconstrói o progresso pelas respostas posteriores à transição, inclusive
-antes de uma compactação. B não salva automaticamente na biblioteca de A.
+antes de uma compactação.
 
 ### Delegação
 
@@ -413,6 +428,14 @@ Perfis Markdown em `agents/` no diretório do agente substituem os embutidos.
 `agentScope: "both"` permite substituições em `.ciel/agents/`; `"project"`
 usa só o projeto. Um perfil de projeto não confiável ou de outro diretório
 exige confirmação. O filho não carrega plugins nem herda a conversa do pai.
+
+Na TUI, a chamada recolhida mostra o plano (`cadeia (n passos)` ou
+`paralelo (n tarefas)`, uma linha por tarefa) e, durante a execução, uma
+linha por filho com estado, chamadas, tokens e custo. Expandida, mostra as
+últimas cinco ferramentas de cada filho com resumo, a resposta em Markdown
+e uma linha `Total` com o uso somado; a falha de um filho aparece uma vez,
+sem repetir a resposta. Esses dados de exibição ficam em `details`; o texto
+que o modelo lê mantém apenas os campos do [contrato](../contracts/README.md#delegação).
 
 ### Histórico e memória
 

@@ -75,7 +75,7 @@ func (i *inspection) inspect() error {
 	case "build":
 		// Apply the regular policy below.
 	case "ask", "plan":
-		if !i.Builtin || i.Destructive || !slices.Contains([]string{"read", "ls", "find", "grep", "ciel_map", "ciel_consulta", "ciel_skill_search", "ask_question", "tasklist", "todo", "ciel_history", "ciel_metrics"}, tool) {
+		if !i.Builtin || i.Destructive || !slices.Contains([]string{"read", "ls", "find", "grep", "ciel_map", "ciel_consulta", "ciel_skill_search", "ask_question", "tasklist", "ciel_history", "ciel_metrics"}, tool) {
 			reason := "Read-only mode blocks this tool. Leave implementation to Build."
 			if tool == "bash" || tool == "powershell" {
 				reason += " Do not retry the shell. Use declared readers for inspection; try a supplied path directly before searching."
@@ -116,20 +116,6 @@ func (i *inspection) inspect() error {
 	}
 	switch tool {
 	case "write", "edit":
-		if i.ProtectedPaths {
-			target, err := canonical(i.Cwd, i.Path)
-			if err != nil {
-				return err
-			}
-			for _, path := range []string{i.Path, target} {
-				for _, part := range strings.Split(filepath.ToSlash(path), "/") {
-					if part == ".git" || part == "node_modules" || strings.Contains(part, ".env") {
-						i.add(Deny, "protected-paths", "Protected path: write and edit are not allowed.", path, target)
-						return nil
-					}
-				}
-			}
-		}
 		return i.write(i.Cwd, i.Path)
 	case "bash":
 		return i.shell(i.Command, i.Cwd, 0)
@@ -183,7 +169,12 @@ func (i *inspection) add(outcome Outcome, rule, reason, detail string, resource 
 
 func (i *inspection) addReason(outcome Outcome, rule, reasonCode, reason, detail string, resource ...string) {
 	// The action key excludes provider call IDs: a retry must match a refusal.
-	key, _ := json.Marshal(append([]string{i.Cwd, rule}, resource...))
+	// A delegated cwd changes relative paths, never the parent's project identity.
+	scope := i.Cwd
+	if i.ProjectCwd != "" {
+		scope = i.ProjectCwd
+	}
+	key, _ := json.Marshal(append([]string{scope, rule}, resource...))
 	id := fmt.Sprintf("%.10x", sha256.Sum256(key))
 	for _, f := range i.found {
 		if f.ID == id {

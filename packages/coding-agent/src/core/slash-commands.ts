@@ -16,24 +16,15 @@ export interface BuiltinSlashCommand {
 	argumentHint?: string;
 }
 
-const planActions = ["status", "executar", "off"] as const;
-const planHint = planActions.join("|");
-
-export function parsePlanCommand(text: string) {
-	if (!/^\/plan(?:\s|$)/.test(text)) return undefined;
-	const args = text.slice(5).trim();
-	if (!args) return "toggle";
-	const action = planActions.find((value) => value === args);
-	if (!action) throw new Error(`Uso: /plan [${planHint}]`);
-	return action;
-}
-
 export const BUILTIN_SLASH_COMMANDS: ReadonlyArray<BuiltinSlashCommand> = [
 	{
 		name: "ciel",
-		description: "Modo, instruções, tarefas, mudanças Git, trace e aprovações",
-		argumentHint: "modo|instrucoes|tarefas|mudancas|trace|reabrir",
+		description: "Modo, instruções, mudanças Git, trace e aprovações",
+		argumentHint: "modo|instrucoes|mudancas|trace|reabrir",
 	},
+	{ name: "analise", description: "Mudar para Análise (somente leitura)" },
+	{ name: "plan", description: "Mudar para Planejamento" },
+	{ name: "build", description: "Mudar para Implementação" },
 	{ name: "settings", description: "Open settings menu" },
 	{ name: "model", description: "Select model (opens selector UI)", argumentHint: "<provider/model>" },
 	{ name: "tree", description: "Navigate session tree (switch branches)" },
@@ -47,17 +38,12 @@ export const BUILTIN_SLASH_COMMANDS: ReadonlyArray<BuiltinSlashCommand> = [
 	{ name: "import", description: "Import a JSONL session, preserving its ID and working directory" },
 	{
 		name: "plano",
-		description: "Abrir, salvar, exportar, revisar ou executar o plano",
-		argumentHint: "salvar|exportar|revisar|executar",
+		description: "Abrir, salvar, exportar, acompanhar, revisar ou executar o plano",
+		argumentHint: "salvar|exportar|status|revisar|executar",
 	},
 	{ name: "planos", description: "Listar os planos salvos do projeto" },
-	{
-		name: "plan",
-		description: "Alternar o planejamento B ou acompanhar o plano",
-		argumentHint: planHint,
-	},
 	{ name: "tools", description: "Selecionar as ferramentas do ramo atual" },
-	{ name: "todos", description: "Mostrar as pendências do ramo atual" },
+	{ name: "tarefas", description: "Mostrar as tarefas do ramo atual" },
 	{ name: "share", description: "Share session via a Radius artifact or a GitHub gist" },
 	{ name: "bug", description: "Report a bug to the Pi developers", argumentHint: "<description>" },
 	{ name: "copy", description: "Copy last agent message to clipboard" },

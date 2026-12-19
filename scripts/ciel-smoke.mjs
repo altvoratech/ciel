@@ -37,6 +37,14 @@ const plan = "# Plano de teste\n\n## Fase 1 — Leitura\n\n1. Conferir o arquivo
 function messageText({ content }) {
 	return Array.isArray(content) ? content.map((part) => part.text).join("") : content;
 }
+function toolCall(name, args) {
+	return {
+		index: 0,
+		id: `call_${requests.length}`,
+		type: "function",
+		function: { name, arguments: JSON.stringify(args) },
+	};
+}
 
 const server = createServer(async (request, response) => {
 	let body = "";
@@ -54,6 +62,20 @@ const server = createServer(async (request, response) => {
 			index: 0, id: `call_${requests.length}`, type: "function",
 			function: { name: "write", arguments: JSON.stringify({ path: "generated", content: "unexpected" }) },
 		}];
+	} else if (messageText(requests.at(-1).messages.at(-1)) === "Ask with description") {
+		delta.tool_calls = [
+			toolCall("ask_question", {
+				question: "Qual ambiente?",
+				options: [
+					{ label: "Produção", description: "Implanta no cluster compartilhado" },
+					{ label: "Teste", description: "Sandbox efêmero e descartável" },
+				],
+			}),
+		];
+	} else if (messageText(requests.at(-1).messages.at(-1)) === "Write to env") {
+		delta.tool_calls = [toolCall("bash", { command: "echo x > .env" })];
+	} else if (messageText(requests.at(-1).messages.at(-1)) === "Remove tree") {
+		delta.tool_calls = [toolCall("bash", { command: "rm -r out" })];
 	} else if (requests.length <= 2) {
 		const writing = requests.length === 1;
 		const args = writing ? { path: "sample.txt", content: "ciel-local" } : { path: "sample.txt" };
@@ -156,6 +178,41 @@ async function policyRPC(resume) {
 	}
 }
 
+// Drive one ask_question with per-option descriptions over an interactive RPC session.
+async function askQuestionRPC() {
+	const child = spawn(
+		process.execPath,
+		[rpc, "--no-session", "--no-extensions", "--model", "fixture/local", "--tools", "read,ask_question"],
+		{ cwd, env: { ...env, PATH: process.env.PATH }, timeout: 15000, stdio: ["pipe", "pipe", "inherit"] },
+	);
+	const exit = once(child, "exit");
+	const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+	const send = (command) => child.stdin.write(`${JSON.stringify(command)}\n`);
+	const until = async (match, label) => {
+		while (true) {
+			const { done, value } = await lines.next();
+			assert.ok(!done, `RPC closed before ${label}`);
+			const event = JSON.parse(value);
+			if (match(event)) return event;
+		}
+	};
+	try {
+		send({ type: "prompt", message: "Ask with description", id: "ask" });
+		const dialog = await until((e) => e.type === "extension_ui_request" && e.method === "select", "question");
+		assert.equal(dialog.kind, "question");
+		assert.match(dialog.title, /Pergunta do modelo.*ambiente/);
+		// The description rides with its option on the RPC wire; the free-text choice is appended last.
+		assert.ok(dialog.options.some((option) => /Produção.*cluster/s.test(option)));
+		assert.ok(dialog.options.at(-1).includes("Escrever outra resposta"));
+		send({ type: "extension_ui_response", id: dialog.id, value: dialog.options[0] });
+		await until((e) => e.type === "agent_settled", "settle");
+		assert.match(messageText(requests.at(-1).messages.at(-1)), /"answer":"Produção"/);
+	} finally {
+		child.stdin.end();
+		assert.equal((await exit)[0], 0);
+	}
+}
+
 try {
 	server.listen(0, "127.0.0.1");
 	await once(server, "listening");
@@ -218,6 +275,28 @@ try {
 	assert.equal(requests.length, afterPlan);
 	assert.ok(!existsSync(join(cwd, "plan")));
 	console.log("Ciel: Plan autosave preserved stdout and reopened the personal library in another process.");
+	const beforeModes = requests.length;
+	assert.equal(await run([...args, "--no-session", "/analise"]), "Modo Ciel: Análise");
+	assert.equal(await run([...args, "--no-session", "/plan"]), "Modo Ciel: Planejamento");
+	assert.equal(await run([...args, "--no-session", "/build"]), "Modo Ciel: Implementação");
+	assert.equal(await run([...args, "--continue", "/tarefas"]), "No tasks on this branch.");
+	assert.equal(requests.length, beforeModes);
+	console.log("Ciel: direct /analise, /plan and /build print the target mode and /tarefas lists the branch tasks.");
+	const bashArgs = ["--model", "fixture/local", "--tools", "read,bash", "--no-extensions", "--no-session", "-p"];
+	assert.equal(
+		await run([...bashArgs, "Write to env"], { overrides: { PATH: process.env.PATH, CIEL_PROTECTED_PATHS: "1" } }),
+		"smoke-ok",
+	);
+	assert.match(messageText(requests.at(-1).messages.at(-1)), /Blocked by Ciel policy: Protected path/);
+	assert.ok(!existsSync(join(cwd, ".env")));
+	assert.equal(
+		await run([...bashArgs, "Remove tree"], { overrides: { PATH: process.env.PATH, CIEL_PERMISSION_GATE: "1" } }),
+		"smoke-ok",
+	);
+	assert.match(messageText(requests.at(-1).messages.at(-1)), /requires interactive approval/);
+	console.log("Ciel: CIEL_PROTECTED_PATHS denied a redirect into .env and CIEL_PERMISSION_GATE held rm -r for approval.");
+	await askQuestionRPC();
+	console.log("Ciel: ask_question showed option descriptions over RPC and returned the chosen label.");
 	const state = JSON.parse(
 		await run(["--continue", "--no-extensions"], { entry: rpc, input: '{"id":"state","type":"get_state"}\n' }),
 	);

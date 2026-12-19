@@ -5,6 +5,8 @@
 ### Breaking Changes
 
 - O RPC do Ciel usa `method: "approval"` com `toolName` e `decision: "approve" | "refuse"` na resposta. Clientes devem substituir a seleção por rótulo e usar `mayRequireApproval` no catálogo web. `ask_question` e `tasklist` passam a devolver texto JSON. Veja os [contratos](../../contracts/README.md#governança-e-aprovações).
+- `ask_question` recebe as opções como objetos `{label, description?}`, não como textos; `ciel_plan_complete` carrega `steps` em vez de `text`. Consumidores externos devem migrar.
+- `CIEL_PROTECTED_PATHS=1` também bloqueia a remoção e as escritas do Bash por redirecionamento, `cp`, `mv`, `tee` e `sed -i`, além de mutações MCP reconhecidas. Os componentes protegidos são `.git`, `node_modules`, `.envrc` e os arquivos de ambiente em que `env` é uma palavra inteira depois de um ponto (`.env`, `.env.local`, `prod.env`, `app.env.local`, `config.env.json`); modelos (`.example`, `.sample`, `.template`) e código-fonte (`config.env.ts`, `load.env.js`) ficam liberados.
 
 ### Added
 
@@ -15,6 +17,8 @@
 - Added per-request metrics after each final reply in the transcript (duration, tokens, calls, errors and cost), recomputed from the active branch on resume.
 - Added `/plano`, `/planos` and the per-project plan library under `~/.ciel/agent/projects/<hash>/plans/`; plans can be opened, saved, exported to `plan/`, revised or executed in Build, with phases and wide tables adapted to the terminal.
 - Persistent Plan sessions now save completed, structured plans to the personal project library automatically. `/plano` can recover the last saved plan on the active branch after compaction. Exporting into the checkout remains explicit.
+- Added the direct mode commands `/analise`, `/plan` and `/build`, which switch the Ciel mode through the same path as `/ciel modo <x>` (idle session required, no argument, repeating the current mode records nothing); `/ciel` gained argument autocomplete (`modo analise|plan|build|status`).
+- Unified planning into a single mode that tracks `[DONE:n]` progress across compaction and resume: the footer shows `modo: Implementação · plano n/m`, a finished planning reply offers Continuar, Refinar (multiline editor) or Executar, `/plano status` and `/plano executar` also work in print and RPC, and `ciel_plan_complete` carries the `steps` (a completion card in the TUI, one line in print).
 - Added opt-in `ciel_delegate` for bounded, read-only parallel investigations in Build, with per-task progress, usage and replay.
 - Added partial Rust module indexing and numbered import traces to `ciel_map`.
 - Added the `markdown.showLinkUrls` setting ("Show link URLs" in `/settings`) to print link targets next to clickable links
@@ -22,7 +26,7 @@
 - Added decision and image models to `models.json`: entries declare them with `"type": "classifier"` or `"type": "image"` and their own `api`, on any provider. Every built-in decision and image API serves providers without an implementation of their own, as the chat APIs do; a provider's own implementation still wins. An entry on a built-in API of another model type is rejected instead of becoming a broken model. Older pi versions ignore `type` and add such an entry as a chat model ([#12140](https://github.com/earendil-works/pi/issues/12140))
 - Added `imageModelOverrides` and `classifierModelOverrides` to `models.json` providers: the `modelOverrides` of image and decision models ([#11223](https://github.com/earendil-works/pi/issues/11223))
 - Added `ToolDefinition.directCallError(name, loadout)`: while the tool is active, it gives the error text of the model's direct call of a tool the turn does not have, instead of `Tool <name> not found`
-- Added Ciel's `ask_question` and `tasklist` tools, the branch progress widget and `/ciel tarefas` to review tasks after navigation, compaction or resume
+- Added Ciel's `ask_question` and `tasklist` tools, the branch progress widget and `/tarefas` to review tasks after navigation, compaction or resume. `ask_question` takes one question with `{label, description?}` options or a 2–5 question survey (a tab per question, a review tab that warns about unanswered ones, and an inline editor for "Escrever outra resposta"); its call renders the question and numbered options and its result renders "n. rótulo", "(escrita) …" or "Cancelada". `tasklist` renders the completed count and the first task in progress on the call, and `/tarefas` opens a scrollable overlay (arrows and PageUp/PageDown) in the TUI while print and RPC emit the summary
 - Added `/digest` to save the export viewer personalized with the active branch's digest report, with download buttons for the filtered Markdown dialogue and the JSON report, through the local Go CLI
 - Added live turn, streaming, tool and approval progress to the terminal, with a warning after 45 seconds of provider silence
 - Added Rust-based Bash summaries with command timings, pipeline stage exit codes and the original script in expanded output and approvals
@@ -54,6 +58,11 @@
 - Bash rows show each stage as written instead of `print(...)`, `primeiras N` or `últimas N`, fit the terminal width, and keep the last stage's exit code and time at the right edge
 - Every tool block, including read/search groups, is drawn in a box modeled on the HTML export's `.tool-execution` blocks: status, duration and intent in the top border, the call above a rule and the result below. The fill follows the state and stays after the call settles (`toolPendingBg`, `toolSuccessBg`, `toolErrorBg`); a group takes its worst state. Bash commands are syntax-highlighted, clicks on a rail reach the content, and the built-in `edit` tool uses the shared box instead of `renderShell: "self"`. Renderers receive `framed: true` and `outputPad: 0` inside the box, and `toolActivity()` returns an empty string there
 - The footer shows request counts (`Request: N calls`) only while a request runs, with the same accounting as the transcript's metrics line, which covers finished requests. Confirmations of settings and copies (thinking level, model, tool output expansion, thinking blocks, TUI mode, cache warming, HTTP idle timeout) appear for four seconds in the footer's status slot instead of the transcript; with an extension footer they stay in the transcript
+- The `subagent` tool shows a collapsed preview of its chain or parallel plan and one row per child while running; expanded, each child lists its last five tool calls with summaries, its Markdown answer and its usage, with a `Total` line summing the children, and a failed child shows its message once. Its labels (`concluído`, `Erro:`, `para expandir`) stay in Portuguese, outside the English display below (`Total` excepted). Tool calls, full usage and errors stay in `details` for display: the model payload keeps the contract fields of `ciel_delegate` and `subagent` unchanged
+- `CIEL_GIT_MERGE_AND_RESOLVE=1` now runs `git fetch` and `git merge` through the Go policy (reviewed like a Bash call) and the executor instead of Node `execFile`, with hooks and fsmonitor disabled and `GIT_SSH_COMMAND=ssh -o BatchMode=yes` unless the repository sets `core.sshCommand` or `GIT_SSH_COMMAND` is already set; a fast-forward uses `git merge --ff-only` with its own confirmation text, aborting no longer kills a started merge, and a failed merge runs `git merge --abort`.
+- `CIEL_GIT_CHECKPOINT=1` now reads through the executor and writes restores through the policy and executor, works from any subdirectory (resolving the repository root), recreates files whose directory was removed, warns once when a capture fails and lets the restore offer be aborted, reporting how many files were already restored.
+- `CIEL_PERMISSION_GATE=1` now gates world-writable permission changes (`chmod` `777`/`0777` and symbolic `a+w`/`o+w`/`+w`, plus `install -m`/`mkdir -m`) and no longer triggers on `chown`. A delegated decision key uses `projectCwd`, so a refusal in the parent also covers the same command rerun by a subagent in another `cwd`.
+- Consolidated the A/B tool variants into one implementation each: `ask_question` absorbs `question`, `tasklist` absorbs `todo`, and planning is a single mode.
 
 ### Fixed
 
@@ -81,6 +90,10 @@
 - Fixed `ciel_consulta` and the map example omitting the `tools.read({ path })` call form and how to pass `nextOffset`
 - Fixed the HTML export showing `codemode` and `ciel_consulta` scripts as an escaped JSON string; they now show as highlighted JavaScript, and their output without the `Script completed` header. The codemode guidance tells the model to emit excerpts as plain text instead of arrays, which `text()` serializes as escaped JSON
 - Fixed switching back to Build silently removing the read-only mode section. The system prompt now names the active mode on every switch.
+
+### Removed
+
+- The `question` and `todo` tools (use `ask_question` and `tasklist`), the `/todos` and `/ciel tarefas` commands (use `/tarefas`), the second planning variant (plan B, its ` B` suffix and `plan-b.md`), and `/plan status` and `/plan executar` (use `/plano status` and `/plano executar`).
 
 ## [1.10.0] - 2026-12-11
 

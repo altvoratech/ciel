@@ -45,7 +45,7 @@ apenas em `.ciel/settings.json`, passe `--session-dir` explicitamente.
   `parentCall` correlacionam os eventos. `modelMs` soma durações informadas.
   `usage` agrega respostas, ferramentas, resumos, compactações e entradas
   `usage`, sem somar novamente tokens de raciocínio ou uso das chamadas filhas.
-  `ciel_map`, `ciel_delegate`, `subagent`, `ask_question`, `tasklist` e `todo` são identificados pelo nome, sem
+  `ciel_map`, `ciel_delegate`, `subagent`, `ask_question` e `tasklist` são identificados pelo nome, sem
   argumentos ou respostas. Para reclassificar entradas antigas marcadas como
   `other`, use `history --rebuild`.
 - `digest [--branch <entrada>] [sessão]` seleciona apenas o caminho até a
@@ -94,7 +94,7 @@ Consultas de estado e `abort` podem ocorrer durante o turno.
 ## Atividade no terminal
 
 `read`, `write`, `edit`, `bash`, `powershell`, `ls`, `find`, `grep`, `ciel_map`,
-`ciel_delegate`, `subagent`, `ask_question`, `tasklist` e `todo`
+`ciel_delegate`, `subagent`, `ask_question` e `tasklist`
 aceitam `i`, texto opcional com a finalidade da chamada. O campo faz parte dos
 argumentos salvos. A política avalia a operação e o alvo, sem usar `i` para
 decidir. O terminal determina sucesso ou erro pelo resultado e usa `durationMs`
@@ -112,19 +112,29 @@ chamadas aninhadas. A seleção padrão com `read` inclui ambas no terminal
 e no RPC interativo, exceto o RPC web. Listas explícitas e exclusões se
 aplicam. Sem interface, só `tasklist` pode ser selecionada explicitamente.
 
-- `ask_question` recebe `question` e, opcionalmente, `options` com 2 a 8
-  opções distintas. O seletor acrescenta “Escrever outra resposta”. Sem opções,
-  abre a entrada de texto. O resultado é texto JSON `{"answered":true,"answer":"…"}`.
-  Fechar o diálogo ou enviar texto em branco retorna `{"answered":false}`.
-  `details` inclui também `question`. Abortar
-  o turno cancela a espera. A resposta não decide uma aprovação.
+- `ask_question` recebe uma pergunta — `question` com `options` opcionais ou
+  `questions` com 2 a 5 itens `{id, question, options?, allowOther?}` — nunca as
+  duas formas juntas. Cada `options` tem 2 a 8 objetos `{label, description?}`
+  distintos; sem opções, abre a entrada de texto livre. O seletor acrescenta
+  “Escrever outra resposta”, salvo `allowOther: false` com opções. Na TUI, uma
+  pergunta com opções ou um questionário abrem o diálogo inline (uma aba por
+  pergunta mais uma aba de revisão que só envia com todas respondidas e avisa
+  “Sem resposta: …”); “Escrever outra resposta” abre o editor embutido. Sem
+  diálogo inline (RPC e texto livre), cada pergunta vira um seletor e uma
+  entrada em sequência, com a descrição anexada à opção. Uma pergunta única
+  responde texto JSON `{"answered":true,"answer":"…","index":n,"wasCustom":false}`;
+  fechar o diálogo ou enviar texto em branco retorna `{"answered":false}`. Com
+  `questions`, o resultado é `{"answers":[{id, answer?, index?, wasCustom?}, …]}`.
+  `details` repete esses campos. Abortar o turno cancela a espera. A resposta não
+  decide uma aprovação.
 - `tasklist` recebe `tasks` com até 30 objetos `{content, status}`. Estados:
   `pending`, `in_progress`, `blocked` e `completed`. A lista substitui a
   anterior, inclusive com `[]`. Omitir `tasks` consulta o último `toolResult`
   válido da ferramenta no ramo, seguindo os pais inclusive antes da compactação.
   O resultado é texto JSON `{"tasks":[…]}` e a sessão guarda `details.tasks`.
-  `/ciel tarefas` emite `ciel_status`
-  e retorna `handled` sem chamada ao modelo.
+  `/tarefas` mostra as tarefas do ramo: na TUI, uma sobreposição rolável (setas e
+  PageUp/PageDown); em impressão e no RPC, emite `ciel_status` com o resumo e
+  retorna `handled` sem chamada ao modelo.
 
 ## Delegação
 
@@ -158,10 +168,15 @@ Uma falha individual preserva os outros resultados.
 
 O texto do resultado é um array JSON na ordem de entrada, com `status`,
 `turns`, `calls`, `tokens`, `durationMs` e `answer` (corte sinalizado após
-6.000 unidades UTF-16). `details.tasks` contém os contadores e o estado:
-`queued` e `running` durante o progresso; `ok`, `error`, `budget`, `timeout`
-ou `cancelled` ao terminar. O lote indica erro quando nenhum filho termina
-com `ok`. `metrics` registra eventos `subagent` com `parentCall`, número
+6.000 unidades UTF-16); a variante `subagent` acrescenta `agent`, `model`,
+`tools` e `cost`. Só esses campos chegam ao modelo. `details.tasks` contém
+os contadores e o estado: `queued` e `running` durante o progresso; `ok`,
+`error`, `budget`, `timeout` ou `cancelled` ao terminar. Para a exibição,
+`details.tasks` também guarda `toolCalls` (as últimas cinco chamadas, com
+resumo de 60 colunas), `usage` (`input`, `output`, `cacheRead`, `cacheWrite`,
+`cost`) e `error` (a mensagem da falha, que o texto já traz em `answer`);
+esses campos não entram no texto do resultado. O lote indica erro quando nenhum filho termina
+com `ok` nem com `budget`: um filho que atinge o limite de orçamento devolve resposta parcial e não é erro. `metrics` registra eventos `subagent` com `parentCall`, número
 `task` a partir de 1, estado, duração e tokens quando disponíveis. O consumo
 agregado entra uma vez, por `toolResult.usage` do lote.
 
@@ -184,6 +199,13 @@ o estado:
   essas são desativadas; as que já estavam ativas continuam.
 - `ciel-instrucoes-do-modelo`: `{"enabled":true}` ou `{"enabled":false}`.
   O padrão é ligado. O modelo selecionado determina o perfil.
+
+Os comandos diretos `/analise`, `/plan` e `/build` trocam o modo pelo mesmo
+caminho de `/ciel modo <x>`: exigem a sessão ociosa, não aceitam argumento e
+repetir o modo atual não grava entrada. `/plano status` mostra o plano em
+acompanhamento e `/plano executar` entra em Implementação para executar o plano
+aprovado; ambos funcionam em impressão e no RPC. O servidor web continua em
+`/ciel modo`, que tem autocompletar de argumento (`modo analise|plan|build|status`).
 
 `evaluate.call.mode` é obrigatório. Em `ask` e `plan`, o Go exige `builtin:true`,
 sem indicação destrutiva, e aceita apenas `read`, `ls`, `find`, `grep`,

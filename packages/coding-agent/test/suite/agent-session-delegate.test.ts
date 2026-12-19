@@ -92,6 +92,12 @@ describe("Ciel delegated investigations", () => {
 			{ status: "ok", answer: "from two", turns: 2 },
 			{ status: "error" },
 		]);
+		// The display data (tool calls, usage, error) stays in details and out of the model's payload.
+		for (const row of JSON.parse(getMessageText(result())))
+			expect(Object.keys(row).sort()).toEqual(["answer", "calls", "durationMs", "status", "tokens", "turns"]);
+		expect(result().details).toMatchObject({
+			tasks: [{ toolCalls: [{ name: "read", summary: "note" }] }, {}, { error: "Child model failed" }],
+		});
 		expect(parent.messages.filter((m) => m.role === "toolResult")).toHaveLength(1);
 		expect(parent.getLastAssistantText()).toBe("parent done");
 	});

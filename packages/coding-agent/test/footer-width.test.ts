@@ -194,6 +194,13 @@ describe("FooterComponent width handling", () => {
 		expect(lines[0]).not.toContain("Ciel");
 		expect(lines[0]).not.toContain("modo:");
 		expect(lines[1]).toContain("ctx 12.3%");
+		provider.getExtensionStatuses = () =>
+			new Map([["ciel-modo", "modo: Implementação · plano 2/5 · instruções: qwen"]]);
+		expect(footer.borderTitle().right.map((label) => stripAnsi(label))).toEqual([
+			"modo: Implementação · plano 2/5 · instruções: qwen",
+			"modo: Implementação · plano 2/5",
+			"modo: Implementação",
+		]);
 		provider.getExtensionStatuses = () => new Map();
 		expect(footer.borderTitle().right).toEqual([]);
 	});

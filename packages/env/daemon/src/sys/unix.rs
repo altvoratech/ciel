@@ -126,6 +126,39 @@ pub fn open_reader(path: &str, no_follow: bool) -> Result<File, Failure> {
         })
 }
 
+/// Open a file to replace its contents, without following a final symbolic link. The checks run on the open file
+/// before anything is truncated, so a file with other hard links, or a non-regular one, keeps its bytes.
+pub fn open_replace(path: &str) -> Result<File, Failure> {
+    let file = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)
+        .map_err(|error| {
+            if matches!(error.raw_os_error(), Some(libc::ELOOP) | Some(libc::EMLINK)) {
+                Failure::new("SYMLINK", "Refusing to follow a symbolic link").path(path)
+            } else {
+                Failure::io(&error, "open", path)
+            }
+        })?;
+    let metadata = file
+        .metadata()
+        .map_err(|error| Failure::io(&error, "fstat", path))?;
+    if !metadata.is_file() {
+        return Err(Failure::new("NOT_REGULAR", "Not a regular file").path(path));
+    }
+    if metadata.nlink() != 1 {
+        return Err(Failure::new(
+            "HARDLINK",
+            "Refusing to replace a file with other hard links",
+        )
+        .path(path));
+    }
+    file.set_len(0)
+        .map_err(|error| Failure::io(&error, "ftruncate", path))?;
+    Ok(file)
+}
+
 /// Open a file in one of Node's write modes.
 pub fn open(path: &str, mode: OpenMode) -> io::Result<File> {
     let mut options = OpenOptions::new();

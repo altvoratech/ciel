@@ -5,7 +5,7 @@ import { Type } from "typebox";
 import { CONFIG_DIR_NAME, getBuiltinPromptsPath } from "../config.ts";
 import { parseFrontmatter } from "../utils/frontmatter.ts";
 import type { AgentSession } from "./agent-session.ts";
-import { investigate, type Progress } from "./ciel-delegate.ts";
+import { investigate, newProgress, type Progress, snapshotProgress } from "./ciel-delegate.ts";
 import type { ToolDefinition } from "./extensions/types.ts";
 import { loadPromptTemplates } from "./prompt-templates.ts";
 import type { createAgentSession } from "./sdk.ts";
@@ -65,9 +65,9 @@ export function subagentWorkflows() {
 
 interface SpecialistProgress extends Progress {
 	agent: string;
+	/** Every tool the child called, in order; `toolCalls` keeps only the last five. */
 	tools: string[];
 	model?: string;
-	cost: number;
 }
 
 export function createSubagent(parent: () => AgentSession, create: typeof createAgentSession, agentDir: string) {
@@ -145,17 +145,11 @@ export function createSubagent(parent: () => AgentSession, create: typeof create
 					!(await ctx.ui.confirm("Executar agentes do projeto?", [...approvals].join("\n"), { signal })))
 			)
 				throw new Error("Project profiles require confirmation.");
-			const progress: SpecialistProgress[] = jobs.map((job) => ({
-				agent: job.agent,
-				status: "queued",
-				calls: 0,
-				turns: 0,
-				tokens: 0,
-				durationMs: 0,
-				tools: [],
-				cost: 0,
-			}));
-			const snapshot = () => ({ mode, tasks: progress.map((p) => ({ ...p, tools: [...p.tools] })) });
+			const progress: SpecialistProgress[] = jobs.map((job) => ({ ...newProgress(), agent: job.agent, tools: [] }));
+			const snapshot = () => ({
+				mode,
+				tasks: progress.map((p) => ({ ...snapshotProgress(p), tools: [...p.tools] })),
+			});
 			const notify = () => update?.({ content: [], details: snapshot() });
 			const answers: string[] = Array(jobs.length).fill("");
 			let usage: Usage | undefined;
@@ -196,7 +190,6 @@ export function createSubagent(parent: () => AgentSession, create: typeof create
 								specialist: { instructions: profile.instructions, onCall: (name) => p.tools.push(name) },
 								record: (u) => {
 									usage = usage ? combineUsage(usage, u) : u;
-									p.cost += u.cost.total;
 								},
 							},
 						);
@@ -205,6 +198,7 @@ export function createSubagent(parent: () => AgentSession, create: typeof create
 					} catch (error) {
 						p.status = stop.aborted ? "cancelled" : "error";
 						answers[index] = error instanceof Error ? error.message : String(error);
+						if (p.status === "error") p.error = answers[index];
 					} finally {
 						p.durationMs = Math.round(performance.now() - start);
 						notify();
@@ -214,7 +208,19 @@ export function createSubagent(parent: () => AgentSession, create: typeof create
 			}
 			await Promise.all(Array.from({ length: args.tasks ? Math.min(4, jobs.length) : 1 }, worker));
 			for (const p of progress) if (p.status === "queued") p.status = "cancelled";
-			const results = progress.map((p, index) => ({ ...p, answer: answers[index] }));
+			// The model reads only these fields; the tool calls, usage and error stay in `details` for display.
+			const results = progress.map((p, index) => ({
+				agent: p.agent,
+				status: p.status,
+				turns: p.turns,
+				calls: p.calls,
+				tokens: p.tokens,
+				durationMs: p.durationMs,
+				model: p.model,
+				tools: p.tools,
+				cost: p.usage.cost,
+				answer: answers[index],
+			}));
 			return {
 				content: [{ type: "text", text: JSON.stringify(results) }],
 				details: snapshot(),

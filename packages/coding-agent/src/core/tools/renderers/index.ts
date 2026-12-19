@@ -11,7 +11,7 @@ import type { ToolName } from "../index.ts";
 import { createShellRenderers } from "./bash.ts";
 import { delegateRenderers, subagentRenderers } from "./ciel-delegate.ts";
 import { mapRenderers } from "./ciel-map.ts";
-import { todoRenderers } from "./conversation.ts";
+import { taskRenderers } from "./conversation.ts";
 import { editRenderers } from "./edit.ts";
 import { findRenderers } from "./find.ts";
 import { grepRenderers } from "./grep.ts";
@@ -58,7 +58,8 @@ export function withBuiltInRenderers<TDefinition extends ToolRenderers>(
 	const builtIn = createAllToolRenderers()[toolName as ToolName];
 	if (!definition && toolName === "ciel_delegate") return delegateRenderers;
 	if (!definition && toolName === "subagent") return subagentRenderers;
-	if (!definition && toolName === "todo") return todoRenderers;
+	// Stored tasklist rows keep their renderer when the tool is not registered on this branch.
+	if (!definition && toolName === "tasklist") return taskRenderers;
 	if (!definition) return toolName === "ciel_map" ? mapRenderers : builtIn;
 	if (!builtIn) return definition;
 	return {

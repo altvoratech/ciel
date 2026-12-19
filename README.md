@@ -115,8 +115,10 @@ em vez de rodar binários antigos de `.artifacts/`.
 | Consultar o modo do ramo | `/ciel modo status` |
 | Ligar ou desligar as instruções da família do modelo | `/ciel instrucoes on` ou `/ciel instrucoes off` |
 | Reabrir uma recusa no ramo atual | `/ciel reabrir <id>` no terminal |
-| Consultar as tarefas do ramo sem chamar o modelo | `/ciel tarefas` |
+| Consultar as tarefas do ramo sem chamar o modelo | `/tarefas` |
+| Trocar de modo direto | `/analise`, `/plan` ou `/build` |
 | Abrir o plano atual | `/plano` |
+| Ver os passos do plano em acompanhamento | `/plano status` |
 | Salvar o plano manualmente com outro nome | `/plano salvar [nome]` |
 | Exportar o plano para `plan/` do projeto | `/plano exportar` |
 | Listar e abrir planos salvos | `/planos` |
@@ -184,13 +186,16 @@ sessão. Os totais de tokens e custo acumulam a sessão inteira.
 Em trabalhos com várias etapas, o modelo pode usar `tasklist`. O terminal
 mostra o histórico em árvore na conversa e um painel compacto acima do editor
 com as tarefas abertas, o andamento e o progresso. O painel fica oculto quando
-todas as tarefas terminam; o histórico permanece acessível. Use `/ciel tarefas`
-para ver a lista completa, inclusive as bloqueadas. Cada ramo recupera a
-própria lista com `/tree` e `--continue`.
+todas as tarefas terminam; o histórico permanece acessível. Use `/tarefas`
+para ver a lista completa, inclusive as bloqueadas, numa sobreposição rolável
+(setas e PageUp/PageDown). Cada ramo recupera a própria lista com `/tree` e
+`--continue`.
 
 Quando uma escolha depende de você, `ask_question` abre uma **Pergunta do modelo**.
-Escolha uma opção, escreva outra resposta ou pressione **Esc** para pular.
-A resposta faz parte da conversa. Só o diálogo de aprovação autoriza uma operação.
+Escolha uma opção (cada uma pode trazer uma descrição), escreva outra resposta
+ou pressione **Esc** para pular. O modelo também pode fazer de 2 a 5 perguntas
+num questionário com abas e uma revisão final. A resposta faz parte da conversa.
+Só o diálogo de aprovação autoriza uma operação.
 As duas ferramentas estão disponíveis na seleção padrão do terminal. Para
 desativá-las, use `ciel --tools -ask_question,-tasklist`.
 
@@ -207,11 +212,13 @@ exatamente as ferramentas.
 
 | Comando | Comportamento |
 | --- | --- |
-| `/ciel modo analise` | Investiga e explica com base nas evidências. Somente leitura. |
-| `/ciel modo plan` | Investiga e apresenta um plano na conversa. Somente leitura. |
-| `/ciel modo build` | Permite executar o plano, sujeito às aprovações. É o padrão. |
+| `/analise` ou `/ciel modo analise` | Investiga e explica com base nas evidências. Somente leitura. |
+| `/plan` ou `/ciel modo plan` | Investiga e apresenta um plano na conversa. Somente leitura. |
+| `/build` ou `/ciel modo build` | Permite executar o plano, sujeito às aprovações. É o padrão. |
 
-Os nomes exibidos na interface também funcionam: `planejamento` e `implementacao`.
+Os comandos diretos `/analise`, `/plan` e `/build` fazem o mesmo que `/ciel modo
+<x>`: não aceitam argumento e repetir o modo atual não grava nada. Os nomes
+exibidos na interface também funcionam: `planejamento` e `implementacao`.
 
 ```sh
 ciel prompt "/ciel modo plan" "Como simplificar o parser?"

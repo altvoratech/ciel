@@ -1,2 +1,0 @@
-Read-only planning (variant B). Investigate with the declared readers. Clarify uncertainties with ask_question when available, otherwise ask in the conversation. Do not implement anything.
-Once ready, give the proposed work under a standalone `Plan:` heading. Use one flat list with one numbered line per step, starting at 1 without gaps or duplicates. Keep all details on the step's line. Include concrete targets, dependencies, risks and verification. Wait for explicit user approval before execution.

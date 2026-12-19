@@ -105,7 +105,7 @@ pub fn mkdir(path: &str, recursive: bool) -> Outcome<Value> {
 
 /// `writeFile`/`appendFile`: create missing parents like Node's recursive `mkdir`, then write. Returns the open file
 /// for further chunks.
-pub fn write(path: &str, append: bool, parents: bool, content: &[u8]) -> Outcome<File> {
+fn create_parents(path: &str, parents: bool) -> Outcome<()> {
     if let Some(parent) = Path::new(path)
         .parent()
         .filter(|_| parents)
@@ -114,12 +114,27 @@ pub fn write(path: &str, append: bool, parents: bool, content: &[u8]) -> Outcome
         mkdir_recursive(parent)
             .map_err(|error| Failure::io(&error, "mkdir", &parent.to_string_lossy()))?;
     }
+    Ok(())
+}
+
+pub fn write(path: &str, append: bool, parents: bool, content: &[u8]) -> Outcome<File> {
+    create_parents(path, parents)?;
     let mode = if append {
         sys::OpenMode::Append
     } else {
         sys::OpenMode::Write
     };
     let mut file = sys::open(path, mode).map_err(|error| Failure::io(&error, "open", path))?;
+    file.write_all(content)
+        .map_err(|error| Failure::io(&error, "write", path))?;
+    Ok(file)
+}
+
+/// `writeFile` that replaces a file without following a final symbolic link or writing through another hard link:
+/// the checks run on the open file before it is truncated (`sys::open_replace`). Appends are not offered here.
+pub fn replace(path: &str, parents: bool, content: &[u8]) -> Outcome<File> {
+    create_parents(path, parents)?;
+    let mut file = sys::open_replace(path)?;
     file.write_all(content)
         .map_err(|error| Failure::io(&error, "write", path))?;
     Ok(file)
@@ -265,4 +280,52 @@ pub fn dir_entry(dir: &str, file_name: &OsStr) -> Value {
         entry["raw"] = json!(raw);
     }
     entry
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::symlink;
+    use std::path::PathBuf;
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("ciel-replace-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn replace_rewrites_a_regular_file_and_creates_a_missing_one() {
+        let dir = scratch("regular");
+        fs::write(dir.join("file"), "old and longer").unwrap();
+        replace(dir.join("file").to_str().unwrap(), false, b"new").unwrap();
+        assert_eq!(fs::read(dir.join("file")).unwrap(), b"new");
+        replace(dir.join("nested/created").to_str().unwrap(), true, b"x").unwrap();
+        assert_eq!(fs::read(dir.join("nested/created")).unwrap(), b"x");
+    }
+
+    #[test]
+    fn replace_refuses_a_symbolic_link_and_leaves_its_target() {
+        let dir = scratch("symlink");
+        fs::write(dir.join("target"), "keep").unwrap();
+        symlink(dir.join("target"), dir.join("link")).unwrap();
+        let failure = replace(dir.join("link").to_str().unwrap(), false, b"evil")
+            .err()
+            .unwrap();
+        assert_eq!(failure.code, "SYMLINK");
+        assert_eq!(fs::read(dir.join("target")).unwrap(), b"keep");
+    }
+
+    #[test]
+    fn replace_refuses_a_hard_link_before_truncating_it() {
+        let dir = scratch("hardlink");
+        fs::write(dir.join("outside"), "keep").unwrap();
+        fs::hard_link(dir.join("outside"), dir.join("file")).unwrap();
+        let failure = replace(dir.join("file").to_str().unwrap(), false, b"evil")
+            .err()
+            .unwrap();
+        assert_eq!(failure.code, "HARDLINK");
+        assert_eq!(fs::read(dir.join("outside")).unwrap(), b"keep");
+    }
 }

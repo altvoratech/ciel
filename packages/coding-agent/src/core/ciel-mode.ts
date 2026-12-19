@@ -1,7 +1,7 @@
 // Branch preferences are state entries, never instructions supplied by the model.
 import { goReaders } from "./ciel-readers.ts";
 import { Guardian } from "./guardian.ts";
-import { PlanMode, planStepsEntry } from "./plan-mode.ts";
+import { PlanTracker, planSteps, planStepsEntry } from "./plan-mode.ts";
 import { BuiltinPrompts } from "./prompts/loader.ts";
 import type { SessionManager } from "./session-manager.ts";
 import type { NormalizedBuildSystemPromptOptions } from "./system-prompt.ts";
@@ -24,10 +24,15 @@ export const readerNames = new Set([
 	"ciel_skill_search",
 	"ask_question",
 	"tasklist",
-	"todo",
 	...goReaders.map((reader) => reader.name),
 ]);
 export const listerNames = ["ls", "find", "grep"];
+/** Direct slash commands that switch the mode: the same path as `/ciel modo <mode>`. */
+export const modeCommands: ReadonlyMap<string, CielMode> = new Map([
+	["analise", "ask"],
+	["plan", "plan"],
+	["build", "build"],
+]);
 
 // The labels shown by the interface also select the mode.
 const modeAliases = new Map<string, CielMode>([
@@ -45,7 +50,8 @@ function familyOf(id: string) {
 export class CielPreferences {
 	mode: CielMode = "build";
 	enabled = true;
-	planB?: PlanMode;
+	/** Planning always tracks the proposed steps; Implementação keeps them while executing an approved plan. */
+	plan?: PlanTracker;
 	/** Listers the current read-only mode activated; the return to Build deactivates them. */
 	listers: string[] = [];
 	private readonly prompts = new BuiltinPrompts();
@@ -59,7 +65,8 @@ export class CielPreferences {
 
 	status(model: string, customPrompt?: string): string {
 		const family = familyOf(model);
-		const mode = `modo: ${modeLabels[this.mode]}${this.planB && this.mode === "plan" ? " B" : ""}`;
+		const plan = this.mode === "build" && this.plan && !this.plan.complete ? this.plan : undefined;
+		const mode = `modo: ${modeLabels[this.mode]}${plan ? ` · plano ${plan.done.size}/${plan.steps.length}` : ""}`;
 		if (!family) return mode;
 		const profile = this.enabled && !customPrompt ? family : "desativadas";
 		return `${mode} · instruções: ${profile}`;
@@ -71,28 +78,29 @@ export class CielPreferences {
 		this.mode = "build";
 		this.enabled = true;
 		this.listers = [];
-		this.planB = undefined;
+		this.plan = undefined;
 		for (const entry of manager.getBranch()) {
 			if (entry.type === "message" && entry.message.role === "assistant" && this.mode === "build")
-				this.planB?.observe(entry.message);
+				this.plan?.observe(entry.message);
 			if (entry.type !== "custom") continue;
 			const data = entry.data;
 			// A damaged mode in the JSONL must not grant write access.
 			if (entry.customType === modeEntry) {
 				const mode = data && typeof data === "object" && "mode" in data && data.mode;
 				this.mode = mode === "build" || mode === "plan" ? mode : "ask";
-				const previous = data && typeof data === "object" && "planB" in data && data.planB;
-				this.planB =
-					previous === "ask" || previous === "plan" || previous === "build" ? new PlanMode(previous) : undefined;
-				if (this.planB && this.mode === "build" && data && typeof data === "object" && "steps" in data)
-					this.planB.restoreSteps(data.steps);
+				// Entries of the former planning variant B ("planB" field, a stored format) restore without tracking.
+				const legacy = data && typeof data === "object" && "planB" in data;
+				const steps = planSteps(data && typeof data === "object" && "steps" in data && data.steps);
+				this.plan = undefined;
+				if (!legacy && this.mode === "plan") this.plan = new PlanTracker();
+				else if (!legacy && this.mode === "build" && steps.length) this.plan = new PlanTracker(steps);
 				const listers = data && typeof data === "object" && "listers" in data && data.listers;
 				this.listers =
 					this.mode !== "build" && Array.isArray(listers)
 						? listerNames.filter((name) => listers.includes(name))
 						: [];
 			} else if (entry.customType === planStepsEntry && this.mode === "plan") {
-				this.planB?.restoreSteps(data);
+				this.plan?.restoreSteps(data);
 			} else if (
 				entry.customType === instructionsEntry &&
 				data &&
@@ -118,6 +126,8 @@ export class CielPreferences {
 			if (mode && mode !== "status") {
 				if (mode !== "ask" && mode !== "plan" && mode !== "build")
 					throw new Error("Uso: /ciel modo analise|plan|build|status");
+				// Repeating the current mode records nothing and keeps the plan being tracked.
+				if (mode === this.mode) return `Modo Ciel: ${modeLabels[this.mode]}`;
 				// Record which listers the mode adds, so a resumed session still removes only those.
 				const listers =
 					this.mode === "build" ? listerNames.filter((name) => !activeTools.includes(name)) : this.listers;
@@ -132,7 +142,7 @@ export class CielPreferences {
 			}
 			return `Instruções por modelo: ${this.enabled ? "ativadas" : "desativadas"} · ${familyOf(model) ?? "sem perfil específico"}`;
 		}
-		return "Uso: /ciel modo analise|plan|build|status · instrucoes on|off|status · tarefas · mudancas · trace · reabrir <id>";
+		return "Uso: /ciel modo analise|plan|build|status · instrucoes on|off|status · mudancas · trace · reabrir <id>";
 	}
 
 	apply(options: NormalizedBuildSystemPromptOptions): void {
@@ -146,10 +156,10 @@ export class CielPreferences {
 		];
 		if (this.mode === "build") {
 			if (!options.customPrompt) mode.push(this.prompts.read("modes/build"));
-			if (this.planB?.steps.length && !this.planB.complete) mode.push(this.prompts.read("modes/plan-execution"));
+			if (this.plan && !this.plan.complete) mode.push(this.prompts.read("modes/plan-execution"));
 		} else {
 			mode.push(
-				this.prompts.read(this.mode === "ask" ? "modes/analysis" : this.planB ? "modes/plan-b" : "modes/plan"),
+				this.prompts.read(this.mode === "ask" ? "modes/analysis" : "modes/plan"),
 				this.prompts.read("modes/read-only"),
 			);
 		}

@@ -4,7 +4,7 @@ import { getBuiltinPromptsPath } from "../../config.ts";
 
 type PromptFile =
 	| `core/${"tool-policy" | "delivery" | "communication"}`
-	| `modes/${"analysis" | "plan" | "plan-b" | "plan-execution" | "read-only" | "build"}`
+	| `modes/${"analysis" | "plan" | "plan-execution" | "read-only" | "build"}`
 	| `models/${"gpt" | "claude" | "open-reasoning"}`
 	| `policy/${"approvals" | "permission-gate" | "protected-paths"}`
 	| `guardian/${"repeat" | "failures" | "search" | "batch" | "paths" | "policy" | "partial" | "pace" | "thinking" | "edit" | "edit-repeat"}`

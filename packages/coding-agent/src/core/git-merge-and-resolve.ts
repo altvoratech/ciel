@@ -1,10 +1,8 @@
-import { type ExecFileException, execFile } from "node:child_process";
 import { lstat, open, realpath } from "node:fs/promises";
 import { resolve } from "node:path";
-import { promisify } from "node:util";
 import type { ExtensionUIContext } from "./extensions/types.ts";
+import { GitBlockedError, type GitRunner, gitCommand, isProtectedPath } from "./git-runner.ts";
 
-const run = promisify(execFile);
 const maxBytes = 1024 * 1024;
 
 function quoteName(value: string): string {
@@ -65,28 +63,27 @@ async function readRanges(path: string): Promise<string[]> {
 	}
 }
 
-/** Return a follow-up for the caller to queue, never start a turn here. */
+/**
+ * Return a follow-up for the caller to queue, never start a turn here.
+ * `cwd` is where `runner` executes. Every Git command goes through it, so the policy reviews the ones that change anything.
+ */
 export async function mergeAndResolve(
 	cwd: string,
 	ui: ExtensionUIContext,
+	runner: GitRunner,
 	signal: AbortSignal,
 ): Promise<string | undefined> {
 	let operation = "inspecionar o repositório";
-	async function git(...args: string[]): Promise<string> {
-		signal.throwIfAborted();
-		const { stdout } = await run("git", args, {
-			cwd,
-			signal,
-			timeout: args[0] === "fetch" ? 60000 : 15000,
-			maxBuffer: maxBytes,
-			env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0", GIT_NO_LAZY_FETCH: "1" },
-		});
-		signal.throwIfAborted();
-		return stdout.replace(/\n$/, "");
-	}
+	const git = (...args: string[]) => runner.read(args, signal);
+	// A merge that has started is never killed: its tree and index would be left half written.
+	const started = new AbortController().signal;
+	// The policy review follows `signal` (its approval dialog can be dismissed); only the process of a merge is never cut.
+	const change = (args: string[], signal: AbortSignal, run?: AbortSignal) =>
+		runner.change(gitCommand(args), args, signal, run);
 
 	try {
-		cwd = await git("rev-parse", "--show-toplevel");
+		const root = await git("rev-parse", "--show-toplevel");
+		// `--git-path` is relative to `cwd`, where the runner executes.
 		const mergeHead = resolve(cwd, await git("rev-parse", "--git-path", "MERGE_HEAD"));
 		async function pending(): Promise<boolean> {
 			try {
@@ -128,7 +125,9 @@ export async function mergeAndResolve(
 			const fetch = `Buscar ${quoteName(source)} do remoto ${quoteName(remote)}?`;
 			if (!(await ui.confirm("Git fetch", fetch, { signal })) || !(await unchanged())) return;
 			operation = "executar git fetch";
-			await git("fetch", "--no-tags", "--no-recurse-submodules", "--", remote, source);
+			if ((await change(["fetch", "--no-tags", "--no-recurse-submodules", "--", remote, source], signal)) !== 0)
+				throw new Error("git fetch failed");
+			signal.throwIfAborted();
 			const target = await git("rev-parse", "--verify", "FETCH_HEAD^{commit}");
 			if (target !== (await git("rev-parse", "--verify", `${upstream}^{commit}`))) {
 				ui.notify("O upstream não corresponde à revisão recebida. Merge cancelado.", "warning");
@@ -146,26 +145,38 @@ export async function mergeAndResolve(
 				"--",
 			);
 			if (!changed) return;
-			if (
-				process.env.CIEL_PROTECTED_PATHS === "1" &&
-				changed
-					.split("\0")
-					.some((path) =>
-						path.split("/").some((part) => part === ".git" || part === "node_modules" || part.includes(".env")),
-					)
-			) {
+			if (process.env.CIEL_PROTECTED_PATHS === "1" && changed.split("\0").some(isProtectedPath)) {
 				ui.notify("O merge atingiria caminhos protegidos. Nenhuma alteração foi aplicada à árvore.", "warning");
 				return;
 			}
-			const merge = `Mesclar ${quoteName(upstream)} (${target}) em ${quoteName(branch)} sem commit? A árvore e o índice podem mudar.`;
+			// With no local commits the branch only moves forward: no merge commit and no conflicts are possible.
+			const fastForward =
+				(await git("merge-base", head, target).catch(() => {
+					signal.throwIfAborted();
+					return undefined;
+				})) === head;
+			const merge = fastForward
+				? `Avançar ${quoteName(branch)} até ${quoteName(upstream)} (${target}) por fast-forward? O ramo e a árvore serão atualizados.`
+				: `Mesclar ${quoteName(upstream)} (${target}) em ${quoteName(branch)} sem commit? A árvore e o índice podem mudar.`;
 			if (!(await ui.confirm("Git merge", merge, { signal })) || !(await unchanged())) return;
 			operation = "executar git merge";
-			try {
-				await git("merge", "--no-commit", "--no-ff", "--no-autostash", "--no-overwrite-ignore", "--", target);
-			} catch (error) {
-				if ((error as ExecFileException).code !== 1 || !(await pending())) throw error;
+			const options = fastForward ? ["--ff-only"] : ["--no-commit", "--no-ff"];
+			const code = await change(
+				["merge", ...options, "--no-autostash", "--no-overwrite-ignore", "--", target],
+				signal,
+				started,
+			);
+			// Exit 1 with MERGE_HEAD is a conflict for the user. Anything else leaves nothing worth keeping.
+			// The abort is cleanup for a merge already running: its review uses `started` too, so a user abort cannot skip it.
+			if (code !== 0 && !(code === 1 && (await pending()))) {
+				await change(["merge", "--abort"], started).catch(() => undefined);
+				throw new Error("git merge failed");
 			}
-			if (!(await pending())) return;
+			if (!(await pending())) {
+				signal.throwIfAborted();
+				if (fastForward) ui.notify("Fast-forward concluído.", "info");
+				return;
+			}
 		}
 
 		signal.throwIfAborted();
@@ -181,7 +192,7 @@ export async function mergeAndResolve(
 		for (const path of paths.split("\0")) {
 			if (!path) continue;
 			signal.throwIfAborted();
-			const ranges = await readRanges(resolve(cwd, path));
+			const ranges = await readRanges(resolve(root, path));
 			const name = quoteName(path);
 			const detail =
 				ranges.join("; ") || "no readable markers (ours/theirs ranges unavailable; inspect index stages)";
@@ -194,8 +205,11 @@ export async function mergeAndResolve(
 		}
 		signal.throwIfAborted();
 		return lines.join("\n");
-	} catch {
-		if (!signal.aborted && operation !== "inspecionar o repositório")
+	} catch (error) {
+		if (signal.aborted) return undefined;
+		// The policy's reason is trusted text. Git's own output never reaches the user.
+		if (error instanceof GitBlockedError) ui.notify(`Git bloqueado pela política: ${error.message}`, "warning");
+		else if (operation !== "inspecionar o repositório")
 			ui.notify(`Falha ao ${operation}. Verifique o estado do Git.`, "warning");
 		return undefined;
 	}

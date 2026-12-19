@@ -135,7 +135,12 @@ export class FooterComponent implements Component {
 		const modeText = mode ? sanitizeStatusText(mode) : "";
 		return {
 			left: [`${brand} ${theme.fg("dim", "·")} ${project}`, project],
-			right: modeText ? [modeText, modeText.split(" · ", 1)[0]].map((text) => theme.fg("accent", text)) : [],
+			// Narrower borders drop trailing segments first, so the plan count outlasts the instructions profile.
+			right: modeText
+				.split(" · ")
+				.map((_, i, parts) => parts.slice(0, parts.length - i).join(" · "))
+				.filter(Boolean)
+				.map((text) => theme.fg("accent", text)),
 		};
 	}
 

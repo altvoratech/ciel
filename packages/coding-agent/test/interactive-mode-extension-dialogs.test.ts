@@ -19,6 +19,8 @@ type DialogContext = {
 	programStatus: { setBlocked: ReturnType<typeof vi.fn> };
 	disposeActiveSelector: () => void;
 	toggleToolOutputExpansion: () => void;
+	keybindings: { matches: () => boolean };
+	settingsManager: { getExternalEditorCommand: () => string | undefined };
 };
 
 type DialogMethods = {
@@ -28,6 +30,7 @@ type DialogMethods = {
 		opts?: { blockedKind?: "permission" | "question" | "auth" },
 	): Promise<string | undefined>;
 	showExtensionConfirm(title: string, message: string, opts?: { signal?: AbortSignal }): Promise<boolean>;
+	showExtensionEditor(title: string, prefill?: string, opts?: { signal?: AbortSignal }): Promise<string | undefined>;
 	showExtensionCustom<T>(
 		factory: (tui: unknown, theme: unknown, keybindings: unknown, done: (result: T) => void) => Component,
 		options?: {
@@ -77,6 +80,8 @@ function createContext(): DialogContext & DialogMethods {
 		programStatus: { setBlocked: vi.fn() },
 		disposeActiveSelector: vi.fn(),
 		toggleToolOutputExpansion: vi.fn(),
+		keybindings: { matches: () => false },
+		settingsManager: { getExternalEditorCommand: () => undefined },
 	};
 	return new Proxy(context, {
 		get(target, key, receiver) {
@@ -118,6 +123,16 @@ describe("InteractiveMode extension dialogs", () => {
 		await expect(first).resolves.toBe(true);
 		expect(context.focused).toBe(context.editor);
 		expect(context.programStatus.setBlocked).toHaveBeenLastCalledWith("extension-dialog", undefined);
+	});
+
+	it("closes the extension editor when its signal aborts and resolves without text", async () => {
+		const context = createContext();
+		const controller = new AbortController();
+		const text = context.showExtensionEditor("Como refinar o plano?", undefined, { signal: controller.signal });
+		expect(context.extensionDialogs).toHaveLength(1);
+		controller.abort();
+		await expect(text).resolves.toBeUndefined();
+		expect(context.extensionDialogs).toEqual([]);
 	});
 
 	// Regression for #12439: the project trust prompt reported its folder and explanation lines as the message.

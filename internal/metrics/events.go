@@ -78,8 +78,8 @@ func known(value string, names ...string) string {
 
 func toolName(name string) string {
 	return known(name, "read", "write", "edit", "grep", "ls", "find", "bash", "powershell",
-		"secure_sudo", "codemode", "ciel_consulta", "ciel_skill_search", "ciel_map", "ciel_delegate", "subagent", "ask_question", "tasklist", "todo",
-		"ciel_history", "ciel_metrics")
+		"secure_sudo", "codemode", "ciel_consulta", "ciel_skill_search", "ciel_map", "ciel_delegate", "subagent", "ask_question", "tasklist",
+		"ciel_history", "ciel_metrics", "reload_runtime")
 }
 
 // CallID correlates a raw tool call with its session-scoped, opaque metric ID.

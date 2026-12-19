@@ -88,6 +88,8 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 				writeRawStdout(`${JSON.stringify(toJsonEvent(event))}\n`);
 			} else if (event.type === "ciel_plan_error") {
 				console.error(event.text);
+			} else if (event.type === "ciel_plan_complete") {
+				console.error(`Plano concluído: ${event.steps.length}/${event.steps.length} passos.`);
 			} else if (event.type === "ciel_status") {
 				localStatus = true;
 				writeRawStdout(`${event.text}\n`);

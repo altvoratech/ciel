@@ -166,40 +166,43 @@ describe("Ciel modes", () => {
 		await expect(h.session.prompt("go")).rejects.toThrow(/Reserved system prompt section: ciel-mode/);
 	});
 
-	it.each(["tui", "rpc"] as const)(
-		"asks for a choice or free text without granting permission in %s",
-		async (mode) => {
-			vi.stubEnv("CIEL_RPC_HEADLESS", "0");
-			vi.stubEnv("CIEL_RPC_WEB", "0");
-			h = await createHarness();
-			const select = vi
-				.fn()
-				.mockResolvedValueOnce("A")
-				.mockResolvedValueOnce("Escrever outra resposta")
-				.mockResolvedValueOnce(undefined);
-			const input = vi.fn().mockResolvedValueOnce("C").mockResolvedValueOnce("Permitir");
-			await h.session.bindExtensions({ mode, uiContext: createTestUiContext({ select, input }) });
-			await h.session.prompt("/ciel modo plan");
-			const args = { question: "Qual caminho?", options: ["A", "B"] };
-			const first = await invoke("ask_question", args);
-			expect(first.tools).toContain("ask_question");
-			expect(JSON.parse(getMessageText(first.result))).toEqual({ answered: true, answer: "A" });
-			expect(select.mock.calls[0][2].dialog).toEqual({ kind: "question" });
-			expect(select.mock.calls[0][1]).toEqual(["A", "B", "Escrever outra resposta"]);
-			expect(JSON.parse(getMessageText((await invoke("ask_question", args)).result))).toEqual({
-				answered: true,
-				answer: "C",
-			});
-			expect(getMessageText((await invoke("ask_question", { question: "Qual?" })).result)).toContain("Permitir");
-			const skipped = await invoke("ask_question", args);
-			expect(JSON.parse(getMessageText(skipped.result))).toEqual({ answered: false });
-			expect(input).toHaveBeenCalledTimes(2);
-			expect(h.session.getCallableToolNames()).not.toContain("ask_question");
-			expect(
-				h.sessionManager.getBranch().some((e) => e.type === "custom" && e.customType === "ciel-aprovacao"),
-			).toBe(false);
-		},
-	);
+	it("asks for a choice or free text without granting permission over interactive RPC", async () => {
+		vi.stubEnv("CIEL_RPC_HEADLESS", "0");
+		vi.stubEnv("CIEL_RPC_WEB", "0");
+		h = await createHarness();
+		const select = vi
+			.fn()
+			.mockResolvedValueOnce("1. A")
+			.mockResolvedValueOnce("3. Escrever outra resposta")
+			.mockResolvedValueOnce(undefined);
+		const input = vi.fn().mockResolvedValueOnce("C").mockResolvedValueOnce("Permitir");
+		await h.session.bindExtensions({ mode: "rpc", uiContext: createTestUiContext({ select, input }) });
+		await h.session.prompt("/ciel modo plan");
+		const args = { question: "Qual caminho?", options: [{ label: "A" }, { label: "B" }] };
+		const first = await invoke("ask_question", args);
+		expect(first.tools).toContain("ask_question");
+		expect(JSON.parse(getMessageText(first.result))).toEqual({
+			answered: true,
+			answer: "A",
+			index: 1,
+			wasCustom: false,
+		});
+		expect(select.mock.calls[0][2].dialog).toEqual({ kind: "question" });
+		expect(select.mock.calls[0][1]).toEqual(["1. A", "2. B", "3. Escrever outra resposta"]);
+		expect(JSON.parse(getMessageText((await invoke("ask_question", args)).result))).toEqual({
+			answered: true,
+			answer: "C",
+			wasCustom: true,
+		});
+		expect(getMessageText((await invoke("ask_question", { question: "Qual?" })).result)).toContain("Permitir");
+		const skipped = await invoke("ask_question", args);
+		expect(JSON.parse(getMessageText(skipped.result))).toEqual({ answered: false });
+		expect(input).toHaveBeenCalledTimes(2);
+		expect(h.session.getCallableToolNames()).not.toContain("ask_question");
+		expect(h.sessionManager.getBranch().some((e) => e.type === "custom" && e.customType === "ciel-aprovacao")).toBe(
+			false,
+		);
+	});
 
 	it("cancels an open question with the run and respects explicit tool lists", async () => {
 		h = await createHarness({ initialActiveToolNames: ["ask_question"], allowedToolNames: ["ask_question"] });
@@ -275,11 +278,18 @@ describe("Ciel modes", () => {
 		};
 		const live = widgetLines();
 		expect(live).toEqual(["Tasks: 1/2", "├─ ✓ Ler", "└─ ◉ Comparar"]);
+		// /tarefas opens an overlay in the terminal and publishes text everywhere else.
+		const taskText = async () => {
+			await h.session.bindExtensions({ mode: "rpc", uiContext: createTestUiContext() });
+			await h.session.prompt("/tarefas");
+			const text = h.eventsOfType("ciel_status").at(-1)?.text;
+			await h.session.bindExtensions({ mode: "tui", uiContext: ui });
+			return text;
+		};
 		const branch = manager.getLeafId()!;
 		await invoke("tasklist", { tasks: [] });
 		expect(setWidget).toHaveBeenLastCalledWith("ciel-tarefas", undefined);
-		await h.session.prompt("/ciel tarefas");
-		expect(h.eventsOfType("ciel_status").at(-1)?.text).toContain("No tasks");
+		expect(await taskText()).toContain("No tasks");
 		await h.session.navigateTree(branch);
 		expect(widgetLines()).toEqual(live);
 		await invoke("tasklist", { tasks: [{ content: " ", status: "pending" }] });
@@ -288,8 +298,7 @@ describe("Ciel modes", () => {
 		h = await createHarness({ sessionManager: SessionManager.open(manager.getSessionFile()!) });
 		await h.session.bindExtensions({ mode: "tui", uiContext: ui });
 		expect(widgetLines()).toEqual(live);
-		await h.session.prompt("/ciel tarefas");
-		expect(h.eventsOfType("ciel_status").at(-1)?.text).toContain("Completed · Ler");
+		expect(await taskText()).toContain("Completed · Ler");
 		expect((await invoke("tasklist", {})).result.details).toEqual({ tasks });
 	});
 
@@ -487,6 +496,78 @@ describe("Ciel modes", () => {
 			await expect(h.session.prompt("/ciel instrucoes off")).rejects.toThrow(/ociosa/);
 			await h.session.prompt("/ciel modo status");
 			expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("Modo Ciel: Planejamento");
+		} finally {
+			finish.resolve();
+			await turn;
+		}
+	});
+
+	it("switches mode with /analise, /plan and /build through the /ciel modo path and records ciel-modo", async () => {
+		h = await createHarness();
+		const modeEntries = () =>
+			h.sessionManager.getBranch().filter((e) => e.type === "custom" && e.customType === "ciel-modo");
+		const before = h.session.getActiveToolNames();
+		await h.session.prompt("/analise");
+		expect(h.session.cielMode).toBe("ask");
+		expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("Modo Ciel: Análise");
+		expect(modeEntries()).toHaveLength(1);
+		expect(modeEntries()[0]).toMatchObject({ data: { mode: "ask" } });
+		await h.session.prompt("/plan");
+		expect(h.session.cielMode).toBe("plan");
+		expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("Modo Ciel: Planejamento");
+		expect(modeEntries()).toHaveLength(2);
+		await h.session.prompt("/build");
+		expect(h.session.cielMode).toBe("build");
+		expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("Modo Ciel: Implementação");
+		expect(modeEntries()).toHaveLength(3);
+		expect(modeEntries()[2]).toMatchObject({ data: { mode: "build" } });
+		// The listers a read-only mode added leave again on the way back to Implementação.
+		expect(h.session.getActiveToolNames()).toEqual(before);
+		expect(h.session.messages).toEqual([]);
+	});
+
+	it("does not append a ciel-modo entry when the requested mode is already current", async () => {
+		h = await createHarness();
+		const modeEntries = () =>
+			h.sessionManager.getBranch().filter((e) => e.type === "custom" && e.customType === "ciel-modo");
+		await h.session.prompt("/build");
+		expect(modeEntries()).toHaveLength(0);
+		await h.session.prompt("/plan");
+		await h.session.prompt("/plan");
+		await h.session.prompt("/ciel modo plan");
+		expect(modeEntries()).toHaveLength(1);
+		await h.session.prompt("/ciel modo planejamento");
+		expect(modeEntries()).toHaveLength(1);
+		expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("Modo Ciel: Planejamento");
+	});
+
+	it("rejects arguments on the direct mode commands and refuses to queue them or run them while busy", async () => {
+		const ready = Promise.withResolvers<void>();
+		const finish = Promise.withResolvers<void>();
+		h = await createHarness({
+			extensionFactories: [
+				(pi) => {
+					pi.on("before_agent_start", async () => {
+						ready.resolve();
+						await finish.promise;
+					});
+				},
+			],
+		});
+		await expect(h.session.prompt("/plan status")).rejects.toThrow("Uso: /plan");
+		await expect(h.session.prompt("/build now")).rejects.toThrow("Uso: /build");
+		for (const name of ["analise", "plan", "build"]) {
+			await expect(h.session.steer(`/${name}`)).rejects.toThrow(/cannot be queued/);
+			await expect(h.session.followUp(`/${name}`)).rejects.toThrow(/cannot be queued/);
+		}
+		h.setResponses([fauxAssistantMessage("ok")]);
+		const turn = h.session.prompt("wait");
+		await ready.promise;
+		try {
+			await expect(h.session.prompt("/plan")).rejects.toThrow(/ociosa/);
+			await expect(h.session.prompt("/analise")).rejects.toThrow(/ociosa/);
+			await expect(h.session.prompt("/build")).rejects.toThrow(/ociosa/);
+			expect(h.session.cielMode).toBe("build");
 		} finally {
 			finish.resolve();
 			await turn;
@@ -759,7 +840,7 @@ describe("Ciel modes", () => {
 		});
 		await h.session.prompt("/planos");
 		expect(statuses.at(-1)).toContain("Nenhum plano salvo");
-		await expect(h.session.prompt("/plano executar")).rejects.toThrow("terminal interativo");
+		await expect(h.session.prompt("/plano executar")).rejects.toThrow("Nenhum plano pendente");
 
 		h.setResponses([fauxAssistantMessage("# Plano Local\n\n## Objetivo\n\nTestar.\n\n## Fase 1\n\nPasso 1.")]);
 		await h.session.prompt("crie um plano");

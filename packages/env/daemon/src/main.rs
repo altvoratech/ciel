@@ -170,7 +170,11 @@ impl Server {
             "write" => {
                 let path = field(json, "path")?;
                 let parents = json["parents"].as_bool().unwrap_or(true);
-                let file = fs::write(path, flag(json, "append"), parents, &payload)?;
+                let file = if flag(json, "noFollow") {
+                    fs::replace(path, parents, &payload)?
+                } else {
+                    fs::write(path, flag(json, "append"), parents, &payload)?
+                };
                 if !flag(json, "keep") {
                     return plain(Ok(json!({})));
                 }

@@ -2,6 +2,7 @@
 import { EventEmitter } from "node:events";
 import { constants } from "node:fs";
 import { access } from "node:fs/promises";
+import { dirname } from "node:path";
 import { PassThrough } from "node:stream";
 import { detectSupportedImageMimeType } from "../utils/mime.ts";
 import {
@@ -111,12 +112,12 @@ export class Executor {
 		return buffers.length === 1 ? buffers[0] : Buffer.concat(buffers);
 	}
 
-	private async writeFile(path: string, content: string): Promise<void> {
+	private async writeFile(path: string, content: string | Buffer, parents = false, noFollow = false): Promise<void> {
 		const conn = this.connection();
 		const bytes = Buffer.from(content);
 		const keep = bytes.length > chunkSize;
 		const { json } = await conn.request(
-			{ op: "write", path, append: false, parents: false, keep },
+			{ op: "write", path, append: false, parents, keep, noFollow },
 			{ payload: bytes.subarray(0, chunkSize) },
 		);
 		if (!keep) return;
@@ -128,6 +129,23 @@ export class Executor {
 		} finally {
 			await conn.request({ op: "close", handle });
 		}
+	}
+
+	/**
+	 * Write a file for a session feature that is not a tool call. Missing parent directories are created, then `mode` is set.
+	 * A symbolic link at `path`, or a file with other hard links, is refused instead of written through. The mode is set
+	 * by path afterwards, so a link swapped in after the write can still have its mode changed (not its bytes).
+	 */
+	async writeBytes(path: string, content: Buffer, mode: number): Promise<void> {
+		await this.writeFile(path, content, true, true);
+		const env = { PATH: process.env.PATH };
+		const code = await this.run(["chmod", mode.toString(8), "--", path], dirname(path), env, () => {});
+		if (code !== 0) throw new Error("Could not set file permissions");
+	}
+
+	/** Remove one file for a session feature that is not a tool call. */
+	async removeFile(path: string): Promise<void> {
+		await this.connection().request({ op: "rm", path, recursive: false, force: false });
 	}
 
 	private async readdir(path: string, directories?: Map<string, boolean>, signal?: AbortSignal): Promise<string[]> {

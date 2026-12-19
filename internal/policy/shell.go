@@ -201,6 +201,42 @@ func flag(args []string, short, long string) bool {
 	return false
 }
 
+var (
+	numericMode  = regexp.MustCompile(`^0?[0-7]?777$`)
+	symbolicMode = regexp.MustCompile(`^([ugoa]*)[+=][rwxXst]*w[rwxXst]*$`)
+)
+
+// worldWritable reports modes that let every user write: 777 and symbolic
+// clauses that add write for all or others (an empty who-list means all).
+func worldWritable(mode string) bool {
+	if numericMode.MatchString(mode) {
+		return true
+	}
+	for _, clause := range strings.Split(mode, ",") {
+		if m := symbolicMode.FindStringSubmatch(clause); m != nil && (m[1] == "" || strings.ContainsAny(m[1], "ao")) {
+			return true
+		}
+	}
+	return false
+}
+
+// modeOption returns the value of -m or --mode, or "" when absent.
+func modeOption(args []string) string {
+	for n, a := range args {
+		switch {
+		case a == "--":
+			return ""
+		case (a == "-m" || a == "--mode") && n+1 < len(args):
+			return args[n+1]
+		case strings.HasPrefix(a, "--mode="):
+			return strings.TrimPrefix(a, "--mode=")
+		case strings.HasPrefix(a, "-m") && !strings.HasPrefix(a, "--"):
+			return a[2:]
+		}
+	}
+	return ""
+}
+
 // Static hints in literal interpreter programs, not an attempt to evaluate arbitrary code.
 var riskyScript = regexp.MustCompile(`\b(unlink(Sync)?|rm(Sync)?|rmdir(Sync)?|rmtree|remove|system|exec(Sync)?)\s*(\(|\s)`)
 
@@ -378,8 +414,14 @@ func (i *inspection) files(c command) error {
 	var deletes, writes []string
 	recursive := flag(args, "rR", "--recursive")
 	forced := recursive && flag(args, "f", "--force")
-	if i.PermissionGate && i.Tool == "bash" && (c.head == "rm" && recursive ||
-		(c.head == "chmod" || c.head == "chown") && slices.ContainsFunc(pos, func(arg string) bool { return strings.Contains(arg, "777") })) {
+	gated := c.head == "rm" && recursive
+	switch c.head {
+	case "chmod":
+		gated = len(pos) > 0 && worldWritable(pos[0])
+	case "install", "mkdir":
+		gated = worldWritable(modeOption(args))
+	}
+	if i.PermissionGate && i.Tool == "bash" && gated {
 		i.add(Ask, "permission-gate", "Confirm recursive removal or permission change.", c.head, append([]string{c.cwd, c.head}, args...)...)
 	}
 	destructive := strings.HasPrefix(c.head, "mkfs.") || c.head == "mkfs"

@@ -1,28 +1,26 @@
 import { contentText } from "@earendil-works/pi-ai";
 import type { AssistantMessage } from "@earendil-works/pi-ai/compat";
 import { stripTerminalSequences, truncateToWidth } from "@earendil-works/pi-tui";
-import type { CielMode } from "./ciel-mode.ts";
 
 export const planStepsEntry = "ciel-plan-steps";
 
 // Neither reasoning nor fenced examples are plan instructions or progress reports.
-function publicLines(reply: AssistantMessage): string[] {
+function publicLines(text: string): string[] {
 	let fence: string | undefined;
-	return contentText(reply.content, "\n")
-		.split(/\r?\n/)
-		.filter((line) => {
-			const delimiter = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
-			if (fence) {
-				if (delimiter?.startsWith(fence) && line.trim() === delimiter) fence = undefined;
-				return false;
-			}
-			fence = delimiter;
-			return !delimiter;
-		});
+	return text.split(/\r?\n/).filter((line) => {
+		const delimiter = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+		if (fence) {
+			if (delimiter?.startsWith(fence) && line.trim() === delimiter) fence = undefined;
+			return false;
+		}
+		fence = delimiter;
+		return !delimiter;
+	});
 }
 
-export function extractPlanSteps(reply: AssistantMessage): string[] {
-	const lines = publicLines(reply);
+/** The numbered list under the last standalone `Plano:` heading of a reply or a saved plan. */
+export function extractPlanSteps(text: string): string[] {
+	const lines = publicLines(text);
 	const header = lines.findLastIndex((line) => /^ {0,3}(?:#{1,6}\s+)?\*{0,2}Plan(?:o)?:\*{0,2}\s*$/i.test(line));
 	if (header < 0) return [];
 	const steps: string[] = [];
@@ -56,19 +54,23 @@ export function extractPlanSteps(reply: AssistantMessage): string[] {
 	return steps;
 }
 
-/** Replayed only after the latest mode switch on the selected branch, including before compaction. */
-export class PlanMode {
-	readonly previous: CielMode;
-	steps: string[] = [];
+/** Valid steps from a stored entry, or none. */
+export function planSteps(data: unknown): string[] {
+	return Array.isArray(data) && data.every((s: unknown) => typeof s === "string" && s.trim()) ? data : [];
+}
+
+/** Steps proposed in Planning, then their progress in Implementação. Replayed after the latest mode switch on the branch, including before compaction. */
+export class PlanTracker {
+	steps: readonly string[];
 	revising = false;
 	readonly done = new Set<number>();
 
-	constructor(previous: CielMode) {
-		this.previous = previous;
+	constructor(steps: readonly string[] = []) {
+		this.steps = steps;
 	}
 
 	restoreSteps(data: unknown): void {
-		this.steps = Array.isArray(data) && data.every((s: unknown) => typeof s === "string" && s.trim()) ? data : [];
+		this.steps = planSteps(data);
 		// An empty revision supersedes the previous proposal until a valid replacement arrives.
 		this.revising = !this.steps.length;
 	}
@@ -79,7 +81,7 @@ export class PlanMode {
 
 	observe(reply: AssistantMessage): void {
 		if (this.complete || (reply.stopReason !== "stop" && reply.stopReason !== "toolUse")) return;
-		for (const line of publicLines(reply)) {
+		for (const line of publicLines(contentText(reply.content, "\n"))) {
 			if (!/^(?:\[done:\s*\d+\]\s*)+$/i.test(line)) continue;
 			for (const match of line.matchAll(/\d+/g)) {
 				const step = Number(match[0]);
@@ -89,11 +91,12 @@ export class PlanMode {
 	}
 
 	lines(compact = false): string[] {
-		if (this.revising) return ["Plano B: revisão pendente. Solicite uma nova proposta."];
-		const lines = [`Plano B: ${this.done.size}/${this.steps.length}`];
+		if (this.revising) return ["Plano: revisão pendente. Solicite uma nova proposta."];
+		if (!this.steps.length) return ["Plano: nenhum passo proposto ainda."];
+		const lines = [`Plano: ${this.done.size}/${this.steps.length}`];
 		for (const [i, step] of this.steps.entries()) {
 			if (compact && lines.length === 6) {
-				lines.push(`… mais ${this.steps.length - i} em /plan status`);
+				lines.push(`… mais ${this.steps.length - i} em /plano status`);
 				break;
 			}
 			const line = `${this.done.has(i + 1) ? "[x]" : "[ ]"} ${i + 1}. ${stripTerminalSequences(step)}`;
@@ -105,4 +108,9 @@ export class PlanMode {
 	remaining(): string {
 		return this.steps.flatMap((step, i) => (this.done.has(i + 1) ? [] : [`${i + 1}. ${step}`])).join("\n");
 	}
+}
+
+/** The completion card the terminal shows once every step is marked done. */
+export function planCompleteMarkdown(steps: readonly string[]): string {
+	return `**Plano concluído** · ${steps.length}/${steps.length}\n\n${steps.map((step, i) => `${i + 1}. ~~${step}~~`).join("\n")}`;
 }

@@ -226,3 +226,53 @@ it("loads user profiles and confirms project overrides before dispatch", async (
 	expect(prompts[1]).toContain(`Profile ${CONFIG_DIR_NAME}`);
 	expect(confirm).toHaveBeenCalledOnce();
 });
+
+it("records each child's last five tool calls with a summary, its usage and its failure", async () => {
+	const long = `echo ${"x".repeat(100)}`;
+	const reads = ["b.txt", "c.txt", "d.txt", "e.txt"].map((path) => call("read", { path }));
+	h.setResponses([
+		call("subagent", {
+			chain: [
+				{ agent: "worker", task: "explore" },
+				{ agent: "worker", task: "break" },
+			],
+		}),
+		call("read", { path: "a.txt" }),
+		call("bash", { command: long }),
+		...reads,
+		fauxAssistantMessage("explored"),
+		fauxAssistantMessage("", { stopReason: "error", errorMessage: "provider exploded" }),
+		done,
+	]);
+	await parent.prompt("run");
+	const { tasks } = parent.messages.findLast((m) => m.role === "toolResult")?.details as {
+		tasks: Array<{
+			status: string;
+			calls: number;
+			tokens: number;
+			toolCalls: Array<{ name: string; summary: string }>;
+			usage: { input: number; output: number; cacheRead: number; cacheWrite: number; cost: number };
+			error?: string;
+		}>;
+	};
+	for (const row of JSON.parse(result()))
+		expect(Object.keys(row).sort()).toEqual(
+			["agent", "answer", "calls", "cost", "durationMs", "model", "status", "tokens", "tools", "turns"].filter(
+				(key) => key !== "model" || key in row,
+			),
+		);
+	expect(JSON.parse(result()).map((row: { tools: string[] }) => row.tools)).toEqual([
+		["read", "bash", "read", "read", "read", "read"],
+		[],
+	]);
+	const explorer = tasks.find((t) => t.status === "ok");
+	const failed = tasks.find((t) => t.status === "error");
+	expect(explorer?.calls).toBe(6);
+	expect(explorer?.toolCalls.map((c) => c.name)).toEqual(["bash", "read", "read", "read", "read"]);
+	expect(explorer?.toolCalls.map((c) => c.summary).slice(1)).toEqual(["b.txt", "c.txt", "d.txt", "e.txt"]);
+	expect(explorer?.toolCalls[0].summary).toBe(`${long.slice(0, 59)}…`);
+	const usage = explorer?.usage;
+	expect(usage && usage.input + usage.output + usage.cacheRead + usage.cacheWrite).toBe(explorer?.tokens);
+	expect(usage?.output).toBeGreaterThan(0);
+	expect(failed).toMatchObject({ error: "provider exploded", toolCalls: [] });
+});

@@ -205,6 +205,15 @@ pub fn open_reader(path: &str, no_follow: bool) -> Result<File, Failure> {
     File::open(path).map_err(|error| Failure::io(&error, "open", path))
 }
 
+/// Replacement for `fs::replace`: a symbolic link is refused by a check of the path first, as `open_reader` does (not
+/// race-free). Other hard links are not checked on Windows.
+pub fn open_replace(path: &str) -> Result<File, Failure> {
+    if std::fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_symlink()) {
+        return Err(Failure::new("SYMLINK", "Refusing to follow a symbolic link").path(path));
+    }
+    open(path, OpenMode::Write).map_err(|error| Failure::io(&error, "open", path))
+}
+
 /// A directory opened to flush its names: Windows flushes a handle only with write access, and opens a file that way
 /// too, so the kind is checked first (a read-only file answers `ENOTDIR`, as on POSIX, not `EPERM`) and again on the
 /// opened handle (the path may have changed in between).

@@ -119,6 +119,7 @@ import {
 } from "../../core/model-resolver.ts";
 import { CredentialSynchronizationError } from "../../core/model-runtime.ts";
 import { DefaultPackageManager } from "../../core/package-manager.ts";
+import { planCompleteMarkdown } from "../../core/plan-mode.ts";
 import { compareProviders } from "../../core/preferred-providers.ts";
 import { findMatchingProviders } from "../../core/provider-matching.ts";
 import { RADIUS_PROVIDER_ID } from "../../core/radius.ts";
@@ -450,6 +451,9 @@ type LoginProviderCompletionOption = {
 const RADIUS_LOGIN_INTRO = "Radius is a service crafted for Pi by the builders of Pi, Earendil Works";
 // The Pi to Radius intro (easter-egg-radius.ts) is off: it plays neither on startup nor through /radius.
 const RADIUS_INTRO_ENABLED = false;
+
+const CIEL_ARGUMENTS = ["modo", "instrucoes", "mudancas", "trace", "reabrir"];
+const CIEL_MODE_ARGUMENTS = ["analise", "plan", "build", "status"];
 
 const AUTH_TYPE_ORDER = { oauth: 0, api_key: 1 } satisfies Record<AuthSelectorProvider["authType"], number>;
 
@@ -945,6 +949,28 @@ export class InteractiveMode {
 						value: level,
 						label: level,
 					}),
+				);
+			};
+		}
+
+		const cielCommand = slashCommands.find((command) => command.name === "ciel");
+		if (cielCommand) {
+			// The prefix is the whole argument text, so each value repeats what is already typed.
+			cielCommand.getArgumentCompletions = (prefix: string): AutocompleteItem[] | null => {
+				const modeArgument = /^modo\s+(\S*)$/i.exec(prefix);
+				if (modeArgument) {
+					return createFuzzyAutocompleteItems(
+						CIEL_MODE_ARGUMENTS,
+						modeArgument[1],
+						(value) => value,
+						(value) => ({ value: `modo ${value}`, label: value }),
+					);
+				}
+				return createFuzzyAutocompleteItems(
+					CIEL_ARGUMENTS,
+					prefix,
+					(value) => value,
+					(value) => ({ value, label: value }),
 				);
 			};
 		}
@@ -2963,7 +2989,7 @@ export class InteractiveMode {
 				this.ui.requestRender();
 			},
 			getEditorText: () => this.editor.getExpandedText?.() ?? this.editor.getText(),
-			editor: (title, prefill) => this.showExtensionEditor(title, prefill),
+			editor: (title, prefill, opts) => this.showExtensionEditor(title, prefill, opts),
 			addAutocompleteProvider: (factory) => {
 				this.autocompleteProviderWrappers.push(factory);
 				this.setupAutocompleteProvider();
@@ -3127,12 +3153,23 @@ export class InteractiveMode {
 	/**
 	 * Show a multi-line editor for extensions (with Ctrl+G support).
 	 */
-	private showExtensionEditor(title: string, prefill?: string): Promise<string | undefined> {
+	private showExtensionEditor(
+		title: string,
+		prefill?: string,
+		opts?: ExtensionUIDialogOptions,
+	): Promise<string | undefined> {
 		return new Promise((resolve) => {
+			if (opts?.signal?.aborted) {
+				resolve(undefined);
+				return;
+			}
 			const finish = (value: string | undefined) => {
+				opts?.signal?.removeEventListener("abort", onAbort);
 				this.removeExtensionDialog(editor);
 				resolve(value);
 			};
+			const onAbort = () => finish(undefined);
+			opts?.signal?.addEventListener("abort", onAbort, { once: true });
 			const editor = new ExtensionEditorComponent(
 				this.ui,
 				this.keybindings,
@@ -3819,6 +3856,19 @@ export class InteractiveMode {
 					this.footer.invalidate();
 					this.ui.requestRender();
 				}
+				break;
+
+			case "ciel_plan_complete":
+				this.addMessageToChat(
+					createCustomMessage(
+						"ciel-plan-complete",
+						planCompleteMarkdown(event.steps),
+						true,
+						undefined,
+						new Date().toISOString(),
+					),
+				);
+				this.ui.requestRender();
 				break;
 
 			case "session_info_changed":
@@ -7350,51 +7400,45 @@ export class InteractiveMode {
 			await this.session.prompt(request);
 			return;
 		}
+		if (action === "status") {
+			await this.session.prompt(text);
+			return;
+		}
 		if (action === "executar") {
-			const activePlan = this.getActiveLoadedPlan();
-			let planText = activePlan?.text ?? this.session.getCurrentPlanText();
-			let sourcePath = activePlan?.path;
-			let sourceTitle = activePlan?.title;
-			if (argument) {
-				try {
-					const found = resolveSavedPlan(argument, cwd, agentDir);
-					if (!found) {
-						this.showError(`Plano não encontrado: ${argument}`);
-						return;
-					}
-					sourcePath = found.path;
-					planText = found.text;
-					sourceTitle = found.title;
-				} catch (error) {
-					this.showError(`Falha ao abrir o plano: ${error instanceof Error ? error.message : String(error)}`);
-					return;
-				}
+			// Steps proposed in Planning run as they are; otherwise a saved plan is named by its path.
+			let path: string | undefined;
+			try {
+				path = argument ? resolveSavedPlan(argument, cwd, agentDir)?.path : this.getActiveLoadedPlan()?.path;
+			} catch (error) {
+				this.showError(`Falha ao abrir o plano: ${error instanceof Error ? error.message : String(error)}`);
+				return;
 			}
-			if (!planText) {
+			if (argument && !path) {
+				this.showError(`Plano não encontrado: ${argument}`);
+				return;
+			}
+			const planText = !path && !this.session.pendingPlanSteps.length && this.session.getCurrentPlanText();
+			if (!path && !planText && !this.session.pendingPlanSteps.length) {
 				this.showError("Nenhum plano para executar. Use /planos para escolher um plano salvo.");
 				return;
 			}
 			const confirmed = await this.showExtensionConfirm(
 				"Executar plano",
-				`Iniciar a implementação em modo Implementação?${sourcePath ? `\n${sourcePath}` : ""}`,
+				`Iniciar a implementação em modo Implementação?${path ? `\n${path}` : ""}`,
 			);
 			if (!confirmed) {
 				this.showStatus("Execução do plano cancelada.");
 				return;
 			}
-			if (!sourcePath) {
-				const saved = savePlan(planText, { cwd, agentDir });
-				sourcePath = saved.path;
-				sourceTitle = saved.title;
+			try {
+				if (planText) path = savePlan(planText, { cwd, agentDir }).path;
+				await this.session.prompt(path ? `/plano executar ${path}` : "/plano executar");
+			} catch (error) {
+				this.showError(error instanceof Error ? error.message : String(error));
 			}
-			if (this.session.cielMode !== "build") await this.session.prompt("/ciel modo build");
-			this.setLoadedPlan(sourcePath, planText, sourceTitle ?? "Plano");
-			await this.session.prompt(
-				`Leia e execute o plano salvo em ${sourcePath}. Antes de editar, confira arquivos e premissas atuais; use tasklist para acompanhar as etapas e verifique cada fase antes de concluir.`,
-			);
 			return;
 		}
-		this.showWarning(`Uso: /plano [abrir|salvar|exportar|revisar|executar] [nome ou instrução] · /planos`);
+		this.showWarning(`Uso: /plano [abrir|salvar|exportar|status|revisar|executar] [nome ou instrução] · /planos`);
 	}
 
 	private handleNameCommand(text: string): void {

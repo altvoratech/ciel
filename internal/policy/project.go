@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/altvoratech/ciel/internal/config"
@@ -60,6 +61,37 @@ func resolve(path string, links int) (string, error) {
 		dir = next
 	}
 	return dir, nil
+}
+
+// An environment file has `env` as a whole dot-separated word after a dot: .env, .env.local,
+// prod.env, app.env.local. Templates and source code that loads variables are not secrets.
+// Keep in sync with isProtectedPath in packages/coding-agent/src/core/git-runner.ts.
+var (
+	envFile     = regexp.MustCompile(`^(?:[^/]*\.)env(?:\.[^/]*)?$|^\.envrc$`)
+	envTemplate = regexp.MustCompile(`\.(?:example|sample|template)$`)
+	envCode     = regexp.MustCompile(`\.(?:[cm]?[jt]sx?|go|py|rs|rb|java|kt|php|cs|swift|sh)$`)
+)
+
+// protectedPath reports whether any component of path names Git metadata,
+// dependencies or an environment file.
+func protectedPath(path string) bool {
+	for part := range strings.SplitSeq(filepath.ToSlash(path), "/") {
+		part = strings.ToLower(part)
+		if part == ".git" || part == "node_modules" ||
+			envFile.MatchString(part) && !envTemplate.MatchString(part) && !envCode.MatchString(part) {
+			return true
+		}
+	}
+	return false
+}
+
+// Both the given and the resolved path count: a link may hide a protected name.
+func (i *inspection) protected(name, path string) bool {
+	if !i.ProtectedPaths || !protectedPath(name) && !protectedPath(path) {
+		return false
+	}
+	i.add(Deny, "protected-paths", "Protected path: write, edit and removal are not allowed.", path, path)
+	return true
 }
 
 func inside(path, root string) bool {
@@ -191,7 +223,7 @@ func (i *inspection) target(path string, deleting bool) (root string, outside bo
 
 func (i *inspection) write(cwd, name string) error {
 	path, err := canonical(cwd, name)
-	if err != nil || path == os.DevNull {
+	if err != nil || path == os.DevNull || i.protected(name, path) {
 		return err
 	}
 	root, _, err := i.target(path, false)
@@ -247,6 +279,9 @@ func (i *inspection) remove(cwd, name string, forced bool) error {
 		return err
 	}
 	path := filepath.Join(parent, base)
+	if i.protected(name, path) {
+		return nil
+	}
 	root, outside, err := i.target(path, true)
 	if err != nil {
 		return err

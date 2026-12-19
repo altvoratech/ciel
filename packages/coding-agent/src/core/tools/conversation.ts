@@ -35,24 +35,6 @@ export function storedTasks(details: unknown): Tasks | undefined {
 	return undefined;
 }
 
-const todosSchema = Type.Array(
-	Type.Object({ id: Type.Integer({ minimum: 1 }), text: Type.String({ minLength: 1 }), done: Type.Boolean() }),
-);
-export type Todos = Static<typeof todosSchema>;
-const todoSnapshot = Compile(Type.Object({ todos: todosSchema, nextId: Type.Integer({ minimum: 1 }) }));
-
-function storedTodos(details: unknown): Todos | undefined {
-	if (
-		todoSnapshot.Check(details) &&
-		details.nextId === details.todos.length + 1 &&
-		details.todos.every(
-			(item, index) => item.id === index + 1 && item.text.trim() && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(item.text),
-		)
-	)
-		return details.todos;
-	return undefined;
-}
-
 // Include entries before compaction. An unsuccessful call never replaces the list.
 function branchList<T>(
 	manager: ReadonlySessionManager,
@@ -75,8 +57,4 @@ function branchList<T>(
 
 export function branchTasks(manager: ReadonlySessionManager): Tasks {
 	return branchList(manager, "tasklist", storedTasks);
-}
-
-export function branchTodos(manager: ReadonlySessionManager): Todos {
-	return branchList(manager, "todo", storedTodos);
 }

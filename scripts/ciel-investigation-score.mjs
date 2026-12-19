@@ -1,6 +1,6 @@
 // Only the contents of successful results and the paths actually read count as observations.
 export function collectEvidence(results, args) {
-	return results.filter(m => !m.isError && m.toolName !== "ciel_delegate").map(m => {
+	return results.filter(m => !m.isError && m.toolName !== "ciel_delegate" && m.toolName !== "subagent").map(m => {
 		const text = m.content.filter(block => block.type === "text").map(block => block.text).join("\n");
 		const path = args.get(m.toolCallId)?.path;
 		return { tool: m.toolName, path, text, read: m.toolName === "read" && text.length > 0 };

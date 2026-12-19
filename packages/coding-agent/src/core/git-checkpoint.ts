@@ -1,16 +1,17 @@
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { constants } from "node:fs";
-import { copyFile, lstat, mkdtemp, open, realpath, rm, unlink } from "node:fs/promises";
+import { copyFile, lstat, mkdtemp, open, realpath, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
-import { promisify } from "node:util";
 import { CONFIG_DIR_NAME, getAgentDir, getPackageDir } from "../config.ts";
 import type { ExtensionUIContext } from "./extensions/types.ts";
+import { GitBlockedError, type GitRunner, GitUnavailableError, isProtectedPath } from "./git-runner.ts";
 
 interface FileState {
 	data: Buffer;
 	executable: boolean;
+	/** Permission bits. For a clean blob, what Git would create. */
+	mode: number;
 }
 
 type State = FileState | undefined;
@@ -22,6 +23,20 @@ interface Snapshot {
 	files: Map<string, State>;
 	bytes: number;
 }
+
+/** Writes restored files. Each call is reviewed by the policy; a refusal throws `GitBlockedError`. */
+export interface CheckpointFiles {
+	/** Create missing parent directories, write `content` and set the permission bits `mode`. */
+	write(path: string, content: Buffer, mode: number): Promise<void>;
+	remove(path: string): Promise<void>;
+}
+
+/** The directory is not inside a Git repository: nothing to checkpoint, and nothing to report. */
+class NotRepositoryError extends Error {}
+
+const fileLimit = 16 * 1024 * 1024;
+// The checkpoint reads Git with the repository's configuration only, and never touches the real index.
+const isolation = { GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" };
 
 function equal(a: State, b: State): boolean {
 	return a === b || (!!a && !!b && a.executable === b.executable && a.data.equals(b.data));
@@ -44,20 +59,33 @@ async function exclusions(root: string): Promise<string[]> {
 function allowed(root: string, name: string, excluded: string[]): boolean {
 	const path = resolve(root, name);
 	if (path !== root + sep + name || excluded.some((dir) => path === dir || path.startsWith(dir + sep))) return false;
-	return !path.split(sep).some((part) => part === ".git" || part === "node_modules" || part.includes(".env"));
+	return !isProtectedPath(path);
+}
+
+// A removed directory has no file in it. Anything else that is not a plain directory, such as a
+// symlink (even a dangling one) in place of it or of one of its parents, is never followed.
+async function directoryExists(dir: string): Promise<boolean> {
+	for (let current = dir; ; current = dirname(current)) {
+		const stat = await lstat(current).catch((error: NodeJS.ErrnoException) => {
+			if (error.code !== "ENOENT") throw error;
+		});
+		if (!stat) continue;
+		if (!stat.isDirectory() || (await realpath(current)) !== current) throw new Error("Unsafe directory");
+		return current === dir;
+	}
 }
 
 async function read(path: string): Promise<State> {
 	// Never follow a replacement directory, symlink or hard link into another file.
-	if ((await realpath(dirname(path))) !== dirname(path)) throw new Error("Unsafe directory");
+	if (!(await directoryExists(dirname(path)))) return undefined;
 	const stat = await lstat(path).catch((error: NodeJS.ErrnoException) => {
 		if (error.code !== "ENOENT") throw error;
 	});
 	if (!stat) return undefined;
-	if (!stat.isFile() || stat.nlink !== 1 || stat.size > 16 * 1024 * 1024) throw new Error("Unsupported file");
+	if (!stat.isFile() || stat.nlink !== 1 || stat.size > fileLimit) throw new Error("Unsupported file");
 	const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
 	try {
-		return { data: await file.readFile(), executable: !!(stat.mode & 0o100) };
+		return { data: await file.readFile(), executable: !!(stat.mode & 0o100), mode: stat.mode & 0o777 };
 	} finally {
 		await file.close();
 	}
@@ -65,43 +93,32 @@ async function read(path: string): Promise<State> {
 
 // Keep only deviations from the index in memory. Unchanged blobs can be read
 // from Git at fork time, but only while HEAD and the staged entries still match.
-async function snapshot(cwd: string, base?: Snapshot, signal?: AbortSignal): Promise<Snapshot> {
-	const root = await realpath(cwd);
+async function snapshot(cwd: string, git: GitRunner, signal: AbortSignal, base?: Snapshot): Promise<Snapshot> {
+	const located = await git
+		.read(["-C", cwd, "rev-parse", "--show-toplevel", "--absolute-git-dir"], signal, { env: isolation })
+		.catch((error: unknown) => {
+			if (error instanceof GitUnavailableError) throw new NotRepositoryError();
+			throw error;
+		});
+	const [top, gitDir, ...extra] = located.split("\n");
+	if (extra.length) throw new Error("Expected Git root");
+	// The session may run in a subdirectory: the checkpoint covers the whole repository.
+	const root = await realpath(top);
 	const dir = await mkdtemp(join(tmpdir(), "ciel-checkpoint-"));
 	const indexPath = join(dir, "index");
-	const git = async (...args: string[]) => {
-		const { stdout } = await promisify(execFile)(
-			"git",
-			["--no-pager", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", ...args],
-			{
-				cwd: root,
-				env: {
-					PATH: process.env.PATH,
-					GIT_INDEX_FILE: indexPath,
-					GIT_ALLOW_PROTOCOL: "",
-					GIT_NO_LAZY_FETCH: "1",
-					GIT_CONFIG_NOSYSTEM: "1",
-					GIT_CONFIG_GLOBAL: "/dev/null",
-				},
-				signal,
-				timeout: 10000,
-				encoding: "buffer",
-				maxBuffer: 16 * 1024 * 1024,
-			},
-		);
-		return stdout;
-	};
+	const env = { ...isolation, GIT_INDEX_FILE: indexPath };
+	const query = (args: string[]) => git.read(["-C", root, ...args], signal, { env, maxBytes: fileLimit });
+	const bytes = (args: string[]) => git.bytes(["-C", root, ...args], signal, { env, maxBytes: fileLimit });
 	try {
-		const [top, gitDir, ...extra] = (await git("rev-parse", "--show-toplevel", "--absolute-git-dir"))
-			.toString()
-			.split("\n");
-		if (root !== top || extra.length !== 1) throw new Error("Expected Git root");
-		await copyFile(join(gitDir, "index"), indexPath);
+		// A repository without staged files has no index yet: Git reads a missing index file as empty.
+		await copyFile(join(gitDir, "index"), indexPath).catch((error: NodeJS.ErrnoException) => {
+			if (error.code !== "ENOENT") throw error;
+		});
 		// Even a read-only diff can execute a repository's filter driver.
-		if ((await git("config", "--name-only", "--list")).toString().match(/^filter\..*\.(process|clean|smudge)$/im))
+		if ((await query(["config", "--name-only", "--list"])).match(/^filter\..*\.(process|clean|smudge)$/im))
 			throw new Error("External Git filters");
 		const [head, branch, ...rows] = (
-			await git(
+			await query([
 				"status",
 				"--porcelain=v2",
 				"--branch",
@@ -109,11 +126,9 @@ async function snapshot(cwd: string, base?: Snapshot, signal?: AbortSignal): Pro
 				"--ignore-submodules=all",
 				"--no-renames",
 				"-z",
-			)
-		)
-			.toString()
-			.split("\0");
-		const entries = await git("ls-files", "-v", "--stage", "-z");
+			])
+		).split("\0");
+		const entries = await bytes(["ls-files", "-v", "--stage", "-z"]);
 		const index = createHash("sha256").update(entries).digest("hex");
 		const result: Snapshot = { root, head, branch, index, files: new Map(), bytes: 0 };
 		if (base && (base.root !== root || base.index !== index || base.head !== head || base.branch !== branch))
@@ -131,24 +146,25 @@ async function snapshot(cwd: string, base?: Snapshot, signal?: AbortSignal): Pro
 			const match = /^1 .[^.] (?:\S+ ){6}(.+)$/s.exec(row);
 			if (match) dirty.add(match[1]);
 		}
-		let bytes = 0;
+		let total = 0;
 		for (const name of dirty) {
-			signal?.throwIfAborted();
-			if (!tracked.has(name)) continue;
+			signal.throwIfAborted();
+			const executable = tracked.get(name);
+			if (executable === undefined) continue;
 			const current = await read(join(root, name));
-			bytes += current?.data.length ?? 0;
+			total += current?.data.length ?? 0;
 			result.files.set(name, current);
 			if (base && !base.files.has(name)) {
 				// A global filter (e.g. LFS) may be unavailable in the isolated Git environment.
-				const attr = await git("check-attr", "-z", "filter", "--", name);
-				if (attr.toString().split("\0")[2] !== "unspecified") throw new Error("Filtered file");
-				const data = await git("cat-file", "--filters", `:${name}`);
-				bytes += data.length;
-				base.files.set(name, { data, executable: tracked.get(name)! });
+				const attr = await query(["check-attr", "-z", "filter", "--", name]);
+				if (attr.split("\0")[2] !== "unspecified") throw new Error("Filtered file");
+				const data = await bytes(["cat-file", "--filters", `:${name}`]);
+				total += data.length;
+				base.files.set(name, { data, executable, mode: executable ? 0o755 : 0o644 });
 			}
-			if (bytes > 64 * 1024 * 1024) throw new Error("Checkpoint too large");
+			if (total > 64 * 1024 * 1024) throw new Error("Checkpoint too large");
 		}
-		result.bytes = bytes;
+		result.bytes = total;
 		return result;
 	} finally {
 		await rm(dir, { recursive: true, force: true });
@@ -158,11 +174,35 @@ async function snapshot(cwd: string, base?: Snapshot, signal?: AbortSignal): Pro
 export class GitCheckpoints {
 	private readonly entries = new Map<string, Snapshot>();
 	private bytes = 0;
+	// A failure that persists would otherwise warn on every message.
+	private warned?: string;
 
-	async capture(cwd: string, entryId: string, signal?: AbortSignal): Promise<void> {
-		if (signal?.aborted || this.entries.has(entryId)) return;
-		const saved = await snapshot(cwd, undefined, signal).catch(() => undefined);
-		if (!saved || signal?.aborted || this.entries.has(entryId)) return;
+	/** Remember the working tree before a user message. A tree that cannot be remembered is reported through `ui`. */
+	async capture(
+		cwd: string,
+		entryId: string,
+		ui: Pick<ExtensionUIContext, "notify">,
+		git: GitRunner,
+		signal: AbortSignal,
+	): Promise<void> {
+		if (signal.aborted || this.entries.has(entryId)) return;
+		let saved: Snapshot;
+		try {
+			saved = await snapshot(cwd, git, signal);
+		} catch (error) {
+			if (signal.aborted || error instanceof NotRepositoryError) return;
+			const reason = error instanceof Error ? error.message : String(error);
+			if (reason !== this.warned) {
+				this.warned = reason;
+				ui.notify(
+					`Os arquivos não puderam ser guardados para restauração (${reason}). Esta mensagem não terá ponto de restauração.`,
+					"warning",
+				);
+			}
+			return;
+		}
+		this.warned = undefined;
+		if (signal.aborted || this.entries.has(entryId)) return;
 		this.entries.set(entryId, saved);
 		this.bytes += saved.bytes;
 		// Dirty worktrees can otherwise retain another copy of the same large files every turn.
@@ -173,58 +213,70 @@ export class GitCheckpoints {
 		}
 	}
 
-	async offer(cwd: string, entryId: string, ui: ExtensionUIContext): Promise<void> {
+	/** Offer, file by file, to restore the working tree to its state before the message. `signal` ends the offer. */
+	async offer(
+		cwd: string,
+		entryId: string,
+		ui: ExtensionUIContext,
+		git: GitRunner,
+		files: CheckpointFiles,
+		signal: AbortSignal,
+	): Promise<void> {
 		const saved = this.entries.get(entryId);
 		if (!saved) return;
 		// Materialize clean blobs only for this offer, never mutate the saved checkpoint.
 		const base = { ...saved, files: new Map(saved.files) };
+		let restored = 0;
 		try {
-			const current = await snapshot(cwd, base);
+			const current = await snapshot(cwd, git, signal, base);
 			const selected: string[] = [];
 			for (const [name, state] of current.files) {
+				signal.throwIfAborted();
 				const target = base.files.get(name);
 				if (equal(target, state)) continue;
 				const action = !target ? "Remover" : state ? "Sobrescrever" : "Recriar";
 				const label = JSON.stringify(name).replace(/[\p{Cc}\p{Cf}]/gu, "?");
-				if (
-					(await ui.confirm(
-						"Restaurar arquivo ao estado anterior à mensagem?",
-						`${action} ${label} na árvore de trabalho? Isso pode descartar alterações de outras pessoas. O índice e arquivos não rastreados serão preservados.`,
-					)) === true
-				)
-					selected.push(name);
+				const confirmed = await ui.confirm(
+					"Restaurar arquivo ao estado anterior à mensagem?",
+					`${action} ${label} na árvore de trabalho? Isso pode descartar alterações de outras pessoas. O índice e arquivos não rastreados serão preservados.`,
+					{ signal },
+				);
+				if (confirmed === true) selected.push(name);
 			}
+			signal.throwIfAborted();
 			if (!selected.length) return;
-			const checked = await snapshot(cwd, base);
+			const checked = await snapshot(cwd, git, signal, base);
 			for (const name of selected) {
 				if (!checked.files.has(name) || !equal(current.files.get(name), checked.files.get(name)))
 					throw new Error("File changed");
 			}
 			for (const name of selected) {
+				signal.throwIfAborted();
 				const path = join(base.root, name);
 				const state = current.files.get(name);
 				if (!equal(state, await read(path))) throw new Error("File changed");
 				const target = base.files.get(name);
-				if (!target) {
-					await unlink(path);
+				try {
+					if (!target) await files.remove(path);
+					else {
+						// Keep the permissions of a file that exists; a recreated file gets what Git would create.
+						const mode = state ? (target.executable ? state.mode | 0o111 : state.mode & ~0o111) : target.mode;
+						await files.write(path, target.data, mode);
+					}
+				} catch (error) {
+					signal.throwIfAborted();
+					if (!(error instanceof GitBlockedError)) throw error;
+					ui.notify(`Arquivo não restaurado: ${JSON.stringify(name)}. ${error.message}`, "warning");
 					continue;
 				}
-				const flags =
-					constants.O_WRONLY | constants.O_NOFOLLOW | (state ? 0 : constants.O_CREAT | constants.O_EXCL);
-				const file = await open(path, flags);
-				try {
-					const stat = await file.stat();
-					if (!stat.isFile() || stat.nlink !== 1) throw new Error("Unsafe file");
-					await file.writeFile(target.data);
-					await file.truncate(target.data.length);
-					if (target.executable !== !!(stat.mode & 0o100))
-						await file.chmod(target.executable ? stat.mode | 0o111 : stat.mode & ~0o111);
-				} finally {
-					await file.close();
-				}
+				restored++;
 			}
-			ui.notify(`Arquivos restaurados: ${selected.length}.`, "info");
+			if (restored) ui.notify(`Arquivos restaurados: ${restored}.`, "info");
 		} catch {
+			if (signal.aborted) {
+				if (restored) ui.notify(`Restauração interrompida após ${restored} arquivo(s).`, "warning");
+				return;
+			}
 			ui.notify(
 				"Restauração interrompida. Confira o estado do Git e dos arquivos antes de tentar novamente.",
 				"warning",

@@ -1,0 +1,229 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
+import { stripTerminalSequences, visibleWidth } from "@earendil-works/pi-tui";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { VirtualTerminal } from "../../../tui/test/virtual-terminal.ts";
+import { ENV_AGENT_DIR } from "../../src/config.ts";
+import type { ExtensionUIContext, ToolRenderContext } from "../../src/core/extensions/types.ts";
+import { KeybindingsManager } from "../../src/core/keybindings.ts";
+import { BUILTIN_SLASH_COMMANDS } from "../../src/core/slash-commands.ts";
+import { tasklist } from "../../src/core/tools/tasklist.ts";
+import { createInteractiveTui } from "../../src/modes/interactive/interactive-mode.ts";
+import { getThemeByName } from "../../src/modes/interactive/theme/theme.ts";
+import { createHarness, createTestUiContext, getToolResult, type Harness } from "./harness.ts";
+
+let home: string;
+let h: Harness;
+beforeEach(() => {
+	home = mkdtempSync(join(tmpdir(), "ciel-tasklist-"));
+	vi.stubEnv(ENV_AGENT_DIR, join(home, "profile"));
+});
+afterEach(async () => {
+	await h?.session.flushRunTrace();
+	h?.cleanup();
+	rmSync(home, { recursive: true, force: true });
+});
+
+type Task = { content: string; status: "pending" | "in_progress" | "completed" | "blocked" };
+
+async function save(tasks: Task[]) {
+	h.setResponses([
+		fauxAssistantMessage(fauxToolCall("tasklist", { tasks }), { stopReason: "toolUse" }),
+		fauxAssistantMessage("done"),
+	]);
+	await h.session.prompt("tarefas");
+	return getToolResult(h, "tasklist");
+}
+
+const many: Task[] = [
+	{ content: "Ler", status: "completed" },
+	{ content: "Comparar", status: "in_progress" },
+	{ content: "Esperar", status: "blocked" },
+	...Array.from({ length: 5 }, (_, i): Task => ({ content: `Tarefa ${i + 4}`, status: "pending" })),
+];
+
+/** Opens `/tarefas` in a TUI whose overlay receives `steps` (keys, or checks of the render). */
+async function openPanel(
+	keys: KeybindingsManager,
+	steps: Array<string | ((screen: string, rows: string[]) => void)>,
+	rows = 10,
+) {
+	const tui = createInteractiveTui({
+		tuiMode: "regular",
+		showHardwareCursor: false,
+		logDirectory: h.tempDir,
+		terminal: new VirtualTerminal(60, rows),
+	});
+	let opened = 0;
+	const custom: ExtensionUIContext["custom"] = (factory) =>
+		new Promise((resolve, reject) => {
+			opened++;
+			Promise.resolve(factory(tui, getThemeByName("ciel")!, keys, resolve))
+				.then((view) => {
+					for (const step of steps) {
+						if (typeof step === "string") view.handleInput?.(step);
+						else {
+							const lines = view.render(60).map((line) => stripTerminalSequences(line).trimEnd());
+							step(lines.join("\n"), lines);
+						}
+					}
+				})
+				.catch(reject);
+		});
+	await h.session.bindExtensions({ mode: "tui", uiContext: createTestUiContext({ custom }) });
+	const before = h.session.messages.length;
+	await h.session.prompt("/tarefas");
+	expect(h.session.messages).toHaveLength(before);
+	return opened;
+}
+
+it("registers only tasklist as the checklist tool and lists /tarefas instead of /todos", async () => {
+	h = await createHarness({ initialActiveToolNames: ["todo", "tasklist"] });
+	expect(h.session.getToolDefinition("todo")).toBeUndefined();
+	expect(h.session.getActiveToolNames()).not.toContain("todo");
+	expect(h.session.getActiveToolNames()).toContain("tasklist");
+	const names = BUILTIN_SLASH_COMMANDS.map((command) => command.name);
+	expect(names).toContain("tarefas");
+	expect(names).not.toContain("todos");
+	expect(BUILTIN_SLASH_COMMANDS.find((command) => command.name === "ciel")?.argumentHint).not.toContain("tarefas");
+});
+
+it("refuses arguments to /tarefas like the mode commands do", async () => {
+	h = await createHarness({ initialActiveToolNames: ["tasklist"] });
+	await h.session.bindExtensions({ mode: "rpc", uiContext: createTestUiContext() });
+	await expect(h.session.prompt("/tarefas foo")).rejects.toThrow("Uso: /tarefas");
+	await expect(h.session.prompt("/plan extra")).rejects.toThrow("Uso: /plan");
+});
+
+it("refuses to queue /tarefas behind a running turn", async () => {
+	h = await createHarness({ initialActiveToolNames: ["tasklist"] });
+	await h.session.bindExtensions({ mode: "rpc", uiContext: createTestUiContext() });
+	await expect(h.session.followUp("/tarefas")).rejects.toThrow("cannot be queued");
+});
+
+it("publishes the Tree summary in print and RPC mode, and says so when the branch is empty", async () => {
+	h = await createHarness({ initialActiveToolNames: ["tasklist"] });
+	await h.session.bindExtensions({ mode: "print" });
+	await h.session.prompt("/tarefas");
+	expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("No tasks on this branch.");
+	await save(many.slice(0, 2));
+	await h.session.prompt("/tarefas");
+	const text = h.eventsOfType("ciel_status").at(-1)?.text;
+	expect(text).toContain("Tasks: 1/2");
+	expect(text).toContain("✓ Completed · Ler");
+	expect(text).toContain("◉ In progress · Comparar");
+	await h.session.bindExtensions({ mode: "rpc", uiContext: createTestUiContext() });
+	await h.session.prompt("/tarefas");
+	expect(h.eventsOfType("ciel_status").at(-1)?.text).toContain("Completed · Ler");
+});
+
+it("moves the old /ciel tarefas alias away while /ciel keeps its other commands", async () => {
+	h = await createHarness({ initialActiveToolNames: ["tasklist"] });
+	await h.session.bindExtensions({ mode: "print" });
+	await save(many.slice(0, 2));
+	await h.session.prompt("/ciel tarefas");
+	const text = h.eventsOfType("ciel_status").at(-1)?.text;
+	expect(text).toContain("Uso:");
+	expect(text).not.toContain("tarefas");
+	expect(text).not.toContain("Completed · Ler");
+});
+
+it("opens a scrollable Tree panel over the branch tasks and closes with the Esc default", async () => {
+	h = await createHarness({ initialActiveToolNames: ["tasklist"] });
+	await save(many);
+	const opened = await openPanel(new KeybindingsManager(), [
+		(screen, rows) => {
+			expect(screen).toContain("Tasks: 1/8");
+			expect(screen).toContain("✓ Completed · Ler");
+			expect(screen).toContain("◉ In progress · Comparar");
+			expect(screen).toContain("! Blocked · Esperar");
+			expect(screen).not.toContain("Tarefa 8");
+			expect(rows.length).toBeLessThan(10);
+		},
+		"\x1b[6~",
+		(screen) => {
+			expect(screen).toContain("○ Pending · Tarefa 8");
+			expect(screen).toContain("earlier");
+		},
+		"\x1b[5~",
+		(screen) => expect(screen).toContain("Completed · Ler"),
+		"\x1b",
+	]);
+	expect(opened).toBe(1);
+});
+
+it("closes with the configured cancel key and not with the replaced default", async () => {
+	h = await createHarness({ initialActiveToolNames: ["tasklist"] });
+	await save(many);
+	let closed = false;
+	const keys = new KeybindingsManager({ "tui.select.cancel": "q" });
+	const custom: ExtensionUIContext["custom"] = (factory) =>
+		new Promise((resolve, reject) => {
+			const tui = createInteractiveTui({
+				tuiMode: "regular",
+				showHardwareCursor: false,
+				logDirectory: h.tempDir,
+				terminal: new VirtualTerminal(60, 10),
+			});
+			Promise.resolve(
+				factory(tui, getThemeByName("ciel")!, keys, (value) => {
+					closed = true;
+					resolve(value);
+				}),
+			)
+				.then((view) => {
+					view.handleInput?.("\x1b");
+					expect(closed).toBe(false);
+					expect(stripTerminalSequences(view.render(60).join("\n"))).toContain("Tasks: 1/8");
+					expect(view.render(12).every((line) => visibleWidth(line) <= 12)).toBe(true);
+					view.handleInput?.("q");
+				})
+				.catch(reject);
+		});
+	await h.session.bindExtensions({ mode: "tui", uiContext: createTestUiContext({ custom }) });
+	await h.session.prompt("/tarefas");
+	expect(closed).toBe(true);
+});
+
+it("shows a message instead of a list when the branch has no tasks", async () => {
+	h = await createHarness({ initialActiveToolNames: ["tasklist"] });
+	await openPanel(new KeybindingsManager(), [
+		(screen) => expect(screen).toContain("No tasks on this branch."),
+		"\x1b",
+	]);
+});
+
+const plainTheme = { fg: (_color: string, text: string) => text, bold: (text: string) => text } as never;
+
+function callContext(args: unknown): ToolRenderContext {
+	return {
+		args,
+		state: {},
+		lastComponent: undefined,
+		invalidate: () => {},
+		toolCallId: "test",
+		cwd: "/tmp",
+		executionStarted: true,
+		argsComplete: true,
+		isPartial: false,
+		expanded: false,
+		showImages: false,
+		isError: false,
+		durationMs: undefined,
+		outputPad: 0,
+		framed: true,
+		keyText: () => "",
+		keyHint: (_keybinding, description) => description,
+	};
+}
+
+it("renders the call with the completed count and the first task in progress", () => {
+	const render = (args: Parameters<NonNullable<typeof tasklist.renderCall>>[0]) =>
+		tasklist.renderCall?.(args, plainTheme, callContext(args)).render(200).join("\n").trimEnd();
+	expect(render({ tasks: many })).toBe("Tasks 1/8 · Comparar");
+	expect(render({ tasks: [{ content: "Ler", status: "completed" }] })).toBe("Tasks 1/1");
+	expect(render({})).toBe("Tasks");
+	expect(render({ tasks: [] })).toBe("Tasks");
+});

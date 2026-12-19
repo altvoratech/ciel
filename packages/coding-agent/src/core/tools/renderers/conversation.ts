@@ -4,7 +4,7 @@ import type { Theme } from "../../../modes/interactive/theme/theme.ts";
 import { getTreeTheme } from "../../../modes/interactive/theme/tree.ts";
 import type { ExtensionUIContext, ToolRenderContext, ToolRenderers } from "../../extensions/types.ts";
 import type { ReadonlySessionManager } from "../../session-manager.ts";
-import { branchTasks, storedTasks, type Tasks, type Todos } from "../conversation.ts";
+import { branchTasks, storedTasks, type Tasks } from "../conversation.ts";
 import { getTextOutput, toolActivity } from "../render-utils.ts";
 
 const labels = { pending: "Pending", in_progress: "In progress", completed: "Completed", blocked: "Blocked" };
@@ -14,7 +14,7 @@ function progress(tasks: Tasks): string {
 	return `Tasks: ${tasks.filter((task) => task.status === "completed").length}/${tasks.length}`;
 }
 
-/** Tree rows shared by the transcript list and the persistent todo dock above the editor. */
+/** Tree rows shared by the transcript list, the `/tarefas` overlay and the persistent dock above the editor. */
 function taskRows(tasks: Tasks, limit = tasks.length, start = 0, withLabels = false): TreeRow[] {
 	const visible = tasks.slice(start, start + limit);
 	const rows: TreeRow[] = [];
@@ -56,15 +56,6 @@ export function showTasks(ui: ExtensionUIContext, manager: ReadonlySessionManage
 	ui.setWidget("ciel-tarefas", (_tui, theme) => taskPanel(tasks, taskRows(tasks, limit, start), theme, true));
 }
 
-function renderers(title: string, format: NonNullable<ToolRenderers["renderResult"]>): ToolRenderers {
-	return {
-		renderCall(_args, theme, context) {
-			return new Text(toolActivity(context, theme) + theme.fg("toolTitle", theme.bold(title)), 0, 0);
-		},
-		renderResult: format,
-	};
-}
-
 function textResult(output: string, expanded: boolean, theme: Theme, context: ToolRenderContext<unknown, unknown>) {
 	const lines = output.split("\n");
 	const preview =
@@ -74,18 +65,12 @@ function textResult(output: string, expanded: boolean, theme: Theme, context: To
 	return new Text(theme.fg(context.isError ? "error" : "toolOutput", preview), 0, 0);
 }
 
-export function formatTodos(todos: Todos): string {
-	if (!todos.length) return "No todos on this branch.";
-	return [
-		`Todos: ${todos.filter((t) => t.done).length}/${todos.length} completed`,
-		...todos.map((t) => `[${t.done ? "x" : " "}] #${t.id}: ${t.text}`),
-	].join("\n");
-}
-
-export function showTodos(ui: ExtensionUIContext, todos: Todos): Promise<void> {
+/** The `/tarefas` overlay: the branch's tasks as the Tree used in the transcript, scrolled by page. */
+export function browseTasks(ui: ExtensionUIContext, manager: ReadonlySessionManager): Promise<void> {
+	const tasks = branchTasks(manager);
 	return ui.custom<void>((tui, theme, keys, done) => {
 		let start = 0;
-		const completed = todos.filter((t) => t.done).length;
+		// The header, the footer and the "earlier"/"more" rows stay outside the window.
 		const pageSize = () => Math.max(1, tui.terminal.rows - 6);
 		return {
 			handleInput(data) {
@@ -100,50 +85,117 @@ export function showTodos(ui: ExtensionUIContext, todos: Todos): Promise<void> {
 			invalidate() {},
 			render(width) {
 				const size = pageSize();
-				start = Math.max(0, Math.min(start, todos.length - size));
-				const lines = [theme.fg("accent", `Pendências · ${completed}/${todos.length} concluídas`)];
-				if (!todos.length) lines.push(theme.fg("dim", "Nenhuma pendência neste ramo."));
-				for (const item of todos.slice(start, start + size)) {
-					const mark = item.done ? theme.fg("success", "✓") : theme.fg("dim", "○");
-					lines.push(
-						`${mark} ${theme.fg("accent", `#${item.id}`)} ${theme.fg(item.done ? "dim" : "text", item.text)}`,
-					);
-				}
+				start = Math.max(0, Math.min(start, tasks.length - size));
+				const body = tasks.length
+					? taskPanel(tasks, taskRows(tasks, size, start, true), theme, true).render(width)
+					: [theme.fg("dim", formatTasks(tasks))];
 				const scroll =
-					todos.length > size ? `${keyText("tui.select.up")}/${keyText("tui.select.down")} navegar · ` : "";
-				lines.push(theme.fg("dim", `${scroll}${keyText("tui.select.cancel")} fechar`));
+					tasks.length > size ? `${keyText("tui.select.up")}/${keyText("tui.select.down")} navegar · ` : "";
+				const lines = [...body, theme.fg("dim", `${scroll}${keyText("tui.select.cancel")} fechar`)];
 				return lines.map((line) => truncateToWidth(line, width));
 			},
 		};
 	});
 }
 
-export const todoRenderers = renderers("Todo", (result, options, theme, context) =>
-	textResult(getTextOutput(result, context.showImages), options.expanded, theme, context),
-);
+/** The last choice of every question: it opens the inline editor or the free-text input. */
+export const otherAnswer = "Escrever outra resposta";
 
-export const questionRenderers = renderers("Question", (result, options, theme, context) => {
-	const details = result.details;
-	if (
-		context.isError ||
-		!details ||
-		typeof details !== "object" ||
-		!("question" in details) ||
-		typeof details.question !== "string"
+// Arguments stream in partially and details come from stored sessions: read them as unknown.
+function field(value: unknown, key: string): unknown {
+	return typeof value === "object" && value !== null && key in value ? value[key as keyof typeof value] : undefined;
+}
+
+function text(value: unknown): string | undefined {
+	return typeof value === "string" ? value : undefined;
+}
+
+function askedLines(value: unknown, theme: Theme): string[] {
+	const question = text(field(value, "question"));
+	if (!question) return [];
+	const id = text(field(value, "id"));
+	const lines = [theme.fg("muted", id ? `${id}: ${question}` : question)];
+	const options = field(value, "options");
+	const labels = Array.isArray(options) ? options.flatMap((option) => text(field(option, "label")) ?? []) : [];
+	if (labels.length) {
+		if (field(value, "allowOther") !== false) labels.push(otherAnswer);
+		lines.push(theme.fg("dim", `  Opções: ${labels.map((label, i) => `${i + 1}. ${label}`).join(", ")}`));
+	}
+	return lines;
+}
+
+/** `n. label` for a choice, `(escrita) text` for a written answer, undefined without an answer. */
+export function answerLine(value: unknown): string | undefined {
+	const answer = text(field(value, "answer"));
+	if (answer === undefined) return undefined;
+	if (field(value, "wasCustom") === true) return `(escrita) ${answer}`;
+	const index = field(value, "index");
+	return typeof index === "number" ? `${index}. ${answer}` : answer;
+}
+
+export const questionRenderers = {
+	renderCall(args: unknown, theme, context) {
+		const questions = field(args, "questions");
+		const lines = Array.isArray(questions)
+			? questions.flatMap((question) => askedLines(question, theme))
+			: askedLines(args, theme);
+		return new Text(
+			toolActivity(context, theme) + [theme.fg("toolTitle", theme.bold("Pergunta")), ...lines].join("\n"),
+			0,
+			0,
+		);
+	},
+	renderResult(result, options, theme, context) {
+		const details = result.details;
+		const answers = field(details, "answers");
+		const cancelled = new Text(theme.fg("warning", "Cancelada"), 0, 0);
+		if (!context.isError && Array.isArray(answers)) {
+			if (answers.every((answer) => answerLine(answer) === undefined)) return cancelled;
+			const lines = answers.map(
+				(answer) => `${text(field(answer, "id")) ?? "?"}: ${answerLine(answer) ?? "Sem resposta"}`,
+			);
+			return new Text(theme.fg("toolOutput", lines.join("\n")), 0, 0);
+		}
+		const line = answerLine(details);
+		if (!context.isError && field(details, "answered") === false) return cancelled;
+		if (context.isError || line === undefined)
+			return textResult(getTextOutput(result, context.showImages), options.expanded, theme, context);
+		return new Text(theme.fg("success", "✓ ") + theme.fg("accent", line), 0, 0);
+	},
+} satisfies ToolRenderers;
+
+/** " 1/8 · Comparar": completed count and the first task in progress; empty while the arguments stream in. */
+function taskCall(args: unknown): string {
+	const tasks = field(args, "tasks");
+	if (!Array.isArray(tasks) || !tasks.length) return "";
+	const done = tasks.filter((task) => field(task, "status") === "completed").length;
+	const active = text(
+		field(
+			tasks.find((task) => field(task, "status") === "in_progress"),
+			"content",
+		),
 	)
-		return textResult(getTextOutput(result, context.showImages), options.expanded, theme, context);
-	const answer =
-		"answer" in details && typeof details.answer === "string" ? `Answer: ${details.answer}` : "Question skipped.";
-	return textResult(`${details.question}\n${answer}`, options.expanded, theme, context);
-});
+		?.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ")
+		.trim();
+	return ` ${done}/${tasks.length}${active ? ` · ${active}` : ""}`;
+}
 
-export const taskRenderers = renderers("Tasks", (result, options, theme, context) => {
-	const tasks = context.isError ? undefined : storedTasks(result.details);
-	if (!tasks) return textResult(getTextOutput(result, context.showImages), options.expanded, theme, context);
-	if (!tasks.length) return new Text(theme.fg("toolOutput", formatTasks(tasks)), 0, 0);
-	const limit = options.expanded ? tasks.length : 5;
-	const panel = taskPanel(tasks, taskRows(tasks, limit, 0, true), theme, !options.expanded);
-	if (tasks.length > limit)
-		panel.addChild(new Text(theme.fg("dim", `${context.keyText("app.tools.expand")} to expand`), 0, 0));
-	return panel;
-});
+export const taskRenderers = {
+	renderCall(args: unknown, theme, context) {
+		return new Text(
+			toolActivity(context, theme) + theme.fg("toolTitle", theme.bold("Tasks")) + theme.fg("muted", taskCall(args)),
+			0,
+			0,
+		);
+	},
+	renderResult(result, options, theme, context) {
+		const tasks = context.isError ? undefined : storedTasks(result.details);
+		if (!tasks) return textResult(getTextOutput(result, context.showImages), options.expanded, theme, context);
+		if (!tasks.length) return new Text(theme.fg("toolOutput", formatTasks(tasks)), 0, 0);
+		const limit = options.expanded ? tasks.length : 5;
+		const panel = taskPanel(tasks, taskRows(tasks, limit, 0, true), theme, !options.expanded);
+		if (tasks.length > limit)
+			panel.addChild(new Text(theme.fg("dim", `${context.keyText("app.tools.expand")} to expand`), 0, 0));
+		return panel;
+	},
+} satisfies ToolRenderers;

@@ -206,7 +206,7 @@ func TestModes(t *testing.T) {
 			for _, builtin := range []bool{true, false} {
 				c.Builtin = builtin
 				f := Evaluate(t.Context(), c)
-				reader := tool == "read" || tool == "ls" || tool == "find" || tool == "grep" || tool == "ciel_consulta" || tool == "ciel_skill_search" || tool == "ask_question" || tool == "tasklist" || tool == "todo"
+				reader := tool == "read" || tool == "ls" || tool == "find" || tool == "grep" || tool == "ciel_consulta" || tool == "ciel_skill_search" || tool == "ask_question" || tool == "tasklist"
 				allow := builtin && reader && (mode == "ask" || mode == "plan")
 				if allow && len(f) != 0 || !allow && (len(f) != 1 || f[0].Outcome != Deny) {
 					t.Errorf("%+v: %+v", c, f)

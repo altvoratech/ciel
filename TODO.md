@@ -171,7 +171,7 @@ provedores e a coordenação dos filhos permanecem em TypeScript.
   [`state.go`](internal/session/state.go) e conferir paginação, busca e leitura
   direta. [Resultados e comparação em Implementação](TESTING.md#investigação-em-implementação).
 - [x] Oferecer `ask_question` com escolhas, resposta livre e cancelamento, e
-  `tasklist` com progresso no terminal e `/ciel tarefas` por ramo.
+  `tasklist` com progresso no terminal e `/tarefas` por ramo.
 - [x] Comparar as evidências de `ciel_map` e das buscas nativas em Implementação
   com o provedor local e roteiros fixos.
 - [ ] Comparar a escolha autônoma, respostas, cache e custo com o mesmo modelo

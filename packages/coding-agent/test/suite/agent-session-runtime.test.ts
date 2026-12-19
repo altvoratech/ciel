@@ -349,6 +349,48 @@ describe("AgentSessionRuntime characterization", () => {
 		expect(confirm).toHaveBeenCalledTimes(3);
 	});
 
+	it("restores a file whose directory was removed through the policy and the executor", async () => {
+		vi.stubEnv("CIEL_GIT_CHECKPOINT", "1");
+		const { runtime, tempDir } = await createRuntimeForTest(() => {});
+		execFileSync("git", ["init", "-q"], { cwd: tempDir });
+		mkdirSync(join(tempDir, "dir"));
+		writeFileSync(join(tempDir, "dir", "sample"), "initial");
+		execFileSync("git", ["update-index", "--add", "--", "dir/sample"], { cwd: tempDir });
+		runtime.session.settingsManager.setProjectTrusted(true);
+		await runtime.session.bindExtensions({
+			mode: "rpc",
+			uiContext: createTestUiContext({ confirm: async () => true }),
+		});
+		await runtime.session.prompt("hello");
+		const id = runtime.session.getUserMessagesForForking()[0].entryId;
+		rmSync(join(tempDir, "dir"), { recursive: true });
+		await runtime.session.offerGitCheckpoint(id);
+		expect(readFileSync(join(tempDir, "dir", "sample"), "utf8")).toBe("initial");
+	});
+
+	it("abort() ends a checkpoint offer that is waiting on a dialog, without more dialogs", async () => {
+		vi.stubEnv("CIEL_GIT_CHECKPOINT", "1");
+		const { runtime, tempDir } = await createRuntimeForTest(() => {});
+		execFileSync("git", ["init", "-q"], { cwd: tempDir });
+		for (const name of ["one", "two"]) writeFileSync(join(tempDir, name), "initial");
+		execFileSync("git", ["update-index", "--add", "--", "one", "two"], { cwd: tempDir });
+		const confirm = vi.fn(
+			(_title: string, _message: string, options?: { signal?: AbortSignal }) =>
+				new Promise<boolean>((resolve) => options?.signal?.addEventListener("abort", () => resolve(false))),
+		);
+		runtime.session.settingsManager.setProjectTrusted(true);
+		await runtime.session.bindExtensions({ mode: "rpc", uiContext: createTestUiContext({ confirm }) });
+		await runtime.session.prompt("hello");
+		const id = runtime.session.getUserMessagesForForking()[0].entryId;
+		for (const name of ["one", "two"]) writeFileSync(join(tempDir, name), "changed");
+		const offer = runtime.session.offerGitCheckpoint(id);
+		await vi.waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+		await runtime.session.abort();
+		await offer;
+		expect(confirm).toHaveBeenCalledOnce();
+		expect(readFileSync(join(tempDir, "one"), "utf8")).toBe("changed");
+	});
+
 	it("emits session_before_switch and session_start for new and resume flows", async () => {
 		const events: RecordedSessionEvent[] = [];
 		const { runtime } = await createRuntimeForTest((pi: ExtensionAPI) => {

@@ -2,7 +2,9 @@
 import { realpathSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Usage } from "@earendil-works/pi-ai";
+import { truncateToWidth } from "@earendil-works/pi-tui";
 import { type Static, Type } from "typebox";
+import { stripAnsi } from "../utils/ansi.ts";
 import { isPathWithin } from "../utils/paths.ts";
 import type { AgentSession } from "./agent-session.ts";
 import { modeEntry } from "./ciel-mode.ts";
@@ -14,7 +16,7 @@ import { SettingsManager } from "./settings-manager.ts";
 import { resolveReadPath } from "./tools/path-utils.ts";
 import { delegateRenderers } from "./tools/renderers/ciel-delegate.ts";
 import { toolIntent } from "./tools/tool-definition-wrapper.ts";
-import { combineUsage } from "./usage-totals.ts";
+import { addUsageToTotals, combineUsage, createUsageTotals, type UsageTotals } from "./usage-totals.ts";
 
 const readers = ["read", "ls", "find", "grep", "ciel_map"];
 const taskSchema = Type.Object(
@@ -50,12 +52,50 @@ const schema = Type.Object(
 
 type Task = Static<typeof taskSchema>;
 type Status = "queued" | "running" | "ok" | "error" | "timeout" | "cancelled" | "budget";
+/** One child tool call as the transcript shows it: the tool and its path, pattern or command. */
+export interface ToolCallSummary {
+	name: string;
+	summary: string;
+}
 export interface Progress {
 	status: Status;
 	turns: number;
 	calls: number;
 	tokens: number;
 	durationMs: number;
+	/** The last five calls of the child, oldest first. */
+	toolCalls: ToolCallSummary[];
+	usage: UsageTotals;
+	/** The message of the failure that ended the child. */
+	error?: string;
+}
+
+const recentCalls = 5;
+const summaryWidth = 60;
+
+export function newProgress(): Progress {
+	return { status: "queued", turns: 0, calls: 0, tokens: 0, durationMs: 0, toolCalls: [], usage: createUsageTotals() };
+}
+
+/** A copy that later updates of the child do not change. */
+export function snapshotProgress<T extends Progress>(p: T): T {
+	return { ...p, toolCalls: [...p.toolCalls], usage: { ...p.usage } };
+}
+
+function recordCall(p: Progress, name: string, args: unknown) {
+	let text = "";
+	if (args && typeof args === "object")
+		for (const key of ["command", "pattern", "path"] as const) {
+			const value: unknown = Reflect.get(args, key);
+			if (typeof value === "string" && value) {
+				text = value;
+				break;
+			}
+		}
+	// The cut adds terminal resets around the ellipsis; the stored summary is plain text.
+	const summary = stripAnsi(truncateToWidth(text.replace(/[\p{Cc}\p{Cf}\s]+/gu, " ").trim(), summaryWidth, "…"));
+	p.toolCalls.push({ name, summary });
+	if (p.toolCalls.length > recentCalls) p.toolCalls.shift();
 }
 
 /** Only the explicitly selected Build tool can start a batch; children cannot delegate. */
@@ -81,15 +121,9 @@ export function createDelegate(parent: () => AgentSession, create: typeof create
 				)
 				.map((tool) => tool.name);
 			const root = realpathSync(ctx.cwd);
-			const progress: Progress[] = tasks.map(() => ({
-				status: "queued",
-				turns: 0,
-				calls: 0,
-				tokens: 0,
-				durationMs: 0,
-			}));
+			const progress: Progress[] = tasks.map(newProgress);
 			const answers: string[] = [];
-			const notify = () => update?.({ content: [], details: { tasks: progress.map((p) => ({ ...p })) } });
+			const notify = () => update?.({ content: [], details: { tasks: progress.map(snapshotProgress) } });
 			let usage: Usage | undefined;
 			let next = 0;
 			const worker = async () => {
@@ -129,6 +163,7 @@ export function createDelegate(parent: () => AgentSession, create: typeof create
 					} catch (error) {
 						p.status = "error";
 						answers[index] = error instanceof Error ? error.message : "Investigation failed";
+						p.error = answers[index];
 					} finally {
 						// A deadline that fires after the answer arrived does not undo it.
 						if (stop.aborted && (p.status === "running" || p.status === "error"))
@@ -139,9 +174,17 @@ export function createDelegate(parent: () => AgentSession, create: typeof create
 				}
 			};
 			await Promise.all([worker(), worker()]);
-			const results = progress.map((p, index) => {
+			// The model reads only these fields; the tool calls, usage and error stay in `details` for display.
+			const results = progress.map(({ status, turns, calls, tokens, durationMs }, index) => {
 				const answer = answers[index] ?? "";
-				return { ...p, answer: answer.length > 6000 ? `${answer.slice(0, 6000)}… [truncated]` : answer };
+				return {
+					status,
+					turns,
+					calls,
+					tokens,
+					durationMs,
+					answer: answer.length > 6000 ? `${answer.slice(0, 6000)}… [truncated]` : answer,
+				};
 			});
 			return {
 				content: [{ type: "text", text: JSON.stringify(results) }],
@@ -227,12 +270,13 @@ export async function investigate(
 			if (stop.aborted || (!specialist && p.calls >= 16))
 				return { block: true, reason: "Task stopped or call limit reached" };
 			p.calls++;
+			recordCall(p, call.toolCall.name, call.args);
+			notify();
 			if (specialist) {
 				const name = call.toolCall.name;
 				if (!tools.includes(name) || !session.getActiveToolNames().includes(name))
 					return { block: true, reason: "Tool unavailable in parent" };
 				specialist.onCall(name);
-				notify();
 				// The parent owns the approval queue and history. Do not ask again in the headless child.
 				return session.beforeNestedToolCall(call, signal, toolCallId, cwd);
 			}
@@ -262,6 +306,7 @@ export async function investigate(
 			record(usage);
 			p.turns++;
 			p.tokens += usage.totalTokens;
+			addUsageToTotals(p.usage, usage);
 			remaining -= usage.output;
 			notify();
 			if (stop.aborted || (!specialist && (p.turns >= (task.maxTurns ?? 4) || remaining <= 0 || p.calls >= 16)))

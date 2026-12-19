@@ -104,12 +104,19 @@ const cases = [
 const extra = [
 	{ ...project, strategy: "original", task: "analise o projeto ciel", steps: [read("README.md", 54), ...inspect] },
 	{ ...project, strategy: "guided", task: "Analise o projeto Ciel. Cite package.json, Makefile, sdk.ts, internal/session/state.go e packages/env/daemon. Quem grava JSONL? Quais processos são breves? Por que manter Env? Quais testes executou?", steps: [read("docs/ciel.md", 33), ...inspect] },
-	...["solo", "delegated"].map(strategy => ({
-		strategy, task: `${strategy === "solo" ? "Investigue diretamente" : "Use ciel_delegate uma vez com duas tarefas independentes"}: ${tasks.map(t => t.prompt).join(" ")}`,
-		steps: strategy === "solo" ? [writing, reading] : [["ciel_delegate", { tasks }]],
-		expect: ["appendMessage", "Index", "os.Open"], claims: [/AgentSession.{0,70}(?:grava|escreve|persiste)/i, /history\/jsonl\.go/, /(?:índice|Index)/i],
-		answer: `${writer} ${reader}`,
-	})),
+	...["solo", "delegated", "subagent"].map(strategy => {
+		const intro = strategy === "solo" ? "Investigue diretamente"
+			: strategy === "delegated" ? "Use ciel_delegate uma vez com duas tarefas independentes"
+				: "Use subagent scout uma vez com duas tarefas independentes";
+		const steps = strategy === "solo" ? [writing, reading]
+			: strategy === "delegated" ? [["ciel_delegate", { tasks }]]
+				: [["subagent", { agent: "scout", tasks: tasks.map(t => ({ agent: "scout", task: t.prompt })) }]];
+		return {
+			strategy, task: `${intro}: ${tasks.map(t => t.prompt).join(" ")}`, steps,
+			expect: ["appendMessage", "Index", "os.Open"], claims: [/AgentSession.{0,70}(?:grava|escreve|persiste)/i, /history\/jsonl\.go/, /(?:índice|Index)/i],
+			answer: `${writer} ${reader}`,
+		};
+	}),
 ];
 
 let scenario;
@@ -213,7 +220,8 @@ async function run(input) {
 	observed.clear();
 	const readers = "read,ls,find,grep";
 	const tools = strategy === "map" ? "read,ciel_map" : strategy === "direct" || strategy === "solo" ? readers
-		: strategy === "delegated" ? `${readers},ciel_delegate` : `${readers},ciel_map,ciel_delegate`;
+		: strategy === "delegated" ? `${readers},ciel_delegate`
+			: strategy === "subagent" ? `${readers},subagent` : `${readers},ciel_map,ciel_delegate`;
 	// A live model may warm the index through a child, invisible in the parent's tool results.
 	const projects = join(env.CIEL_CODING_AGENT_DIR, "projects");
 	const indexed = existsSync(projects) && readdirSync(projects).some(dir => existsSync(join(projects, dir, "map.sqlite")));
@@ -260,14 +268,16 @@ async function run(input) {
 	const observations = collectEvidence(results, args);
 	const evidence = observations.map(e => e.read ? `${e.path}\n${e.text}` : e.text);
 	const { tools: calls, errors, modelMs, usage, events } = JSON.parse(execFileSync(cli, ["metrics", transcript[0].id], { env }));
-	const parent = events.find(e => e.kind === "tool" && e.tool === "ciel_delegate");
+	// ciel_delegate and subagent share the batch contract, so the same checks cover the parent tool of either run.
+	const delegateTool = strategy === "subagent" ? "subagent" : "ciel_delegate";
+	const parent = events.find(e => e.kind === "tool" && e.tool === delegateTool);
 	const children = events.filter(e => e.kind === "subagent");
-	const batches = results.filter(m => m.toolName === "ciel_delegate" && !m.isError).map(m => JSON.parse(content(m)));
-	if (strategy === "delegated" && parent) {
+	const batches = results.filter(m => m.toolName === delegateTool && !m.isError).map(m => JSON.parse(content(m)));
+	if ((strategy === "delegated" || strategy === "subagent") && parent) {
 		const resumed = JSON.parse(execFileSync(cli, ["state", "--continue"], { env }));
 		assert.equal(resumed.sessionId, transcript[0].id);
 		assert.equal(resumed.messageCount, messages.length);
-		assert.equal(events.filter(e => e.tool === "ciel_delegate" && e.kind === "tool").length, 1);
+		assert.equal(events.filter(e => e.tool === delegateTool && e.kind === "tool").length, 1);
 		assert.equal(children.length, 2);
 		assert.equal(batches.length, 1, "Expected one successful delegation");
 		const [batch] = batches;
@@ -299,7 +309,7 @@ async function run(input) {
 	if (live) {
 		spent += usage.cost.total;
 		assert.ok(usage.cost.total > 0, "Cost unavailable; stopping before another session");
-		if (strategy === "delegated" && !parent) throw new Error("No delegation observed");
+		if ((strategy === "delegated" || strategy === "subagent") && !parent) throw new Error("No delegation observed");
 	} else {
 		assert.equal(calls, scenario.steps.length);
 		assert.equal(usage.input, requests * 10);
@@ -331,6 +341,8 @@ try {
 			console.error(`Stopped before ${input.id ?? input.strategy}: USD ${spent} >= ${budget}`);
 			break;
 		}
+		// The subagent (scout) A/B variant needs a real model; the deterministic fixture replay skips it.
+		if (!live && input.strategy === "subagent") continue;
 		await run(input);
 	}
 } finally {

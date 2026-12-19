@@ -48,7 +48,7 @@ test-contract: build-executor
 
 test-integration: build-executor
 	CIEL_EXECUTOR=rust node scripts/ciel-smoke.mjs .artifacts/ciel
-	cd packages/coding-agent && CIEL_EXECUTOR=rust node ../../node_modules/vitest/dist/cli.js --run test/bash-view.test.ts test/suite/agent-session-governance.test.ts test/suite/agent-session-executor.test.ts test/suite/agent-session-bash-persistence.test.ts test/suite/agent-session-modes.test.ts test/suite/agent-session-delegate.test.ts test/qwen-levels.test.ts test/system-prompt-updates.test.ts
+	cd packages/coding-agent && CIEL_EXECUTOR=rust node ../../node_modules/vitest/dist/cli.js --run test/bash-view.test.ts test/suite/agent-session-governance.test.ts test/suite/agent-session-executor.test.ts test/suite/agent-session-bash-persistence.test.ts test/suite/agent-session-modes.test.ts test/suite/agent-session-delegate.test.ts test/suite/plan-tracking.test.ts test/suite/native-subagent.test.ts test/suite/native-session-controls.test.ts test/suite/native-runtime-tools.test.ts test/suite/tasklist-panel.test.ts test/git-runner.test.ts test/git-checkpoint.test.ts test/git-merge-and-resolve.test.ts test/qwen-levels.test.ts test/system-prompt-updates.test.ts
 
 coverage: build-web
 	mkdir -p coverage

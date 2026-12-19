@@ -76,14 +76,14 @@ it("applies /tools immediately, restores choices on reload, cold resume and bran
 
 it("enables a model-only tool, respects exclusions and lists tools without calling a model over RPC", async () => {
 	h = await createHarness({ excludedToolNames: ["write"] });
-	await h.session.bindExtensions({ mode: "tui", uiContext: selector("todo") });
+	await h.session.bindExtensions({ mode: "tui", uiContext: selector("reload_runtime") });
 	await h.session.prompt("/tools");
-	expect(h.session.getActiveToolNames()).toContain("todo");
-	expect(h.session.getCallableToolNames()).not.toContain("todo");
+	expect(h.session.getActiveToolNames()).toContain("reload_runtime");
+	expect(h.session.getCallableToolNames()).not.toContain("reload_runtime");
 	await h.session.bindExtensions({ mode: "rpc", uiContext: createTestUiContext() });
 	await h.session.prompt("/tools");
 	const list = h.eventsOfType("ciel_status").at(-1)?.text;
-	expect(list).toContain("[x] todo");
+	expect(list).toContain("[x] reload_runtime");
 	expect(list).not.toContain("write");
 	expect(h.session.messages).toEqual([]);
 });
