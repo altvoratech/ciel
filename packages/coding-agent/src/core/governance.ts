@@ -339,7 +339,10 @@ export class Governance {
 				switch (reply.status) {
 					case "deny":
 						record(reply.status);
-						return `Blocked by Ciel policy: ${findings[0].reason}`;
+						// Go sorts forbidden operations first: "reescrever" means nothing in the call is forbidden.
+						return findings[0].reasonCode === "reescrever"
+							? `Blocked by Ciel policy (rewrite the call): ${findings[0].reason}`
+							: `Blocked by Ciel policy: ${findings[0].reason}`;
 					case "prior":
 					case "prior-refusal":
 						record(reply.status);

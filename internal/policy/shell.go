@@ -356,7 +356,7 @@ func (i *inspection) gitCommand(c command) error {
 	switch sub {
 	case "commit", "push":
 		if i.gitPublish {
-			i.add(Deny, "git-separado", "Run each Git commit or push in a separate tool call for individual approval.", c.cwd, action...)
+			i.addReason(Deny, "git-separado", Rewrite, "Run each Git commit or push in a separate tool call for individual approval.", c.cwd, action...)
 			return nil
 		}
 		i.gitPublish = true
@@ -485,7 +485,7 @@ func (i *inspection) files(c command) error {
 		}
 	case "mv", "cp", "install", "ln":
 		if flag(args, "t", "--target-directory") {
-			i.add(Deny, "target-directory", "Cannot verify -t/--target-directory. Put the existing destination directory last, after all explicit sources. Preserve overwrite safeguards.", c.head, c.head)
+			i.addReason(Deny, "target-directory", Rewrite, "Cannot verify -t/--target-directory. Put the existing destination directory last, after all explicit sources. Preserve overwrite safeguards.", c.head, c.head)
 			return nil
 		}
 		if len(pos) >= 2 {

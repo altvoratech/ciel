@@ -45,6 +45,9 @@ type Finding struct {
 	Detail     string  `json:"detail"`
 }
 
+// Rewrite marks a denial that the same operation can avoid when the call is written another way.
+const Rewrite = "reescrever"
+
 type inspection struct {
 	ctx context.Context
 	Call
@@ -64,8 +67,14 @@ func Evaluate(ctx context.Context, call Call) []Finding {
 	if err := i.inspect(); err != nil || ctx.Err() != nil {
 		i.unknown("inspecao-inconclusiva")
 	}
-	priority := map[Outcome]int{Deny: 3, Review: 2, Ask: 1}
-	slices.SortStableFunc(i.found, func(a, b Finding) int { return priority[b.Outcome] - priority[a.Outcome] })
+	// A forbidden operation outranks a call that only needs rewriting.
+	priority := func(f Finding) int {
+		if f.Outcome == Deny && f.ReasonCode != Rewrite {
+			return 4
+		}
+		return map[Outcome]int{Deny: 3, Review: 2, Ask: 1}[f.Outcome]
+	}
+	slices.SortStableFunc(i.found, func(a, b Finding) int { return priority(b) - priority(a) })
 	return i.found
 }
 
@@ -160,7 +169,7 @@ func (i *inspection) unknown(rule string) {
 	if reason == "" {
 		reason = "The target could not be verified. Specify explicit paths."
 	}
-	i.add(Deny, rule, reason, "", rule)
+	i.addReason(Deny, rule, Rewrite, reason, "", rule)
 }
 
 func (i *inspection) add(outcome Outcome, rule, reason, detail string, resource ...string) {

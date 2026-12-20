@@ -9,7 +9,7 @@ type PromptFile =
 	| `modes/${"analysis" | "plan" | "plan-execution" | "read-only" | "build"}`
 	| ModelPrompt
 	| `policy/${"approvals" | "permission-gate" | "protected-paths"}`
-	| `guardian/${"repeat" | "failures" | "search" | "batch" | "paths" | "policy" | "partial" | "pace" | "thinking" | "edit" | "edit-repeat" | "tasks"}`
+	| `guardian/${"repeat" | "failures" | "search" | "batch" | "paths" | "policy" | "policy-rewrite" | "partial" | "pace" | "thinking" | "edit" | "edit-repeat" | "tasks"}`
 	| `tools/${"codemode" | "project-map"}`;
 
 /** One snapshot per run, including subsequent calls in the same tool loop. */

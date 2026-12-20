@@ -315,6 +315,8 @@ reenvio da operação afetada.
    o pedido antes de responder e repete a inspeção ao aprovar. Se os achados
    mudarem, a ação é cancelada. Só `approved` após **Permitir uma vez** autoriza.
    Cada achado traz `reason` em inglês e `reasonCode` para o texto em português.
+   Em `deny`, o `reasonCode` `reescrever` indica que a chamada não pôde ser
+   verificada como foi escrita; ele só vem primeiro se nada nela for proibido.
    A chave de recusa usa `rule`, independentemente desses textos.
 3. **Negar** grava `ids`, `refused: true` e `explicit: true`. A chave de uma
    ação inclui diretório, regra e recursos, sem o ID transitório da chamada.

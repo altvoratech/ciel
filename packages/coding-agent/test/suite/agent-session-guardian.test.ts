@@ -174,6 +174,30 @@ it("responds to a policy denial with only available readers and clears the advic
 	}
 });
 
+it("asks for a rewrite when the policy could not check the command, and not when it forbids the operation", async () => {
+	const h = await createHarness({ initialActiveToolNames: ["read", "bash"] });
+	try {
+		const hints: string[] = [];
+		const reply = (ctx: TranscriptContext) => {
+			hints.push(guidance(ctx));
+			return fauxAssistantMessage("done");
+		};
+		const bash = (command: string) => () =>
+			fauxAssistantMessage(fauxToolCall("bash", { command }), { stopReason: "toolUse" });
+		// The last one is both unverifiable and forbidden.
+		h.setResponses([bash("$TOOL x"), reply, bash("sudo true"), reply, bash("$TOOL x; sudo true"), reply]);
+		for (const text of ["One", "Two", "Three"]) await h.session.prompt(text);
+		expect(hints[0]).toContain("could not check the last call as written");
+		expect(hints[0]).not.toContain("policy denied");
+		for (const hint of hints.slice(1)) {
+			expect(hint).toContain("policy denied");
+			expect(hint).not.toContain("as written");
+		}
+	} finally {
+		h.cleanup();
+	}
+});
+
 it("warns once on the third repeated call, ignoring intent but respecting pagination and new requests", async () => {
 	const h = await createHarness({
 		initialActiveToolNames: ["read"],

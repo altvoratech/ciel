@@ -546,6 +546,13 @@ mesma ferramenta conhecida e três chamadas diretas consecutivas com os
 mesmos argumentos, sem publicar os argumentos. O alerta é retrospectivo e
 não interrompe o agente.
 
+Depois de um bloqueio da política, a orientação depende do motivo. Uma operação
+proibida não deve ser repetida. Uma chamada que a política não conseguiu
+verificar, como um comando dinâmico ou `cd a || cd b`, volta com
+`Blocked by Ciel policy (rewrite the call)`, e o Guardian pede que ela seja
+reescrita uma vez com comandos literais e caminhos explícitos. Se a mesma
+chamada tiver os dois problemas, vale a proibição.
+
 O Markdown baixado preserva o diálogo filtrado do ramo, com referências às
 entradas. A última edição de contexto substitui ou omite o texto original.
 Para a resposta final, o gerador exige que a última mensagem do assistente

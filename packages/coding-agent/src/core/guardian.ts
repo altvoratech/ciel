@@ -295,6 +295,7 @@ export class Guardian {
 			this.once("partial", prompts);
 		}
 		if (isError && text.includes("Blocked by Ciel policy:")) this.once("policy", prompts);
+		if (isError && text.includes("Blocked by Ciel policy (rewrite the call):")) this.once("policy-rewrite", prompts);
 		let missing = isError && readers.has(name) && missingPath.test(text);
 		if (!nestedCalls?.calls.length) this.children = new Streaks();
 		for (const child of nestedCalls?.calls ?? []) {
@@ -347,7 +348,7 @@ export class Guardian {
 		if (count === 2) this.hints.add(prompts.read("guardian/edit-repeat"));
 	}
 
-	private once(rule: "policy" | "partial" | "thinking", prompts: BuiltinPrompts) {
+	private once(rule: "policy" | "policy-rewrite" | "partial" | "thinking", prompts: BuiltinPrompts) {
 		if (this.sent.has(rule)) return;
 		this.sent.add(rule);
 		this.hints.add(prompts.read(`guardian/${rule}`));

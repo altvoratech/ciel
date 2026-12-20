@@ -1,0 +1,1 @@
+The policy could not check the last call as written; nothing was executed. The operation itself is not forbidden. Send it once more in the form the error asks for: literal commands and explicit paths, one operation per call, no fallback chains such as `cd a || cd b`. Do not hide the target or switch tools to avoid the check. If it is blocked again, report the blocker.
