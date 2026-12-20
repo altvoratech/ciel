@@ -9,6 +9,7 @@ import { ENV_AGENT_DIR } from "../../src/config.ts";
 import type { ExtensionUIContext, ToolRenderContext } from "../../src/core/extensions/types.ts";
 import { KeybindingsManager } from "../../src/core/keybindings.ts";
 import { BUILTIN_SLASH_COMMANDS } from "../../src/core/slash-commands.ts";
+import { showTasks } from "../../src/core/tools/renderers/conversation.ts";
 import { tasklist } from "../../src/core/tools/tasklist.ts";
 import { createInteractiveTui } from "../../src/modes/interactive/interactive-mode.ts";
 import { getThemeByName } from "../../src/modes/interactive/theme/theme.ts";
@@ -26,7 +27,12 @@ afterEach(async () => {
 	rmSync(home, { recursive: true, force: true });
 });
 
-type Task = { content: string; status: "pending" | "in_progress" | "completed" | "blocked"; blockReason?: string };
+type Task = {
+	content: string;
+	status: "pending" | "in_progress" | "completed" | "blocked";
+	blockReason?: string;
+	blockedBy?: number[];
+};
 
 async function save(tasks: Task[]) {
 	h.setResponses([
@@ -152,6 +158,78 @@ it("opens a scrollable Tree panel over the branch tasks and closes with the Esc 
 		"\x1b",
 	]);
 	expect(opened).toBe(1);
+});
+
+it("prioritizes active and blocked rows in the compact dock without changing the plan order", async () => {
+	h = await createHarness({ initialActiveToolNames: ["tasklist"] });
+	await save([...many.slice(3), ...many.slice(0, 3)]);
+	const setWidget = vi.fn();
+	const ui = createTestUiContext({ setWidget });
+	for (const running of [true, false]) {
+		showTasks(ui, h.sessionManager, running);
+		const panel = setWidget.mock.lastCall![1](undefined, getThemeByName("ciel")!);
+		const rows = panel.render(80).map(stripTerminalSequences);
+		expect(rows[0]).toContain("Tasks: 1/8 · 1 blocked");
+		expect(rows[0].includes("since update")).toBe(running);
+		expect(rows[1]).toContain("Comparar");
+		expect(rows[2]).toContain("Esperar · Aprovação");
+		expect(rows.at(-1)).toContain(running ? "2 more" : "4 more");
+		expect(panel.render(12).every((line: string) => visibleWidth(line) <= 12)).toBe(true);
+	}
+	expect(
+		await openPanel(new KeybindingsManager(), [
+			"\r",
+			(screen) => expect(screen).toContain("#1 · Pending"),
+			"\x1b",
+			"\x1b",
+		]),
+	).toBe(1);
+});
+
+it("opens task details and returns to the selected row without changing the task", async () => {
+	h = await createHarness({ initialActiveToolNames: ["tasklist"] });
+	await save([many[1], { ...many[2], blockedBy: [1] }]);
+	await openPanel(new KeybindingsManager(), [
+		"\r",
+		(screen) => {
+			expect(screen).toContain("#1 · In progress");
+			expect(screen).toContain("Attempts: 1");
+			expect(screen).toContain("Since creation:");
+		},
+		"\x1b",
+		"\x1b[B",
+		"\r",
+		(screen) => {
+			expect(screen).toContain("#2 · Blocked");
+			expect(screen).toContain("Reason: Aprovação");
+			expect(screen).toContain("Depends on #1 · In progress · Comparar");
+		},
+		"\x1b",
+		(screen) => expect(screen).toContain("Tasks: 0/2 · 1 blocked"),
+		"\x1b",
+	]);
+});
+
+it("scrolls long reasons within the details view", async () => {
+	h = await createHarness({ initialActiveToolNames: ["tasklist"] });
+	await save([{ ...many[2], blockReason: "Aprovação ".repeat(22) }]);
+	await openPanel(
+		new KeybindingsManager(),
+		[
+			"\r",
+			(screen) => expect(screen).not.toContain("Updated:"),
+			"\x1b[6~",
+			"\x1b[6~",
+			"\x1b[6~",
+			(screen, rows) => {
+				expect(screen).toContain("Updated:");
+				expect(rows.length).toBeLessThan(8);
+			},
+			"\x1b",
+			"\x1b",
+		],
+		8,
+	);
 });
 
 it("closes with the configured cancel key and not with the replaced default", async () => {

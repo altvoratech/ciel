@@ -4,7 +4,7 @@ import { keyText } from "../../modes/interactive/components/keybinding-hints.ts"
 import { getEditorTheme, type Theme } from "../../modes/interactive/theme/theme.ts";
 import type { ExtensionUIContext, ToolDefinition } from "../extensions/types.ts";
 import type { KeybindingsManager } from "../keybindings.ts";
-import { singleLine } from "./conversation.ts";
+import { choiceLabel, orderedChoices, singleLine } from "./conversation.ts";
 import { otherAnswer, questionRenderers } from "./renderers/conversation.ts";
 import { toolIntent } from "./tool-definition-wrapper.ts";
 
@@ -12,6 +12,7 @@ const optionsSchema = Type.Array(
 	Type.Object(
 		{
 			label: Type.String({ minLength: 1, maxLength: 120 }),
+			recommended: Type.Optional(Type.Boolean()),
 			description: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
 		},
 		{ additionalProperties: false },
@@ -49,6 +50,7 @@ type Ask = {
 	id: string;
 	question: string;
 	options: string[];
+	recommended: boolean;
 	descriptions: Array<string | undefined>;
 	allowOther: boolean;
 };
@@ -56,7 +58,9 @@ type Answer = { answer: string; wasCustom: boolean; index?: number };
 type Answers = Map<string, Answer>;
 
 function prepare(id: string, question: string, options: Static<typeof optionsSchema> = [], allowOther = true): Ask {
-	const labels = options.map((option) => singleLine(option.label));
+	const ordered = orderedChoices(options);
+	if (ordered[1]?.recommended) throw new Error("Recommend at most one option per question.");
+	const labels = ordered.map((option) => singleLine(option.label));
 	const other = allowOther || !labels.length;
 	if (new Set([...labels, ...(other ? [otherAnswer] : [])]).size !== labels.length + (other ? 1 : 0))
 		throw new Error("Provide distinct choices.");
@@ -64,7 +68,8 @@ function prepare(id: string, question: string, options: Static<typeof optionsSch
 		id,
 		question: singleLine(question),
 		options: labels,
-		descriptions: options.map((option) =>
+		recommended: ordered[0]?.recommended === true,
+		descriptions: ordered.map((option) =>
 			option.description === undefined ? undefined : singleLine(option.description),
 		),
 		allowOther: other,
@@ -72,7 +77,8 @@ function prepare(id: string, question: string, options: Static<typeof optionsSch
 }
 
 function rows(ask: Ask): string[] {
-	return ask.allowOther ? [...ask.options, otherAnswer] : ask.options;
+	const labels = ask.options.map((label, index) => choiceLabel(label, ask.recommended && index === 0));
+	return ask.allowOther ? [...labels, otherAnswer] : labels;
 }
 
 function titleOf(asks: Ask[], ask: Ask): string {
@@ -164,7 +170,9 @@ function inlineDialog(asks: Ask[], signal: AbortSignal | undefined) {
 								(answer
 									? theme.fg(
 											"text",
-											answer.wasCustom ? `(escrita) ${answer.answer}` : `${answer.index}. ${answer.answer}`,
+											answer.wasCustom
+												? `(escrita) ${answer.answer}`
+												: `${answer.index}. ${choiceLabel(answer.answer, ask.recommended && answer.index === 1)}`,
 										)
 									: theme.fg("dim", "—")),
 						);
@@ -234,7 +242,7 @@ export const askQuestion = {
 	exposure: "model-only",
 	executionMode: "sequential",
 	description:
-		"Ask one question, or 2-5 related ones with `questions`. Options take a label and an optional description; omit options for free text. Never request secrets or use an answer as tool approval.",
+		"Ask one question, or 2-5 related ones with `questions`. Options take a label and optional description. When one choice is preferable, set recommended: true on that option only; it appears first. Omit options for free text. Never request secrets or use an answer as tool approval.",
 	promptSnippet: "Clarify a material decision that cannot be inferred safely",
 	promptGuidelines: [
 		"If a question is skipped, leave the choice open and continue independent work without repeating it.",

@@ -132,7 +132,9 @@ describe("Ciel governance", () => {
 		expect(readFileSync(target, "utf8")).toBe("approved");
 		expect(select).toHaveBeenCalledTimes(3);
 		expect(select.mock.calls[0][0]).toContain("npm run generate");
-		expect(select.mock.calls[0][0]).toContain("Arquivo gerado");
+		expect(select.mock.calls[0][0]).toContain("Risco: Perda de alterações\nMotivo: Arquivo gerado.");
+		expect(select.mock.calls[0][0]).toContain(`Alvo: ${JSON.stringify(target)}`);
+		expect(select.mock.calls[0][0]).toContain(`Diretório: ${JSON.stringify(cwd)}`);
 		expect(select.mock.calls[0][1]).toEqual(["refuse", "approve"]);
 		expect(select.mock.calls[0][2].dialog).toEqual({ kind: "approval", tool: "write" });
 	});
@@ -159,7 +161,9 @@ describe("Ciel governance", () => {
 		const command = "echo 'limpeza' | tail -1\nrm tracked";
 		harness.setResponses([fauxAssistantMessage([fauxToolCall("bash", { command })], { stopReason: "toolUse" })]);
 		const turn = harness.session.prompt("go");
-		expect(await shown.promise).toContain(`Bash original: ${JSON.stringify(`${shellCommandPrefix}\n${command}`)}`);
+		const title = await shown.promise;
+		expect(title).toContain("Risco: Exclusão de arquivos\nMotivo: Os arquivos estão sob controle de versão.");
+		expect(title).toContain(`Alvo: Bash original: ${JSON.stringify(`${shellCommandPrefix}\n${command}`)}`);
 		await harness.session.abort();
 		late.resolve("approve");
 		await turn;

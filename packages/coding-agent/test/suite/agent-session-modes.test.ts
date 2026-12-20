@@ -281,7 +281,7 @@ describe("Ciel modes", () => {
 				.map((line) => stripTerminalSequences(line).trimEnd());
 		};
 		const live = widgetLines();
-		expect(live).toEqual(["Tasks: 1/2", "├─ ✓ Ler", "└─ ◉ Comparar"]);
+		expect(live).toEqual(["Tasks: 1/2", "└─ ◉ Comparar"]);
 		// /tarefas opens an overlay in the terminal and publishes text everywhere else.
 		const taskText = async () => {
 			await h.session.bindExtensions({ mode: "rpc", uiContext: createTestUiContext() });

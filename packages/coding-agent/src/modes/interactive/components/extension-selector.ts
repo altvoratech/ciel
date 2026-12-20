@@ -3,11 +3,19 @@
  * Displays a list of string options with keyboard navigation.
  */
 
-import { Container, getKeybindings, Spacer, Text, type TUI } from "@earendil-works/pi-tui";
+import {
+	Container,
+	getKeybindings,
+	getSelectPageIndex,
+	Spacer,
+	Text,
+	type TUI,
+	truncateToWidth,
+} from "@earendil-works/pi-tui";
 import { theme } from "../theme/theme.ts";
 import { CountdownTimer } from "./countdown-timer.ts";
 import { DynamicBorder } from "./dynamic-border.ts";
-import { keyHint, rawKeyHint } from "./keybinding-hints.ts";
+import { keyHint, keyText, rawKeyHint } from "./keybinding-hints.ts";
 
 export interface ExtensionSelectorOptions {
 	kind?: "approval" | "project_trust" | "question";
@@ -18,10 +26,47 @@ export interface ExtensionSelectorOptions {
 	description?: string;
 }
 
+class ApprovalDetails extends Text {
+	private readonly tui?: TUI;
+	private offset = 0;
+	private pageSize = 1;
+	private maxOffset = 0;
+
+	constructor(details: string[], tui?: TUI) {
+		const lines = details.map((line) => {
+			const end = line.indexOf(":") + 1;
+			const color = line.startsWith("Risco:") ? "warning" : "muted";
+			return theme.fg(color, theme.bold(line.slice(0, end))) + line.slice(end);
+		});
+		super(lines.join("\n"), 1, 0);
+		this.tui = tui;
+	}
+
+	page(data: string): boolean {
+		const next = getSelectPageIndex(getKeybindings(), data, this.offset, this.maxOffset + 1, this.pageSize);
+		if (next === undefined) return false;
+		this.offset = next;
+		return true;
+	}
+
+	override render(width: number): readonly string[] {
+		const lines = super.render(width);
+		// Reserve space for borders, heading, choices, hints and the editor status.
+		this.pageSize = Math.max(1, (this.tui?.terminal.rows ?? 24) - 12);
+		this.maxOffset = Math.max(0, lines.length - this.pageSize);
+		this.offset = Math.min(this.offset, this.maxOffset);
+		if (!this.maxOffset) return lines;
+		const end = this.offset + this.pageSize;
+		const hint = ` ${this.offset + 1}–${end}/${lines.length} · ${keyText("tui.select.pageUp")}/${keyText("tui.select.pageDown")} detalhes`;
+		return [...lines.slice(this.offset, end), truncateToWidth(theme.fg("muted", hint), width)];
+	}
+}
+
 export class ExtensionSelectorComponent extends Container {
 	private options: string[];
 	private labels: string[];
 	private selectedIndex = 0;
+	private approvalDetails?: ApprovalDetails;
 	private listContainer: Container;
 	private onSelectCallback: (option: string) => void;
 	private onCancelCallback: () => void;
@@ -47,13 +92,19 @@ export class ExtensionSelectorComponent extends Container {
 		this.onSelectCallback = onSelect;
 		this.onCancelCallback = onCancel;
 		this.onToggleToolsExpanded = opts?.onToggleToolsExpanded;
-		this.baseTitle = title;
+		const approval = opts?.kind === "approval";
+		const [heading, ...details] = approval ? title.split("\n") : [title];
+		this.baseTitle = heading;
 
 		this.addChild(new DynamicBorder());
-		this.addChild(new Spacer(1));
+		if (!approval) this.addChild(new Spacer(1));
 
-		this.titleText = new Text(theme.fg("accent", theme.bold(title)), 1, 0);
+		this.titleText = new Text(theme.fg("accent", theme.bold(heading)), 1, 0);
 		this.addChild(this.titleText);
+		if (details.length) {
+			this.approvalDetails = new ApprovalDetails(details, opts?.tui);
+			this.addChild(this.approvalDetails);
+		}
 		if (opts?.description) {
 			this.addChild(new Spacer(1));
 			this.addChild(new Text(theme.fg("text", opts.description), 1, 0));
@@ -74,7 +125,7 @@ export class ExtensionSelectorComponent extends Container {
 		this.addChild(new Spacer(1));
 		this.addChild(
 			new Text(
-				rawKeyHint("↑↓", "Navegar") +
+				rawKeyHint(approval ? `${keyText("tui.select.up")}/${keyText("tui.select.down")}` : "↑↓", "Navegar") +
 					"  " +
 					keyHint("tui.select.confirm", "Confirmar") +
 					"  " +
@@ -83,7 +134,7 @@ export class ExtensionSelectorComponent extends Container {
 				0,
 			),
 		);
-		this.addChild(new Spacer(1));
+		if (!approval) this.addChild(new Spacer(1));
 		this.addChild(new DynamicBorder());
 
 		this.updateList();
@@ -118,6 +169,8 @@ export class ExtensionSelectorComponent extends Container {
 		const kb = getKeybindings();
 		if (kb.matches(keyData, "app.tools.expand")) {
 			this.onToggleToolsExpanded?.();
+		} else if (this.approvalDetails?.page(keyData)) {
+			return;
 		} else if (kb.matches(keyData, "tui.select.up") || keyData === "k") {
 			this.selectedIndex = Math.max(0, this.selectedIndex - 1);
 			this.updateList();

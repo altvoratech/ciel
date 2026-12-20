@@ -1576,6 +1576,7 @@ export class AgentSession {
 		// Emit to extensions first, then notify public listeners.
 		await this._emitExtensionEvent(event);
 		this._emit(event.type === "agent_end" ? { ...event, willRetry: this._willRetryAfterAgentEnd(event) } : event);
+		if (event.type === "agent_start" || event.type === "agent_end") this._showTasks(event.type === "agent_start");
 
 		// Handle session persistence
 		if (event.type === "message_end") {
@@ -4369,9 +4370,9 @@ export class AgentSession {
 		this._showCielMode();
 	}
 
-	private _showTasks(): void {
+	private _showTasks(running = this.isStreaming): void {
 		if (this._extensionMode === "tui" && this._extensionUIContext)
-			showTasks(this._extensionUIContext, this.sessionManager);
+			showTasks(this._extensionUIContext, this.sessionManager, running);
 	}
 
 	/**

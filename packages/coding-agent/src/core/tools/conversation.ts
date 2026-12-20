@@ -8,6 +8,14 @@ export function singleLine(value: string): string {
 	return text;
 }
 
+export function orderedChoices<T extends { recommended?: boolean }>(choices: T[]): T[] {
+	return choices.toSorted((a, b) => Number(b.recommended === true) - Number(a.recommended === true));
+}
+
+export function choiceLabel(label: string, recommended?: boolean): string {
+	return recommended ? `${label} (recomendado)` : label;
+}
+
 const id = Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
 export const revisionSchema = Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
 export const taskIds = Type.Array(id, { maxItems: 30, uniqueItems: true });
@@ -39,6 +47,7 @@ const snapshotSchema = Type.Object(
 					id,
 					createdAt: timestamp,
 					updatedAt: timestamp,
+					attempts: Type.Optional(id),
 					startedAt: Type.Optional(timestamp),
 					completedAt: Type.Optional(timestamp),
 				},

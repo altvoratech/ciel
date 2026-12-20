@@ -223,7 +223,10 @@ mostra a pergunta, a resposta e o progresso em vez do JSON.
 
 `ask_question` faz uma pergunta (`question` com `options` opcionais) ou um
 questionário (`questions` com 2 a 5 itens). Cada opção tem um `label` e uma
-`description` opcional, mostrada abaixo do rótulo. Na TUI, uma pergunta com
+`description` opcional, mostrada abaixo do rótulo. O modelo pode indicar uma
+única opção por pergunta com `recommended: true`. Ela aparece primeiro, com
+`(recomendado)`, sem selecionar pelo usuário. As demais mantêm a ordem. O índice
+da resposta segue a ordem exibida e o rótulo volta sem o marcador. Na TUI, uma pergunta com
 opções ou um questionário abrem o diálogo inline: o questionário usa uma aba por
 pergunta e uma aba de revisão que só envia quando todas têm resposta, avisando
 “Sem resposta: …”. “Escrever outra resposta” abre o editor embutido. Sem diálogo
@@ -353,6 +356,15 @@ respostas; o ID do modelo fica só na barra de status, como na maioria das CLIs.
 Cada resposta final recebe a linha de
 métricas do pedido no transcript, recalculada a partir do ramo ao retomar. O
 painel `tasklist` e o histórico da conversa usam a mesma árvore de tarefas.
+Durante a execução, o painel mostra até cinco tarefas e o tempo desde a última
+atualização da primeira tarefa em andamento. Ao encerrar o turno, mostra até
+três tarefas abertas, priorizando as em andamento e as bloqueadas. O cabeçalho
+conta os bloqueios; a lista desaparece quando não há pendências. A ordem gravada
+não muda. Em `/tarefas`, use as setas ou PageUp/PageDown para navegar, Enter para
+ver ID, motivo, dependências, tentativas registradas e tempos, e Esc para voltar
+ou fechar. As teclas seguem os atalhos configurados. O tempo desde a criação
+inclui períodos de espera; não representa tempo de CPU. O painel usa o histórico
+do ramo e não executa comandos nem inicia verificações de arquivos.
 
 O autocomplete de `/` mantém as skills agrupadas em `skill:` durante a busca.
 Por exemplo, `/mo` sugere `/model` antes da pilha de skills encontradas.
@@ -605,7 +617,14 @@ caminhos `crate::` e `super::`, grupos `use crate::{a, b}` e as raízes de
 `make build` compila o [analisador Rust](../cmd/ciel-bash-view/src/main.rs).
 A política Go avalia o script original com `shellCommandPrefix` antes da
 execução. A aprovação mostra esse mesmo texto com caracteres de controle
-escapados. O analisador só separa etapas e condições para exibição: cada etapa
+escapados. O diálogo identifica o tipo de risco e o motivo de cada regra acionada,
+o alvo, a ferramenta e o diretório. Para Bash sem caminho explícito, o alvo é o
+comando completo, não uma lista inferida de arquivos. PageUp/PageDown percorrem
+os detalhes longos sem mudar a escolha. As setas mudam a opção, Enter confirma e
+Esc cancela. A seleção inicial é sempre **Negar**; **Permitir uma vez** vale apenas
+para aquela chamada.
+
+O analisador só separa etapas e condições para exibição: cada etapa
 aparece como foi escrita. Cada linha cabe na largura do terminal, com o código
 de saída da última etapa e a duração na borda direita.
 

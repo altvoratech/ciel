@@ -51,6 +51,9 @@ func TestLifecycle(t *testing.T) {
 	}
 	item.Status = InProgress
 	reopened := apply(t, s, item)
+	if reopened.Tasks[0].Attempts != 3 || task.Attempts != 2 {
+		t.Fatal("starting, resuming and reopening each count once")
+	}
 	if reopened.Tasks[0].CompletedAt != nil || s.Tasks[0].CompletedAt == nil {
 		t.Fatal("reopening must only clear completion on the new branch")
 	}

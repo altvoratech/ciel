@@ -21,6 +21,14 @@ const args = {
 		{ label: "B", description: "Segunda" },
 	],
 };
+const suggested = {
+	question: "Qual?",
+	options: [
+		{ label: "A", description: "Primeira", recommended: false },
+		{ label: "B", description: "Segunda", recommended: false },
+		{ label: "C", description: "Mais segura", recommended: true },
+	],
+};
 const many: Parameters<typeof fauxToolCall>[1] = {
 	questions: [
 		{ id: "db", question: "Banco?", options: [{ label: "pg", description: "Postgres" }, { label: "sqlite" }] },
@@ -114,6 +122,65 @@ it.each([
 	const result = await ask(args);
 	expect(result.isError).toBe(false);
 	expect(result.details).toEqual(expected);
+});
+
+it("shows the recommendation first in the dialog and transcript but returns the plain label", async () => {
+	h = await createHarness();
+	await inTui([
+		(screen) => {
+			expect(screen).toContain("> 1. C (recomendado)");
+			expect(screen).toMatch(/Mais segura\s+2\. A\s+Primeira\s+3\. B\s+Segunda\s+4\. Escrever outra resposta/);
+		},
+		"\r",
+	]);
+	expect((await ask(suggested)).details).toEqual({ answered: true, answer: "C", index: 1, wasCustom: false });
+	const call = askQuestion.renderCall(suggested, plainTheme, renderContext(suggested)).render(200);
+	expect(stripTerminalSequences(call.join("\n"))).toContain(
+		"1. C (recomendado), 2. A, 3. B, 4. Escrever outra resposta",
+	);
+});
+
+it("keeps each recommendation local to its tab and lets the user choose another answer", async () => {
+	h = await createHarness();
+	await inTui([
+		"\r",
+		down,
+		"\r",
+		(screen) => {
+			expect(screen).toContain("one: 1. C (recomendado)");
+			expect(screen).toContain("two: 2. A");
+		},
+		"\r",
+	]);
+	const result = await ask({
+		questions: [
+			{ id: "one", ...suggested },
+			{ id: "two", ...suggested, allowOther: false },
+		],
+	});
+	expect(result.details).toEqual({
+		answers: [
+			{ id: "one", answer: "C", index: 1, wasCustom: false },
+			{ id: "two", answer: "A", index: 2, wasCustom: false },
+		],
+	});
+});
+
+it("rejects conflicting recommendations before opening RPC and preserves displayed indices", async () => {
+	h = await createHarness();
+	const select = vi.fn(async (_title: string, options: string[]) => options[1]);
+	await h.session.bindExtensions({ mode: "rpc", uiContext: createTestUiContext({ select }) });
+	expect(
+		(await ask({ ...args, options: args.options.map((option) => ({ ...option, recommended: true })) })).isError,
+	).toBe(true);
+	expect(select).not.toHaveBeenCalled();
+	expect((await ask(suggested)).details).toEqual({ answered: true, answer: "A", index: 2, wasCustom: false });
+	expect(select.mock.calls[0][1]).toEqual([
+		"1. C (recomendado) — Mais segura",
+		"2. A — Primeira",
+		"3. B — Segunda",
+		"4. Escrever outra resposta",
+	]);
 });
 
 it("collects several questions in tabs with a review that names the unanswered ones", async () => {

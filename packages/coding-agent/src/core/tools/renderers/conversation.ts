@@ -1,17 +1,25 @@
-import { Container, Text, Tree, type TreeRow, truncateToWidth } from "@earendil-works/pi-tui";
+import { Container, Text, Tree, type TreeRow, truncateToWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { keyText } from "../../../modes/interactive/components/keybinding-hints.ts";
 import type { Theme } from "../../../modes/interactive/theme/theme.ts";
 import { getTreeTheme } from "../../../modes/interactive/theme/tree.ts";
 import type { ExtensionUIContext, ToolRenderContext, ToolRenderers } from "../../extensions/types.ts";
 import type { ReadonlySessionManager } from "../../session-manager.ts";
-import { branchTasks, storedTasks, type Tasks } from "../conversation.ts";
-import { getTextOutput, toolActivity } from "../render-utils.ts";
+import {
+	branchSnapshot,
+	choiceLabel,
+	orderedChoices,
+	storedTasks,
+	type TaskSnapshot,
+	type Tasks,
+} from "../conversation.ts";
+import { formatToolDuration, getTextOutput, toolActivity } from "../render-utils.ts";
 
 const labels = { pending: "Pending", in_progress: "In progress", completed: "Completed", blocked: "Blocked" };
 const states = { pending: "pending", in_progress: "running", completed: "success", blocked: "warning" } as const;
 
 function progress(tasks: Tasks): string {
-	return `Tasks: ${tasks.filter((task) => task.status === "completed").length}/${tasks.length}`;
+	const blocked = tasks.filter((task) => task.status === "blocked").length;
+	return `Tasks: ${tasks.filter((task) => task.status === "completed").length}/${tasks.length}${blocked ? ` · ${blocked} blocked` : ""}`;
 }
 
 /** Tree rows shared by the transcript list, the `/tarefas` overlay and the persistent dock above the editor. */
@@ -20,10 +28,10 @@ function taskRows(tasks: Tasks, limit = tasks.length, start = 0, withLabels = fa
 	const rows: TreeRow[] = [];
 	if (start > 0) rows.push({ text: `… ${start} earlier` });
 	for (const task of visible) {
-		rows.push({
-			status: states[task.status],
-			text: withLabels ? `${labels[task.status]} · ${task.content}` : task.content,
-		});
+		const reason = task.blockReason !== task.content ? task.blockReason : undefined;
+		const needs = task.blockedBy?.map((id) => `#${id}`).join(", ");
+		const text = [task.content, reason, needs && `Depends on ${needs}`].filter(Boolean).join(" · ");
+		rows.push({ status: states[task.status], text: withLabels ? `${labels[task.status]} · ${text}` : text });
 	}
 	const remaining = tasks.length - start - visible.length;
 	if (remaining > 0) rows.push({ text: `… ${remaining} more ${remaining === 1 ? "task" : "tasks"}` });
@@ -42,18 +50,48 @@ function taskPanel(tasks: Tasks, rows: TreeRow[], theme: Theme, compact: boolean
 	return panel;
 }
 
-export function showTasks(ui: ExtensionUIContext, manager: ReadonlySessionManager): void {
-	const tasks = branchTasks(manager);
-	const firstOpen = tasks.findIndex((task) => task.status !== "completed");
-	// Keep finished plans in the transcript; only the live dock disappears once everything is done.
-	if (firstOpen < 0) {
+export function showTasks(ui: ExtensionUIContext, manager: ReadonlySessionManager, running: boolean): void {
+	const { tasks } = branchSnapshot(manager);
+	const open = tasks.filter((task) => task.status !== "completed");
+	if (!open.length) {
 		ui.setWidget("ciel-tarefas", undefined);
 		return;
 	}
-	const limit = 5;
-	const maxStart = Math.max(0, tasks.length - limit);
-	const start = Math.max(0, Math.min(firstOpen - 1, maxStart));
-	ui.setWidget("ciel-tarefas", (_tui, theme) => taskPanel(tasks, taskRows(tasks, limit, start), theme, true));
+	const rank = { in_progress: 0, blocked: 1, pending: 2, completed: 3 };
+	const visible = running && tasks.length <= 5 ? tasks : open.sort((a, b) => rank[a.status] - rank[b.status]);
+	const rows = taskRows(visible, running ? 5 : 3);
+	const active = open.find((task) => task.status === "in_progress");
+	const title = progress(tasks);
+	const updatedAt = running && active ? Date.parse(active.updatedAt) : undefined;
+	ui.setWidget("ciel-tarefas", (_tui, theme) => {
+		const tree = new Tree(rows, getTreeTheme(theme), true);
+		return {
+			invalidate: () => tree.invalidate(),
+			render(width) {
+				const elapsed =
+					updatedAt === undefined
+						? ""
+						: ` · ${formatToolDuration(Math.max(0, Date.now() - updatedAt))} since update`;
+				return [truncateToWidth(theme.fg("toolTitle", title + elapsed), width), ...tree.render(width)];
+			},
+		};
+	});
+}
+
+function taskDetails(task: TaskSnapshot["tasks"][number], tasks: Tasks): string[] {
+	const lines = [`#${task.id} · ${labels[task.status]}`, task.content];
+	if (task.blockReason && task.blockReason !== task.content) lines.push(`Reason: ${task.blockReason}`);
+	for (const id of task.blockedBy ?? []) {
+		const dependency = tasks.find((other) => other.id === id);
+		lines.push(`Depends on #${id}${dependency ? ` · ${labels[dependency.status]} · ${dependency.content}` : ""}`);
+	}
+	if (task.attempts !== undefined) lines.push(`Attempts: ${task.attempts}`);
+	if (task.status !== "completed" || task.completedAt) {
+		const end = task.completedAt ? Date.parse(task.completedAt) : Date.now();
+		lines.push(`Since creation: ${formatToolDuration(Math.max(0, end - Date.parse(task.createdAt)))}`);
+	}
+	lines.push(`Updated: ${task.updatedAt}`);
+	return lines;
 }
 
 function textResult(output: string, expanded: boolean, theme: Theme, context: ToolRenderContext<unknown, unknown>) {
@@ -67,31 +105,62 @@ function textResult(output: string, expanded: boolean, theme: Theme, context: To
 
 /** The `/tarefas` overlay: the branch's tasks as the Tree used in the transcript, scrolled by page. */
 export function browseTasks(ui: ExtensionUIContext, manager: ReadonlySessionManager): Promise<void> {
-	const tasks = branchTasks(manager);
+	const { tasks } = branchSnapshot(manager);
 	return ui.custom<void>((tui, theme, keys, done) => {
+		let cursor = 0;
+		let details = false;
+		let offset = 0;
 		let start = 0;
 		// The header, the footer and the "earlier"/"more" rows stay outside the window.
 		const pageSize = () => Math.max(1, tui.terminal.rows - 6);
 		return {
 			handleInput(data) {
-				if (keys.matches(data, "tui.select.cancel")) return done();
-				if (keys.matches(data, "tui.select.up")) start--;
-				else if (keys.matches(data, "tui.select.down")) start++;
-				else if (keys.matches(data, "tui.select.pageUp")) start -= pageSize();
-				else if (keys.matches(data, "tui.select.pageDown")) start += pageSize();
-				else return;
+				if (keys.matches(data, "tui.select.cancel")) {
+					if (!details) return done();
+					details = false;
+				} else if (keys.matches(data, "tui.select.confirm") && tasks.length) {
+					details = !details;
+					offset = 0;
+				} else {
+					let delta: number;
+					if (keys.matches(data, "tui.select.up")) delta = -1;
+					else if (keys.matches(data, "tui.select.down")) delta = 1;
+					else if (keys.matches(data, "tui.select.pageUp")) delta = -pageSize();
+					else if (keys.matches(data, "tui.select.pageDown")) delta = pageSize();
+					else return;
+					if (details) offset = Math.max(0, offset + delta);
+					else {
+						cursor = Math.max(0, Math.min(tasks.length - 1, cursor + delta));
+						if (Math.abs(delta) > 1) start = cursor;
+					}
+				}
 				tui.requestRender();
 			},
 			invalidate() {},
 			render(width) {
 				const size = pageSize();
-				start = Math.max(0, Math.min(start, tasks.length - size));
-				const body = tasks.length
-					? taskPanel(tasks, taskRows(tasks, size, start, true), theme, true).render(width)
-					: [theme.fg("dim", formatTasks(tasks))];
-				const scroll =
-					tasks.length > size ? `${keyText("tui.select.up")}/${keyText("tui.select.down")} navegar · ` : "";
-				const lines = [...body, theme.fg("dim", `${scroll}${keyText("tui.select.cancel")} fechar`)];
+				start = Math.max(0, Math.min(cursor, Math.max(start, cursor - size + 1), tasks.length - size));
+				const rows = taskRows(tasks, size, start, true);
+				const selected = rows[cursor - start + Number(start > 0)];
+				if (selected) selected.text = theme.bg("selectedBg", selected.text);
+				let body: readonly string[];
+				if (details) {
+					const full = taskDetails(tasks[cursor], tasks).flatMap((line) =>
+						wrapTextWithAnsi(line, Math.max(1, width)),
+					);
+					const height = Math.max(1, tui.terminal.rows - 3);
+					offset = Math.max(0, Math.min(offset, full.length - height));
+					body = full.slice(offset, offset + height);
+				} else
+					body = tasks.length
+						? taskPanel(tasks, rows, theme, true).render(width)
+						: [theme.fg("dim", formatTasks(tasks))];
+				const scroll = tasks.length ? `${keyText("tui.select.up")}/${keyText("tui.select.down")} navegar · ` : "";
+				const action = tasks.length && !details ? `${keyText("tui.select.confirm")} detalhes · ` : "";
+				const lines = [
+					...body,
+					theme.fg("dim", `${scroll}${action}${keyText("tui.select.cancel")} ${details ? "voltar" : "fechar"}`),
+				];
 				return lines.map((line) => truncateToWidth(line, width));
 			},
 		};
@@ -116,7 +185,13 @@ function askedLines(value: unknown, theme: Theme): string[] {
 	const id = text(field(value, "id"));
 	const lines = [theme.fg("muted", id ? `${id}: ${question}` : question)];
 	const options = field(value, "options");
-	const labels = Array.isArray(options) ? options.flatMap((option) => text(field(option, "label")) ?? []) : [];
+	const choices = Array.isArray(options)
+		? options.flatMap((option) => {
+				const label = text(field(option, "label"));
+				return label ? [{ label, recommended: field(option, "recommended") === true }] : [];
+			})
+		: [];
+	const labels = orderedChoices(choices).map((choice) => choiceLabel(choice.label, choice.recommended));
 	if (labels.length) {
 		if (field(value, "allowOther") !== false) labels.push(otherAnswer);
 		lines.push(theme.fg("dim", `  Opções: ${labels.map((label, i) => `${i + 1}. ${label}`).join(", ")}`));

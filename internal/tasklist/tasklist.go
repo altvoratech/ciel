@@ -34,6 +34,7 @@ type Task struct {
 	Item
 	CreatedAt   time.Time  `json:"createdAt"`
 	UpdatedAt   time.Time  `json:"updatedAt"`
+	Attempts    int        `json:"attempts,omitempty"`
 	StartedAt   *time.Time `json:"startedAt,omitempty"`
 	CompletedAt *time.Time `json:"completedAt,omitempty"`
 }
@@ -105,7 +106,11 @@ func (s Snapshot) Apply(change Change, now time.Time) (Snapshot, error) {
 		}
 		changed = true
 		task := Task{Item: item, CreatedAt: old.CreatedAt, UpdatedAt: now, StartedAt: old.StartedAt, CompletedAt: old.CompletedAt}
+		task.Attempts = old.Attempts
 		if item.Status == InProgress {
+			if old.Status != InProgress {
+				task.Attempts++
+			}
 			if task.StartedAt == nil {
 				task.StartedAt = &now
 			}

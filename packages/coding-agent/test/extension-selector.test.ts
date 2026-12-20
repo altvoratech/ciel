@@ -1,4 +1,4 @@
-import { setKeybindings } from "@earendil-works/pi-tui";
+import { setKeybindings, visibleWidth } from "@earendil-works/pi-tui";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { KeybindingsManager } from "../src/core/keybindings.ts";
 import { ExtensionSelectorComponent } from "../src/modes/interactive/components/extension-selector.ts";
@@ -23,6 +23,61 @@ describe("extension selector", () => {
 
 	beforeEach(() => {
 		setKeybindings(new KeybindingsManager());
+	});
+
+	it("pages approval details independently of the selected decision", () => {
+		const answers: string[] = [];
+		const selector = new ExtensionSelectorComponent(
+			[
+				"Aprovação necessária",
+				"Risco: Perda de dados",
+				"Motivo: Exclusão",
+				`Alvo: Bash original: ${"comando longo ".repeat(100)}FIM`,
+			].join("\n"),
+			["refuse", "approve"],
+			(value) => answers.push(value),
+			() => answers.push("cancel"),
+			{ kind: "approval" },
+		);
+		const first = render(selector);
+		expect(first).toContain("Risco: Perda de dados");
+		expect(first).toContain("Motivo: Exclusão");
+		expect(first).toContain("Alvo: Bash original:");
+		expect(first).toContain("→ Negar");
+		expect(first).toContain("Permitir uma vez");
+		expect(first).not.toContain("recomendado");
+		expect(first).not.toContain("FIM");
+		expect(first).toContain("detalhes");
+		selector.handleInput("\x1b[6~");
+		const last = render(selector);
+		expect(last).toContain("FIM");
+		expect(last).toContain("Aprovação necessária");
+		expect(last).toContain("→ Negar");
+		expect(answers).toEqual([]);
+		selector.handleInput("\r");
+		expect(answers).toEqual(["refuse"]);
+		selector.handleInput("\x1b[B");
+		selector.handleInput("\x1b[5~");
+		expect(render(selector)).toContain("→ Permitir uma vez");
+		expect(render(selector)).toContain("Risco:");
+		expect(selector.render(35).every((line) => visibleWidth(line) <= 35)).toBe(true);
+		selector.handleInput("\r");
+		expect(answers).toEqual(["refuse", "approve"]);
+	});
+
+	it("keeps short approvals fully visible and cancels without refusing", () => {
+		const answers: string[] = [];
+		const selector = new ExtensionSelectorComponent(
+			"Aprovação necessária\nRisco: Operação externa\nAlvo: MCP",
+			["refuse", "approve"],
+			(value) => answers.push(value),
+			() => answers.push("cancel"),
+			{ kind: "approval" },
+		);
+		expect(render(selector)).not.toContain("detalhes");
+		selector.handleInput("\x1b[B");
+		selector.handleInput("\x1b");
+		expect(answers).toEqual(["cancel"]);
 	});
 
 	// #6688: long extension selectors must keep the selected option visible.

@@ -47,27 +47,37 @@ const cancelled = "Approval was not completed. Nothing was executed.";
 const decisionType = "ciel-aprovacao";
 const idPattern = /^[a-f0-9]{20}$/;
 
-const reviewReasons = new Map([
-	["mcp", "Operação externa."],
-	["powershell", "O PowerShell exige revisão interativa."],
-	["sudo", "Executar como root com autenticação local."],
-	["fora-do-projeto", "Destino fora do projeto."],
-	["arquivo-gerado", "Arquivo gerado. Prefira executar o gerador."],
-	["exclusao-versionada", "Exclusão de arquivos versionados."],
-	["exclusao-nao-versionada", "Exclusão recursiva forçada de arquivos não versionados."],
-	["pular-portoes", "Execute o Git sem ignorar os hooks do projeto."],
-	["git-commit", "Confirme a criação ou alteração do commit. Confira o índice e o comando."],
-	["git-push", "Confirme o envio de referências ao remoto. Confira o destino no comando."],
-	["push-forcado", "Prefira git push --force-with-lease."],
+const reviewReasons = new Map<string, [risk: string, reason: string]>([
+	["mcp", ["Operação externa", "A chamada será enviada ao servidor MCP."]],
+	["powershell", ["Execução de comandos", "O PowerShell exige revisão interativa."]],
+	["sudo", ["Privilégios elevados", "Execução como root com autenticação local."]],
+	["fora-do-projeto", ["Alteração fora do projeto", "O destino está fora da pasta do projeto."]],
+	["arquivo-gerado", ["Perda de alterações", "Arquivo gerado. Prefira executar o gerador."]],
+	["exclusao-versionada", ["Exclusão de arquivos", "Os arquivos estão sob controle de versão."]],
+	["exclusao-nao-versionada", ["Perda de dados", "Exclusão recursiva forçada de arquivos não versionados."]],
+	["pular-portoes", ["Verificações ignoradas", "O comando Git ignora os hooks do projeto."]],
+	["git-commit", ["Alteração do histórico local", "O commit pode incluir alterações já preparadas no índice."]],
+	["git-push", ["Publicação no remoto", "O push envia referências ao repositório remoto."]],
+	["push-forcado", ["Sobrescrita do histórico remoto", "O push forçado pode substituir alterações de terceiros."]],
 	[
 		"script-indireto",
-		"O script pode alterar arquivos ou executar comandos que a análise de Bash não consegue verificar.",
+		[
+			"Execução indireta",
+			"O script pode alterar arquivos ou executar comandos que a análise de Bash não consegue verificar.",
+		],
 	],
-	["destrutivo", "Operação potencialmente irreversível."],
-	["permission-gate", "Confirme a remoção recursiva ou alteração de permissões."],
-	["find-shell", "O find executará um shell para os caminhos encontrados."],
-	["git-discard", "O Git pode descartar ou retirar alterações locais da árvore de trabalho."],
+	["destrutivo", ["Perda de dados", "A operação pode ser irreversível."]],
+	["permission-gate", ["Alteração de arquivos", "Remoção recursiva ou alteração de permissões."]],
+	["find-shell", ["Execução de comandos", "O find executará um shell para os caminhos encontrados."]],
+	["git-discard", ["Perda de alterações locais", "O Git pode descartar ou retirar alterações da árvore de trabalho."]],
 ]);
+
+function quoted(value: string): string {
+	return JSON.stringify(value).replace(
+		/[\p{Cf}\p{Zl}\p{Zp}\u007f-\u009f]/gu,
+		(c) => `\\u{${c.codePointAt(0)?.toString(16)}}`,
+	);
+}
 
 function isDecision(data: unknown): data is Decision {
 	return (
@@ -347,22 +357,24 @@ export class Governance {
 					return "This action requires interactive approval. It was not executed.";
 				}
 				const dialog = AbortSignal.any([signal, worker.closed.signal, AbortSignal.timeout(120000)]);
-				const title = [
-					tool,
-					op.cwd,
-					op.command,
-					op.path,
-					...findings.map((f) => `${reviewReasons.get(f.reasonCode) ?? f.reason} ${f.detail}`),
-				]
-					.map((s, index) => {
-						if (!s) return "";
-						const quoted = JSON.stringify(s).replace(/\p{Cf}/gu, (c) => `\\u{${c.codePointAt(0)?.toString(16)}}`);
-						return tool === "bash" && index === 2 ? `Bash original: ${quoted}` : quoted;
-					})
-					.filter(Boolean)
-					.join("\n");
+				const lines = ["Aprovação necessária"];
+				for (const finding of findings) {
+					const [risk, reason] = reviewReasons.get(finding.reasonCode) ?? [
+						quoted(finding.rule),
+						quoted(finding.reason),
+					];
+					lines.push(`Risco: ${risk}`, `Motivo: ${reason}`);
+					if (finding.detail && finding.detail !== op.path && finding.detail !== tool)
+						lines.push(`Detalhe: ${quoted(finding.detail)}`);
+				}
+				if (op.path || !op.command) lines.push(`Alvo: ${quoted(op.path || tool)}`);
+				lines.push(`Ferramenta: ${quoted(tool)}`, `Diretório: ${quoted(op.cwd)}`);
+				if (op.command) {
+					const label = tool === "bash" ? "Bash original" : "Comando";
+					lines.push(`${op.path ? "" : "Alvo: "}${label}: ${quoted(op.command)}`);
+				}
 				const choice = await interruptible(
-					ui.select(`Aprovação necessária\n${title}`, ["refuse", "approve"], {
+					ui.select(lines.join("\n"), ["refuse", "approve"], {
 						dialog: { kind: "approval", tool },
 						signal: dialog,
 						blockedKind: "permission",

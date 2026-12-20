@@ -130,8 +130,12 @@ aplicam. Sem interface, só `tasklist` pode ser selecionada explicitamente.
 
 - `ask_question` recebe uma pergunta — `question` com `options` opcionais ou
   `questions` com 2 a 5 itens `{id, question, options?, allowOther?}` — nunca as
-  duas formas juntas. Cada `options` tem 2 a 8 objetos `{label, description?}`
-  distintos; sem opções, abre a entrada de texto livre. O seletor acrescenta
+  duas formas juntas. Cada `options` tem 2 a 8 objetos `{label, description?, recommended?}`
+  distintos; sem opções, abre a entrada de texto livre. No máximo uma opção por
+  pergunta pode usar `recommended: true`. Ela aparece primeiro na TUI, no RPC e
+  na chamada gravada, com o marcador `(recomendado)` apenas na apresentação.
+  `index` começa em 1 na ordem exibida. A ordem relativa das demais opções e
+  o significado de `wasCustom` não mudam. O seletor acrescenta
   “Escrever outra resposta”, salvo `allowOther: false` com opções. Na TUI, uma
   pergunta com opções ou um questionário abrem o diálogo inline (uma aba por
   pergunta mais uma aba de revisão que só envia com todas respondidas e avisa
@@ -149,8 +153,11 @@ aplicam. Sem interface, só `tasklist` pode ser selecionada explicitamente.
   aberto exige os IDs em `cancel`. Omitir os argumentos consulta o último
   `toolResult` válido no ramo, inclusive antes da compactação. O resultado é
   texto JSON `{"revision":1,"tasks":[…]}`; `details` inclui horários e `lastId`.
+  `details.tasks[].attempts` conta entradas observadas em `in_progress` pelo
+  motor Go, incluindo retomadas e reaberturas. Não é exigido em dados antigos.
   `/tarefas` mostra as tarefas do ramo: na TUI, uma sobreposição rolável (setas e
-  PageUp/PageDown); em impressão e no RPC, emite `ciel_status` com o resumo e
+  PageUp/PageDown, Enter abre detalhes, Esc volta ou fecha); em impressão e no
+  RPC, emite `ciel_status` com o resumo e
   retorna `handled` sem chamada ao modelo.
 
 ## Delegação
