@@ -2,7 +2,7 @@
 import { goReaders } from "./ciel-readers.ts";
 import { Guardian } from "./guardian.ts";
 import { PlanTracker, planSteps, planStepsEntry } from "./plan-mode.ts";
-import { BuiltinPrompts } from "./prompts/loader.ts";
+import { BuiltinPrompts, type ModelPrompt } from "./prompts/loader.ts";
 import type { SessionManager } from "./session-manager.ts";
 import type { NormalizedBuildSystemPromptOptions } from "./system-prompt.ts";
 
@@ -43,8 +43,23 @@ const modeAliases = new Map<string, CielMode>([
 	["implementacao", "build"],
 ]);
 
-function familyOf(id: string) {
-	return /(?:^|\/)(qwen|glm|deepseek|gpt|claude)(?=$|[\d.-])/i.exec(id)?.[1].toLowerCase();
+function modelProfile(id: string): { family?: string; variant?: string; files: ModelPrompt[] } {
+	const name = id.slice(id.lastIndexOf("/") + 1).toLowerCase();
+	const family = /^(qwen|glm|deepseek|gpt|claude|kimi)(?=$|[\d.-])/.exec(name)?.[1];
+	switch (family) {
+		case "gpt":
+			return /[.-]astra(?:$|[.:-])/.test(name)
+				? { family, variant: "astra", files: ["models/gpt", "models/gpt-astra"] }
+				: { family, files: ["models/gpt"] };
+		case "claude":
+			return { family, files: ["models/claude"] };
+		case "qwen":
+		case "glm":
+		case "deepseek":
+			return { family, files: ["models/open-reasoning"] };
+		default:
+			return { family, files: [] };
+	}
 }
 
 export class CielPreferences {
@@ -64,11 +79,11 @@ export class CielPreferences {
 	}
 
 	status(model: string, customPrompt?: string): string {
-		const family = familyOf(model);
+		const { family, variant, files } = modelProfile(model);
 		const plan = this.mode === "build" && this.plan && !this.plan.complete ? this.plan : undefined;
 		const mode = `modo: ${modeLabels[this.mode]}${plan ? ` · plano ${plan.done.size}/${plan.steps.length}` : ""}`;
-		if (!family) return mode;
-		const profile = this.enabled && !customPrompt ? family : "desativadas";
+		if (!files.length) return mode;
+		const profile = this.enabled && !customPrompt ? [family, variant].filter(Boolean).join("-") : "desativadas";
 		return `${mode} · instruções: ${profile}`;
 	}
 
@@ -118,6 +133,7 @@ export class CielPreferences {
 		model: string,
 		save: (type: string, data: object) => void,
 		activeTools: readonly string[],
+		customPrompt?: string,
 	): string {
 		const [command, ...parts] = args.trim().toLowerCase().split(/\s+/);
 		const value = parts.join(" ");
@@ -140,7 +156,14 @@ export class CielPreferences {
 				if (value !== "on" && value !== "off") throw new Error("Uso: /ciel instrucoes on|off|status");
 				save(instructionsEntry, { enabled: value === "on" });
 			}
-			return `Instruções por modelo: ${this.enabled ? "ativadas" : "desativadas"} · ${familyOf(model) ?? "sem perfil específico"}`;
+			const { family, variant, files } = modelProfile(model);
+			const active = this.enabled && !customPrompt ? files : [];
+			return [
+				`Instruções por modelo: ${this.enabled ? "ativadas" : "desativadas"}${customPrompt ? " · prompt personalizado" : ""}`,
+				`Modelo: ${model || "não selecionado"} · Modo: ${modeLabels[this.mode]}`,
+				`Família: ${family ?? "desconhecida"} · Variante: ${variant ?? "nenhuma"}`,
+				`Perfis ativos: ${active.map((file) => `${file}.md`).join(", ") || "nenhum"}`,
+			].join("\n");
 		}
 		return "Uso: /ciel modo analise|plan|build|status · instrucoes on|off|status · mudancas · trace · reabrir <id>";
 	}
@@ -166,7 +189,10 @@ export class CielPreferences {
 		sections[modeSection] = mode.join("\n\n");
 		this.guardian?.apply(options, this.prompts);
 		// Forced prompts are projected separately. Keep the recorded sections stable.
-		if (options.customPrompt) return;
+		if (options.customPrompt) {
+			delete sections[instructionsSection];
+			return;
+		}
 		const core = selectedTools.length ? [this.prompts.read("core/tool-policy")] : [];
 		if (this.mode === "build") {
 			core.push(this.prompts.read("policy/approvals"));
@@ -177,11 +203,9 @@ export class CielPreferences {
 		}
 		core.push(this.prompts.read("core/delivery"), this.prompts.read("core/communication"));
 		sections.ciel = core.join("\n\n");
-		const family = familyOf(options.model?.id ?? "");
-		if (this.enabled && family) {
-			sections[instructionsSection] = this.prompts.read(
-				family === "gpt" || family === "claude" ? `models/${family}` : "models/open-reasoning",
-			);
+		const { files } = modelProfile(options.model?.id ?? "");
+		if (this.enabled && files.length) {
+			sections[instructionsSection] = files.map((file) => this.prompts.read(file)).join("\n\n");
 		} else {
 			delete sections[instructionsSection];
 		}

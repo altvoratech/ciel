@@ -103,7 +103,7 @@ describe("InteractiveMode compaction events", () => {
 				{ type: "compaction_cost", kind: "compaction", usage: previousUsage },
 			],
 			expect.any(Map),
-			{},
+			{ metricsByEntry: new Map() },
 		);
 		const [items, messageMeta] = fakeThis.renderSessionItems.mock.calls[0] as [
 			unknown[],
@@ -151,6 +151,8 @@ describe("InteractiveMode compaction events", () => {
 			defaultEditor: {},
 			statusContainer: { clear: vi.fn() },
 			chatContainer: { clear: vi.fn() },
+			toolGroups: new Map([["old", "group"]]),
+			clearChat: Reflect.get(InteractiveMode.prototype, "clearChat") as () => void,
 			sessionManager: { buildContextEntries: vi.fn().mockReturnValue([latestCompaction, previousCompaction]) },
 			renderSessionEntries: vi.fn(),
 			addMessageToChat: vi.fn(),
@@ -188,6 +190,7 @@ describe("InteractiveMode compaction events", () => {
 		});
 
 		expect(fakeThis.chatContainer.clear).toHaveBeenCalledTimes(1);
+		expect(fakeThis.toolGroups.size).toBe(0);
 		expect(fakeThis.renderSessionEntries).toHaveBeenCalledWith([previousCompaction]);
 		expect(fakeThis.addMessageToChat).toHaveBeenCalledTimes(1);
 		expect(fakeThis.addMessageToChat).toHaveBeenCalledWith(

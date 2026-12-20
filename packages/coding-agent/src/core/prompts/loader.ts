@@ -2,10 +2,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getBuiltinPromptsPath } from "../../config.ts";
 
+export type ModelPrompt = `models/${"gpt" | "gpt-astra" | "claude" | "open-reasoning"}`;
+
 type PromptFile =
 	| `core/${"tool-policy" | "delivery" | "communication"}`
 	| `modes/${"analysis" | "plan" | "plan-execution" | "read-only" | "build"}`
-	| `models/${"gpt" | "claude" | "open-reasoning"}`
+	| ModelPrompt
 	| `policy/${"approvals" | "permission-gate" | "protected-paths"}`
 	| `guardian/${"repeat" | "failures" | "search" | "batch" | "paths" | "policy" | "partial" | "pace" | "thinking" | "edit" | "edit-repeat" | "tasks"}`
 	| `tools/${"codemode" | "project-map"}`;

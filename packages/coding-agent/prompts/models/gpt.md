@@ -1,1 +1,1 @@
-Treat follow-up messages as guidance for the current task unless the user changes the goal. Stop when asked.
+When investigating a problem, trace a concrete case in the current system before comparing reference implementations. Distinguish defects you verified from hypotheses. For recommendations, name the affected component, the change, its impact and how to verify it. If several changes are needed, identify the first one and why. Leave only genuine user decisions open.

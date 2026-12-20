@@ -296,8 +296,14 @@ memória gravam só o resumo. Uma falha de gravação é avisada uma vez em `std
 e não interrompe o run. `/ciel trace` mostra o último run, e
 `npm run trace` lê o arquivo de detalhe.
 
-`/ciel instrucoes on|off|status` controla os perfis de GPT, Claude e das
-famílias Qwen, GLM e DeepSeek, inclusive em IDs com prefixo de gateway.
+`/ciel instrucoes on|off|status` controla os complementos por ramo. O status
+mostra modelo, modo, família, variante e arquivos ativos. O último segmento do ID
+do modelo determina o perfil, inclusive em gateways. GPT Astra e Astra Fast usam
+`models/gpt.md` seguido de `models/gpt-astra.md`; outros GPT usam só o primeiro.
+Claude usa `models/claude.md`. Qwen, GLM e DeepSeek compartilham
+`models/open-reasoning.md`. Kimi e modelos desconhecidos não recebem complemento.
+O prompt personalizado e `off` suprimem os perfis. A troca de modelo substitui
+a seção inteira. Veja a [auditoria e os critérios de avaliação](perfis-de-modelo.md).
 Quando CodeMode está ativo, o prompt sugere comparar arquivos e filtrar
 resultados no script. Para uma consulta simples, a chamada direta pode bastar.
 Com `ciel_map` disponível, um exemplo mostra como consultar consumidores e

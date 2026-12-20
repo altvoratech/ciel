@@ -495,7 +495,7 @@ describe("Ciel modes", () => {
 		expect(h.session.systemPrompt).not.toContain("ciel-model-instructions");
 		await h.session.navigateTree(plan);
 		expect(h.session.systemPrompt).toContain("actionable plan");
-		expect(h.session.systemPrompt).toContain("Treat follow-up messages");
+		expect(h.session.systemPrompt).toContain("trace a concrete case");
 		expect(h.session.systemPrompt).not.toContain("Verify after the last edit");
 		manager.appendCompaction("short", null, 10);
 		h.cleanup();
@@ -769,6 +769,53 @@ describe("Ciel modes", () => {
 		const sections = getCurrentSystemMessage(h.session.messages)?.sections;
 		expect(sections?.["ciel-map"]).toBeFalsy();
 		expect(sections?.["ciel-codemode"]).toBeFalsy();
+	});
+
+	it("replaces the composed Astra profile on the wire across switches, compaction and cold resume", async () => {
+		const sessions = join(home, "sessions");
+		const models = ["gateway/gpt-6.3-astra-fast", "gpt-6", "claude-opus-5-5", "other"].map((id) => ({ id }));
+		h = await createHarness({
+			sessionManager: SessionManager.create(home, sessions),
+			models,
+			settings: { compaction: { keepRecentTokens: 1 } },
+		});
+		const capture = async () => {
+			let profile: string | null | undefined;
+			h.setResponses([
+				(ctx: TranscriptContext) => {
+					profile = getCurrentSystemMessage(ctx.messages)?.sections?.["ciel-model-instructions"];
+					return fauxAssistantMessage("done");
+				},
+			]);
+			await h.session.prompt("compare these implementations");
+			return profile;
+		};
+		await h.session.prompt("/ciel instrucoes status");
+		expect(h.eventsOfType("ciel_status").at(-1)?.text).toContain("Perfis ativos: models/gpt.md, models/gpt-astra.md");
+		const astra = await capture();
+		expect(astra).toMatch(/trace a concrete case[\s\S]+Distinguish requests to act/);
+		await h.session.setModel(h.models[1]);
+		const gpt = await capture();
+		expect(gpt).toContain("trace a concrete case");
+		expect(gpt).not.toContain("Distinguish requests to act");
+		await h.session.setModel(h.models[2]);
+		const claude = await capture();
+		expect(claude).toContain("surrounding code");
+		expect(claude).not.toContain("trace a concrete case");
+		await h.session.setModel(h.models[3]);
+		expect(await capture()).toBeFalsy();
+		await h.session.setModel(h.models[0]);
+		expect(await capture()).toBe(astra);
+		h.setResponses([fauxAssistantMessage("summary"), fauxAssistantMessage("turn prefix")]);
+		await h.session.compact();
+		expect(await capture()).toBe(astra);
+		await h.session.prompt("/ciel instrucoes off");
+		expect(await capture()).toBeFalsy();
+		h.cleanup();
+		h = await createHarness({ sessionManager: SessionManager.continueRecent(home, sessions), models });
+		expect(await capture()).toBeFalsy();
+		await h.session.prompt("/ciel instrucoes on");
+		expect(await capture()).toBe(astra);
 	});
 
 	it("uses the model family on the wire and removes its section on the next turn", async () => {

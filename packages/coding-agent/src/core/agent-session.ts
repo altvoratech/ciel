@@ -3200,6 +3200,7 @@ export class AgentSession {
 					this._saveCielPreference(type, data);
 				},
 				active,
+				this._baseSystemPromptOptions.customPrompt,
 			);
 			if (this._extensionMode === "tui") this._extensionUIContext?.notify(text, "info");
 			this._emit({ type: "ciel_status", text });

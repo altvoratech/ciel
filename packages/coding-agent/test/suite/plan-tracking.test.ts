@@ -167,7 +167,10 @@ it.each(["tui", "rpc"] as const)(
 		expect(h.session.systemPrompt).not.toContain("[DONE:n]");
 		if (mode === "tui") {
 			expect(setWidget).toHaveBeenCalledWith("ciel-plan-steps", expect.arrayContaining(["Plano: 1/2"]));
-			expect(setWidget).toHaveBeenLastCalledWith("ciel-plan-steps", undefined);
+			expect(setWidget.mock.calls.findLast(([key]) => key === "ciel-plan-steps")).toEqual([
+				"ciel-plan-steps",
+				undefined,
+			]);
 			// The footer counts progress while steps remain and drops the count once the plan completes.
 			const statuses = setStatus.mock.calls.filter(([key]) => key === modeEntry).map(([, text]) => text);
 			expect(statuses).toContain("modo: Implementação · plano 0/2");

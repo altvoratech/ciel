@@ -243,7 +243,8 @@ export const askQuestion = {
 	executionMode: "sequential",
 	description:
 		"Ask one question, or 2-5 related ones with `questions`. Options take a label and optional description. When one choice is preferable, set recommended: true on that option only; it appears first. Omit options for free text. Never request secrets or use an answer as tool approval.",
-	promptSnippet: "Clarify a material decision that cannot be inferred safely",
+	promptSnippet:
+		"Ask the user when the available context leaves multiple plausible interpretations that would change what you do",
 	promptGuidelines: [
 		"If a question is skipped, leave the choice open and continue independent work without repeating it.",
 	],

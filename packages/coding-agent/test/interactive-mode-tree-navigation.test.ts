@@ -34,6 +34,8 @@ function createTreeUI() {
 		defaultEditor: { onEscape },
 		editor: { getText: () => "", setText: vi.fn() },
 		chatContainer: new Container(),
+		toolGroups: new Map([["old", "group"]]),
+		clearChat: Reflect.get(InteractiveMode.prototype, "clearChat") as () => void,
 		isInitialized: true,
 		footer: { invalidate: vi.fn() },
 		ui: { terminal: { rows: 24, setProgress: vi.fn() }, requestRender: vi.fn() },
@@ -88,6 +90,7 @@ describe("InteractiveMode tree navigation availability", () => {
 		expect(ui.session.navigateTree).not.toHaveBeenCalled();
 		expect(ui.session.abort).not.toHaveBeenCalled();
 		expect(ui.sessionManager.getLeafId()).toBe(originalLeafId);
+		expect(ui.toolGroups.size).toBe(1);
 	});
 
 	it("allows navigation when compaction finishes while the dialog is open", async () => {
@@ -105,6 +108,7 @@ describe("InteractiveMode tree navigation availability", () => {
 			customInstructions: undefined,
 		});
 		expect(ui.showError).not.toHaveBeenCalled();
+		expect(ui.toolGroups.size).toBe(0);
 	});
 
 	it("still aborts an active response before navigating", async () => {
