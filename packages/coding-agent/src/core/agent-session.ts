@@ -177,7 +177,7 @@ import {
 import { branchToolChoices, selectTools, toolSelectionEntry } from "./tool-selector.ts";
 import { askQuestion } from "./tools/ask-question.ts";
 import type { BashOperations } from "./tools/bash.ts";
-import { branchTasks } from "./tools/conversation.ts";
+import { branchTasks, taskReminder } from "./tools/conversation.ts";
 import { createAllToolDefinitions } from "./tools/index.ts";
 import { createReloadRuntimeTool } from "./tools/reload-runtime.ts";
 import { browseTasks, formatTasks, showTasks } from "./tools/renderers/conversation.ts";
@@ -1968,6 +1968,14 @@ export class AgentSession {
 		if (this._ciel.mode !== "build")
 			options.selectedTools = options.selectedTools.filter((name) => this._modeAllows(name));
 		this._ciel.apply(options);
+		const reminder =
+			options.selectedTools.includes(tasklist.name) &&
+			!options.customPrompt &&
+			options.forceSystemPrompt === undefined
+				? taskReminder(this.sessionManager)
+				: undefined;
+		if (reminder) options.sections["ciel-tasks"] = reminder;
+		else delete options.sections["ciel-tasks"];
 	}
 
 	/** The model section's identity: always the model the next request goes to. */

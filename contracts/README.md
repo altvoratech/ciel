@@ -48,6 +48,22 @@ apenas em `.ciel/settings.json`, passe `--session-dir` explicitamente.
   `ciel_map`, `ciel_delegate`, `subagent`, `ask_question` e `tasklist` são identificados pelo nome, sem
   argumentos ou respostas. Para reclassificar entradas antigas marcadas como
   `other`, use `history --rebuild`.
+- `metrics.tasks` resume a linhagem da entrada selecionada (por padrão, da
+  última gravada). Os totais gerais e `events` continuam cobrindo a árvore
+  inteira sem `--branch`. Eventos `task.*` carregam o ID numérico em `task`,
+  sem conteúdo ou motivo. Só snapshots com revisão e IDs entram na projeção.
+  A primeira atualização do índice antigo reprocessa os JSONL na transação.
+  `elapsedMs` soma os intervalos em aberto, incluindo espera e excluindo o
+  período entre conclusão e reabertura. `activeMs` e `blockedMs` medem os
+  intervalos em andamento e bloqueado entre entradas até a folha, não
+  tempo de CPU. `attempts` conta entradas em andamento, `turns` conta pedidos
+  distintos com atividade. Uma chamada é atribuída a cada tarefa em andamento
+  no momento do registro; os totais por tarefa não são aditivos. `models` usa
+  o mesmo identificador opaco do evento do modelo. `requests`, `retries`,
+  `modelMs`, `tools`, `toolMs` e `failures` excluem a ferramenta de gestão
+  `tasklist` dos usos de ferramentas; falhas incluem erros e filhos inacabados.
+  A duração dos filhos já está na operação direta e não é somada novamente.
+  A soma das durações das chamadas pode incluir sobreposição de trabalho.
 - `digest [--branch <entrada>] [sessão]` seleciona apenas o caminho até a
   entrada indicada ou a última gravada. Sem ID, escolhe a sessão mais recente.
   O texto padrão resume a atividade, sem a conversa. `--html` gera o
@@ -127,11 +143,12 @@ aplicam. Sem interface, só `tasklist` pode ser selecionada explicitamente.
   `questions`, o resultado é `{"answers":[{id, answer?, index?, wasCustom?}, …]}`.
   `details` repete esses campos. Abortar o turno cancela a espera. A resposta não
   decide uma aprovação.
-- `tasklist` recebe `tasks` com até 30 objetos `{content, status}`. Estados:
-  `pending`, `in_progress`, `blocked` e `completed`. A lista substitui a
-  anterior, inclusive com `[]`. Omitir `tasks` consulta o último `toolResult`
-  válido da ferramenta no ramo, seguindo os pais inclusive antes da compactação.
-  O resultado é texto JSON `{"tasks":[…]}` e a sessão guarda `details.tasks`.
+- `tasklist` recebe `revision` e `tasks` com até 30 objetos `{id?, content,
+  status, blockedBy?, blockReason?}`. Estados: `pending`, `in_progress`,
+  `blocked` e `completed`. A lista substitui a anterior; remover trabalho
+  aberto exige os IDs em `cancel`. Omitir os argumentos consulta o último
+  `toolResult` válido no ramo, inclusive antes da compactação. O resultado é
+  texto JSON `{"revision":1,"tasks":[…]}`; `details` inclui horários e `lastId`.
   `/tarefas` mostra as tarefas do ramo: na TUI, uma sobreposição rolável (setas e
   PageUp/PageDown); em impressão e no RPC, emite `ciel_status` com o resumo e
   retorna `handled` sem chamada ao modelo.

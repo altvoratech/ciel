@@ -26,7 +26,7 @@ afterEach(async () => {
 	rmSync(home, { recursive: true, force: true });
 });
 
-type Task = { content: string; status: "pending" | "in_progress" | "completed" | "blocked" };
+type Task = { content: string; status: "pending" | "in_progress" | "completed" | "blocked"; blockReason?: string };
 
 async function save(tasks: Task[]) {
 	h.setResponses([
@@ -40,7 +40,7 @@ async function save(tasks: Task[]) {
 const many: Task[] = [
 	{ content: "Ler", status: "completed" },
 	{ content: "Comparar", status: "in_progress" },
-	{ content: "Esperar", status: "blocked" },
+	{ content: "Esperar", status: "blocked", blockReason: "Aprovação" },
 	...Array.from({ length: 5 }, (_, i): Task => ({ content: `Tarefa ${i + 4}`, status: "pending" })),
 ];
 

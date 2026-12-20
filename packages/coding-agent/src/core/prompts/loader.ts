@@ -7,7 +7,7 @@ type PromptFile =
 	| `modes/${"analysis" | "plan" | "plan-execution" | "read-only" | "build"}`
 	| `models/${"gpt" | "claude" | "open-reasoning"}`
 	| `policy/${"approvals" | "permission-gate" | "protected-paths"}`
-	| `guardian/${"repeat" | "failures" | "search" | "batch" | "paths" | "policy" | "partial" | "pace" | "thinking" | "edit" | "edit-repeat"}`
+	| `guardian/${"repeat" | "failures" | "search" | "batch" | "paths" | "policy" | "partial" | "pace" | "thinking" | "edit" | "edit-repeat" | "tasks"}`
 	| `tools/${"codemode" | "project-map"}`;
 
 /** One snapshot per run, including subsequent calls in the same tool loop. */

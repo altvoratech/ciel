@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/altvoratech/ciel/internal/config"
 	"github.com/altvoratech/ciel/internal/metrics"
@@ -82,6 +83,17 @@ func (i *Index) Refresh(ctx context.Context, rebuild bool) error {
 		return err
 	}
 	defer tx.Rollback()
+	// Reproject pre-task event blobs once, atomically with the refresh.
+	var version int
+	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+		return err
+	}
+	if version == 0 {
+		rebuild = true
+		if _, err := tx.ExecContext(ctx, "PRAGMA user_version = 1"); err != nil {
+			return err
+		}
+	}
 	files, err := os.ReadDir(i.dir)
 	if err != nil && !os.IsNotExist(err) {
 		return err
@@ -230,5 +242,31 @@ func (i *Index) tree(ctx context.Context, id, leaf string, branch bool) (Tree, e
 }
 
 func (t Tree) Metrics() metrics.Report {
-	return metrics.Summarize(t.ID, t.Partial, t.events)
+	report := metrics.Summarize(t.ID, t.Partial, t.events)
+	for _, event := range t.events {
+		if !strings.HasPrefix(event.Kind, "task.") {
+			continue
+		}
+		stamps := make(map[int]int64)
+		want := t.Leaf
+		var end int64
+		for i := len(t.Nodes) - 1; i >= 0; i-- {
+			node := t.Nodes[i]
+			if node.ID != want {
+				continue
+			}
+			stamp, _ := time.Parse(time.RFC3339Nano, node.Timestamp)
+			stamps[node.Seq] = stamp.UnixMilli()
+			if node.ID == t.Leaf {
+				end = stamps[node.Seq]
+			}
+			if node.Parent == nil {
+				break
+			}
+			want = *node.Parent
+		}
+		report.Tasks = metrics.TaskStatsFor(t.events, stamps, end)
+		break
+	}
+	return report
 }

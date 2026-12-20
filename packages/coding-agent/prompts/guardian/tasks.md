@@ -1,0 +1,1 @@
+Task signals: {{signals}}. A stall means three tool rounds without a recorded update, not proof of failure. Check outstanding commitments against the current request and evidence. Keep unrelated or blocked work on the list; do not resume it without authorization or mark it complete without verification.

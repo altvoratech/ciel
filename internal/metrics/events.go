@@ -59,6 +59,8 @@ type Event struct {
 type State struct {
 	turn, request int
 	failed        bool
+	plan          *planState
+	steps         int
 }
 
 func fingerprint(value string) string {
@@ -98,7 +100,7 @@ func (s State) Project(session string, seq int, in *Input) (State, []Event) {
 		m := &in.Message
 		switch m.Role {
 		case "user":
-			return State{turn: seq}, nil
+			return State{turn: seq, plan: s.plan}, nil
 		case "assistant":
 			if s.failed {
 				e.RetryOf = s.request
@@ -112,6 +114,7 @@ func (s State) Project(session string, seq int, in *Input) (State, []Event) {
 			}
 			e.Model = fingerprint(m.Provider + "\x00" + model)
 			e.Usage = &m.Usage
+			return s.observeModel(e)
 		case "toolResult":
 			e.Kind, e.Tool, e.Call = "tool", toolName(m.ToolName), CallID(session, m.ToolCallID)
 			e.Status, e.DurationMs = "ok", m.DurationMs
@@ -122,6 +125,9 @@ func (s State) Project(session string, seq int, in *Input) (State, []Event) {
 				e.Usage = &m.Usage
 			}
 			events := []Event{e}
+			if e.Tool == "tasklist" && !m.IsError {
+				s.plan, events = s.observePlan(e, m.Details)
+			}
 			if e.Tool == "ciel_delegate" || e.Tool == "subagent" {
 				var batch struct {
 					Tasks []struct {
@@ -192,6 +198,7 @@ type Report struct {
 	Usage     Usage          `json:"usage"`
 	Decisions map[string]int `json:"decisions"`
 	Events    []Event        `json:"events"`
+	Tasks     []TaskStats    `json:"tasks,omitempty"`
 }
 
 func Summarize(session string, partial bool, events []Event) Report {

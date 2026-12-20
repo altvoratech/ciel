@@ -6,6 +6,7 @@ import type { BuiltinPrompts } from "./prompts/loader.ts";
 import type { ReadonlySessionManager, SessionEntry } from "./session-manager.ts";
 import type { NormalizedBuildSystemPromptOptions } from "./system-prompt.ts";
 import { ThinkingLoopDetector } from "./thinking-loop.ts";
+import { branchSnapshot, isTaskSnapshot } from "./tools/conversation.ts";
 import { resolveToCwd } from "./tools/path-utils.ts";
 
 const readers = new Set(["read", "ls", "grep", "find"]);
@@ -86,6 +87,67 @@ class Investigation {
 			.replace("{{direct}}", String(this.direct))
 			.replace("{{nested}}", String(this.nested));
 	}
+}
+
+/** Reconstruct the last three rounds from the active lineage, including after a cold resume. */
+function taskSignals(manager: ReadonlySessionManager): string[] {
+	const current = branchSnapshot(manager);
+	if (!current.tasks.length) return [];
+	const signals: string[] = [];
+	const active = new Map(
+		current.tasks.filter((task) => task.status === "in_progress").map((task) => [task.id, task.updatedAt]),
+	);
+	const stalled = new Set<number>();
+	let rounds = 0;
+	let nextTurn = false;
+	for (
+		let entry = manager.getLeafEntry();
+		entry;
+		entry = entry.parentId ? manager.getEntry(entry.parentId) : undefined
+	) {
+		if (entry.type !== "message") continue;
+		const message = entry.message;
+		if (message.role === "user") {
+			if (rounds || nextTurn) break;
+			nextTurn = true;
+		} else if (message.role === "assistant") {
+			if (message.stopReason === "stop") {
+				for (const task of current.tasks)
+					if (task.status !== "completed") signals.push(`task.unresolved #${task.id}`);
+				break;
+			}
+			if (nextTurn || message.stopReason !== "toolUse") break;
+			if (!active.size) break;
+			if (++rounds < 3) continue;
+			// Unchanged for three rounds, but not four: emit once, not on every request.
+			for (const task of branchSnapshot(manager, entry.parentId).tasks) {
+				if (task.status !== "in_progress" || active.get(task.id) !== task.updatedAt) continue;
+				if (rounds === 3) stalled.add(task.id);
+				else stalled.delete(task.id);
+			}
+			if (rounds === 4 || !stalled.size) break;
+		} else if (
+			!rounds &&
+			!nextTurn &&
+			message.role === "toolResult" &&
+			message.toolName === "tasklist" &&
+			!message.isError &&
+			isTaskSnapshot(message.details)
+		) {
+			const previous = branchSnapshot(manager, entry.parentId);
+			if (previous.revision === message.details.revision) continue;
+			for (const task of message.details.tasks) {
+				const old = previous.tasks.find((item) => item.id === task.id);
+				if (task.status === old?.status) continue;
+				if (task.status === "completed" || task.status === "blocked")
+					signals.push(`task.${task.status} #${task.id}`);
+				else if (old?.status === "blocked") signals.push(`task.resumed #${task.id}`);
+				else if (old?.status === "completed") signals.push(`task.reopened #${task.id}`);
+			}
+		}
+	}
+	for (const id of stalled) signals.push(`task.stalled #${id}`);
+	return signals;
 }
 
 /** Consume only new entries on the active branch. Never promote tool output or arguments into system text. */
@@ -180,6 +242,10 @@ export class Guardian {
 		const pace = this.investigation.check(prompts);
 		if (pace) this.hints.add(pace);
 		const lines = [...this.hints];
+		if (options.selectedTools.includes("tasklist") && !options.hiddenTools.includes("tasklist")) {
+			const signals = taskSignals(this.manager);
+			if (signals.length) lines.push(prompts.read("guardian/tasks").replace("{{signals}}", signals.join("; ")));
+		}
 		if (this.failed || this.unfinished) {
 			lines.push(
 				prompts

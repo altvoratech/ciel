@@ -4,6 +4,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -12,11 +13,38 @@ import (
 	"path/filepath"
 	"runtime"
 	"syscall"
+	"time"
 
 	"github.com/altvoratech/ciel/internal/executor"
+	"github.com/altvoratech/ciel/internal/tasklist"
 )
 
+// Task changes are bounded, stateless requests. They do not require pi-env.
+func applyTasks(in io.Reader, out io.Writer) error {
+	var request struct {
+		State  tasklist.Snapshot `json:"state"`
+		Change tasklist.Change   `json:"change"`
+	}
+	decoder := json.NewDecoder(io.LimitReader(in, 1<<20))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&request); err != nil {
+		return err
+	}
+	next, err := request.State.Apply(request.Change, time.Now())
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(out).Encode(next)
+}
+
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--tasklist" {
+		if err := applyTasks(os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	bin, err := os.Executable()
 	if err != nil {
 		os.Exit(1)

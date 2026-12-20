@@ -240,10 +240,19 @@ recarga antes dos próximos prompts pendentes. `/reload-runtime` aciona o mesmo
 fluxo manualmente. `/reload` continua disponível no terminal. A recarga atualiza
 recursos da sessão; mudanças no código compilado exigem novo build e reinício.
 
-`tasklist` sem `tasks` consulta o ramo. Com `tasks`, substitui a lista inteira
-(até 30 itens com `content` e `status`: `pending`, `in_progress`, `blocked` ou
-`completed`). `[]` limpa a lista. O último resultado válido no caminho até a
-raiz contém o estado, mesmo antes de uma compactação. Na chamada, o renderizador
+`tasklist` sem argumentos consulta o ramo. Para atualizar, envie `revision`
+(inicialmente 0) e `tasks` com até 30 itens. Mantenha os IDs existentes e omita
+`id` em novos itens. A remoção de pendências exige seus IDs em `cancel`, mesmo
+com `tasks: []`. `blocked` exige `blockReason` ou `blockedBy`. Para concluir,
+passe por `in_progress`. O [motor Go](../internal/tasklist/README.md) valida a
+alteração via `ciel-executor --tasklist` sem iniciar o daemon Rust. Execute
+`make build-executor` antes de usar os fontes TypeScript diretamente.
+
+O último resultado válido nos ancestrais do ramo guarda o estado no JSONL,
+mesmo antes de uma compactação. Listas antigas recebem IDs pela ordem original.
+Com a ferramenta ativa, a seção `ciel-tasks` do prompt padrão mostra revisão,
+progresso, IDs, estados e dependências abertas, sem incorporar o texto das
+tarefas. A seção desaparece ao encerrar o trabalho. Na chamada, o renderizador
 mostra a contagem concluída e a primeira tarefa em andamento. `/tarefas` consulta
 esse histórico localmente: na TUI abre uma sobreposição rolável (setas e
 PageUp/PageDown sobre as tarefas do ramo) e, em impressão e RPC, publica o
@@ -450,6 +459,14 @@ Cada entrada herda do pai o turno e a última tentativa de modelo. Se duas
 respostas partem da mesma pergunta, uma falha no primeiro ramo não conta
 como nova tentativa no segundo. A [projeção de métricas](../internal/metrics/)
 guarda contadores e eventos junto às entradas, sem copiar as mensagens.
+`ciel metrics` inclui tempos em andamento e bloqueado, tentativas, turnos,
+chamadas, falhas e custos de tempo por modelo para cada tarefa do ramo.
+`task.blocked`, `task.resumed`, `task.completed` e `task.reopened` indicam
+transições. `task.unresolved` registra trabalho aberto quando o modelo termina
+com `stop`. `task.stalled` sinaliza três rodadas de ferramentas no mesmo pedido
+sem atualização daquela tarefa em andamento. Consultar a lista não é progresso.
+O Guardian avisa na próxima inferência, sem executar, cancelar ou concluir
+trabalho. Esses sinais não provam abandono nem substituem a política.
 O [contrato](../contracts/README.md#histórico-local) define o que pode
 ser inferido de uma sessão salva.
 

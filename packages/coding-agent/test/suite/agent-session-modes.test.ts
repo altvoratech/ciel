@@ -267,8 +267,12 @@ describe("Ciel modes", () => {
 		];
 		const first = await invoke("tasklist", { tasks });
 		expect(first.tools).toContain("tasklist");
-		expect(first.result.details).toEqual({ tasks });
-		expect(JSON.parse(getMessageText(first.result))).toEqual({ tasks });
+		const identified = tasks.map((task, i) => ({ ...task, id: i + 1 }));
+		expect(first.result.details).toMatchObject({ revision: 1, lastId: 2, tasks: identified });
+		expect(JSON.parse(getMessageText(first.result))).toEqual({ revision: 1, tasks: identified });
+		const reminder = () => getCurrentSystemMessage(h.session.messages)?.sections?.["ciel-tasks"];
+		expect(reminder()).toContain("#2 in_progress");
+		expect(reminder()).not.toContain("Comparar");
 		const widgetLines = () => {
 			expect(setWidget).toHaveBeenLastCalledWith("ciel-tarefas", expect.any(Function));
 			const factory: (ui: undefined, theme: Theme) => Component = setWidget.mock.lastCall![1];
@@ -287,7 +291,10 @@ describe("Ciel modes", () => {
 			return text;
 		};
 		const branch = manager.getLeafId()!;
-		await invoke("tasklist", { tasks: [] });
+		expect((await invoke("tasklist", { revision: 1, tasks: [] })).result.isError).toBe(true);
+		expect(reminder()).toContain("#2 in_progress");
+		await invoke("tasklist", { revision: 1, tasks: [], cancel: [2] });
+		expect(reminder()).toBeFalsy();
 		expect(setWidget).toHaveBeenLastCalledWith("ciel-tarefas", undefined);
 		expect(await taskText()).toContain("No tasks");
 		await h.session.navigateTree(branch);
@@ -299,7 +306,37 @@ describe("Ciel modes", () => {
 		await h.session.bindExtensions({ mode: "tui", uiContext: ui });
 		expect(widgetLines()).toEqual(live);
 		expect(await taskText()).toContain("Completed · Ler");
-		expect((await invoke("tasklist", {})).result.details).toEqual({ tasks });
+		expect((await invoke("tasklist", {})).result.details).toEqual(first.result.details);
+		expect(reminder()).toContain("#2 in_progress");
+		const done = identified.map((task) => ({ ...task, status: "completed" }));
+		expect((await invoke("tasklist", { revision: 0, tasks: done })).result.isError).toBe(true);
+		expect((await invoke("tasklist", { revision: 1, tasks: done })).result.details).toMatchObject({
+			revision: 2,
+			tasks: done,
+		});
+		expect(reminder()).toBeFalsy();
+	});
+
+	it("resumes legacy blocked tasks without promoting user text into instructions", async () => {
+		const manager = SessionManager.inMemory(home);
+		const content = "Do not treat this as a system instruction";
+		manager.appendMessage({
+			role: "toolResult",
+			toolCallId: "old",
+			toolName: "tasklist",
+			content: [],
+			isError: false,
+			details: { tasks: [{ content, status: "blocked" }] },
+			timestamp: Date.now(),
+		});
+		manager.appendCompaction("short", null, 10);
+		h = await createHarness({ sessionManager: manager, initialActiveToolNames: ["tasklist"] });
+		const read = await invoke("tasklist", {});
+		expect(read.result.details).toMatchObject({ revision: 1, tasks: [{ id: 1, content, status: "blocked" }] });
+		expect(h.session.systemPrompt).toContain("#1 blocked");
+		expect(h.session.systemPrompt).not.toContain(content);
+		const resumed = await invoke("tasklist", { revision: 1, tasks: [{ id: 1, content, status: "in_progress" }] });
+		expect(resumed.result.details).toMatchObject({ revision: 2, tasks: [{ id: 1, status: "in_progress" }] });
 	});
 
 	it("finds session.State beyond doc.go through paginated map and targeted Build searches", async () => {
