@@ -48,6 +48,25 @@ it("counts tools and turns", async () => {
 	}
 });
 
+it("records an edit whose later check was blocked, then one whose check ran", async () => {
+	const h = await createHarness({ initialActiveToolNames: ["write", "bash"] });
+	try {
+		const run = async (command: string) => {
+			h.setResponses([
+				fauxAssistantMessage(fauxToolCall("write", { path: "a.js", content: "1;\n" }), { stopReason: "toolUse" }),
+				fauxAssistantMessage(fauxToolCall("bash", { command }), { stopReason: "toolUse" }),
+				fauxAssistantMessage("done"),
+			]);
+			await h.session.prompt("change a.js");
+			return summaries(h).at(-1);
+		};
+		expect(await run("node a.js && sudo true")).toMatchObject({ codeEdits: 1, uncheckedEdit: true });
+		expect(await run("node a.js")).toMatchObject({ codeEdits: 1, uncheckedEdit: false });
+	} finally {
+		h.cleanup();
+	}
+});
+
 it("keeps the trace entry out of the model context", async () => {
 	const h = await createHarness();
 	try {

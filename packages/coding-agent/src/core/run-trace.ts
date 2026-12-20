@@ -30,6 +30,24 @@ export function thinkingMetrics(content: AssistantMessage["content"]): ThinkingM
 	};
 }
 
+const documents = /\.(?:md|mdx|markdown|txt|rst|adoc)$/i;
+const checkRunner =
+	/^(?:(?:npm|pnpm|yarn|bun)\s+(?:run\s+|exec\s+)?(?!(?:run|exec|install|i|ci|add|remove|update|publish|init|view|ls|list)\b)\S|npx\s|node\s|deno\s+(?:test|check|lint|run)\b|python3?\s|pytest\b|tox\b|uv\s+run\s|ruff\b|mypy\b|tsc\b|vitest\b|jest\b|eslint\b|biome\b|make\b|go\s+(?:test|build|vet|run)\b|cargo\s+(?:test|build|check|clippy|run)\b|\.{0,2}\/\S|(?:ba|z)?sh\s+\S)/;
+
+/**
+ * Whether a command looks like a check of the code: tests, builds, linters, or running a script or program.
+ * A measurement heuristic, never a decision: it does not know whether the check covers the edit.
+ */
+export function isCheckCommand(command: string): boolean {
+	return command
+		.replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, "arg")
+		.split(/[;&|\n]+/)
+		.some((part) => {
+			const stage = part.trim().replace(/^(?:(?:\w+=\S*|env|time|timeout\s+(?:-\S+\s+)*\S+)\s+)+/, "");
+			return checkRunner.test(stage);
+		});
+}
+
 export interface RunSummary {
 	run: string;
 	model: string;
@@ -49,6 +67,10 @@ export interface RunSummary {
 	maxThinkingChars: number;
 	selfInterruptions: number;
 	restatesUser: number;
+	/** Successful `edit` and `write` calls, documents excluded. Files changed through the shell are not counted. */
+	codeEdits: number;
+	/** No check command ran after the last code edit, including one left by a retried run of this request. */
+	uncheckedEdit: boolean;
 	/** The session retries this run's request (an `agent_end` with `willRetry`). */
 	willRetry: boolean;
 	/** Earlier runs of the same request that the session retried. */
@@ -105,6 +127,28 @@ interface RequestSpan {
 	thinking?: ThinkingMetrics;
 }
 
+interface ToolSpan {
+	startedAt: number;
+	/** An `edit` or `write` of a file that is not a document. */
+	codeEdit: boolean;
+	check: boolean;
+	/** Code edits finished when the call started: a check does not cover an edit that ends during it. */
+	editsBefore: number;
+}
+
+function toolSpan(startedAt: number, editsBefore: number, name?: string, args?: unknown): ToolSpan {
+	// Arguments come from the model and reach this event before validation.
+	const input = args && typeof args === "object" ? args : {};
+	const path = "path" in input && typeof input.path === "string" ? input.path : undefined;
+	const command = "command" in input && typeof input.command === "string" ? input.command : undefined;
+	return {
+		startedAt,
+		codeEdit: (name === "edit" || name === "write") && path !== undefined && !documents.test(path),
+		check: name === "bash" && command !== undefined && isCheckCommand(command),
+		editsBefore,
+	};
+}
+
 interface RunState {
 	id: string;
 	model: string;
@@ -112,12 +156,14 @@ interface RunState {
 	turns: number;
 	requests: RequestSpan[];
 	open?: RequestSpan;
-	tools: Map<string, number>;
+	tools: Map<string, ToolSpan>;
 	toolCount: number;
 	childCalls: number;
 	toolErrors: number;
 	toolMaxMs: number;
 	stalls: number;
+	codeEdits: number;
+	uncheckedEdit: boolean;
 }
 
 const failed = (request: RequestSpan) =>
@@ -159,6 +205,9 @@ export class RunTrace {
 			toolErrors: 0,
 			toolMaxMs: 0,
 			stalls: 0,
+			codeEdits: 0,
+			// A run that repeats a failed one still owes the check of its edits.
+			uncheckedEdit: this.retriedRuns > 0 && this.last?.uncheckedEdit === true,
 		};
 		this.write({ type: "run_start", model });
 	}
@@ -216,16 +265,25 @@ export class RunTrace {
 		this.close(message.stopReason, message.errorMessage?.slice(0, 160), thinkingMetrics(message.content));
 	}
 
-	toolStart(toolCallId: string): void {
-		this.run?.tools.set(toolCallId, this.now());
+	toolStart(toolCallId: string, name?: string, args?: unknown): void {
+		const run = this.run;
+		run?.tools.set(toolCallId, toolSpan(this.now(), run.codeEdits, name, args));
 	}
 
-	toolEnd(toolCallId: string, name: string, isError: boolean, parentToolCallId?: string): void {
+	/** `ran` is false for a call stopped before its tool executed, such as a policy block. */
+	toolEnd(toolCallId: string, name: string, isError: boolean, parentToolCallId?: string, ran = true): void {
 		const run = this.run;
 		if (!run) return;
-		const startedAt = run.tools.get(toolCallId);
+		const span = run.tools.get(toolCallId);
 		run.tools.delete(toolCallId);
-		const ms = startedAt === undefined ? 0 : this.now() - startedAt;
+		const ms = span === undefined ? 0 : this.now() - span.startedAt;
+		if (span?.codeEdit && ran && !isError) {
+			run.codeEdits++;
+			run.uncheckedEdit = true;
+		} else if (span?.check && ran && span.editsBefore === run.codeEdits) {
+			// A failing check still counts: the model saw the result.
+			run.uncheckedEdit = false;
+		}
 		run.toolCount++;
 		if (parentToolCallId) run.childCalls++;
 		if (isError) run.toolErrors++;
@@ -260,6 +318,10 @@ export class RunTrace {
 				`Ferramentas: ${last.tools} (${last.childCalls} filhas, ${last.toolErrors} com erro), mais longa ${last.toolMaxMs} ms`,
 				`Raciocínio: ${last.thinkingChars} caracteres (maior bloco ${last.maxThinkingChars}) · ${last.selfInterruptions} autointerrupções · ${last.restatesUser} bloco(s) recontando o pedido`,
 			);
+			if (last.codeEdits || last.uncheckedEdit)
+				lines.push(
+					`Edições de código: ${last.codeEdits} · ${last.uncheckedEdit ? "nenhuma verificação reconhecida depois da última" : "verificadas depois da última"}`,
+				);
 			if (last.sessionRetries) lines.push(`${last.sessionRetries} tentativa(s) anteriores repetidas pela sessão`);
 			if (last.willRetry) lines.push("A sessão vai repetir este pedido.");
 			if (last.errors.length) lines.push(`Erros: ${last.errors.join(" | ")}`);
@@ -337,6 +399,8 @@ export class RunTrace {
 			maxThinkingChars: Math.max(0, ...thinking.map((metrics) => metrics.thinkingChars)),
 			selfInterruptions: thinking.reduce((sum, metrics) => sum + metrics.selfInterruptions, 0),
 			restatesUser: thinking.filter((metrics) => metrics.restatesUser).length,
+			codeEdits: run.codeEdits,
+			uncheckedEdit: run.uncheckedEdit,
 		};
 	}
 }

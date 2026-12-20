@@ -169,8 +169,8 @@ para desativar o aviso.
 Cada execução também deixa um trace, no terminal, em `-p` e no RPC. Ao fim
 do pedido, uma entrada oculta `ciel-run-trace` resume o run na sessão:
 requisições, retries (do provedor e da sessão), tempo até a primeira resposta
-(TTFB), maior intervalo do stream, travamentos, ferramentas e tamanho do
-raciocínio. O detalhe por
+(TTFB), maior intervalo do stream, travamentos, ferramentas, tamanho do
+raciocínio e edições de código sem verificação posterior. O detalhe por
 requisição fica em `<sessão>.trace.ndjson`, ao lado do arquivo da sessão.
 `/ciel trace` mostra o último run, e `npm run trace -- [--follow] [--run <id>]
 [--json] [sessão]` lê o detalhe da sessão mais recente do diretório.

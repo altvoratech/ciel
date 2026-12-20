@@ -32,6 +32,7 @@
 - Added Rust-based Bash summaries with command timings, pipeline stage exit codes and the original script in expanded output and approvals
 - Added `gpt-6.3-astra-fast` to `/model` for OpenAI and OpenAI Codex. It requests priority processing with the same reasoning levels as GPT-6.3 Astra.
 - The system prompt has an `environment` section with the system language (`LC_ALL`, `LC_MESSAGES`, `LANG`), the local date, the operating system and the shell the `bash` tool runs.
+- Run traces record `codeEdits` and `uncheckedEdit`: whether a check command ran after the last code edit. This only measures; the model gets no warning.
 
 ### Changed
 

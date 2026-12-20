@@ -311,6 +311,16 @@ memória gravam só o resumo. Uma falha de gravação é avisada uma vez em `std
 e não interrompe o run. `/ciel trace` mostra o último run, e
 `npm run trace` lê o arquivo de detalhe.
 
+O resumo também mede edições sem verificação. `codeEdits` conta os `edit` e
+`write` concluídos, exceto em documentos (`.md`, `.txt` e similares).
+`uncheckedEdit` é `true` quando nenhum comando de verificação começou depois da
+última edição: testes, builds, linters ou a execução de um script. Uma
+verificação que falha conta; uma bloqueada antes de executar, não. Um run
+repetido pela sessão herda a pendência do anterior, então desconsidere os que
+têm `willRetry`. É uma heurística só para medir: não avisa o modelo, não
+interrompe, não vê arquivos alterados pelo shell e não sabe se o comando cobre
+a edição.
+
 `/ciel instrucoes on|off|status` controla os complementos por ramo. O status
 mostra modelo, modo, família, variante e arquivos ativos. O último segmento do ID
 do modelo determina o perfil, inclusive em gateways. GPT Astra e Astra Fast usam

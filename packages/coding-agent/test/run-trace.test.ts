@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	createTraceFile,
 	formatTraceRecord,
+	isCheckCommand,
 	RunTrace,
 	type RunTraceRecord,
 	thinkingMetrics,
@@ -37,7 +38,91 @@ describe("thinkingMetrics", () => {
 	});
 });
 
+describe("isCheckCommand", () => {
+	it.each([
+		"npm run check",
+		"cd pkg && go test ./... 2>&1 | tail -5",
+		"CI=1 timeout 60 npx vitest --run a.test.ts",
+		"cargo clippy",
+		"./scripts/smoke.sh",
+		"node script.mjs",
+		"npm test",
+	])("accepts %s", (command) => expect(isCheckCommand(command)).toBe(true));
+	it.each([
+		"git diff",
+		"rg 'npm test' src",
+		"npm install",
+		"npm run",
+		"cat Makefile",
+		'echo "go test"',
+		"go mod tidy",
+		"git commit -m x",
+	])("rejects %s", (command) => expect(isCheckCommand(command)).toBe(false));
+});
+
 describe("RunTrace", () => {
+	it("reports a code edit without a later check", () => {
+		const { trace } = setup();
+		const call = (name: string, args: object, { isError = false, ran = true } = {}) => {
+			trace.toolStart("t", name, args);
+			trace.toolEnd("t", name, isError, undefined, ran);
+		};
+		const edit = () => call("edit", { path: "a.ts" });
+		const run = (steps: () => void, willRetry = false) => {
+			trace.startRun("faux/m");
+			steps();
+			const summary = trace.endRun(willRetry);
+			return [summary?.codeEdits, summary?.uncheckedEdit];
+		};
+		const check = { command: "npm test" };
+		expect(run(edit)).toEqual([1, true]);
+		expect(trace.describe()).toContain("nenhuma verificação reconhecida");
+		expect(
+			run(() => {
+				edit();
+				call("bash", check);
+			}),
+		).toEqual([1, false]);
+		expect(
+			run(() => {
+				edit();
+				call("bash", check, { isError: true });
+			}),
+		).toEqual([1, false]);
+		expect(
+			run(() => {
+				edit();
+				call("bash", check, { isError: true, ran: false });
+			}),
+		).toEqual([1, true]);
+		expect(
+			run(() => {
+				edit();
+				call("bash", { command: "git diff" });
+			}),
+		).toEqual([1, true]);
+		expect(
+			run(() => {
+				call("bash", check);
+				edit();
+			}),
+		).toEqual([1, true]);
+		expect(run(() => call("write", { path: "README.md" }))).toEqual([0, false]);
+		expect(run(() => call("edit", { path: "a.ts" }, { isError: true }))).toEqual([0, false]);
+		// A check that started before the edit ended does not cover it.
+		expect(
+			run(() => {
+				trace.toolStart("check", "bash", check);
+				edit();
+				trace.toolEnd("check", "bash", false);
+			}),
+		).toEqual([1, true]);
+		// A retried run hands its pending check to the next one, and only to it.
+		expect(run(edit, true)).toEqual([1, true]);
+		expect(run(() => {})).toEqual([0, true]);
+		expect(run(() => {})).toEqual([0, false]);
+	});
+
 	it("measures time to first chunk and the largest gap", () => {
 		const { trace, clock, of } = setup();
 		trace.startRun("faux/m");

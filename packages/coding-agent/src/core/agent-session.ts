@@ -1450,10 +1450,16 @@ export class AgentSession {
 				if (event.message.role === "assistant") this._trace.requestEnd(event.message);
 				break;
 			case "tool_execution_start":
-				this._trace.toolStart(event.toolCallId);
+				this._trace.toolStart(event.toolCallId, event.toolName, event.args);
 				break;
 			case "tool_execution_end":
-				this._trace.toolEnd(event.toolCallId, event.toolName, event.isError, event.parentToolCallId);
+				this._trace.toolEnd(
+					event.toolCallId,
+					event.toolName,
+					event.isError,
+					event.parentToolCallId,
+					event.durationMs !== undefined,
+				);
 				break;
 		}
 	}
