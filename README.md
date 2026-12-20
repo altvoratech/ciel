@@ -234,8 +234,9 @@ ferramentas que o modo ativou são desativadas. Se CodeMode
 estiver ativo, `ciel_consulta` permite combinar leituras em JavaScript.
 O shell, inclusive `!`, fica bloqueado nos dois modos de leitura.
 
-O Ciel orienta o modelo a usar seu idioma nas respostas, perguntas, opções,
-tarefas e atividades. Consulte a [composição das instruções](docs/ciel.md#modos-e-contexto)
+O Ciel informa ao modelo o idioma do sistema (`LC_ALL`, `LC_MESSAGES` ou
+`LANG`), a data e o shell. Para usar outro idioma só nele, abra com
+`LC_ALL=en_US.UTF-8 ciel`. Consulte a [composição das instruções](docs/ciel.md#modos-e-contexto)
 para personalizar o prompt ou criar comandos próprios.
 
 ### Planos

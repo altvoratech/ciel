@@ -96,6 +96,7 @@ import {
 	shouldCompact,
 } from "./compaction/index.ts";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "./defaults.ts";
+import { promptShell, renderEnvironment } from "./environment.ts";
 import { Executor } from "./executor.ts";
 import { exportSessionToHtml, type ToolHtmlRenderer } from "./export-html/index.ts";
 import { createToolHtmlRenderer } from "./export-html/tool-renderer.ts";
@@ -1966,6 +1967,11 @@ export class AgentSession {
 
 	private _applyCielPrompt(options: NormalizedBuildSystemPromptOptions): void {
 		options.model = this._promptModel();
+		options.environment = renderEnvironment(
+			process.env,
+			new Date(),
+			promptShell(this.settingsManager.getShellPath()),
+		);
 		if (this._ciel.mode !== "build")
 			options.selectedTools = options.selectedTools.filter((name) => this._modeAllows(name));
 		this._ciel.apply(options);

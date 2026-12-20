@@ -52,6 +52,7 @@ describe("system prompt updates", () => {
 				"docs",
 				"model",
 				"cwd",
+				"environment",
 				"ciel-mode",
 				"ciel",
 			]);

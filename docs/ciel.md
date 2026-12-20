@@ -164,13 +164,28 @@ interativo local. Não executam na impressão, no RPC headless ou no cliente web
 
 O terminal, a impressão e o RPC usam as mesmas [instruções internas](../packages/coding-agent/prompts/).
 O Ciel escreve essas instruções em inglês e os controles locais em português.
-Pede ao modelo que use o idioma do usuário nas respostas, perguntas, opções,
-tarefas e atividades. Arquivos, notas, respostas do usuário e conteúdo de
-terceiros conservam o idioma original.
+Arquivos, notas, respostas do usuário e conteúdo de terceiros conservam o
+idioma original.
+
+O modelo não deduz o idioma pelo texto do pedido. A seção `environment`
+informa, a cada requisição, o idioma do sistema, a data local, o sistema
+operacional e o shell da ferramenta `bash`:
+
+```text
+Idioma do usuário: português (Brasil)
+Data: 2026-12-20
+Sistema: Linux, shell /bin/bash
+```
+
+O idioma vem da primeira variável preenchida entre `LC_ALL`, `LC_MESSAGES` e
+`LANG`. Com `C`, `POSIX` ou um valor inválido, a linha não aparece. Para usar
+outro idioma só no Ciel, abra com `LC_ALL=en_US.UTF-8 ciel`. A sessão reenvia a
+seção só quando o texto muda, como na virada do dia. O conteúdo está em
+[`environment.ts`](../packages/coding-agent/src/core/environment.ts).
 
 | Origem | O que fornece |
 | --- | --- |
-| [core](../packages/coding-agent/prompts/core/) | `tool-policy`: entrada direta, leituras agrupadas, sem exploração às cegas nem releitura. `delivery`: só o que foi observado, sem stubs, falha de verificação não é bloqueio. `communication`: idioma do usuário e respostas que começam pelo resultado. |
+| [core](../packages/coding-agent/prompts/core/) | `tool-policy`: entrada direta, leituras agrupadas, sem exploração às cegas nem releitura. `delivery`: só o que foi observado, sem stubs, falha de verificação não é bloqueio. `communication`: respostas que começam pelo resultado, sem traduzir código, caminhos e citações. |
 | [modes](../packages/coding-agent/prompts/modes/) | Análise (`ask`) explica sem executar nada para confirmar; Planejamento (`plan`) entrega um plano na conversa; Implementação (`build`) segue as convenções, edita e verifica conforme o tipo de mudança: estática para mudanças sem efeito de comportamento, testes do que mudou e de quem consome, cada caso pedido depois da última edição. |
 | [models](../packages/coding-agent/prompts/models/) | Complemento por família quando habilitado e reconhecido. |
 | [policy](../packages/coding-agent/prompts/policy/) | Como reagir a bloqueios. A [política Go](../internal/policy/policy.go) decide se a chamada pode prosseguir. |

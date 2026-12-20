@@ -143,6 +143,7 @@ describe("Ciel modes", () => {
 			"rules",
 			"model",
 			"cwd",
+			"environment",
 			"skills",
 			"project_context",
 			"tools",

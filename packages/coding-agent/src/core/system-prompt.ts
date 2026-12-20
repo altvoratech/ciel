@@ -33,6 +33,8 @@ export interface BuildSystemPromptOptions {
 	 * request's model, so it follows model switches.
 	 */
 	model?: SystemPromptModel;
+	/** Language, date and system, rendered as the `environment` section. Agent sessions set it on each request. */
+	environment?: string;
 	/** Working directory. */
 	cwd: string;
 	/** Pre-loaded context files. */
@@ -78,6 +80,7 @@ const reservedSections = new Set([
 	"skills",
 	"model",
 	"cwd",
+	"environment",
 ]);
 /** Normalize prompt input into the mutable, collection-complete shape exposed to extensions. */
 export function normalizeBuildSystemPromptOptions(input: BuildSystemPromptOptions): NormalizedBuildSystemPromptOptions {
@@ -94,6 +97,7 @@ export function normalizeBuildSystemPromptOptions(input: BuildSystemPromptOption
 		appendSystemPrompt: input.appendSystemPrompt ?? "",
 		sections: { ...(input.sections ?? {}) },
 		model: input.model ? { ...input.model } : undefined,
+		environment: input.environment,
 		cwd: input.cwd,
 		contextFiles: (input.contextFiles ?? []).map((file) => ({ ...file })),
 		skills: (input.skills ?? []).map((skill) => ({ ...skill })),
@@ -171,6 +175,7 @@ export function buildSystemPromptSections(input: BuildSystemPromptOptions): Syst
 		appendSystemPrompt,
 		sections: customSections,
 		model,
+		environment,
 		cwd,
 		contextFiles,
 		skills,
@@ -205,6 +210,7 @@ export function buildSystemPromptSections(input: BuildSystemPromptOptions): Syst
 	// Some models (Qwen4) reason far less on agent turns when the prompt does not name them.
 	if (model) promptSections.model = renderModel(model);
 	promptSections.cwd = cwd.replace(/\\/g, "/");
+	if (environment) promptSections.environment = environment;
 	for (const [name, content] of Object.entries(customSections)) {
 		if (content) promptSections[name] = content;
 	}

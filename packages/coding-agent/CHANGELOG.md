@@ -31,6 +31,7 @@
 - Added live turn, streaming, tool and approval progress to the terminal, with a warning after 45 seconds of provider silence
 - Added Rust-based Bash summaries with command timings, pipeline stage exit codes and the original script in expanded output and approvals
 - Added `gpt-6.3-astra-fast` to `/model` for OpenAI and OpenAI Codex. It requests priority processing with the same reasoning levels as GPT-6.3 Astra.
+- The system prompt has an `environment` section with the system language (`LC_ALL`, `LC_MESSAGES`, `LANG`), the local date, the operating system and the shell the `bash` tool runs.
 
 ### Changed
 
@@ -63,6 +64,7 @@
 - `CIEL_GIT_CHECKPOINT=1` now reads through the executor and writes restores through the policy and executor, works from any subdirectory (resolving the repository root), recreates files whose directory was removed, warns once when a capture fails and lets the restore offer be aborted, reporting how many files were already restored.
 - `CIEL_PERMISSION_GATE=1` now gates world-writable permission changes (`chmod` `777`/`0777` and symbolic `a+w`/`o+w`/`+w`, plus `install -m`/`mkdir -m`) and no longer triggers on `chown`. A delegated decision key uses `projectCwd`, so a refusal in the parent also covers the same command rerun by a subagent in another `cwd`.
 - Consolidated the A/B tool variants into one implementation each: `ask_question` absorbs `question`, `tasklist` absorbs `todo`, and planning is a single mode.
+- The reply language comes from the system locale in the `environment` section instead of an instruction to infer it from the request.
 
 ### Fixed
 
