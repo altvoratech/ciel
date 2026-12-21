@@ -171,6 +171,7 @@ make test-go test-rust   # Testa Go e Rust sem abrir a CLI nem gerar o bundle
 make ciel-offline        # Recompila a CLI com os catálogos locais
 npm run investigate      # Compara investigações offline com a CLI compilada
 make test-integration    # Compila Go e Rust e simula uma conversa com ferramentas
+make test-dev            # A mesma simulação no código-fonte, como em make dev
 make verify-cli          # Verificações da CLI, sem dependências da web
 make verify              # Inclui a web após npm --prefix web ci --ignore-scripts
 make coverage            # Mede testes Go e execução da CLI separadamente

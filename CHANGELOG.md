@@ -17,6 +17,8 @@ versão do pacote interno, não uma versão publicada do fork.
 
 ### Added
 
+- `make test-dev` testa o modo de desenvolvimento: conversa, ferramentas, aprovações
+  e RPC no código-fonte, pelo `scripts/ciel-dev.sh`. `make verify-cli` o inclui.
 - `ciel-docguard`, o Guardião de Documentação, verifica raiz, links e segredos
   no conteúdo preparado para commit e exige o documento ligado ao código
   alterado, ou uma linha `Docs-Impact` com o motivo. Os hooks `pre-commit`,

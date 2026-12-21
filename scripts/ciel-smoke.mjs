@@ -1,10 +1,11 @@
-// Exercise the built Ciel CLI, real tools and session storage against a loopback-only model.
+// Exercise the Ciel CLI, real tools and session storage against a loopback-only model. It runs the built bundle, plus the
+// Go CLI given as an argument. With --source it runs the TypeScript sources through scripts/ciel-dev.sh instead.
 import assert from "node:assert/strict";
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
@@ -12,9 +13,11 @@ import { promisify } from "node:util";
 
 const root = fileURLToPath(new URL("../packages/coding-agent/", import.meta.url));
 const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-const cli = join(root, manifest.bin.ciel);
-const rpc = join(root, manifest.exports["./rpc-entry"].import);
-const goCli = process.argv[2] && resolve(process.argv[2]);
+const source = process.argv[2] === "--source";
+const dev = fileURLToPath(new URL("./ciel-dev.sh", import.meta.url));
+const cli = source ? [dev] : [process.execPath, join(root, manifest.bin.ciel)];
+const rpc = source ? [dev, "--mode", "rpc"] : [process.execPath, join(root, manifest.exports["./rpc-entry"].import)];
+const goCli = !source && process.argv[2] && resolve(process.argv[2]);
 const home = mkdtempSync(join(tmpdir(), "ciel-smoke-"));
 const cwd = join(home, "project");
 const profile = join(home, ".ciel", "agent");
@@ -30,6 +33,16 @@ const env = {
 	PI_CODING_AGENT_DIR: upstream,
 	PI_CODING_AGENT_SESSION_DIR: join(upstream, "sessions"),
 };
+if (source) {
+	// ciel-dev.sh rebuilds the Go and Rust binaries, whose tools and caches live under the real home.
+	const go = execFileSync("go", ["env", "-json", "GOCACHE", "GOMODCACHE", "GOPATH"], { encoding: "utf8" });
+	Object.assign(env, JSON.parse(go), {
+		PATH: process.env.PATH,
+		CARGO_HOME: process.env.CARGO_HOME ?? join(homedir(), ".cargo"),
+		RUSTUP_HOME: process.env.RUSTUP_HOME ?? join(homedir(), ".rustup"),
+		PI_ENV_DAEMON_CACHE: process.env.PI_ENV_DAEMON_CACHE ?? join(homedir(), ".cache", "pi-env-daemon"),
+	});
+}
 
 const requests = [];
 const blocked = Promise.withResolvers();
@@ -97,7 +110,8 @@ const server = createServer(async (request, response) => {
 });
 
 async function run(args, { entry = cli, input, overrides } = {}) {
-	const result = promisify(execFile)(process.execPath, [entry, ...args], {
+	const [command, ...prefix] = entry;
+	const result = promisify(execFile)(command, [...prefix, ...args], {
 		cwd,
 		env: { ...env, ...overrides },
 		timeout: 30000,
@@ -108,7 +122,8 @@ async function run(args, { entry = cli, input, overrides } = {}) {
 }
 
 async function policyRPC(resume) {
-	const child = spawn(process.execPath, [rpc, "--continue", "--no-extensions"], {
+	const [command, ...prefix] = rpc;
+	const child = spawn(command, [...prefix, "--continue", "--no-extensions"], {
 		cwd, env: { ...env, PATH: process.env.PATH }, timeout: 15000, stdio: ["pipe", "pipe", "inherit"],
 	});
 	const exit = once(child, "exit");
@@ -191,9 +206,10 @@ async function policyRPC(resume) {
 
 // Drive one ask_question with per-option descriptions over an interactive RPC session.
 async function askQuestionRPC() {
+	const [command, ...prefix] = rpc;
 	const child = spawn(
-		process.execPath,
-		[rpc, "--no-session", "--no-extensions", "--model", "fixture/local", "--tools", "read,ask_question"],
+		command,
+		[...prefix, "--no-session", "--no-extensions", "--model", "fixture/local", "--tools", "read,ask_question"],
 		{ cwd, env: { ...env, PATH: process.env.PATH }, timeout: 15000, stdio: ["pipe", "pipe", "inherit"] },
 	);
 	const exit = once(child, "exit");
@@ -314,6 +330,14 @@ try {
 	assert.equal(state.success, true);
 	assert.equal(state.data.model.provider, "fixture");
 	assert.equal(state.data.sessionFile, join(profile, "sessions", sessions[0]));
+	const inventory = ["--no-session", "--model", "fixture/local", "/ciel mudancas"];
+	const changes = () => run(["--no-extensions", "-p", ...inventory], { overrides: { PATH: process.env.PATH } });
+	if (env.CIEL_EXECUTOR === "rust") {
+		const calls = requests.length;
+		assert.match(await changes(), /Resumo Git.*Não rastreados.*sample.txt/s);
+		assert.equal(requests.length, calls);
+		console.log("Ciel: /ciel mudancas listed the untracked file without model calls.");
+	}
 	if (goCli) {
 		const goEnv = { ...env, PATH: dirname(process.execPath) };
 		if (process.env.GOCOVERDIR) goEnv.GOCOVERDIR = process.env.GOCOVERDIR;
@@ -384,11 +408,8 @@ try {
 		assert.equal(requests.length, calls);
 		console.log("Ciel Go: SQLite and the runtime agree on ancestry, model requests, tools and policy.");
 		if (env.CIEL_EXECUTOR === "rust") {
-			const flags = ["--no-session", "--model", "fixture/local", "/ciel mudancas"];
-			const report = await run(["--no-extensions", "-p", ...flags], { overrides: { PATH: process.env.PATH } });
-			assert.match(report, /Resumo Git.*Não rastreados.*sample.txt/s);
 			goEnv.PATH = process.env.PATH;
-			assert.equal(await query("prompt", ...flags), report);
+			assert.equal(await query("prompt", ...inventory), await changes());
 			goEnv.PATH = dirname(process.execPath);
 			assert.equal(requests.length, calls);
 			console.log("Ciel: print and Go RPC inventories matched without model calls.");

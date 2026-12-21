@@ -1,4 +1,4 @@
-.PHONY: build dev dev-trace trace ciel ciel-offline build-executor build-web check docs-guard test test-go test-rust test-race test-contract test-integration test-web coverage verify-cli verify
+.PHONY: build dev dev-trace trace ciel ciel-offline build-executor build-web check docs-guard test test-go test-rust test-race test-contract test-integration test-dev test-web coverage verify-cli verify
 
 BASH_VIEW = --locked --manifest-path cmd/ciel-bash-view/Cargo.toml --target-dir .artifacts/bash-view
 
@@ -63,6 +63,10 @@ test-integration: build-executor
 	CIEL_EXECUTOR=rust node scripts/ciel-smoke.mjs .artifacts/ciel
 	cd packages/coding-agent && CIEL_EXECUTOR=rust node ../../node_modules/vitest/dist/cli.js --run test/bash-view.test.ts test/suite/agent-session-governance.test.ts test/suite/agent-session-executor.test.ts test/suite/agent-session-bash-persistence.test.ts test/suite/agent-session-modes.test.ts test/suite/agent-session-delegate.test.ts test/suite/plan-tracking.test.ts test/suite/native-subagent.test.ts test/suite/native-session-controls.test.ts test/suite/native-runtime-tools.test.ts test/suite/tasklist-panel.test.ts test/git-runner.test.ts test/git-checkpoint.test.ts test/git-merge-and-resolve.test.ts test/qwen-levels.test.ts test/system-prompt-updates.test.ts
 
+# The same conversation as test-integration, on the TypeScript sources through scripts/ciel-dev.sh.
+test-dev:
+	CIEL_EXECUTOR=rust node scripts/ciel-smoke.mjs --source
+
 coverage: build-web
 	mkdir -p coverage
 	go test -coverprofile=coverage/go.out ./...
@@ -76,6 +80,6 @@ coverage: build-web
 		GOCOVERDIR="$$dir" node web/smoke.mjs .artifacts/ciel-server-cover && \
 		go tool covdata percent -i="$$dir"
 
-verify-cli: check test-race test-rust test-contract test-integration
+verify-cli: check test-race test-rust test-contract test-integration test-dev
 
 verify: verify-cli test-web

@@ -353,8 +353,9 @@ muda com o padrão.
 | `make test-contract` | Compilação do daemon, leitura tripla, quatro suítes locais de Env e ponte e mapa Go com `-race`. |
 | `make test` | Go, Rust, contratos, integração e web. |
 | `make check` | Formatação Go, `go vet` e `npm run check`. |
-| `make verify-cli` | `check`, `test-race`, `test-rust`, `test-contract` e `test-integration`. |
-| `make verify` | `check`, `test-race`, `test-rust`, `test-contract`, `test-integration` e `test-web`. |
+| `make test-dev` | A conversa do smoke no código-fonte, pelo `./scripts/ciel-dev.sh`, em perfil temporário. |
+| `make verify-cli` | `check`, `test-race`, `test-rust`, `test-contract`, `test-integration` e `test-dev`. |
+| `make verify` | `verify-cli` e `test-web`. |
 | `make coverage` | Cobertura dos testes Go, da CLI e do servidor instrumentados, em relatórios separados. |
 
 `make verify` cobre a migração do Ciel. A suíte mais ampla de `packages/*`
@@ -426,11 +427,9 @@ script cobre só a CLI TypeScript. Os passos da CLI Go acima, além de `history`
 `metrics`, `digest` e `memory`, só rodam com o caminho do binário:
 `CIEL_EXECUTOR=rust node scripts/ciel-smoke.mjs .artifacts/ciel`, o mesmo que
 `make test-integration` executa.
-Para testar o lançador direto do código-fonte em um perfil temporário:
-
-```sh
-./test.sh ./scripts/ciel-dev.sh --offline --no-extensions --version
-```
+`make test-dev` roda a mesma conversa no código-fonte, sem bundle: usa a opção
+`--source` do script, que abre a CLI e o RPC pelo `./scripts/ciel-dev.sh`. Ele
+recompila antes o Go e o Rust que mudaram e não cobre a CLI Go, que usa o bundle.
 
 ### Terminal interativo
 
