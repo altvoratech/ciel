@@ -15,14 +15,14 @@ A dependência do Pi é código do repositório, não do npm: os nomes `@earendi
 
 | Pacote | Papel | Usado por |
 | --- | --- | --- |
-| [`pi-coding-agent`](../../packages/coding-agent) | CLI, `AgentSession`, ferramentas e extensões | Entrada do Ciel |
-| [`pi-agent-core`](../../packages/agent) | Ciclo do agente | `pi-coding-agent` |
-| [`pi-ai`](../../packages/ai) | Provedores e catálogo de modelos | `pi-agent-core`, `pi-coding-agent` |
-| [`pi-tui`](../../packages/tui) | Componentes do terminal | `pi-coding-agent` |
-| [`pi-schema`](../../packages/schema) | Validação de JSON Schema | `pi-ai`, `pi-agent-core`, `pi-mcp`, `pi-coding-agent` |
-| [`pi-telemetry`](../../packages/telemetry) | Contratos e renderização de telemetria | `pi-ai`, `pi-coding-agent` |
-| [`pi-mcp`](../../packages/mcp) | Cliente MCP | `pi-agent-core`, `pi-coding-agent` |
-| [`pi-codemode`](../../packages/codemode) | JavaScript isolado para compor ferramentas | `pi-agent-core`, `pi-coding-agent` |
-| [`pi-env`](../../packages/env) | Daemon Rust | `ciel-map` e `ciel-executor`, em Go; o runtime TypeScript não o importa |
+| [`pi-coding-agent`](../../packages/coding-agent/README.md) | CLI, `AgentSession`, ferramentas e extensões | Entrada do Ciel |
+| [`pi-agent-core`](../../packages/agent/README.md) | Ciclo do agente | `pi-coding-agent` |
+| [`pi-ai`](../../packages/ai/README.md) | Provedores e catálogo de modelos | `pi-agent-core`, `pi-coding-agent` |
+| [`pi-tui`](../../packages/tui/README.md) | Componentes do terminal | `pi-coding-agent` |
+| [`pi-schema`](../../packages/schema/README.md) | Validação de JSON Schema | `pi-ai`, `pi-agent-core`, `pi-mcp`, `pi-coding-agent` |
+| [`pi-telemetry`](../../packages/telemetry/README.md) | Contratos e renderização de telemetria | `pi-ai`, `pi-coding-agent` |
+| [`pi-mcp`](../../packages/mcp/README.md) | Cliente MCP | `pi-agent-core`, `pi-coding-agent` |
+| [`pi-codemode`](../../packages/codemode/README.md) | JavaScript isolado para compor ferramentas | `pi-agent-core`, `pi-coding-agent` |
+| [`pi-env`](../../packages/env/README.md) | Daemon Rust | `ciel-map` e `ciel-executor`, em Go; o runtime TypeScript não o importa |
 
-O Ciel não lê a pasta `.pi/` de um projeto. Prompts e skills deste repositório ficam em [`.ciel/`](../../.ciel).
+O Ciel não lê a pasta `.pi/` de um projeto. Prompts e skills deste repositório ficam em `.ciel/`.

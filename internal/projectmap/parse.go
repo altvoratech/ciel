@@ -27,6 +27,8 @@ type facts struct {
 	Python                                   [][2]string
 	Rust                                     []string `json:",omitempty"`
 	RustParser                               int      `json:",omitempty"`
+	Docs                                     []string `json:",omitempty"`
+	DocParser                                int      `json:",omitempty"`
 	Build                                    []buildEdge
 	Lines                                    int
 }
@@ -128,7 +130,10 @@ func (p parsers) analyze(f *facts, b []byte) {
 		for _, script := range astroScript.FindAllSubmatch(b, -1) {
 			p["ts"].parse(f, script[1])
 		}
+	case ".md":
+		f.Docs = MarkdownLinks(b)
 	case ".mdx":
+		f.Docs = MarkdownLinks(b)
 		for _, m := range mdxImport.FindAllSubmatch(fence.ReplaceAll(b, nil), -1) {
 			f.JS = append(f.JS, string(m[1]))
 		}

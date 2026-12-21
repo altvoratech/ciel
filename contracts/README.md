@@ -281,6 +281,7 @@ o diretório e o perfil. Não é necessário ligar `CIEL_EXECUTOR`.
 | `overview` | Totais e, por workspace JS ou diretório de primeiro nível, `files`, `lines` e `assets`. |
 | `files`, `symbols`, `orphans` | Filtros opcionais `path` e `query`. Órfãos são candidatos sem consumidores conhecidos. |
 | `inspect`, `deps`, `impact` | `path` relativo ou workspace JS por pasta ou nome. `all:true` segue dependências ou consumidores indiretos. |
+| `docs` | Documentos Markdown que cobrem o arquivo `path`, inclusive um já apagado. `via: "file"` indica link direto; `via: "directory"`, link para a pasta, para um arquivo vizinho ou para a pasta ligada mais próxima acima. Citar um arquivo em um documento não o torna consumidor em `impact` nem o retira de `orphans`. `inspect` lista os links diretos em `documentedBy`. |
 | `trace` | Caminho mínimo do arquivo `path` ao arquivo `to`, na direção dos imports. |
 | `history`, `diff` | Até dez estados distintos recentes, com `added`, `modified` e `deleted`, e alterações entre os dois últimos. Cada varredura guarda até 200 caminhos; `diff` termina com `{"omitted": n}` quando há mais. Uma movimentação aparece como exclusão e inclusão. Não consulta commits. |
 

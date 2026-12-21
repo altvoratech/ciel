@@ -694,6 +694,8 @@ arquivos e monitora mudanças. O [índice Go](../internal/projectmap/) guarda
 os dados sintáticos por arquivo, não uma cópia do código. Imagens, binários,
 lockfiles e dados grandes aparecem na listagem sem ser lidos. Até quatro
 analisadores trabalham em paralelo; só o dono da transação escreve no SQLite.
+Os [links dos documentos](../internal/projectmap/docs.go) também entram no índice,
+separados dos imports: `docs` mostra o que revisar quando um arquivo muda.
 
 Por exemplo, mover `lib.ts` pode quebrar um import em `main.ts` sem que
 `main.ts` mude. O Ciel reutiliza a análise sintática e resolve os vínculos

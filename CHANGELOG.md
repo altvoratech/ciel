@@ -17,6 +17,8 @@ versão do pacote interno, não uma versão publicada do fork.
 
 ### Added
 
+- `ciel_map` ganhou a ação `docs`, que lista os documentos ligados a um arquivo
+  ou à sua pasta. `inspect` mostra os links diretos em `documentedBy`.
 - CLI Go com `ciel state` para consultar uma sessão em memória e `ciel state
   --continue` para inspecionar a última conversa sem chamar o provedor.
 - `ciel prompt` envia vários turnos pelo mesmo processo RPC, permite selecionar

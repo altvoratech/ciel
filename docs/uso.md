@@ -252,6 +252,7 @@ com mudanças. Recriar o índice não recupera esse histórico.
 
 Se você já sabe o caminho, peça uma leitura ou busca direta. Para descobrir
 consumidores ou seguir uma cadeia de imports, peça `impact` ou `trace`.
+Para saber quais documentos atualizar depois de mudar um arquivo, peça `docs`.
 O mapa é estático: confirme as relações no código antes de remover um arquivo
 sem consumidores conhecidos. Veja as [consultas e os limites](../contracts/README.md#mapa-do-projeto).
 

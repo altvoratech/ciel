@@ -242,8 +242,11 @@ func (i *Index) read(name string, info os.FileInfo) ([]byte, string, error) {
 
 func parse(name string, digest string, b []byte, pool *parsers) (facts, error) {
 	data := facts{Path: name}
-	if path.Ext(name) == ".rs" {
+	switch path.Ext(name) {
+	case ".rs":
 		data.RustParser = rustParser
+	case ".md", ".mdx":
+		data.DocParser = docParser
 	}
 	if strings.HasPrefix(digest, "asset:") {
 		return data, nil
@@ -269,6 +272,17 @@ func parse(name string, digest string, b []byte, pool *parsers) (facts, error) {
 	}
 	pool.analyze(&data, b)
 	return data, nil
+}
+
+// outdated reports facts that an older parser saved for the same content.
+func outdated(name string, f facts) bool {
+	switch path.Ext(name) {
+	case ".rs":
+		return f.RustParser != rustParser
+	case ".md", ".mdx":
+		return f.DocParser != docParser
+	}
+	return false
 }
 
 func loadCache(ctx context.Context, tx *sql.Tx) (map[string]string, map[string][]byte, error) {
@@ -331,8 +345,8 @@ func (i *Index) sources(ctx context.Context, infos map[string]os.FileInfo, diges
 					if config {
 						s.config = b
 					}
-					// Reparse Rust entries of an older parser without changing the content history.
-					if s.err == nil && (s.digest != digests[name] || json.Unmarshal(cache[name], &s.data) != nil || (path.Ext(name) == ".rs" && s.data.RustParser != rustParser)) {
+					// Reparse entries of an older parser without changing the content history.
+					if s.err == nil && (s.digest != digests[name] || json.Unmarshal(cache[name], &s.data) != nil || outdated(name, s.data)) {
 						s.changed = true
 						s.data, s.err = parse(name, s.digest, b, &pool)
 					}

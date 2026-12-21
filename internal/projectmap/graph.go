@@ -16,6 +16,7 @@ type project struct {
 	Totals     totals                `json:"totals"`
 	Files      map[string]*file      `json:"files"`
 	Workspaces map[string]*workspace `json:"workspaces"`
+	linked     map[string][]string   // documents by the path they link to
 }
 
 // Files, Bytes and Lines count code, configuration and documents; assets are counted apart.
@@ -118,7 +119,7 @@ func role(name string, size int64) string {
 }
 
 func analyze(files map[string]*file, inputs map[string]facts, configs map[string][]byte) (*project, error) {
-	p := &project{Files: files, Workspaces: map[string]*workspace{}}
+	p := &project{Files: files, Workspaces: map[string]*workspace{}, linked: documents(inputs)}
 	r := resolver{
 		project: p, packages: map[string]manifest{}, dirs: map[string]string{}, producers: map[string]string{},
 		aliases: map[string]map[string][]string{}, goModules: map[string]string{}, goFiles: map[string][]string{},

@@ -10,8 +10,6 @@ import (
 	"path"
 	"slices"
 	"strings"
-
-	"github.com/altvoratech/ciel/internal/storage"
 )
 
 type Query struct {
@@ -34,29 +32,17 @@ type response struct {
 // Run refreshes the index and reads the history in the same transaction.
 // A missing target still commits a successful scan (it may have been deleted).
 func (i *Index) Run(ctx context.Context, q Query) ([]byte, error) {
-	i.mu.Lock()
-	defer i.mu.Unlock()
 	if q.Limit == 0 {
 		q.Limit = 30
 	}
 	if q.Limit < 1 || q.Limit > 100 || q.Offset < 0 {
 		return nil, errors.New("expected limit 1..100 and nonnegative offset")
 	}
-	tx, err := i.db.BeginTx(ctx, nil)
-	if err != nil {
+	var result []byte
+	var queryErr error
+	if err := i.view(ctx, func(tx *sql.Tx, p *project) { result, queryErr = p.answer(ctx, tx, q) }); err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
-	p, err := i.refresh(ctx, tx)
-	if err != nil {
-		return nil, err
-	}
-	result, queryErr := p.answer(ctx, tx, q)
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	// Space left by replaced and deleted facts; the answer does not depend on it.
-	_ = storage.Compact(ctx, i.db)
 	return result, queryErr
 }
 
@@ -169,6 +155,14 @@ func (p *project) answer(ctx context.Context, tx *sql.Tx, q Query) ([]byte, erro
 		if err := rows.Err(); err != nil {
 			return nil, err
 		}
+	case "docs":
+		if q.Path == "" {
+			return nil, errors.New("path required")
+		}
+		coverage := p.coverage(name, nil)
+		for _, doc := range coverage.Docs {
+			add(map[string]string{"path": doc, "via": coverage.Via})
+		}
 	case "inspect", "deps", "impact", "trace":
 		if q.Path == "" {
 			return nil, errors.New("path required")
@@ -202,7 +196,7 @@ func (p *project) answer(ctx context.Context, tx *sql.Tx, q Query) ([]byte, erro
 			for _, group := range []struct {
 				key   string
 				items []string
-			}{{"export", f.Exports}, {"dependency", f.Imports}, {"usedBy", f.UsedBy}, {"unresolved", f.Unresolved}, {"external", f.External}} {
+			}{{"export", f.Exports}, {"dependency", f.Imports}, {"usedBy", f.UsedBy}, {"unresolved", f.Unresolved}, {"external", f.External}, {"documentedBy", p.linked[name]}} {
 				for _, item := range group.items {
 					add(map[string]string{group.key: item})
 				}
