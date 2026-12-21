@@ -46,6 +46,10 @@ provedores e a coordenação dos filhos permanecem em TypeScript.
   falhas do manifesto no [ensaio local](TESTING.md#leitores-go-opcionais).
 - [ ] Conferir a resolução de diretórios do extrator de transcrições frente ao
   runtime e explicitar o recorte de ramos antes de usá-lo como fonte de auditoria.
+- [ ] Isolar do ambiente os três testes que falham com `CIEL_GO_READERS=1` definido
+  no shell, usando `vi.stubEnv`.
+- [ ] Enviar ao modelo em inglês a mensagem de prazo de aprovação vencido
+  (`governance.ts`), como as demais respostas da governança.
 
 [Obrigações do Guardian](docs/investigacoes/skillgate-guardian.md) são proposta,
 não entrega aprovada. O próximo ensaio continua sendo 7.3.
@@ -115,6 +119,11 @@ não entrega aprovada. O próximo ensaio continua sendo 7.3.
 - [x] Demonstrar ausência de efeitos após recusa, cancelamento, `ask` sem UI
   ou falha do avaliador, inclusive com `--no-extensions`. Testar duas respostas
   simultâneas e troca de ramo. Registrar motivo, chamada e chamada pai.
+- [x] Distinguir prazo de aprovação vencido de falha do avaliador. Registrar
+  pedido, montagem no terminal, emissão RPC e expiração sem copiar o comando.
+  O teste `expires a push review without publishing and requires a new approval`
+  ([governança](packages/coding-agent/test/suite/agent-session-governance.test.ts))
+  confirma, com remoto temporário, que a aprovação tardia não executa o push.
 - [x] Definir [isolamento para extensões JS](SECURITY.md) com acesso direto ao sistema.
   A política de ferramentas só cobre as operações mediadas pelo runtime.
 
@@ -147,6 +156,8 @@ não entrega aprovada. O próximo ensaio continua sendo 7.3.
 - [x] Integrar `ciel_consulta`, `ciel_skill_search` e `/ciel instrucoes`.
   Comparar as correções de Qwen com `packages/ai` e portar apenas as diferenças.
   [Testes de modos e modelos](TESTING.md#modos-e-modelos).
+- [x] Selecionar instruções por família e geração e listar todas as ferramentas
+  declaradas em `<tools>`. Ver [regras e critérios de comparação](docs/perfis-de-modelo.md).
 
 ### 7. Histórico, memória e observabilidade — Go
 
@@ -224,6 +235,10 @@ em favor da base TypeScript. A antiga fase 13 de distribuição saiu do escopo.
   composição nos três modos, a recuperação de tarefas e os clientes RPC.
 - [ ] 7.3. [Medir escolhas autônomas](TESTING.md#ensaio-da-fase-7) e revisar
   as respostas do modelo real, incluindo idioma, fontes e uso das ferramentas.
+  As [observações exploratórias de 21/12](docs/perfis-de-modelo.md#observações-exploratórias-e-próximo-ensaio)
+  compararam modelos sem controle de variáveis; o OMP usa um prompt único para
+  todos os modelos, sem complemento por família. Repetir com revisão, modelo,
+  esforço e ferramentas fixos e separar o efeito do perfil do da lista `<tools>`.
 
 A fase 7 continua conforme o uso. Registrar o problema, um exemplo e o ganho
 verificado para cada melhoria de mapa, memória, digest, governança ou perfis.

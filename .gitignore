@@ -40,6 +40,7 @@ digest-*.html
 digest-*.md
 /session-*.html
 /session-transcripts/
+/analise-sessions/
 sessions/
 .ciel/settings.json
 /.ciel/agents
