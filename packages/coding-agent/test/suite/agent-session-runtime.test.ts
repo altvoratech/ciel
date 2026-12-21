@@ -125,6 +125,39 @@ describe("AgentSessionRuntime characterization", () => {
 		return { runtime, faux, tempDir };
 	}
 
+	it.each(["quit", "new"])("discards a pending mode before aborting for %s", async (action) => {
+		const { runtime, faux } = await createRuntimeForTest(() => {});
+		const session = runtime.session;
+		const stop = Promise.withResolvers<void>();
+		const started = Promise.withResolvers<void>();
+		faux.setResponses([
+			async () => {
+				started.resolve();
+				await stop.promise;
+				return fauxAssistantMessage("done");
+			},
+		]);
+		const run = session.prompt("first");
+		await started.promise;
+		await session.prompt("/plan");
+		expect(session.pendingCielMode).toBe("plan");
+		const aborted = Promise.withResolvers<void>();
+		const original = session.abort.bind(session);
+		vi.spyOn(session, "abort").mockImplementation((reason) => {
+			const result = original(reason);
+			aborted.resolve();
+			return result;
+		});
+		const shutdown = action === "new" ? runtime.newSession() : runtime.dispose();
+		await aborted.promise;
+		stop.resolve();
+		await Promise.all([run, shutdown]);
+		expect(session.pendingCielMode).toBeUndefined();
+		expect(session.sessionManager.getBranch().some((e) => e.type === "custom" && e.customType === "ciel-modo")).toBe(
+			false,
+		);
+		expect(runtime.session.cielMode).toBe("build");
+	});
 	it("persists message_end assistant replacements to the session manager", async () => {
 		const { runtime } = await createRuntimeForTest((pi: ExtensionAPI) => {
 			pi.on("message_end", (event) => {

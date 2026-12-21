@@ -10,7 +10,8 @@ consultar a sessão durante um turno.
 
 O cliente aceita LF e CRLF, ignora eventos e respostas de outros IDs e exige
 `command: "get_state"`, `success: true` e `data.sessionId` não vazio. A saída é
-um objeto JSON com `sessionId`, `messageCount` e, quando disponíveis,
+um objeto JSON com `sessionId`, `messageCount`, `cielMode` e, quando disponíveis,
+`pendingCielMode`,
 `sessionFile` e `model.{provider,id}`. Erros vão para stderr com saída não zero.
 Veja o [fluxo de teste](../testdata/rpc/state.jsonl).
 
@@ -206,11 +207,23 @@ agregado entra uma vez, por `toolResult.usage` do lote.
 
 ## Modos e instruções
 
+`request_ciel_mode` recebe `mode` (`ask`, `plan`, `build`). A resposta e `get_state`
+distinguem `cielMode` ativo de `pendingCielMode` opcional. O cliente Go usa
+`RequestCielMode` durante um turno sem ocupar o canal do prompt. O status
+não substitui a resposta do assistente. `get_web_state` usa `mode` e
+`pendingMode` com `analise` no lugar de `ask`.
+
+`handled` confirma o tratamento local do comando, não a aplicação. O último
+modo válido fica em memória até o pedido inteiro estabilizar ou a operação
+local terminar. Repetir o ativo cancela a pendência. Esc aplica a escolha
+após a interrupção. Encerrar ou trocar de ramo descarta o pedido não aplicado.
+
 `/ciel modo analise|plan|build|status` (também `planejamento` e `implementacao`)
 e `/ciel instrucoes on|off|status`
 emitem `{"type":"ciel_status","text":"…"}` antes da resposta `handled`.
 O texto não entra no contexto do modelo. `status` apenas consulta; uma
-alteração exige a sessão ociosa e cria uma entrada `custom` no ramo, mesmo
+alteração de instruções exige a sessão ociosa. A aplicação de uma alteração
+cria uma entrada `custom` no ramo, mesmo
 antes da primeira conversa. A última entrada de cada tipo no ramo determina
 o estado:
 
@@ -225,7 +238,7 @@ o estado:
   O padrão é ligado. O modelo selecionado determina o perfil.
 
 Os comandos diretos `/analise`, `/plan` e `/build` trocam o modo pelo mesmo
-caminho de `/ciel modo <x>`: exigem a sessão ociosa, não aceitam argumento e
+caminho de `/ciel modo <x>`: não aceitam argumento e
 repetir o modo atual não grava entrada. `/plano status` mostra o plano em
 acompanhamento e `/plano executar` entra em Implementação para executar o plano
 aprovado; ambos funcionam em impressão e no RPC. O servidor web continua em
@@ -313,7 +326,7 @@ reenvio da operação afetada.
 2. `ask` e `review` exigem uma escolha, com todos os motivos no mesmo diálogo.
    A sessão envia `answer` com `ticket` igual ao ID de `evaluate`. O Go consome
    o pedido antes de responder e repete a inspeção ao aprovar. Se os achados
-   mudarem, a ação é cancelada. Só `approved` após **Permitir uma vez** autoriza.
+   mudarem, a ação é cancelada. **Permitir uma vez** retorna `approved`.
    Cada achado traz `reason` em inglês e `reasonCode` para o texto em português.
    Em `deny`, o `reasonCode` `reescrever` indica que a chamada não pôde ser
    verificada como foi escrita; ele só vem primeiro se nada nela for proibido.
@@ -328,7 +341,19 @@ reenvio da operação afetada.
    houver, resultado, regras e motivos estáticos. Os detalhes de revisão
    não são copiados para a auditoria. Ações comuns liberadas não geram entrada.
 
-Para `git commit` e `git push` identificados na chamada, inclusive `--amend` e
+5. Em sessão persistida, `branch` identifica projeto, perfil, sessão e arquivo,
+   com `refs` do ramo ativo (ID de concessão e entrada pai). Para `write` ou
+   `edit` nativo com apenas `fora-do-projeto`, o Go pode retornar `directory`.
+   Só então aceita `answer: "grant"` no ticket, com `parent` da decisão.
+   Reavalia e retorna `granted` com a concessão privada. A sessão grava
+   `grantId` em `ciel-aprovacao`. Sem registro privado, a referência não libera.
+6. `reused` autoriza depois da inspeção e da consulta de recusas e gera
+   `ciel-decisao`. `permissions` lista as concessões ativas do ramo; `revoke`
+   recebe `revoke` com o ID ou `todas`, remove os registros privados e devolve
+   as concessões retiradas. A sessão registra `revoked` por concessão.
+   Os caminhos não são copiados para esses eventos.
+
+Para `git commit --amend`, `git commit -a` e `git push`, inclusive
 `--force-with-lease`, o avaliador exige aprovação individual. Duas dessas operações
 na mesma chamada são bloqueadas. A revisão mostra o comando, a pasta, o ramo e
 `HEAD`; para commit, conta entradas preparadas e reavalia seu estado ao aprovar.
@@ -340,13 +365,16 @@ recompilar para substituir o avaliador de uma sessão já aberta.
 O RPC envia `extension_ui_request` com `method: "approval"`, `toolName`,
 `title` e `timeout: 120000` em milissegundos. A resposta é
 `{"type":"extension_ui_response","id":"…","decision":"approve"}` ou
-`decision: "refuse"`. Só a primeira resposta do diálogo vale. `cancelled: true`,
+`decision: "refuse"`. O campo opcional `grant` permite também `decision: "grant"`
+conforme o [contrato RPC](../packages/coding-agent/docs/rpc-extension-ui.md#approval).
+Só a primeira resposta do diálogo vale. `cancelled: true`,
 `value` e `confirmed` não autorizam a chamada. Perguntas usam `select` ou
 `input` com `kind: "question"`. A seleção de confiança usa `kind: "project_trust"`,
 com identificadores em `options` e textos em `labels`, na mesma ordem.
 `abort_bash` interrompe
 o Bash direto e `abort` interrompe o turno. O cliente `ciel prompt` define
-`CIEL_RPC_HEADLESS=1`; assim como impressão e JSON, bloqueia sem abrir diálogo.
+`CIEL_RPC_HEADLESS=1`; assim como impressão e JSON, reutiliza concessões válidas,
+mas bloqueia sem abrir diálogo se ainda for necessária uma decisão.
 
 Diferenças em relação ao `ciel-pi`: proteção do perfil Ciel inteiro, parser
 Bash em Go, revisão obrigatória de PowerShell e de mutações MCP reconhecidas,

@@ -8,7 +8,7 @@ import (
 	"github.com/altvoratech/ciel/internal/policy"
 )
 
-// Entry is the durable part of a decision. Approval never appears in history.
+// Entry is the refusal log. One-shot approvals are never replayed.
 type Entry struct {
 	IDs      []string `json:"ids"`
 	Refused  bool     `json:"refused"`
@@ -23,19 +23,26 @@ type Request struct {
 	Ticket  uint64      `json:"ticket"`
 	Answer  string      `json:"answer"`
 	Reopen  string      `json:"reopen"`
+	Branch  Branch      `json:"branch"`
+	Parent  string      `json:"parent"`
+	Revoke  string      `json:"revoke"`
 }
 
 type Result struct {
-	ID       uint64           `json:"id"`
-	Status   string           `json:"status"`
-	Findings []policy.Finding `json:"findings,omitempty"`
-	Entry    *Entry           `json:"entry,omitempty"`
+	ID        uint64           `json:"id"`
+	Status    string           `json:"status"`
+	Findings  []policy.Finding `json:"findings,omitempty"`
+	Entry     *Entry           `json:"entry,omitempty"`
+	Directory string           `json:"directory,omitempty"`
+	Grants    []Grant          `json:"grants,omitempty"`
 }
 
 type review struct {
-	id       uint64
-	call     policy.Call
-	findings []policy.Finding
+	id        uint64
+	call      policy.Call
+	findings  []policy.Finding
+	branch    Branch
+	directory string
 }
 
 // Gate belongs to one branch generation. The runtime serializes dialogs, and
@@ -61,12 +68,23 @@ func (g *Gate) Handle(ctx context.Context, req Request) Result {
 		}
 		g.pending = nil
 		switch req.Answer {
-		case "approve":
+		case "approve", grantAnswer:
+			if req.Answer == grantAnswer && r.directory == "" {
+				return result
+			}
 			// A path may have been retargeted while the dialog was open.
-			if current := policy.Evaluate(ctx, r.call); slices.Equal(current, r.findings) && ctx.Err() == nil {
-				result.Status = "approved"
-			} else {
+			current := policy.Evaluate(ctx, r.call)
+			if !slices.Equal(current, r.findings) || ctx.Err() != nil {
 				result.Status = "changed"
+			} else if req.Answer == "approve" {
+				result.Status = "approved"
+			} else if policy.WriteDirectory(r.call, current) == r.directory {
+				grant, err := r.branch.create(ctx, req.Parent, r.directory)
+				if err != nil {
+					result.Status = "unavailable"
+					return result
+				}
+				result.Status, result.Grants = "granted", []Grant{grant}
 			}
 		case "refuse":
 			entry := &Entry{Refused: true, Explicit: true}
@@ -92,6 +110,14 @@ func (g *Gate) Handle(ctx context.Context, req Request) Result {
 		}
 	}
 	switch req.Type {
+	case "permissions", "revoke":
+		if (req.Type == "revoke") != (req.Revoke != "") {
+			return result
+		}
+		grants, err := req.Branch.active(ctx, "", req.Revoke)
+		if err == nil {
+			result.Status, result.Grants = req.Type, grants
+		}
 	case "reopen":
 		result.Status = "missing"
 		if _, ok := blocked[req.Reopen]; ok {
@@ -117,7 +143,21 @@ func (g *Gate) Handle(ctx context.Context, req Request) Result {
 				return result
 			}
 		}
-		g.pending = &review{req.ID, req.Call, result.Findings}
+		if req.Branch.validFor(req.Call) {
+			result.Directory = policy.WriteDirectory(req.Call, result.Findings)
+			if result.Directory != "" {
+				grants, err := req.Branch.active(ctx, result.Directory, "")
+				if err != nil {
+					result.Status = "unavailable"
+					return result
+				}
+				if len(grants) > 0 {
+					result.Status, result.Grants = "reused", grants
+					return result
+				}
+			}
+		}
+		g.pending = &review{id: req.ID, call: req.Call, findings: result.Findings, branch: req.Branch, directory: result.Directory}
 	}
 	return result
 }

@@ -87,7 +87,13 @@ export class ExtensionSelectorComponent extends Container {
 		this.options = options;
 		this.labels =
 			opts?.kind === "approval"
-				? options.map((value) => (value === "approve" ? "Permitir uma vez" : "Negar"))
+				? options.map((value) =>
+						value === "approve"
+							? "Permitir uma vez"
+							: value === "grant"
+								? "Permitir diretório neste ramo"
+								: "Negar",
+					)
 				: (opts?.labels ?? options);
 		this.onSelectCallback = onSelect;
 		this.onCancelCallback = onCancel;

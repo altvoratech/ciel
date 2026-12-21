@@ -93,6 +93,9 @@ provedores e a coordenação dos filhos permanecem em TypeScript.
 
 - [x] Portar as regras de `ciel-pi/src/policy/` para Go. Testar `allow`, `ask`,
   `deny`, aprovação de uso único, recusas por ramo e `/ciel reabrir`.
+- [x] Permitir `write` e `edit` externos por diretório no ramo, com registro
+  privado, retomada, `/ciel permissoes`, `/ciel revogar` e métricas. Reproduzir
+  a sequência de 29 aprovações em `internal/approval/replay_test.go`.
 - [x] Integrar a mesma decisão ao [AgentSession](packages/coding-agent/src/core/agent-session.ts)
   antes do retorno por ausência de extensões em `_beforeToolCall()`. Cobrir
   ferramentas aninhadas, MCP, CodeMode e `executeBash()` do RPC.
@@ -126,6 +129,8 @@ provedores e a coordenação dos filhos permanecem em TypeScript.
 - [x] Restaurar Análise, Planejamento e Implementação por ramo e ajustar o prompt na sessão TS.
   Aplicar as restrições do modo na política Go. Testar `/ciel modo`, troca de
   ramo e retomada.
+- [x] Adiar a troca de modo até o fim do pedido, inclusive após Esc. Mostrar a
+  pendência na TUI, no SDK e no RPC; persistir apenas o modo efetivado.
 - [x] Integrar `ciel_consulta`, `ciel_skill_search` e `/ciel instrucoes`.
   Comparar as correções de Qwen com `packages/ai` e portar apenas as diferenças.
   [Testes de modos e modelos](TESTING.md#modos-e-modelos).
@@ -166,7 +171,7 @@ provedores e a coordenação dos filhos permanecem em TypeScript.
 
 - [x] Mostrar finalidade, operação, estado, duração e resultados expansíveis.
   Resumir o último pedido por ramo e preservar a leitura após `--continue`.
-  [Uso](README.md#acompanhar-o-trabalho-no-terminal) e [testes](TESTING.md#terminal-interativo).
+  [Uso](docs/uso.md#acompanhar-o-trabalho-no-terminal) e [testes](TESTING.md#terminal-interativo).
 - [x] Reproduzir a investigação de `internal/session` nas ferramentas: localizar
   [`state.go`](internal/session/state.go) e conferir paginação, busca e leitura
   direta. [Resultados e comparação em Implementação](TESTING.md#investigação-em-implementação).

@@ -52,10 +52,14 @@ export type {
 type DistributiveOmit<T, K extends keyof T> = T extends unknown ? Omit<T, K> : never;
 type RpcExtensionUIRequestBody = DistributiveOmit<RpcExtensionUIRequest, "type" | "id">;
 
-/**
- * Run in RPC mode.
- * Listens for JSON commands on stdin, outputs events and responses on stdout.
- */
+export function approvalAnswer(response: RpcExtensionUIResponse, directory?: string) {
+	// RPC wire input: free text, ambiguous replies and unoffered decisions cannot approve.
+	if ("cancelled" in response || "value" in response || "confirmed" in response) return undefined;
+	const answer = response.decision;
+	return answer === "refuse" || answer === "approve" || (answer === "grant" && directory) ? answer : undefined;
+}
+
+/** Run in RPC mode: JSON commands on stdin, events and responses on stdout. */
 export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<never> {
 	takeOverStdout();
 	let session = runtimeHost.session;
@@ -146,15 +150,20 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 	const createExtensionUIContext = (): ExtensionUIContext => ({
 		select: (title, options, opts) => {
 			if (opts?.dialog?.kind === "approval") {
+				const directory = opts.dialog.directory;
 				return createDialogPromise(
 					opts,
 					undefined,
-					{ method: "approval", title, toolName: opts.dialog.tool, timeout: opts.timeout },
-					(r) => {
-						// RPC wire input: a free-text answer must never approve an operation.
-						if ("cancelled" in r || "value" in r || "confirmed" in r) return undefined;
-						return r.decision === "approve" || r.decision === "refuse" ? r.decision : undefined;
+					{
+						method: "approval",
+						title,
+						toolName: opts.dialog.tool,
+						timeout: opts.timeout,
+						...(directory
+							? { grant: { directory, tools: ["write", "edit"], recursive: true, scope: "branch" } }
+							: {}),
 					},
+					(r) => approvalAnswer(r, directory),
 				);
 			}
 			return createDialogPromise(
@@ -506,6 +515,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 				const active = new Set(session.getCallableToolNames());
 				return success(id, command.type, {
 					mode: session.cielMode === "ask" ? "analise" : session.cielMode,
+					pendingMode: session.pendingCielMode === "ask" ? "analise" : session.pendingCielMode,
 					models: session.modelRuntime
 						.getAvailableSnapshot()
 						.map(({ provider, id, name }) => ({ provider, id, name })),
@@ -518,10 +528,18 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 				});
 			}
 
+			case "request_ciel_mode": {
+				const mode = command.mode;
+				if (mode !== "ask" && mode !== "plan" && mode !== "build") return error(id, command.type, "Modo inválido");
+				session.requestCielMode(mode);
+				return success(id, command.type, { cielMode: session.cielMode, pendingCielMode: session.pendingCielMode });
+			}
 			case "get_state": {
 				const state: RpcSessionState = {
 					model: session.model,
 					thinkingLevel: session.thinkingLevel,
+					cielMode: session.cielMode,
+					pendingCielMode: session.pendingCielMode,
 					isStreaming: session.isStreaming,
 					isCompacting: session.isCompacting,
 					steeringMode: session.steeringMode,

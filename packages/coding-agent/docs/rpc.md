@@ -70,6 +70,16 @@ Continue consuming [events](json.md) after that response. `agent_end` marks the 
 
 Subscribe before sending a prompt to avoid missing a fast completion. `RpcClient.promptAndWait()` does this internally. If using separate `RpcClient` calls, install the event listener before `prompt()` and call `waitForIdle()` only while a run is active.
 
+### Ciel mode changes
+
+Use [request_ciel_mode](rpc-commands.md#request_ciel_mode) during an active run.
+A local slash command such as `/plan` also works via `prompt`, not `steer` or
+`follow_up`. A `handled` response acknowledges the request, not activation.
+Read `get_state.cielMode` and optional `pendingCielMode` in the response data.
+The current run keeps its permissions through retries, tools and continuations.
+A pending change applies on settlement, including after `abort`, once other
+operations are idle. Leaving the session or branch discards it.
+
 ## Errors
 
 A failed command returns one response with `success: false`:

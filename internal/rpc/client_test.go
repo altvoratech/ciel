@@ -59,6 +59,8 @@ func TestRPCProcess(t *testing.T) {
 			os.Exit(0)
 		}
 		switch cmd.Type {
+		case "request_ciel_mode":
+			fmt.Printf(`{"id":%q,"type":"response","command":"request_ciel_mode","success":true,"data":{"cielMode":"build","pendingCielMode":%q}}`+"\n", cmd.ID, cmd.Mode)
 		case "get_state":
 			if mode == "reverse" {
 				held = cmd.ID
@@ -116,6 +118,7 @@ func TestRPCProcess(t *testing.T) {
 			}
 			fmt.Printf(`{"type":"message_end","message":{"role":"assistant","stopReason":"stop","content":[{"type":"thinking","thinking":"hidden"},{"type":"text","text":%q}]}}`+"\n", data)
 			fmt.Println(`{"type":"agent_end","willRetry":false}`)
+			fmt.Println(`{"type":"ciel_status","text":"Modo Ciel: Análise"}`)
 			fmt.Println(`{"type":"agent_settled","aborted":false}`)
 		}
 	}
@@ -201,6 +204,10 @@ func TestCancelAndReuse(t *testing.T) {
 	result := beginTurn(t, client, turn, "hold")
 	if _, err := client.Prompt(ctx, "other", nil); !errors.Is(err, ErrBusy) {
 		t.Fatalf("segundo prompt: %v", err)
+	}
+	mode, err := client.RequestCielMode(ctx, "ask")
+	if err != nil || mode.CielMode != "build" || mode.PendingCielMode != "ask" {
+		t.Fatalf("pedido de modo: %+v %v", mode, err)
 	}
 	state, err := client.State(ctx)
 	if err != nil || state.ID != "same" {

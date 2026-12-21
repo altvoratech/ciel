@@ -10,7 +10,7 @@ import (
 
 // Review the local state, never contacting the remote. The upstream is a
 // comparison point, not necessarily the destination specified by the command.
-func (i *inspection) reviewGit(cwd, sub string, rest, action []string) error {
+func (i *inspection) reviewGit(cwd, sub, reason string, rest, action []string) error {
 	// Preserve the original refusal key for force pushes, even after an upgrade.
 	original := action
 	root, err := gitRoot(cwd)
@@ -55,7 +55,7 @@ func (i *inspection) reviewGit(cwd, sub string, rest, action []string) error {
 		}
 	}
 	if sub == "commit" {
-		i.add(Ask, "git-commit", "Approve this Git commit.", detail, action...)
+		i.addReason(Ask, "git-commit", reason, "Approve this Git commit.", detail, action...)
 	} else if flag(rest, "f", "--force") || slices.ContainsFunc(rest, func(a string) bool { return strings.HasPrefix(a, "+") }) {
 		i.add(Review, "push-forcado", "Prefer git push --force-with-lease.", detail, original...)
 	} else {

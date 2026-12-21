@@ -55,6 +55,12 @@ type inspection struct {
 	homeProfile string
 	found       []Finding
 	gitPublish  bool
+	// A script file read for inspection: its name, the depth of its own
+	// statements and the line being inspected, prefixed to each detail.
+	script     string
+	scriptBase int
+	line       uint
+	lines      map[string]uint // finding ID → script line
 }
 
 // Evaluate returns all applicable rules, strongest first. No findings means allow.
@@ -185,6 +191,15 @@ func (i *inspection) addReason(outcome Outcome, rule, reasonCode, reason, detail
 	}
 	key, _ := json.Marshal(append([]string{scope, rule}, resource...))
 	id := fmt.Sprintf("%.10x", sha256.Sum256(key))
+	if i.script != "" {
+		i.lines[id] = i.line
+		at := fmt.Sprintf("%s:%d", i.script, i.line)
+		if detail == "" {
+			detail = at
+		} else {
+			detail = at + " · " + detail
+		}
+	}
 	for _, f := range i.found {
 		if f.ID == id {
 			return

@@ -84,10 +84,14 @@ func (c *Client) Prompt(ctx context.Context, message string, events io.Writer) (
 	if interrupted != nil {
 		return "", interrupted
 	}
+	if turn.disposition == "handled" && turn.status != "" {
+		return turn.status, turn.err
+	}
 	return turn.text, turn.err
 }
 
 type outcome struct {
+	status      string
 	disposition string
 	settled     bool
 	text        string
@@ -105,7 +109,7 @@ func (t *outcome) accept(r record) error {
 		if err := json.Unmarshal(r.raw, &event); err != nil || event.Text == "" {
 			return errors.New("ciel_status sem texto válido")
 		}
-		t.text = event.Text
+		t.status = event.Text
 	case "response":
 		var ack struct{ Disposition string }
 		if err := json.Unmarshal(r.Data, &ack); err != nil {

@@ -1,6 +1,8 @@
 package policy
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -19,6 +21,7 @@ type command struct {
 	skipHooks bool
 	indirect  bool
 	stdinArgs bool
+	line      uint
 }
 
 // Empty means unresolved. Never execute substitutions or read shell variables.
@@ -140,7 +143,7 @@ func walkShell(source, cwd string, visit func(command) error) error {
 			if n.Background {
 				save = cwd
 			}
-			c := command{cwd: cwd}
+			c := command{cwd: cwd, line: n.Pos().Line()}
 			if call, ok := n.Cmd.(*syntax.CallExpr); ok {
 				c.parse(call)
 			}
@@ -245,6 +248,9 @@ func (i *inspection) shell(source, cwd string, depth int) error {
 		return errTarget
 	}
 	return walkShell(source, cwd, func(c command) error {
+		if i.script != "" && depth == i.scriptBase {
+			i.line = c.line
+		}
 		for _, dest := range c.redirects {
 			if err := i.shellWrite(c.cwd, dest); err != nil {
 				return err
@@ -285,7 +291,7 @@ func (i *inspection) shell(source, cwd string, depth int) error {
 				}
 			}
 			if len(args) != 1 || args[0] != "--version" && args[0] != "--help" {
-				indirect()
+				return i.scriptFile(c, source, depth)
 			}
 		case "source", ".":
 			indirect()
@@ -307,8 +313,91 @@ func (i *inspection) shell(source, cwd string, depth int) error {
 	})
 }
 
+// The largest script file read for inspection. A larger one asks for approval.
+const maxScript = 256 << 10
+
+// scriptFile inspects a script file run by a shell as if its text were typed
+// in the call. `-n` only checks the syntax. Standard input, unknown options,
+// unreadable or large files still ask. A step the policy cannot verify asks
+// with its line; a forbidden step keeps its denial.
+func (i *inspection) scriptFile(c command, source string, depth int) error {
+	indirect := func(detail string, key ...string) {
+		i.add(Ask, "script-indireto", "The script may change files or run commands that Bash inspection cannot verify.", detail, append([]string{c.head, c.cwd, source}, key...)...)
+	}
+	args, check := c.args, false
+	for len(args) > 0 && strings.HasPrefix(args[0], "-") && args[0] != "-" {
+		opt := args[0]
+		args = args[1:]
+		if opt == "--" {
+			break
+		}
+		if strings.HasPrefix(opt, "--") || strings.Trim(opt[1:], "euxvn") != "" {
+			indirect(c.head)
+			return nil
+		}
+		check = check || strings.Contains(opt, "n")
+	}
+	if len(args) == 0 || args[0] == "" || c.cwd == "" {
+		indirect(c.head)
+		return nil
+	}
+	if check {
+		return nil
+	}
+	name := args[0]
+	path, err := canonical(c.cwd, name)
+	if err != nil {
+		return err
+	}
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > maxScript {
+		indirect(c.head + " " + name)
+		return nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		indirect(c.head + " " + name)
+		return nil
+	}
+	// The content is part of the key: a refused script that changes is asked again.
+	version := fmt.Sprintf("%x", sha256.Sum256(data))
+	child := &inspection{ctx: i.ctx, Call: i.Call, project: i.project, homeProfile: i.homeProfile,
+		gitPublish: i.gitPublish, script: name, scriptBase: depth + 1, lines: map[string]uint{}}
+	// Show the step itself: the user judges the line, not its number.
+	step := func(line uint) string {
+		lines := strings.Split(string(data), "\n")
+		if line == 0 || int(line) > len(lines) {
+			return name
+		}
+		text := strings.TrimSpace(lines[line-1])
+		if len(text) > 160 {
+			text = text[:160] + "…"
+		}
+		return fmt.Sprintf("%s:%d · %s", name, line, text)
+	}
+	if err := child.shell(string(data), c.cwd, depth+1); err != nil {
+		if i.ctx.Err() != nil {
+			return err
+		}
+		indirect(step(child.line), version)
+		return nil
+	}
+	i.gitPublish = child.gitPublish
+	for _, f := range child.found {
+		if f.Outcome == Deny && f.ReasonCode == Rewrite {
+			indirect(step(child.lines[f.ID])+" · "+f.Reason, version, f.ID)
+			continue
+		}
+		if !slices.ContainsFunc(i.found, func(g Finding) bool { return g.ID == f.ID }) {
+			i.found = append(i.found, f)
+		}
+	}
+	return nil
+}
+
 func (i *inspection) gitCommand(c command) error {
 	args := c.args
+	var hooks []string
 	for len(args) > 0 && strings.HasPrefix(args[0], "-") {
 		opt := args[0]
 		args = args[1:]
@@ -328,7 +417,7 @@ func (i *inspection) gitCommand(c command) error {
 					return err
 				}
 			} else if strings.HasPrefix(strings.ToLower(value), "core.hookspath=") {
-				c.skipHooks = true
+				hooks = append(hooks, value[len("core.hookspath="):])
 			}
 		case strings.HasPrefix(opt, "--git-dir"), strings.HasPrefix(opt, "--work-tree"):
 			c.indirect = true
@@ -341,10 +430,17 @@ func (i *inspection) gitCommand(c command) error {
 	if len(args) == 0 {
 		return nil
 	}
+	for _, value := range hooks {
+		own, err := i.projectHooks(c.cwd, value)
+		if err != nil {
+			return err
+		}
+		c.skipHooks = c.skipHooks || !own
+	}
 	sub, rest := args[0], args[1:]
 	action := append([]string{c.cwd}, args...)
 	if c.skipHooks || flag(rest, "", "--no-verify") || sub == "commit" && flag(rest, "n", "--no-verify") ||
-		sub == "config" && slices.ContainsFunc(rest, func(a string) bool { return strings.EqualFold(a, "core.hooksPath") }) {
+		sub == "config" && slices.ContainsFunc(rest, func(a string) bool { return strings.EqualFold(a, "core.hooksPath") }) && !configRead(rest) {
 		active, err := i.gates(c.cwd)
 		if err != nil {
 			return err
@@ -355,12 +451,25 @@ func (i *inspection) gitCommand(c command) error {
 	}
 	switch sub {
 	case "commit", "push":
+		reason := "git-push"
+		if sub == "commit" {
+			// A plain commit only records prepared changes and is undone locally.
+			// Rewriting the last commit or committing every tracked change asks.
+			switch {
+			case flag(rest, "", "--amend"):
+				reason = "git-amend"
+			case flag(rest, "a", "--all"):
+				reason = "git-commit-all"
+			default:
+				return nil
+			}
+		}
 		if i.gitPublish {
 			i.addReason(Deny, "git-separado", Rewrite, "Run each Git commit or push in a separate tool call for individual approval.", c.cwd, action...)
 			return nil
 		}
 		i.gitPublish = true
-		return i.reviewGit(c.cwd, sub, rest, action)
+		return i.reviewGit(c.cwd, sub, reason, rest, action)
 	case "rm":
 		if flag(rest, "", "--pathspec-from-file") {
 			return errTarget
@@ -381,6 +490,22 @@ func (i *inspection) gitCommand(c command) error {
 		}
 	}
 	return nil
+}
+
+// configRead reports a git config call that only reads values.
+func configRead(args []string) bool {
+	if len(args) > 0 && (args[0] == "get" || args[0] == "list") {
+		return true
+	}
+	if slices.ContainsFunc(args, func(a string) bool {
+		return strings.HasPrefix(a, "--unset") || slices.Contains([]string{"--add", "--replace-all", "-e", "--edit"}, a)
+	}) {
+		return false
+	}
+	if slices.ContainsFunc(args, func(a string) bool { return a == "-l" || a == "--list" || strings.HasPrefix(a, "--get") }) {
+		return true
+	}
+	return len(positional(args)) == 1
 }
 
 func mayDiscardWork(sub string, args []string) bool {

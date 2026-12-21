@@ -25,6 +25,7 @@ type command struct {
 	ID        string `json:"id"`
 	Type      string `json:"type"`
 	Message   string `json:"message,omitempty"`
+	Mode      string `json:"mode,omitempty"`
 	Provider  string `json:"provider,omitempty"`
 	ModelID   string `json:"modelId,omitempty"`
 	Decision  string `json:"decision,omitempty"`

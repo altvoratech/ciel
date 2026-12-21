@@ -135,18 +135,54 @@ func (i *inspection) git(root string, args ...string) ([]byte, error) {
 	return cmd.Output()
 }
 
+// hooksDir returns the hook directory Git uses for the repository.
+func (i *inspection) hooksDir(root string) (string, error) {
+	path, err := i.git(root, "rev-parse", "--git-path", "hooks")
+	if err != nil {
+		return "", err
+	}
+	hooks := strings.TrimSuffix(string(path), "\n")
+	if !filepath.IsAbs(hooks) {
+		hooks = filepath.Join(root, hooks)
+	}
+	return hooks, nil
+}
+
+// projectHooks reports whether a core.hooksPath value names the project's own
+// hooks: the configured directory or Husky's. Git resolves a relative value
+// from the top of the working tree. Any other value can turn the hooks off.
+func (i *inspection) projectHooks(cwd, value string) (bool, error) {
+	root, err := gitRoot(cwd)
+	if err != nil || root == "" || value == "" {
+		return false, err
+	}
+	dir, err := canonical(root, value)
+	if err != nil {
+		return false, nil
+	}
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		return false, nil
+	}
+	configured, err := i.hooksDir(root)
+	if err != nil {
+		return false, err
+	}
+	for _, own := range []string{configured, filepath.Join(root, ".husky"), filepath.Join(root, ".husky", "_")} {
+		if path, err := canonical(root, own); err == nil && path == dir {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (i *inspection) gates(cwd string) (bool, error) {
 	root, err := gitRoot(cwd)
 	if err != nil || root == "" {
 		return false, err
 	}
-	path, err := i.git(root, "rev-parse", "--git-path", "hooks")
+	hooks, err := i.hooksDir(root)
 	if err != nil {
 		return false, err
-	}
-	hooks := strings.TrimSuffix(string(path), "\n")
-	if !filepath.IsAbs(hooks) {
-		hooks = filepath.Join(root, hooks)
 	}
 	for _, path := range []string{"pre-commit", "commit-msg", "pre-push", "pre-merge-commit", ".husky",
 		"lint-staged.config.mjs", "lint-staged.config.js", ".lintstagedrc", ".lintstagedrc.json"} {

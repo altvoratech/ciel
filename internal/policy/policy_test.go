@@ -86,18 +86,24 @@ func TestReference(t *testing.T) {
 	check(Ask, "fora-do-projeto", "echo x > alias/new", "cd alias; tee new", "sed -i 's/a/b/' "+other.Cwd+"/README.md")
 	check(Review, "arquivo-gerado", "sed -i 's/1/2/' types/db.ts", "echo x > types/db.ts", "tee types/db.ts",
 		"cp source types/db.ts", "truncate -s 0 types/db.ts")
-	check(Ask, "git-commit", "git commit -m 'remove sudo; rm -rf nada'", "git commit -nm x", "git commit --amend",
-		"git -C . commit -m x", "env git commit", "bash -c 'git commit -m x'")
-	check(Ask, "git-push", "git push", "git push origin main", "git push --force-with-lease", "command git push --tags")
-	check(Deny, "git-separado", "git commit -m x && git push", "git push; git push", "git commit; sh -c 'git push'")
+	check(Allow, "", "git commit -m 'remove sudo; rm -rf nada'", "git commit -nm x", "git -C . commit -m x",
+		"env git commit", "bash -c 'git commit -m x'", "git commit --allow-empty -m x")
+	check(Ask, "git-commit", "git commit --amend", "git commit --amend --no-edit", "git commit -am x", "git commit --all -m x")
+	check(Ask, "git-push", "git push", "git push origin main", "git push --force-with-lease", "command git push --tags",
+		"git commit -m x && git push")
+	check(Deny, "git-separado", "git commit --amend && git push", "git push; git push", "git commit -a; sh -c 'git push'")
 	check(Review, "push-forcado", "git push --force origin main", "git push -f", "git push origin +main")
 	check(Deny, "git-alvo-indireto", "git --work-tree=/tmp rm foo", "GIT_DIR=other git reset --hard")
 	must(t, os.Mkdir(filepath.Join(c.Cwd, ".githooks"), 0700))
 	must(t, os.WriteFile(filepath.Join(c.Cwd, ".githooks/pre-commit"), []byte("test"), 0700))
 	must(t, exec.Command("git", "-C", c.Cwd, "config", "core.hooksPath", ".githooks").Run())
 	check(Review, "pular-portoes", "git commit --no-verify -m x", "git commit -nm x", "HUSKY=0 git commit -m x",
-		"git -c core.hooksPath=/dev/null commit -m x", "git config core.hooksPath /tmp")
-	check(Ask, "git-commit", "git commit -m 'feat: no-verify'")
+		"git -c core.hooksPath=/dev/null commit -m x", "git config core.hooksPath /tmp",
+		"git -c core.hooksPath=draft commit -m x", "git config --unset core.hooksPath", "git -c core.hooksPath=.husky commit -m x")
+	must(t, os.Mkdir(filepath.Join(c.Cwd, ".husky"), 0700))
+	check(Allow, "", "git commit -m 'feat: no-verify'", "git config --get core.hooksPath", "git config core.hooksPath",
+		"git config get core.hooksPath", "git -c core.hooksPath=.githooks commit -m x",
+		"git -c core.hooksPath=.husky commit -m x", "git -C draft -c core.hooksPath=.husky commit -m x")
 	c.Command = "git -C alias rm docs/guia.md"
 	if f := Evaluate(t.Context(), c); len(f) != 2 || f[0].Rule != "fora-do-projeto" || f[1].Rule != "exclusao-versionada" {
 		t.Fatal(f)

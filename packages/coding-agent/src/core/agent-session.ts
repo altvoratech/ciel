@@ -71,7 +71,15 @@ import type { CacheWarmer, CacheWarmingStatus } from "./cache-warmer.ts";
 import { inventory } from "./changes.ts";
 import { exportDigest } from "./ciel-digest.ts";
 import { CielMap } from "./ciel-map.ts";
-import { CielPreferences, listerNames, modeCommands, modeEntry, modeLabels, readerNames } from "./ciel-mode.ts";
+import {
+	type CielMode,
+	CielPreferences,
+	listerNames,
+	modeCommands,
+	modeEntry,
+	modeLabels,
+	readerNames,
+} from "./ciel-mode.ts";
 import {
 	exportPlan,
 	formatPlansList,
@@ -531,6 +539,7 @@ export class AgentSession {
 	private _abortDuringBeforeSettle = false;
 	private _subagentWorkflows?: PromptTemplate[];
 	private _reloadRequested = false;
+	private _reloadCount = 0;
 	private _planDialog?: AbortController;
 	private _gitOperation?: AbortController;
 	private readonly _checkpoints = new GitCheckpoints();
@@ -583,6 +592,8 @@ export class AgentSession {
 		stallWarnMs: Number(process.env.CIEL_STALL_WARN_MS ?? 45_000),
 	});
 	private readonly _ciel = new CielPreferences();
+	// A request belongs to the live branch only. It never grants tool access.
+	private _pendingCielMode?: CielMode;
 	private readonly _skills = new CielSkills();
 	private readonly _map = new CielMap();
 	private readonly _executor = new Executor();
@@ -617,7 +628,7 @@ export class AgentSession {
 		this.agent = config.agent;
 		this.sessionManager = config.sessionManager;
 		this._ciel.restore(this.sessionManager);
-		this._governance = new Governance(this.sessionManager, this._ciel, (type, data) => {
+		this._governance = new Governance(this.sessionManager, this._ciel, config.cwd, (type, data) => {
 			const entry = this.sessionManager.getEntry(this.sessionManager.appendCustomEntry(type, data));
 			if (entry) this._emit({ type: "entry_appended", entry });
 		});
@@ -976,6 +987,7 @@ export class AgentSession {
 			);
 		} finally {
 			this._gitOperation = undefined;
+			this._applyPendingMode();
 		}
 	}
 
@@ -1501,6 +1513,7 @@ export class AgentSession {
 	}
 
 	private _resolveIdleWaitIfIdle(): void {
+		this._applyPendingMode();
 		if (!this.isIdle || !this._resolveIdleWait) {
 			return;
 		}
@@ -1518,6 +1531,8 @@ export class AgentSession {
 		this._isEmittingAgentSettled = true;
 		try {
 			const aborted = this._agentRunAbortRequested;
+			// Observers and deferred prompts must see the new loadout, even after Esc.
+			this._applyPendingMode();
 			await this._extensionRunner.emit({ type: "agent_settled", aborted });
 			this._emit({ type: "agent_settled", aborted });
 		} finally {
@@ -1872,6 +1887,7 @@ export class AgentSession {
 	 * Call this when completely done with the session.
 	 */
 	dispose(): void {
+		this._pendingCielMode = undefined;
 		this._gitOperation?.abort();
 		this._planDialog?.abort();
 		this._inventory?.abort();
@@ -1955,6 +1971,10 @@ export class AgentSession {
 
 	get cielMode() {
 		return this._ciel.mode;
+	}
+
+	get pendingCielMode(): CielMode | undefined {
+		return this._pendingCielMode;
 	}
 
 	/** Steps proposed in Planning and not yet executed, or none. */
@@ -2746,6 +2766,8 @@ export class AgentSession {
 		const steps = extractPlanSteps(contentText(reply.content, "\n"));
 		if (!steps.length) return;
 		this._recordPlanSteps(plan, steps);
+		// A mode request never authorizes execution of the proposed steps.
+		if (this._pendingCielMode) return;
 		const ui = this._approvalUI;
 		if (!ui || (this._extensionMode === "rpc" && process.env.CIEL_RPC_WEB === "1")) return;
 		const dialog = new AbortController();
@@ -2754,12 +2776,12 @@ export class AgentSession {
 			const choice = await ui.select("Plano: próxima ação", ["Continuar em Planejamento", "Refinar", "Executar"], {
 				signal: dialog.signal,
 			});
-			if (dialog.signal.aborted || this.agent.hasQueuedMessages()) return;
+			if (dialog.signal.aborted || this._pendingCielMode || this.agent.hasQueuedMessages()) return;
 			if (choice === "Executar") return { messageType: "executePlan", steps: plan.steps };
 			if (choice === "Refinar") {
 				const text = await ui.editor("Como refinar o plano?", undefined, { signal: dialog.signal });
 				const prompt = text?.trim();
-				if (prompt && !dialog.signal.aborted && !this.agent.hasQueuedMessages())
+				if (prompt && !dialog.signal.aborted && !this._pendingCielMode && !this.agent.hasQueuedMessages())
 					return { messageType: "user", prompt };
 			}
 		} finally {
@@ -2903,6 +2925,7 @@ export class AgentSession {
 		// Reserve the context through async input hooks and auth checks so tree navigation cannot
 		// start meanwhile (#9154).
 		this._promptPreflightCount++;
+		let starting = false;
 		let prepared: { text: string; images: ImageContent[] | undefined } | undefined;
 		try {
 			prepared = await this._preparePrompt(text, options);
@@ -2913,8 +2936,11 @@ export class AgentSession {
 				return;
 			}
 			await this._validateModelAndAuth();
+			starting = !this.isStreaming;
 		} finally {
 			this._promptPreflightCount--;
+			// A successful preflight hands ownership to _startRun synchronously.
+			if (!starting) this._applyPendingMode();
 		}
 		// Check again: validating auth and returning from the awaits above yield, so a prompt sent in
 		// the same tick may have started a run meanwhile (#12186). Starting a second run would fail in
@@ -3004,8 +3030,64 @@ export class AgentSession {
 		options.preflightResult?.("queued");
 	}
 
+	private get _canChangeMode(): boolean {
+		return (
+			this.isIdle &&
+			!this._promptPreflightCount &&
+			!this.isBashRunning &&
+			!this._inventory &&
+			!this._gitOperation &&
+			!this._reloadCount
+		);
+	}
+
+	private _reportMode(text: string): void {
+		if (this._extensionMode === "tui") this._extensionUIContext?.notify(text, "info");
+		this._emit({ type: "ciel_status", text });
+	}
+
+	/** Request a local transition. Check pendingCielMode before assuming it took effect. */
+	requestCielMode(mode: CielMode): void {
+		this._reportMode(this._requestMode(mode));
+	}
+
+	private _requestMode(mode: CielMode): string {
+		const previous = this._pendingCielMode;
+		if (mode !== this.cielMode && !this._canChangeMode) {
+			this._pendingCielMode = mode;
+			this._showCielMode();
+			const action = previous && previous !== mode ? `Substituída a troca para ${modeLabels[previous]}. ` : "";
+			return `${action}Modo Ciel: ${modeLabels[this.cielMode]} → ${modeLabels[mode]} (pendente até o fim da operação).`;
+		}
+		this._pendingCielMode = undefined;
+		if (mode !== this.cielMode) {
+			// Capture the user's selection at application time, not when scheduling.
+			const active = this.getActiveToolNames();
+			const listers =
+				this.cielMode === "build" ? listerNames.filter((name) => !active.includes(name)) : this._ciel.listers;
+			this._saveCielPreference(modeEntry, mode === "build" ? { mode } : { mode, listers });
+		} else if (previous) {
+			this._showCielMode();
+			return `Troca cancelada. Modo Ciel: ${modeLabels[mode]}`;
+		}
+		return `Modo Ciel: ${modeLabels[this.cielMode]}`;
+	}
+
+	private _applyPendingMode(): void {
+		const mode = this._pendingCielMode;
+		if (!mode || !this._canChangeMode) return;
+		try {
+			this._reportMode(this._requestMode(mode));
+		} catch (error) {
+			this._showCielMode();
+			this._reportMode(
+				`Falha ao aplicar modo ${modeLabels[mode]}: ${error instanceof Error ? error.message : String(error)}`,
+			);
+		}
+	}
+
 	private _requireIdleForModeChange(): void {
-		if (!this.isIdle || this._promptPreflightCount || this.isBashRunning || this._inventory) {
+		if (!this._canChangeMode) {
 			throw new Error("Aguarde a sessão ficar ociosa antes de alterar o modo ou as instruções.");
 		}
 	}
@@ -3183,7 +3265,17 @@ export class AgentSession {
 					);
 			} finally {
 				this._inventory = undefined;
+				this._applyPendingMode();
 			}
+			return true;
+		}
+
+		if (commandName === "ciel" && /^(permissoes|revogar)(?:\s|$)/.test(args)) {
+			const text = await this._governance.permissions(
+				args.startsWith("revogar") ? args.slice("revogar".length).trim() : undefined,
+			);
+			if (this._extensionMode === "tui") this._extensionUIContext?.notify(text, "info");
+			this._emit({ type: "ciel_status", text });
 			return true;
 		}
 
@@ -3201,9 +3293,6 @@ export class AgentSession {
 		const directMode = modeCommands.get(commandName);
 		if (directMode && args.trim()) throw new Error(`Uso: /${commandName}`);
 		if (commandName === "ciel" || directMode) {
-			// A direct command behaves like `/ciel modo <mode>`, also when the mode is already current.
-			if (directMode) this._requireIdleForModeChange();
-			const active = this.getActiveToolNames();
 			const text = this._ciel.command(
 				directMode ? `modo ${directMode}` : args,
 				this.model?.id ?? "",
@@ -3211,11 +3300,11 @@ export class AgentSession {
 					this._requireIdleForModeChange();
 					this._saveCielPreference(type, data);
 				},
-				active,
+				(mode) => this._requestMode(mode),
+				this._pendingCielMode,
 				this._baseSystemPromptOptions.customPrompt,
 			);
-			if (this._extensionMode === "tui") this._extensionUIContext?.notify(text, "info");
-			this._emit({ type: "ciel_status", text });
+			this._reportMode(text);
 			return true;
 		}
 
@@ -3560,7 +3649,8 @@ export class AgentSession {
 	/**
 	 * Abort current operation and wait for agent to become idle.
 	 */
-	async abort(): Promise<void> {
+	async abort(reason: "interrupt" | "shutdown" = "interrupt"): Promise<void> {
+		if (reason === "shutdown") this._pendingCielMode = undefined;
 		this._gitOperation?.abort();
 		this._planDialog?.abort();
 		this._inventory?.abort();
@@ -4461,7 +4551,7 @@ export class AgentSession {
 		if (this._extensionMode === "tui")
 			this._extensionUIContext?.setStatus(
 				modeEntry,
-				this._ciel.status(this.model?.id ?? "", this._baseSystemPromptOptions.customPrompt),
+				this._ciel.status(this.model?.id ?? "", this._baseSystemPromptOptions.customPrompt, this._pendingCielMode),
 			);
 	}
 
@@ -4962,44 +5052,50 @@ export class AgentSession {
 			throw new Error("Wait for compaction to finish before reloading.");
 		}
 
-		const oldRunner = this._extensionRunner;
-		const previousFlagValues = oldRunner.getFlagValues();
-		await emitSessionShutdownEvent(oldRunner, { type: "session_shutdown", reason: "reload" });
-		oldRunner.invalidate();
-		const getDefaultTools = () =>
-			this._usesDefaultTools
-				? applyToolModifiers(
-						this.settingsManager.getDefaultTools() ?? DEFAULT_TOOL_NAMES,
-						this._defaultToolModifiers,
-					)
-				: [];
-		const previousDefaultTools = new Set(getDefaultTools());
-		await this.settingsManager.reload();
-		this.syncQueueModesFromSettings();
-		resetApiProviders();
-		await this._resourceLoader.reload();
-		this._subagentWorkflows = undefined;
-		this._ciel.restore(this.sessionManager);
-		this._ciel.beginRun();
-		// Activate tools newly added to defaultTools. Removed ones stay active, and tools disabled
-		// during the session stay disabled unless the setting newly adds them.
-		const addedDefaultTools = getDefaultTools().filter((name) => !previousDefaultTools.has(name));
-		// Tools the new extensions register later, such as MCP tools, are pending until then.
-		for (const name of this.getActiveToolNames()) this._pendingToolNames.add(name);
-		this._restoredToolNames = new Set(this.getActiveToolNames());
-		this._buildRuntime({
-			activeToolNames: [...this.getActiveToolNames(), ...addedDefaultTools],
-			flagValues: previousFlagValues,
-			includeAllExtensionTools: true,
-		});
+		this._reloadCount++;
+		try {
+			const oldRunner = this._extensionRunner;
+			const previousFlagValues = oldRunner.getFlagValues();
+			await emitSessionShutdownEvent(oldRunner, { type: "session_shutdown", reason: "reload" });
+			oldRunner.invalidate();
+			const getDefaultTools = () =>
+				this._usesDefaultTools
+					? applyToolModifiers(
+							this.settingsManager.getDefaultTools() ?? DEFAULT_TOOL_NAMES,
+							this._defaultToolModifiers,
+						)
+					: [];
+			const previousDefaultTools = new Set(getDefaultTools());
+			await this.settingsManager.reload();
+			this.syncQueueModesFromSettings();
+			resetApiProviders();
+			await this._resourceLoader.reload();
+			this._subagentWorkflows = undefined;
+			this._ciel.restore(this.sessionManager);
+			this._ciel.beginRun();
+			// Activate tools newly added to defaultTools. Removed ones stay active, and tools disabled
+			// during the session stay disabled unless the setting newly adds them.
+			const addedDefaultTools = getDefaultTools().filter((name) => !previousDefaultTools.has(name));
+			// Tools the new extensions register later, such as MCP tools, are pending until then.
+			for (const name of this.getActiveToolNames()) this._pendingToolNames.add(name);
+			this._restoredToolNames = new Set(this.getActiveToolNames());
+			this._buildRuntime({
+				activeToolNames: [...this.getActiveToolNames(), ...addedDefaultTools],
+				flagValues: previousFlagValues,
+				includeAllExtensionTools: true,
+			});
 
-		if (this._extensionsBound) {
-			await options?.beforeSessionStart?.();
-			this._showTasks();
-			this._showCielMode();
-			await this._extensionRunner.emit({ type: "session_start", reason: "reload" });
-			this._extensionRunner.reportUnhandledMcpServers();
-			await this.extendResourcesFromExtensions("reload");
+			if (this._extensionsBound) {
+				await options?.beforeSessionStart?.();
+				this._showTasks();
+				this._showCielMode();
+				await this._extensionRunner.emit({ type: "session_start", reason: "reload" });
+				this._extensionRunner.reportUnhandledMcpServers();
+				await this.extendResourcesFromExtensions("reload");
+			}
+		} finally {
+			this._reloadCount--;
+			this._applyPendingMode();
 		}
 	}
 
@@ -5190,6 +5286,7 @@ export class AgentSession {
 			return result;
 		} finally {
 			this._bashAbortControllers.delete(abortController);
+			this._applyPendingMode();
 		}
 	}
 
@@ -5443,7 +5540,8 @@ export class AgentSession {
 				this.sessionManager.appendLabelChange(targetId, label);
 			}
 
-			// Update finalized context from the canonical session projection.
+			// A pending mode is local to the abandoned branch.
+			this._pendingCielMode = undefined;
 			this._refreshFinalizedContext();
 			this._restoreCiel();
 			// A branch without a recorded loadout must not inherit pending registrations from the old branch.

@@ -20,7 +20,7 @@ export const BUILTIN_SLASH_COMMANDS: ReadonlyArray<BuiltinSlashCommand> = [
 	{
 		name: "ciel",
 		description: "Modo, instruções, mudanças Git, trace e aprovações",
-		argumentHint: "modo|instrucoes|mudancas|trace|reabrir",
+		argumentHint: "modo|instrucoes|mudancas|trace|reabrir|permissoes|revogar",
 	},
 	{ name: "analise", description: "Mudar para Análise (somente leitura)" },
 	{ name: "plan", description: "Mudar para Planejamento" },

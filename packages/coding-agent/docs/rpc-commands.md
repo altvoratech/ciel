@@ -152,6 +152,19 @@ If an extension canceled:
 
 ## State
 
+### request_ciel_mode
+
+Request `ask`, `plan` or `build` without starting a model request.
+The last valid request wins. Request the active mode to cancel a pending change.
+
+```json
+{"id":"m","type":"request_ciel_mode","mode":"plan"}
+{"id":"m","type":"response","command":"request_ciel_mode","success":true,"data":{"cielMode":"build","pendingCielMode":"plan"}}
+```
+
+`get_state` reports the same two fields. When no transition is pending,
+`pendingCielMode` is omitted.
+
 ### get_state
 
 Get current session state.
@@ -169,6 +182,7 @@ Response:
   "data": {
     "model": {...},
     "thinkingLevel": "medium",
+    "cielMode": "build",
     "isStreaming": false,
     "isCompacting": false,
     "steeringMode": "all",

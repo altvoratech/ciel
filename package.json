@@ -21,6 +21,7 @@
 		"build:ciel:offline": "npm run build -w packages/telemetry -w packages/schema -w packages/tui -w packages/codemode -w packages/mcp && npm run build:offline -w packages/ai && npm run build -w packages/agent -w packages/coding-agent",
 		"build": "node scripts/git-hooks.mjs && npm run build:ciel",
 		"build:offline": "npm run build:ciel:offline",
+		"dev": "./scripts/ciel-dev.sh",
 		"trace": "node scripts/ciel-trace.ts",
 		"check": "node scripts/check.mjs",
 		"check:all": "node scripts/check.mjs --all",

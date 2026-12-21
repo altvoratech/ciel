@@ -54,7 +54,7 @@ for (const mode of modes) {
 				expect(options.sections[section]).toBe(
 					active.length ? active.map((file) => prompts.read(file)).join("\n\n") : undefined,
 				);
-				const status = prefs.command("instrucoes status", id, save, [], options.customPrompt);
+				const status = prefs.command("instrucoes status", id, save, vi.fn(), undefined, options.customPrompt);
 				expect(status).toContain(
 					`Família: ${label.split("-")[0]} · Variante: ${label === "gpt-astra" ? "astra" : "nenhuma"}`,
 				);

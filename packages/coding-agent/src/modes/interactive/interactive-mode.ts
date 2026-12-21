@@ -84,6 +84,7 @@ import {
 	detectCacheMiss,
 } from "../../core/cache-stats.ts";
 import { formatCacheWarmingStatus, formatCacheWarmingUsage } from "../../core/cache-warmer.ts";
+import { modeCommands } from "../../core/ciel-mode.ts";
 import {
 	exportPlan,
 	listPlans,
@@ -452,7 +453,7 @@ const RADIUS_LOGIN_INTRO = "Radius is a service crafted for Pi by the builders o
 // The Pi to Radius intro (easter-egg-radius.ts) is off: it plays neither on startup nor through /radius.
 const RADIUS_INTRO_ENABLED = false;
 
-const CIEL_ARGUMENTS = ["modo", "instrucoes", "mudancas", "trace", "reabrir"];
+const CIEL_ARGUMENTS = ["modo", "instrucoes", "mudancas", "trace", "reabrir", "permissoes", "revogar"];
 const CIEL_MODE_ARGUMENTS = ["analise", "plan", "build", "status"];
 
 const AUTH_TYPE_ORDER = { oauth: 0, api_key: 1 } satisfies Record<AuthSelectorProvider["authType"], number>;
@@ -3732,7 +3733,7 @@ export class InteractiveMode {
 				if (this.isExtensionCommand(text)) {
 					this.editor.addToHistory?.(text);
 					this.editor.setText("");
-					await this.session.prompt(text);
+					await this.submitBusyInput(text);
 				} else {
 					this.queueCompactionMessage(text, "steer");
 				}
@@ -3744,7 +3745,7 @@ export class InteractiveMode {
 			if (this.session.isStreaming) {
 				this.editor.addToHistory?.(text);
 				this.editor.setText("");
-				await this.session.prompt(text, { streamingBehavior: "steer" });
+				await this.submitBusyInput(text, "steer");
 				this.updatePendingMessagesDisplay();
 				this.ui.requestRender();
 				return;
@@ -5029,6 +5030,15 @@ export class InteractiveMode {
 		}
 	}
 
+	private async submitBusyInput(text: string, streamingBehavior?: "steer" | "followUp"): Promise<void> {
+		// Editor actions don't await rejected promises. Surface local command errors just like idle submissions.
+		try {
+			await this.session.prompt(text, { streamingBehavior });
+		} catch (error) {
+			this.showError(error instanceof Error ? error.message : String(error));
+		}
+	}
+
 	private async handleFollowUp(): Promise<void> {
 		const text = (this.editor.getExpandedText?.() ?? this.editor.getText()).trim();
 		if (!text) return;
@@ -5038,7 +5048,7 @@ export class InteractiveMode {
 			if (this.isExtensionCommand(text)) {
 				this.editor.addToHistory?.(text);
 				this.editor.setText("");
-				await this.session.prompt(text);
+				await this.submitBusyInput(text);
 			} else {
 				this.queueCompactionMessage(text, "followUp");
 			}
@@ -5050,7 +5060,7 @@ export class InteractiveMode {
 		if (this.session.isStreaming) {
 			this.editor.addToHistory?.(text);
 			this.editor.setText("");
-			await this.session.prompt(text, { streamingBehavior: "followUp" });
+			await this.submitBusyInput(text, "followUp");
 			this.updatePendingMessagesDisplay();
 			this.ui.requestRender();
 		}
@@ -5338,7 +5348,7 @@ export class InteractiveMode {
 
 		const spaceIndex = text.indexOf(" ");
 		const commandName = spaceIndex === -1 ? text.slice(1) : text.slice(1, spaceIndex);
-		return !!extensionRunner.getCommand(commandName);
+		return modeCommands.has(commandName) || commandName === "ciel" || !!extensionRunner.getCommand(commandName);
 	}
 
 	private async flushCompactionQueue(options?: { willRetry?: boolean }): Promise<void> {

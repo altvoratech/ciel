@@ -53,6 +53,7 @@ interface ExtensionUIRequest {
 	type: "extension_ui_request";
 	id: string;
 	method: string;
+	grant?: { directory: string; tools: ["write", "edit"]; recursive: true; scope: "branch" };
 	title?: string;
 	options?: string[];
 	labels?: string[];
@@ -400,6 +401,7 @@ async function main() {
 					[
 						{ value: "refuse", label: "Negar" },
 						{ value: "approve", label: "Permitir uma vez" },
+						...(req.grant ? [{ value: "grant", label: "Permitir diretório neste ramo" }] : []),
 					],
 					(decision) => {
 						send({ type: "extension_ui_response", id, ...(decision ? { decision } : { cancelled: true }) });

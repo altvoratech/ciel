@@ -99,6 +99,40 @@ ramo e consome a resposta uma única vez. O TypeScript mantém a fila de diálog
 interrompe esperas e grava a decisão na árvore JSONL. Mudar de ramo descarta o
 avaliador e as respostas pendentes.
 
+Para `write` e `edit` nativos em sessões persistidas, se o único achado for
+`fora-do-projeto`, o Go pode oferecer o diretório pai do alvo canônico e suas
+subpastas. Não oferece esse escopo para Bash, caminhos protegidos nem para
+diretórios que incluam o perfil, a pasta pessoal ou o diretório de trabalho.
+A seleção inicial continua sendo **Negar**.
+
+O ramo guarda referências em `ciel-aprovacao`. O Go confere cada referência
+no `approvals.sqlite` privado do projeto, vinculada à sessão, caminho do JSONL
+e entrada pai. Só descendentes da concessão a herdam; voltar para antes dela
+a torna inativa. Compactar ou retomar não a invalida. Revogar remove o registro
+privado compartilhado pelos descendentes. O índice de histórico não é fonte
+de autorização e reconstruí-lo não recria permissões.
+
+`/ciel permissoes` mostra o escopo e as reutilizações. `/ciel revogar <id>` e
+`/ciel revogar todas` retiram permissões do ramo. Métricas e digest separam
+`approved` (uma vez), `granted`, `reused` e `revoked`, sem incluir o diretório.
+Essas decisões não são mensagens para o modelo.
+
+Um script chamado por `bash`, `sh`, `dash`, `zsh` ou `ksh` é lido (até 256 KiB) e
+avaliado como se o texto estivesse na chamada. Um passo arriscado do script gera
+a pergunta da própria regra, com arquivo e linha no detalhe. Um passo que a
+política não consegue verificar, como um caminho em variável, pede aprovação e
+mostra o texto da linha. Uma operação proibida continua negada. `-n` só confere
+a sintaxe e passa. Entrada padrão, opções além de `-e`, `-u`, `-x`, `-v` e `-n`,
+arquivos ausentes ou grandes continuam pedindo aprovação. O conteúdo entra na
+chave da decisão, então uma recusa não vale para outra versão do script.
+`source`, `.` e a execução direta (`./script.sh`) ainda não são lidos.
+
+Um `git commit` comum não pede aprovação: ele só registra o que foi preparado e
+pode ser desfeito localmente. `--amend` e `-a`/`--all` pedem, assim como todo
+`git push`. Consultar `core.hooksPath` (`git config --get`) e apontá-lo para os
+hooks do projeto (o diretório configurado, `.husky` ou `.husky/_`) não contam
+como pular hooks.
+
 Duas variantes opcionais estendem a mesma política, sem registrar ferramentas
 ou carregar plugins. `CIEL_PERMISSION_GATE=1` exige aprovação para remoção
 recursiva no Bash (inclusive `rm -r` sem `-f`) e para tornar um alvo gravável
@@ -222,10 +256,18 @@ ao passar para Planejamento, `read` continua disponível e `write` deixa de ser 
 para Implementação, `write` reaparece mesmo após reiniciar o processo.
 
 Os comandos diretos `/analise`, `/plan` e `/build` trocam o modo pelo mesmo
-caminho de `/ciel modo <x>`, exigem a sessão ociosa, não aceitam argumento e não
+caminho de `/ciel modo <x>`, não aceitam argumento e não
 gravam entrada ao repetir o modo atual. `/ciel modo` segue com autocompletar de
 argumento (`modo analise|plan|build|status`) e o servidor web o usa. Os três
 funcionam no terminal, na impressão e no RPC.
+
+`AgentSession` mantém `cielMode` ativo e no máximo um `pendingCielMode` em memória.
+A troca ocorre antes de notificar os observadores de `agent_settled`, não em
+`turn_end` ou `agent_end`. Assim, as continuações, delegações e novas tentativas
+usam o mesmo modo. Operações independentes, como Bash e compactação manual,
+também verificam a pendência ao terminar. A sessão só grava `ciel-modo` ao aplicar
+a escolha e recalcula as ferramentas a partir da seleção do usuário. Esc mantém
+a intenção; encerramento, substituição da sessão e mudança de ramo a descartam.
 
 [`ask_question`](../packages/coding-agent/src/core/tools/ask-question.ts) e
 [`tasklist`](../packages/coding-agent/src/core/tools/tasklist.ts) atualizam a conversa

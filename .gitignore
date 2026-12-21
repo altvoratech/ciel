@@ -38,6 +38,8 @@ pi-*.html
 ciel-session-*.html
 digest-*.html
 digest-*.md
+/session-*.html
+/session-transcripts/
 sessions/
 .ciel/settings.json
 out.html

@@ -170,10 +170,10 @@ func (s State) Project(session string, seq int, in *Input) (State, []Event) {
 			return s, nil
 		}
 		e.Kind = "decision"
-		e.Status = known(d.Status, "approved", "refused", "deny", "prior", "prior-refusal", "no-ui", "cancelled", "unavailable")
+		e.Status = known(d.Status, "approved", "granted", "reused", "revoked", "refused", "deny", "prior", "prior-refusal", "no-ui", "cancelled", "unavailable", "changed")
 		if d.Status == "" && d.Refused != nil && !*d.Refused {
 			e.Status = "reopened"
-		} else {
+		} else if e.Status != "revoked" {
 			e.Tool, e.Call, e.ParentCall = toolName(d.Tool), CallID(session, d.ToolCallID), CallID(session, d.ParentToolCallID)
 		}
 	case "compaction", "branch_summary", "usage":

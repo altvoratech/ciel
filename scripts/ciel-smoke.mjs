@@ -145,11 +145,22 @@ async function policyRPC(resume) {
 			assert.equal(dialog.toolName, "bash");
 			assert.match(dialog.title, /Arquivo gerado/);
 			assert.match(dialog.title, /npm run generate/);
+ send({type:"request_ciel_mode",id:"schedule",mode:"plan"});
+ assert.deepEqual((await next("schedule")).data,{cielMode:"build",pendingCielMode:"plan"});
+ send({type:"get_state",id:"pending"});
+ assert.equal((await next("pending")).data.pendingCielMode,"plan");
 			answer(dialog.id, "refuse");
 			answer(dialog.id, "approve");
 			const note = await next("notify");
 			assert.match(note.message, /^\/ciel reabrir [a-f0-9]{20}$/);
 			assert.match((await next("first")).error, /user denied/);
+ send({type:"get_state",id:"applied"});
+ const applied=(await next("applied")).data;
+ assert.equal(applied.cielMode,"plan");
+ assert.equal(applied.pendingCielMode,undefined);
+ send({type:"request_ciel_mode",id:"restore",mode:"build"});
+ assert.deepEqual((await next("restore")).data,{cielMode:"build"});
+ assert.equal(requests.length,calls);
 			assert.ok(!existsSync(join(cwd, "generated")));
 			return note.message;
 		}
@@ -318,6 +329,7 @@ try {
 		assert.equal(resumed.sessionId, state.data.sessionId);
 		assert.equal(resumed.sessionFile, state.data.sessionFile);
 		assert.equal(resumed.messageCount, state.data.messageCount);
+ assert.equal(resumed.cielMode,"plan");
 		assert.deepEqual(resumed.model, { provider: "fixture", id: "local" });
 		const memory = JSON.parse(await query("state"));
 		assert.notEqual(memory.sessionId, resumed.sessionId);

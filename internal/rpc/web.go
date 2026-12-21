@@ -25,9 +25,10 @@ type Model struct {
 }
 
 type WebState struct {
-	Mode   string  `json:"mode"`
-	Models []Model `json:"models"`
-	Tools  []struct {
+	Mode        string  `json:"mode"`
+	PendingMode string  `json:"pendingMode,omitempty"`
+	Models      []Model `json:"models"`
+	Tools       []struct {
 		Name               string `json:"name"`
 		Description        string `json:"description"`
 		Active             bool   `json:"active"`

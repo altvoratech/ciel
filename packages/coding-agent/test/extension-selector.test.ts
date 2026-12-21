@@ -65,6 +65,23 @@ describe("extension selector", () => {
 		expect(answers).toEqual(["refuse", "approve"]);
 	});
 
+	it("offers a branch grant only as an explicit third choice", () => {
+		const answers: string[] = [];
+		const selector = new ExtensionSelectorComponent(
+			"Aprovação necessária",
+			["refuse", "approve", "grant"],
+			(value) => answers.push(value),
+			() => answers.push("cancel"),
+			{ kind: "approval" },
+		);
+		expect(render(selector)).toContain("→ Negar");
+		selector.handleInput("\x1b[B");
+		selector.handleInput("\x1b[B");
+		expect(render(selector)).toContain("→ Permitir diretório neste ramo");
+		selector.handleInput("\r");
+		expect(answers).toEqual(["grant"]);
+	});
+
 	it("keeps short approvals fully visible and cancels without refusing", () => {
 		const answers: string[] = [];
 		const selector = new ExtensionSelectorComponent(

@@ -77,7 +77,7 @@ describe("Ciel governance", () => {
 		expect(readFileSync(output, "utf8")).toBe("updated");
 	});
 
-	it("requires separate, one-use approvals for local commits and pushes", async () => {
+	it("commits without approval and requires separate, one-use approvals for amends and pushes", async () => {
 		harness = await createHarness();
 		const cwd = harness.tempDir;
 		const remote = join(home, "remote.git");
@@ -87,24 +87,27 @@ describe("Ciel governance", () => {
 		git("remote", "add", "origin", remote);
 		writeFileSync(join(cwd, "tracked"), "original");
 		git("add", "tracked");
-		const commit = "git -c user.name=Test -c user.email=test@example.com -c commit.gpgSign=false commit -m test";
+		const commit = "git -c user.name=Test -c user.email=test@example.com -c commit.gpgSign=false commit";
+		const amend = `${commit} --amend -m amended`;
 		const push = "git push origin main";
 		const bash = (command: string) => invoke("bash", { command });
-		expect((await bash(commit)).isError).toBe(true);
+		expect((await bash(`${commit} -m test`)).isError).toBe(false);
+		expect(git("log", "--format=%s")).toBe("test");
+		expect((await bash(amend)).isError).toBe(true);
 		expect((await bash(push)).isError).toBe(true);
-		expect(git("branch", "--list")).toBe("");
 		const select = vi
 			.fn()
 			.mockResolvedValueOnce("approve")
 			.mockResolvedValueOnce("refuse")
 			.mockResolvedValueOnce("approve");
 		await harness.session.bindExtensions({ mode: "tui", uiContext: createTestUiContext({ select }) });
-		expect((await bash(`${commit} && ${push}`)).isError).toBe(true);
+		expect((await bash(`${amend} && ${push}`)).isError).toBe(true);
 		expect(select).not.toHaveBeenCalled();
-		expect((await bash(commit)).isError).toBe(false);
+		expect((await bash(amend)).isError).toBe(false);
 		expect(select.mock.calls[0][2].dialog).toEqual({ kind: "approval", tool: "bash" });
 		expect(select.mock.calls[0][0]).toContain("git commit");
 		expect(select.mock.calls[0][0]).toContain("main");
+		expect(git("log", "--format=%s")).toBe("amended");
 		expect((await bash(push)).isError).toBe(true);
 		expect((await bash(push)).isError).toBe(true);
 		expect(select).toHaveBeenCalledTimes(2);
@@ -233,11 +236,16 @@ describe("Ciel governance", () => {
 		mkdirSync(join(home, "draft"));
 		const execution = session.executeBash("rm -rf draft").catch((error: Error) => error.message);
 		await shown.promise;
+		await session.prompt("/plan");
+		expect(session.pendingCielMode).toBe("plan");
+		expect(session.cielMode).toBe("build");
 		if (action === "abort") session.abortBash();
 		else await session.navigateTree(anchor);
 		late.resolve("approve");
 		if (action === "abort") expect(await execution).toMatchObject({ cancelled: true });
 		else expect(await execution).toContain("not completed");
+		expect(session.pendingCielMode).toBeUndefined();
+		expect(session.cielMode).toBe(action === "abort" ? "plan" : "build");
 		expect(existsSync(join(home, "draft"))).toBe(true);
 	});
 

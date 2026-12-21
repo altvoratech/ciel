@@ -39,7 +39,7 @@ func TestChangedTarget(t *testing.T) {
 
 func TestCommitReviewFollowsStagedContent(t *testing.T) {
 	call := reviewCall(t)
-	call.Command = "git commit -m test"
+	call.Command = "git commit -a -m test"
 	git := func(args ...string) {
 		t.Helper()
 		cmd := exec.Command("git", args...)

@@ -9,6 +9,7 @@ import type { AgentMessage, ThinkingLevel } from "@earendil-works/pi-agent-core"
 import type { ImageContent, Model } from "@earendil-works/pi-ai";
 import type { PromptDisposition, QueuedInputDisposition, SessionStats } from "../../core/agent-session.ts";
 import type { BashResult } from "../../core/bash-executor.ts";
+import type { CielMode } from "../../core/ciel-mode.ts";
 import type { CompactionResult } from "../../core/compaction/index.ts";
 import type { SessionEntry, SessionTreeNode } from "../../core/session-manager.ts";
 import type { SourceInfo } from "../../core/source-info.ts";
@@ -28,6 +29,7 @@ export type RpcCommand =
 
 	// State
 	| { id?: string; type: "get_state" }
+	| { id?: string; type: "request_ciel_mode"; mode: CielMode }
 	| { id?: string; type: "get_web_state" }
 
 	// Model
@@ -97,6 +99,8 @@ export interface RpcSlashCommand {
 export interface RpcSessionState {
 	model?: Model<any>;
 	thinkingLevel: ThinkingLevel;
+	cielMode: CielMode;
+	pendingCielMode?: CielMode;
 	isStreaming: boolean;
 	isCompacting: boolean;
 	steeringMode: "all" | "one-at-a-time";
@@ -136,6 +140,13 @@ export type RpcResponse =
 	| { id?: string; type: "response"; command: "new_session"; success: true; data: { cancelled: boolean } }
 
 	// State
+	| {
+			id?: string;
+			type: "response";
+			command: "request_ciel_mode";
+			success: true;
+			data: Pick<RpcSessionState, "cielMode" | "pendingCielMode">;
+	  }
 	| { id?: string; type: "response"; command: "get_state"; success: true; data: RpcSessionState }
 	| {
 			id?: string;
@@ -144,6 +155,7 @@ export type RpcResponse =
 			success: true;
 			data: {
 				mode: string;
+				pendingMode?: string;
 				models: { provider: string; id: string; name: string }[];
 				tools: { name: string; description: string; active: boolean; mayRequireApproval: boolean }[];
 			};
@@ -262,7 +274,15 @@ export type RpcResponse =
 
 /** Emitted when an extension needs user input */
 export type RpcExtensionUIRequest =
-	| { type: "extension_ui_request"; id: string; method: "approval"; toolName: string; title: string; timeout?: number }
+	| {
+			type: "extension_ui_request";
+			id: string;
+			method: "approval";
+			toolName: string;
+			title: string;
+			timeout?: number;
+			grant?: { directory: string; tools: ["write", "edit"]; recursive: true; scope: "branch" };
+	  }
 	| {
 			type: "extension_ui_request";
 			id: string;
@@ -315,7 +335,7 @@ export type RpcExtensionUIRequest =
 
 /** Response to an extension UI request */
 export type RpcExtensionUIResponse =
-	| { type: "extension_ui_response"; id: string; decision: "approve" | "refuse" }
+	| { type: "extension_ui_response"; id: string; decision: "approve" | "refuse" | "grant" }
 	| { type: "extension_ui_response"; id: string; value: string }
 	| { type: "extension_ui_response"; id: string; confirmed: boolean }
 	| { type: "extension_ui_response"; id: string; cancelled: true };

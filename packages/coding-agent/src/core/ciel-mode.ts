@@ -78,10 +78,10 @@ export class CielPreferences {
 		this.guardian = this.manager && new Guardian(this.manager);
 	}
 
-	status(model: string, customPrompt?: string): string {
+	status(model: string, customPrompt?: string, pending?: CielMode): string {
 		const { family, variant, files } = modelProfile(model);
 		const plan = this.mode === "build" && this.plan && !this.plan.complete ? this.plan : undefined;
-		const mode = `modo: ${modeLabels[this.mode]}${plan ? ` · plano ${plan.done.size}/${plan.steps.length}` : ""}`;
+		const mode = `modo: ${modeLabels[this.mode]}${pending ? ` → ${modeLabels[pending]} (pendente)` : ""}${plan ? ` · plano ${plan.done.size}/${plan.steps.length}` : ""}`;
 		if (!files.length) return mode;
 		const profile = this.enabled && !customPrompt ? [family, variant].filter(Boolean).join("-") : "desativadas";
 		return `${mode} · instruções: ${profile}`;
@@ -132,7 +132,8 @@ export class CielPreferences {
 		args: string,
 		model: string,
 		save: (type: string, data: object) => void,
-		activeTools: readonly string[],
+		requestMode: (mode: CielMode) => string,
+		pending: CielMode | undefined,
 		customPrompt?: string,
 	): string {
 		const [command, ...parts] = args.trim().toLowerCase().split(/\s+/);
@@ -142,14 +143,9 @@ export class CielPreferences {
 			if (mode && mode !== "status") {
 				if (mode !== "ask" && mode !== "plan" && mode !== "build")
 					throw new Error("Uso: /ciel modo analise|plan|build|status");
-				// Repeating the current mode records nothing and keeps the plan being tracked.
-				if (mode === this.mode) return `Modo Ciel: ${modeLabels[this.mode]}`;
-				// Record which listers the mode adds, so a resumed session still removes only those.
-				const listers =
-					this.mode === "build" ? listerNames.filter((name) => !activeTools.includes(name)) : this.listers;
-				save(modeEntry, mode === "build" ? { mode } : { mode, listers });
+				return requestMode(mode);
 			}
-			return `Modo Ciel: ${modeLabels[this.mode]}`;
+			return `Modo Ciel: ${modeLabels[this.mode]}${pending ? ` → ${modeLabels[pending]} (pendente até o fim da operação)` : ""}`;
 		}
 		if (command === "instrucoes" || command === "instruções") {
 			if (value && value !== "status") {
@@ -165,7 +161,7 @@ export class CielPreferences {
 				`Perfis ativos: ${active.map((file) => `${file}.md`).join(", ") || "nenhum"}`,
 			].join("\n");
 		}
-		return "Uso: /ciel modo analise|plan|build|status · instrucoes on|off|status · mudancas · trace · reabrir <id>";
+		return "Uso: /ciel modo analise|plan|build|status · instrucoes on|off|status · mudancas · trace · reabrir <id> · permissoes · revogar <id|todas>";
 	}
 
 	apply(options: NormalizedBuildSystemPromptOptions): void {

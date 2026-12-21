@@ -472,10 +472,11 @@ it("does not elevate after an aborted selection or prompt on a non-plan", async 
 	await h.session.prompt("pergunta");
 	const run = h.session.prompt("planeje");
 	await shown.promise;
-	await expect(h.session.prompt("/ciel modo build")).rejects.toThrow("ociosa");
+	await h.session.prompt("/analise");
+	expect(h.session.cielMode).toBe("plan");
 	await h.session.abort();
 	await run;
-	expect(h.session.cielMode).toBe("plan");
+	expect(h.session.cielMode).toBe("ask");
 	expect(h.eventsOfType("agent_settled").at(-1)?.aborted).toBe(true);
 });
 

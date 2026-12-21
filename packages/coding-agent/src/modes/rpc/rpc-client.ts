@@ -252,6 +252,11 @@ export class RpcClient {
 		const response = await this.send({ type: "get_state" });
 		return this.getData(response);
 	}
+	async requestCielMode(
+		mode: RpcSessionState["cielMode"],
+	): Promise<Pick<RpcSessionState, "cielMode" | "pendingCielMode">> {
+		return this.getData(await this.send({ type: "request_ciel_mode", mode }));
+	}
 
 	/**
 	 * Set model by provider and ID.

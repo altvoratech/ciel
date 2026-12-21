@@ -45,6 +45,18 @@ inspeção da operação. Se os achados mudarem, o Go cancela a chamada.
 `/ciel reabrir <id>` permite outra revisão. Fechar o diálogo sem decidir
 cancela a chamada sem registrar recusa.
 
+**Permitir diretório neste ramo** é opcional em sessões persistidas. Só cobre
+`write` e `edit` nativos quando o único motivo de revisão é o destino externo.
+Confira o diretório exibido: a permissão inclui subpastas e vale ao retomar
+o ramo, inclusive sem interface. Não cobre Bash, MCP, remoções ou outros riscos.
+O Go verifica o destino canônico e as recusas a cada chamada. Não há concessão
+para caminhos protegidos, para a raiz ou para a pasta pessoal inteira.
+
+Use `/ciel permissoes` para consultar e `/ciel revogar <id>` ou
+`/ciel revogar todas` para revogar. A revogação invalida o registro privado
+também nos ramos que o herdaram. A cópia do JSONL em outro caminho não traz
+permissões. Proteja o perfil e o arquivo original da sessão.
+
 Clientes [RPC](packages/coding-agent/docs/rpc-extension-ui.md#approval) devem
 usar `method: "approval"` e `toolName` para identificar o pedido. O texto do
 título, dos botões e das respostas livres não concede permissão.

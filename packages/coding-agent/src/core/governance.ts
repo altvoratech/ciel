@@ -35,7 +35,31 @@ interface Decision {
 	explicit?: boolean;
 }
 
+interface Grant {
+	id: string;
+	directory: string;
+	uses: number;
+}
+
+const grantId = /^[a-f0-9]{32}$/;
+
+function isGrant(value: unknown): value is Grant {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		"id" in value &&
+		typeof value.id === "string" &&
+		grantId.test(value.id) &&
+		"directory" in value &&
+		typeof value.directory === "string" &&
+		"uses" in value &&
+		typeof value.uses === "number"
+	);
+}
+
 interface Reply {
+	directory?: string;
+	grants?: Grant[];
 	id: number;
 	status: string;
 	findings?: Finding[];
@@ -56,7 +80,11 @@ const reviewReasons = new Map<string, [risk: string, reason: string]>([
 	["exclusao-versionada", ["Exclusão de arquivos", "Os arquivos estão sob controle de versão."]],
 	["exclusao-nao-versionada", ["Perda de dados", "Exclusão recursiva forçada de arquivos não versionados."]],
 	["pular-portoes", ["Verificações ignoradas", "O comando Git ignora os hooks do projeto."]],
-	["git-commit", ["Alteração do histórico local", "O commit pode incluir alterações já preparadas no índice."]],
+	["git-amend", ["Alteração do histórico local", "O commit substitui o último commit do ramo."]],
+	[
+		"git-commit-all",
+		["Alteração do histórico local", "O commit inclui todas as alterações rastreadas, mesmo as não preparadas."],
+	],
 	["git-push", ["Publicação no remoto", "O push envia referências ao repositório remoto."]],
 	["push-forcado", ["Sobrescrita do histórico remoto", "O push forçado pode substituir alterações de terceiros."]],
 	[
@@ -128,6 +156,14 @@ function parseReply(line: string, id: number): Reply {
 			throw new Error(unavailable);
 		}
 		reply.findings = value.findings;
+	}
+	if ("directory" in value) {
+		if (typeof value.directory !== "string" || !value.directory.startsWith("/")) throw new Error(unavailable);
+		reply.directory = value.directory;
+	}
+	if ("grants" in value) {
+		if (!Array.isArray(value.grants) || !value.grants.every(isGrant)) throw new Error(unavailable);
+		reply.grants = value.grants;
 	}
 	if ("entry" in value) {
 		if (!isDecision(value.entry)) throw new Error(unavailable);
@@ -239,8 +275,16 @@ export class Governance {
 	private readonly root = resolve(getPackageDir(), "../..");
 	private historyLeaf: string | null = null;
 	private readonly decisions: Decision[] = [];
+	private readonly refs: { id: string; parent: string }[] = [];
+	private readonly project: string;
 
-	constructor(manager: SessionManager, preferences: CielPreferences, append: (type: string, data: object) => void) {
+	constructor(
+		manager: SessionManager,
+		preferences: CielPreferences,
+		project: string,
+		append: (type: string, data: object) => void,
+	) {
+		this.project = project;
 		this.manager = manager;
 		this.preferences = preferences;
 		this.append = append;
@@ -257,6 +301,19 @@ export class Governance {
 		this.queue = Promise.resolve();
 		this.historyLeaf = null;
 		this.decisions.length = 0;
+		this.refs.length = 0;
+	}
+
+	private branch() {
+		const file = this.manager.getSessionFile();
+		if (!file || !this.manager.isPersisted()) return undefined;
+		return {
+			file,
+			session: this.manager.getSessionId(),
+			project: this.project,
+			profile: resolve(getAgentDir()),
+			refs: this.refs,
+		};
 	}
 
 	private history(): Decision[] {
@@ -264,16 +321,34 @@ export class Governance {
 		const leaf = this.manager.getLeafId();
 		let cursor = leaf;
 		const added: Decision[] = [];
+		const refs: { id: string; parent: string }[] = [];
 		while (cursor && cursor !== this.historyLeaf) {
 			const entry = this.manager.getEntry(cursor);
 			if (!entry) throw new Error(unavailable);
-			if (entry.type === "custom" && entry.customType === decisionType && isDecision(entry.data)) {
-				const { ids, refused, explicit } = entry.data;
-				added.push({ ids, refused, explicit: explicit === true });
+			if (entry.type === "custom" && entry.customType === decisionType) {
+				const data: unknown = entry.data;
+				if (isDecision(data)) {
+					const { ids, refused, explicit } = data;
+					added.push({ ids, refused, explicit: explicit === true });
+				} else if (
+					typeof data === "object" &&
+					data !== null &&
+					"status" in data &&
+					data.status === "granted" &&
+					"grantId" in data &&
+					typeof data.grantId === "string" &&
+					grantId.test(data.grantId)
+				) {
+					refs.push({ id: data.grantId, parent: entry.parentId ?? "" });
+				}
 			}
 			cursor = entry.parentId;
 		}
-		if (cursor !== this.historyLeaf) this.decisions.length = 0;
+		if (cursor !== this.historyLeaf) {
+			this.decisions.length = 0;
+			this.refs.length = 0;
+		}
+		this.refs.push(...refs.reverse());
 		this.historyLeaf = leaf;
 		this.decisions.push(...added.reverse());
 		return this.decisions;
@@ -292,6 +367,30 @@ export class Governance {
 		return interruptible(task, signal);
 	}
 
+	async permissions(revoke?: string): Promise<string> {
+		if (revoke !== undefined && revoke !== "todas" && !grantId.test(revoke)) return "Uso: /ciel revogar <id|todas>";
+		const signal = this.generation.signal;
+		return this.enqueue(signal, async (worker) => {
+			this.history();
+			const type = revoke ? "revoke" : "permissions";
+			const reply = await worker.request({ type, branch: this.branch(), revoke });
+			signal.throwIfAborted();
+			if (reply.status !== type) throw new Error(unavailable);
+			const grants = reply.grants ?? [];
+			if (!grants.length)
+				return revoke ? "Permissão não encontrada neste ramo." : "Nenhuma permissão ativa neste ramo.";
+			if (revoke) {
+				for (const grant of grants) this.append(decisionType, { status: "revoked", grantId: grant.id });
+				return `Permissões revogadas: ${grants.length}.`;
+			}
+			return [
+				"Permissões ativas neste ramo (write e edit, incluindo subpastas):",
+				...grants.map((g) => `[${g.id}] ${quoted(g.directory)} · reutilizações: ${g.uses}`),
+				"Revogar: /ciel revogar <id|todas>",
+			].join("\n");
+		});
+	}
+
 	async reopen(id: string): Promise<boolean> {
 		if (!idPattern.test(id)) return false;
 		const signal = this.generation.signal;
@@ -304,7 +403,7 @@ export class Governance {
 		});
 	}
 
-	/** An undefined reason authorizes this invocation only. */
+	/** Every invocation goes through policy, including reuse of a directory grant. */
 	async check(call: Call, ui?: ExtensionUIContext, abort?: AbortSignal): Promise<string | undefined> {
 		const generation = this.generation.signal;
 		const signal = abort ? AbortSignal.any([generation, abort]) : generation;
@@ -331,12 +430,25 @@ export class Governance {
 					permissionGate: process.env.CIEL_PERMISSION_GATE === "1",
 					protectedPaths: process.env.CIEL_PROTECTED_PATHS === "1",
 				};
-				const reply = await worker.request({ type: "evaluate", call: op, history: this.history() });
+				const history = this.history();
+				const reply = await worker.request({ type: "evaluate", call: op, history, branch: this.branch() });
 				signal.throwIfAborted();
 				if (!call.program && reply.status === "allow" && !reply.findings && !reply.entry) return;
 				if (!reply.findings) throw new Error(unavailable);
 				findings = reply.findings;
 				switch (reply.status) {
+					case "reused": {
+						const grant = reply.grants?.[0];
+						if (!grant || !reply.directory) throw new Error(unavailable);
+						this.append("ciel-decisao", {
+							tool,
+							toolCallId,
+							parentToolCallId,
+							status: "reused",
+							grantId: grant.id,
+						});
+						return;
+					}
 					case "deny":
 						record(reply.status);
 						// Go sorts forbidden operations first: "reescrever" means nothing in the call is forbidden.
@@ -361,6 +473,14 @@ export class Governance {
 				}
 				const dialog = AbortSignal.any([signal, worker.closed.signal, AbortSignal.timeout(120000)]);
 				const lines = ["Aprovação necessária"];
+				const options = ["refuse", "approve"];
+				if (reply.directory) {
+					options.push("grant");
+					lines.push(
+						"Neste ramo, inclusive ao retomar: write e edit neste diretório e subpastas.",
+						`Diretório autorizado: ${quoted(reply.directory)}`,
+					);
+				}
 				for (const finding of findings) {
 					const [risk, reason] = reviewReasons.get(finding.reasonCode) ?? [
 						quoted(finding.rule),
@@ -377,8 +497,8 @@ export class Governance {
 					lines.push(`${op.path ? "" : "Alvo: "}${label}: ${quoted(op.command)}`);
 				}
 				const choice = await interruptible(
-					ui.select(lines.join("\n"), ["refuse", "approve"], {
-						dialog: { kind: "approval", tool },
+					ui.select(lines.join("\n"), options, {
+						dialog: { kind: "approval", tool, ...(reply.directory ? { directory: reply.directory } : {}) },
 						signal: dialog,
 						blockedKind: "permission",
 						timeout: 120000,
@@ -386,9 +506,20 @@ export class Governance {
 					dialog,
 				);
 				dialog.throwIfAborted();
-				const answer = choice === "approve" || choice === "refuse" ? choice : "cancel";
-				const result = await worker.request({ type: "answer", ticket: reply.id, answer });
+				const answer =
+					choice === "approve" || choice === "refuse" || (choice === "grant" && reply.directory)
+						? choice
+						: "cancel";
+				const parent = this.manager.getLeafId();
+				const result = await worker.request({ type: "answer", ticket: reply.id, answer, parent: parent ?? "" });
 				signal.throwIfAborted();
+				if (answer === "grant" && result.status === "granted") {
+					const grant = result.grants?.[0];
+					if (!grant || grant.directory !== reply.directory || parent !== this.manager.getLeafId())
+						throw new Error(unavailable);
+					this.append(decisionType, { tool, toolCallId, parentToolCallId, status: "granted", grantId: grant.id });
+					return;
+				}
 				if (answer === "approve" && result.status === "approved") {
 					record(result.status);
 					return;

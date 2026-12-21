@@ -129,7 +129,10 @@ export interface ExtensionUIDialogOptions {
 	 */
 	blockedKind?: NonNullable<ProgramStatus["kind"]>;
 	/** Dialog purpose is independent of its translated title and choices. */
-	dialog?: { kind: "approval"; tool: string } | { kind: "project_trust"; labels: string[] } | { kind: "question" };
+	dialog?:
+		| { kind: "approval"; tool: string; directory?: string }
+		| { kind: "project_trust"; labels: string[] }
+		| { kind: "question" };
 }
 
 /** Placement for extension widgets. */

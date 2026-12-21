@@ -44,6 +44,24 @@ Exiba o título completo e use `toolName` para identificar a ferramenta. Ofereç
 {"type":"extension_ui_response","id":"rev-1","decision":"approve"}
 ```
 
+Quando o pedido contém o campo opcional `grant`, o cliente pode oferecer
+**Permitir diretório neste ramo**. Exiba o caminho completo, as duas ferramentas,
+a inclusão de subpastas e a validade após retomar o ramo. Exemplo do campo:
+
+```json
+{"grant":{"directory":"/projetos/site/src","tools":["write","edit"],"recursive":true,"scope":"branch"}}
+```
+
+Para autorizar esse escopo, devolva apenas a decisão e o ID do pedido:
+
+```json
+{"type":"extension_ui_response","id":"rev-2","decision":"grant"}
+```
+
+O alvo é determinado pelo avaliador, nunca pelo cliente. Sem oferta de
+`grant`, essa resposta cancela a operação. Clientes que não oferecem a
+terceira opção podem continuar usando as decisões individuais.
+
 Use `decision: "refuse"` para negar ou `cancelled: true` para fechar sem
 decisão. Texto livre, `value` e `confirmed` não autorizam a operação. O Go
 reavalia a chamada antes da execução. Consulte o

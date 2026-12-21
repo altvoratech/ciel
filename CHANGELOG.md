@@ -87,6 +87,8 @@ versão do pacote interno, não uma versão publicada do fork.
 
 ### Changed
 
+- O README ficou restrito a apresentação, instalação e comandos essenciais. A
+  referência completa de uso está em [docs/uso.md](docs/uso.md).
 - `make build` gera a entrada principal em `.artifacts/ciel`. Sem argumentos,
   ela abre a interface TypeScript. `--model`, `--continue` e `--resume` chegam
   ao terminal pelo mesmo executável.
@@ -145,8 +147,13 @@ versão do pacote interno, não uma versão publicada do fork.
   quando algum nome casa com o pedido.
 - `make build-executor` coloca o daemon Rust de produção em `.artifacts/pi-env`.
   O executor e o mapa usam esse binário local pelo comando `serve`.
-- A política exige uma aprovação por `git commit` ou `git push` identificado,
-  inclusive com `--force-with-lease`. Envie essas operações separadamente.
+- A política exige uma aprovação por `git push` identificado, inclusive com
+  `--force-with-lease`, e por `git commit --amend` ou `-a`. Um `git commit`
+  comum não pergunta. Envie operações que pedem aprovação separadamente.
+- A política lê o script chamado por `bash`/`sh` e o avalia como Bash. Um passo
+  não verificável pede aprovação com arquivo, linha e texto; `bash -n` passa.
+  Consultar `core.hooksPath` ou apontá-lo para os hooks do projeto não conta
+  mais como pular hooks.
   Sem interface de aprovação, a execução é bloqueada. Após recompilar, reinicie
   a CLI para carregar o novo avaliador.
 - O HTML do digest usa a paleta `ciel`. Na exportação HTML, ferramentas com

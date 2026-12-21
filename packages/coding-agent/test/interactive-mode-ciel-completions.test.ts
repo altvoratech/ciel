@@ -29,9 +29,9 @@ describe("/ciel argument completions", () => {
 	test("offers the subcommands first", async () => {
 		expect(await suggest("/ciel ")).toEqual({
 			prefix: "",
-			values: ["modo", "instrucoes", "mudancas", "trace", "reabrir"],
+			values: ["modo", "instrucoes", "mudancas", "trace", "reabrir", "permissoes", "revogar"],
 		});
-		expect(await suggest("/ciel mo")).toEqual({ prefix: "mo", values: ["modo"] });
+		expect(await suggest("/ciel mo")).toEqual({ prefix: "mo", values: ["modo", "permissoes"] });
 	});
 
 	test("offers the modes after modo, keeping the typed subcommand in the value", async () => {

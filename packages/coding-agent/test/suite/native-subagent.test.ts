@@ -47,6 +47,27 @@ function result() {
 }
 const done = fauxAssistantMessage("done");
 
+it("keeps the parent loadout through delegation and the final answer", async () => {
+	const modes: string[] = [];
+	h.setResponses([
+		call("subagent", { agent: "worker", task: "review" }),
+		async () => {
+			await parent.prompt("/plan");
+			modes.push(parent.cielMode);
+			return fauxAssistantMessage("worker done");
+		},
+		(ctx) => {
+			modes.push(parent.cielMode);
+			expect(getCurrentTools(ctx.messages).map((tool) => tool.name)).toContain("write");
+			return done;
+		},
+	]);
+	await parent.prompt("delegate");
+	expect(modes).toEqual(["build", "build"]);
+	expect(parent.cielMode).toBe("plan");
+	expect(parent.getCallableToolNames()).not.toContain("write");
+});
+
 it("executes a worker with the parent's active tools in its own directory and enforces protected paths", async () => {
 	const dir = join(h.tempDir, "job");
 	mkdirSync(dir);
