@@ -170,7 +170,7 @@ func (s State) Project(session string, seq int, in *Input) (State, []Event) {
 			return s, nil
 		}
 		e.Kind = "decision"
-		e.Status = known(d.Status, "approved", "granted", "reused", "revoked", "refused", "deny", "prior", "prior-refusal", "no-ui", "cancelled", "unavailable", "changed")
+		e.Status = known(d.Status, "approved", "granted", "reused", "revoked", "refused", "deny", "prior", "prior-refusal", "no-ui", "cancelled", "unavailable", "changed", "approval-requested", "approval-terminal-mounted", "approval-rpc-emitted", "approval-timeout")
 		if d.Status == "" && d.Refused != nil && !*d.Refused {
 			e.Status = "reopened"
 		} else if e.Status != "revoked" {

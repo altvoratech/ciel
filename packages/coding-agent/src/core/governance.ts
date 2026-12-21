@@ -66,7 +66,11 @@ interface Reply {
 	entry?: Decision;
 }
 
-const unavailable = "Ciel policy unavailable. Nothing was executed. Check `make build`.";
+const unavailable = "Ciel policy unavailable. Nothing was executed.";
+const missingEvaluator = new Error(
+	"Ciel policy unavailable: evaluator binary not found. Nothing was executed. Run `make build`.",
+);
+const approvalTimeoutMs = 120_000;
 const cancelled = "Approval was not completed. Nothing was executed.";
 const decisionType = "ciel-aprovacao";
 const idPattern = /^[a-f0-9]{20}$/;
@@ -185,7 +189,9 @@ class Evaluator {
 			windowsHide: true,
 		});
 		this.child = child;
-		child.once("error", () => this.close());
+		child.once("error", (error) =>
+			this.close("code" in error && error.code === "ENOENT" ? missingEvaluator : undefined),
+		);
 		child.once("exit", () => this.close());
 		child.stdin.on("error", () => this.close());
 		child.stdout.on("error", () => this.close());
@@ -198,16 +204,17 @@ class Evaluator {
 		});
 	}
 
-	close(): void {
+	close(error = new Error(unavailable)): void {
 		if (this.closed.signal.aborted) return;
-		this.closed.abort();
-		this.pending?.reject(new Error(unavailable));
+		this.closed.abort(error);
+		this.pending?.reject(error);
 		this.pending = undefined;
 		this.child.kill("SIGKILL");
 	}
 
 	async request(body: object): Promise<Reply> {
-		if (this.closed.signal.aborted || this.pending) throw new Error(unavailable);
+		this.closed.signal.throwIfAborted();
+		if (this.pending) throw new Error(unavailable);
 		const id = ++this.next;
 		const timer = setTimeout(() => this.close(), 5000);
 		try {
@@ -217,8 +224,9 @@ class Evaluator {
 			});
 			this.closed.signal.throwIfAborted();
 			return parseReply(line, id);
-		} catch {
+		} catch (error) {
 			this.close();
+			if (error === missingEvaluator) throw error;
 			throw new Error(unavailable);
 		} finally {
 			clearTimeout(timer);
@@ -471,7 +479,6 @@ export class Governance {
 					record("no-ui");
 					return "This action requires interactive approval. It was not executed.";
 				}
-				const dialog = AbortSignal.any([signal, worker.closed.signal, AbortSignal.timeout(120000)]);
 				const lines = ["Aprovação necessária"];
 				const options = ["refuse", "approve"];
 				if (reply.directory) {
@@ -496,16 +503,40 @@ export class Governance {
 					const label = tool === "bash" ? "Bash original" : "Comando";
 					lines.push(`${op.path ? "" : "Alvo: "}${label}: ${quoted(op.command)}`);
 				}
-				const choice = await interruptible(
-					ui.select(lines.join("\n"), options, {
-						dialog: { kind: "approval", tool, ...(reply.directory ? { directory: reply.directory } : {}) },
-						signal: dialog,
-						blockedKind: "permission",
-						timeout: 120000,
-					}),
-					dialog,
-				);
-				dialog.throwIfAborted();
+				const recordApproval = (status: string) =>
+					this.append("ciel-decisao", { tool, toolCallId, parentToolCallId, status });
+				recordApproval("approval-requested");
+				const deadline = new AbortController();
+				const dialog = AbortSignal.any([signal, worker.closed.signal, deadline.signal]);
+				const timer = setTimeout(() => deadline.abort(), approvalTimeoutMs);
+				let choice: string | undefined;
+				try {
+					dialog.throwIfAborted();
+					choice = await interruptible(
+						ui.select(lines.join("\n"), options, {
+							dialog: {
+								kind: "approval",
+								tool,
+								...(reply.directory ? { directory: reply.directory } : {}),
+								onPresent: (surface) =>
+									recordApproval(
+										surface === "terminal" ? "approval-terminal-mounted" : "approval-rpc-emitted",
+									),
+							},
+							signal: dialog,
+							blockedKind: "permission",
+							timeout: approvalTimeoutMs,
+						}),
+						dialog,
+					);
+					dialog.throwIfAborted();
+				} catch (error) {
+					if (!deadline.signal.aborted || signal.aborted || worker.closed.signal.aborted) throw error;
+					recordApproval("approval-timeout");
+					return "O prazo de aprovação expirou. A operação não foi executada.";
+				} finally {
+					clearTimeout(timer);
+				}
 				const answer =
 					choice === "approve" || choice === "refuse" || (choice === "grant" && reply.directory)
 						? choice
@@ -532,9 +563,9 @@ export class Governance {
 				record(result.status);
 				return cancelled;
 			});
-		} catch {
+		} catch (error) {
 			if (!generation.aborted) record(signal.aborted ? "cancelled" : "unavailable");
-			return signal.aborted ? cancelled : unavailable;
+			return signal.aborted ? cancelled : error === missingEvaluator ? missingEvaluator.message : unavailable;
 		}
 	}
 }

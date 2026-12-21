@@ -13,6 +13,7 @@ import { AgentSession } from "../src/core/agent-session.ts";
 import type { AgentSessionRuntime } from "../src/core/agent-session-runtime.ts";
 import { AuthStorage } from "../src/core/auth-storage.ts";
 import type { LoadExtensionsResult } from "../src/core/extensions/index.ts";
+import type { ExtensionUIContext } from "../src/core/extensions/types.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
 import { runRpcMode } from "../src/modes/rpc/rpc-mode.ts";
@@ -186,6 +187,61 @@ describe("RPC prompt response semantics", () => {
 	afterEach(() => {
 		rpcIo.outputLines = [];
 		rpcIo.lineHandler = undefined;
+	});
+
+	it("keeps the approval pending until governance aborts and discards late replies", async () => {
+		const uiReady = Promise.withResolvers<ExtensionUIContext>();
+		const signals = ["SIGTERM", "SIGHUP"] as const;
+		const signalListeners = new Map(signals.map((signal) => [signal, process.listeners(signal)]));
+		const endListeners = process.stdin.listeners("end");
+		const { lineHandler, cleanup } = await startRpcMode({
+			withAuth: false,
+			responseDelayMs: 0,
+			extensionsResult: await createTestExtensionsResult([
+				(pi) => {
+					pi.on("session_start", (_event, ctx) => {
+						uiReady.resolve(ctx.ui);
+					});
+				},
+			]),
+		});
+		const ui = await uiReady.promise;
+		vi.useFakeTimers();
+		try {
+			const controller = new AbortController();
+			const settled = vi.fn();
+			const requests = () => parseOutputLines(rpcIo.outputLines).filter((line) => line.method === "approval");
+			const onPresent = vi.fn(() => expect(requests()).toHaveLength(1));
+			const dialog = { kind: "approval", tool: "bash" } as const;
+			const choice = ui.select("Aprovação necessária", ["refuse", "approve"], {
+				dialog: { ...dialog, onPresent },
+				signal: controller.signal,
+				timeout: 1_000,
+			});
+			void choice.then(settled);
+			expect(onPresent).toHaveBeenCalledExactlyOnceWith("rpc");
+			expect(requests()).toMatchObject([{ id: expect.any(String), timeout: 1_000 }]);
+			await vi.advanceTimersByTimeAsync(1_000);
+			expect(settled).not.toHaveBeenCalled();
+			controller.abort();
+			await expect(choice).resolves.toBeUndefined();
+			const next = ui.select("Outro pedido", ["refuse", "approve"], { dialog });
+			lineHandler(JSON.stringify({ type: "extension_ui_response", id: requests()[0].id, decision: "approve" }));
+			lineHandler(JSON.stringify({ type: "extension_ui_response", id: requests()[1].id, decision: "refuse" }));
+			await expect(next).resolves.toBe("refuse");
+			expect(settled).toHaveBeenCalledExactlyOnceWith(undefined);
+		} finally {
+			vi.useRealTimers();
+			await cleanup();
+			for (const [signal, previous] of signalListeners) {
+				for (const listener of process.listeners(signal)) {
+					if (!previous.includes(listener)) process.off(signal, listener);
+				}
+			}
+			for (const listener of process.stdin.listeners("end") as Array<() => void>) {
+				if (!endListeners.includes(listener)) process.stdin.off("end", listener);
+			}
+		}
 	});
 
 	it("emits one failure response when prompt preflight rejects", async () => {

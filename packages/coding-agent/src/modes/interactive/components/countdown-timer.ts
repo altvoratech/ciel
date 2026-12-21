@@ -9,9 +9,9 @@ export class CountdownTimer {
 	private remainingSeconds: number;
 	private tui: TUI | undefined;
 	private onTick: (seconds: number) => void;
-	private onExpire: () => void;
+	private onExpire: (() => void) | undefined;
 
-	constructor(timeoutMs: number, tui: TUI | undefined, onTick: (seconds: number) => void, onExpire: () => void) {
+	constructor(timeoutMs: number, tui: TUI | undefined, onTick: (seconds: number) => void, onExpire?: () => void) {
 		this.tui = tui;
 		this.onTick = onTick;
 		this.onExpire = onExpire;
@@ -25,7 +25,7 @@ export class CountdownTimer {
 
 			if (this.remainingSeconds <= 0) {
 				this.dispose();
-				this.onExpire();
+				this.onExpire?.();
 			}
 		}, 1000);
 	}

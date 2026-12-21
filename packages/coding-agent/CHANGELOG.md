@@ -97,6 +97,7 @@
 - Fixed `ciel_consulta` and the map example omitting the `tools.read({ path })` call form and how to pass `nextOffset`
 - Fixed the HTML export showing `codemode` and `ciel_consulta` scripts as an escaped JSON string; they now show as highlighted JavaScript, and their output without the `Script completed` header. The codemode guidance tells the model to emit excerpts as plain text instead of arrays, which `text()` serializes as escaped JSON
 - Fixed switching back to Build silently removing the read-only mode section. The system prompt now names the active mode on every switch.
+- Approval timeout is reported separately from an unavailable policy evaluator. Session decisions distinguish requests, terminal dialogs, RPC emissions and timeouts without repeating the command.
 
 ### Removed
 

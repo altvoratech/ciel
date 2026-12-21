@@ -52,6 +52,33 @@ func TestReportPrivacy(t *testing.T) {
 	}
 }
 
+func TestApprovalLifecycleMetrics(t *testing.T) {
+	var state State
+	var events []Event
+	statuses := []string{"approval-requested", "approval-terminal-mounted", "approval-rpc-emitted", "approval-timeout"}
+	for i, status := range statuses {
+		entry := Input{Type: "custom", CustomType: "ciel-decisao", Data: json.RawMessage(
+			`{"tool":"bash","toolCallId":"secret-call","status":"` + status + `","command":"secret-command","title":"secret-title"}`,
+		)}
+		next, added := state.Project("session", i+1, &entry)
+		state = next
+		if len(added) != 1 || added[0].Kind != "decision" || added[0].Status != status || added[0].Call == "" {
+			t.Fatalf("%s: %+v", status, added)
+		}
+		events = append(events, added...)
+	}
+	report := Summarize("session", true, events)
+	for _, status := range statuses {
+		if report.Decisions[status] != 1 {
+			t.Fatalf("decision %s missing from report: %+v", status, report.Decisions)
+		}
+	}
+	raw, err := json.Marshal(events)
+	if err != nil || bytes.Contains(raw, []byte("secret")) {
+		t.Fatalf("vazamento de dados ou erro: %v", err)
+	}
+}
+
 func TestSpecialistUsage(t *testing.T) {
 	var entry Input
 	entry.Type = "message"

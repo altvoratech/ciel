@@ -125,7 +125,8 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			};
 			opts?.signal?.addEventListener("abort", onAbort, { once: true });
 
-			if (opts?.timeout) {
+			// Approval expiry belongs to governance. Its signal clears the pending RPC request.
+			if (opts?.timeout && request.method !== "approval") {
 				timeoutId = setTimeout(() => {
 					cleanup();
 					resolve(defaultValue);
@@ -141,6 +142,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			});
 			const event: RpcExtensionUIRequest = { type: "extension_ui_request", id, ...request };
 			output(event);
+			if (opts?.dialog?.kind === "approval") opts.dialog.onPresent?.("rpc");
 		});
 	}
 
