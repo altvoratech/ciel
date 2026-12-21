@@ -165,6 +165,8 @@ versão do pacote interno, não uma versão publicada do fork.
 
 ### Fixed
 
+- O hook de commit não prepara mais trechos deixados fora do commit e aceita
+  nomes de arquivo com espaços e acentos.
 - A política Bash agora pede aprovação em 14 casos antes liberados, incluindo
   execução indireta, alterações em árvores de trabalho Git e operações com
   `find -exec`, `rsync --delete` e extração de arquivos.

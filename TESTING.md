@@ -32,6 +32,15 @@ código Go e Rust atual junto com o TypeScript, sem bundle. Teste a lógica de
 cada linguagem com `go test ./internal/<pacote>` e `cargo test`; o lançador
 dev cobre a integração; `make ciel-offline` e o smoke cobrem o bundle.
 
+### Hook de commit
+
+O [`.husky/pre-commit`](.husky/pre-commit) chama
+[`scripts/pre-commit.mjs`](scripts/pre-commit.mjs), que verifica o lockfile e roda
+`npm run check`. A formatação de um arquivo preparado por inteiro entra no
+commit. Se o arquivo foi preparado em parte (`git add -p`), os trechos restantes
+ficam de fora; se a formatação alterar esse arquivo, o commit para e mostra o nome.
+A verificação lê a árvore de trabalho, inclusive mudanças ainda não preparadas.
+
 ### Build local da CLI
 
 Após `npm ci --ignore-scripts`, use `make ciel` na primeira compilação e
