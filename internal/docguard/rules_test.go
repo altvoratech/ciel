@@ -49,14 +49,20 @@ func TestLinksUseTheIndex(t *testing.T) {
 		index = append(index, name)
 	}
 	slices.Sort(index)
-	got, err := Links(index, func(name string) ([]byte, error) { return []byte(files[name]), nil })
+	got, err := Links(index, func(names []string) (map[string][]byte, error) {
+		texts := map[string][]byte{}
+		for _, name := range names {
+			texts[name] = []byte(files[name])
+		}
+		return texts, nil
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(got) != 2 || got[0].Path != "docs/a b ç.md" || !got[0].Block || !strings.Contains(got[0].Message, "missing.md") || !strings.Contains(got[1].Message, "elsewhere.md") {
 		t.Fatalf("%+v", got)
 	}
-	if _, err := Links(index, func(string) ([]byte, error) { return nil, errors.New("unreadable") }); err == nil {
+	if _, err := Links(index, func([]string) (map[string][]byte, error) { return nil, errors.New("unreadable") }); err == nil {
 		t.Fatal("a document that cannot be read must stop the check")
 	}
 }

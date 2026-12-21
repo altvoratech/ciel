@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+refs=$(cat)
+# Deleting a remote branch sends no commit, so there is nothing to check.
+printf '%s\n' "$refs" | grep -qvE '^(\(delete\) .*)?$' || exit 0
+printf '%s\n' "$refs" | go run ./cmd/ciel-docguard pre-push
+# Git exports variables such as GIT_DIR, and tests that create repositories would use this one instead.
+unset $(git rev-parse --local-env-vars)
+make check build-executor test-go
+npm run test:scripts

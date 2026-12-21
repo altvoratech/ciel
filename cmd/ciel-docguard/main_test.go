@@ -138,3 +138,102 @@ func TestCommitMsgAsksForTheMappedDocument(t *testing.T) {
 	}
 	r.expect(1, "missing", "", "commit-msg", "missing")
 }
+
+const zero = "0000000000000000000000000000000000000000"
+
+// pushed adds a bare remote that already has the base commit, then the guard and a documented file.
+func pushed(t *testing.T) (repository, string) {
+	r := newRepository(t)
+	r.git("init", "--quiet", "--bare", ".git/remote")
+	r.git("remote", "add", "origin", ".git/remote")
+	r.git("push", "--quiet", "origin", "main")
+	r.put("cmd/ciel-docguard/main.go", "package main\n")
+	r.put("CHANGELOG.md", "guard\n")
+	r.commit("guard")
+	return r, r.git("rev-parse", "origin/main")
+}
+
+func (r repository) commit(message string) string {
+	r.Helper()
+	r.git("add", "--", ".")
+	r.git("commit", "--quiet", "-m", message)
+	return r.git("rev-parse", "HEAD")
+}
+
+// both runs the same commits as CI and as a push to the existing branch.
+func (r repository) both(code int, text, base string) {
+	r.Helper()
+	head := r.git("rev-parse", "HEAD")
+	r.expect(code, text, "", "range", base+"..HEAD")
+	r.expect(code, text, "refs/heads/main "+head+" refs/heads/main "+base+"\n", "pre-push")
+}
+
+func TestRangeChecksEachCommit(t *testing.T) {
+	r, base := pushed(t)
+	r.both(0, "", base)
+	r.put("internal/x/a.go", "package x\n")
+	bad := r.commit("feat: a")
+	r.put("CHANGELOG.md", "guard\na\n")
+	r.commit("docs: a")
+	// The document must be in the commit that changes the code.
+	r.both(1, bad[:10], base)
+}
+
+func TestRangeUsesTheDocumentsOfEachCommit(t *testing.T) {
+	r, base := pushed(t)
+	r.put("internal/x/a.go", "package x\n")
+	r.put("CHANGELOG.md", "guard\na\n")
+	r.commit("feat: a without a document, so the changelog is enough")
+	r.put("docs/a b ç.md", "[a](../internal/x/a.go)\n")
+	r.commit("docs: a")
+	r.both(0, "", base)
+}
+
+func TestRangeAcceptsAReasonAndOldCommits(t *testing.T) {
+	r, _ := pushed(t)
+	r.put("internal/x/a.go", "package x\n")
+	r.commit("feat: a\n\nDocs-Impact: none - constante interna sem uso")
+	r.both(0, "", r.git("rev-parse", "origin/main"))
+
+	old := newRepository(t)
+	base := old.git("rev-parse", "HEAD")
+	old.put("internal/x/a.go", "package x\n")
+	old.commit("feat: a before the guard")
+	old.both(0, "", base)
+}
+
+func TestRangeFindsARemovedSecret(t *testing.T) {
+	r, base := pushed(t)
+	r.put("docs/a b ç.md", "s"+"k-"+strings.Repeat("a", 30)+"\n")
+	leak := r.commit("docs: leak")
+	r.put("docs/a b ç.md", "text\n")
+	r.commit("docs: remove")
+	r.both(1, leak[:10], base)
+}
+
+func TestRangeChecksTheLastTree(t *testing.T) {
+	r, base := pushed(t)
+	r.put("docs/a b ç.md", "[x](gone.md)\n")
+	r.commit("docs: broken")
+	r.both(1, "gone.md", base)
+	r.put("docs/a b ç.md", "text\n")
+	r.commit("docs: fixed")
+	r.both(0, "", base)
+}
+
+func TestPrePushRefs(t *testing.T) {
+	r, base := pushed(t)
+	r.put("internal/x/a.go", "package x\n")
+	bad := r.commit("feat: a")
+	r.expect(1, bad[:10], "refs/heads/new "+bad+" refs/heads/new "+zero+"\n", "pre-push")
+	// The remote may have commits that were not fetched.
+	r.expect(1, bad[:10], "refs/heads/main "+bad+" refs/heads/main "+strings.Repeat("1", 40)+"\n", "pre-push")
+	r.expect(0, "", "(delete) "+zero+" refs/heads/old "+base+"\n", "pre-push")
+	r.expect(0, "", "", "pre-push")
+	r.expect(1, "pre-push", "garbage\n", "pre-push")
+	r.expect(1, "uso:", "", "range", "HEAD")
+	r.expect(1, "git", "", "range", "missing..HEAD")
+	// A commit that a remote already has was checked before.
+	r.git("push", "--quiet", "origin", "HEAD:refs/heads/other")
+	r.expect(0, "", "refs/heads/main "+bad+" refs/heads/main "+base+"\n", "pre-push")
+}

@@ -47,25 +47,25 @@ func Loose(index, disk []string) []Finding {
 	return found
 }
 
-// Links blocks local links whose target is not in the index. read returns the indexed content of a document.
-func Links(index []string, read func(string) ([]byte, error)) ([]Finding, error) {
+// Links blocks local links whose target is not in the index. read returns the content of documents.
+func Links(index []string, read func([]string) (map[string][]byte, error)) ([]Finding, error) {
 	known := map[string]bool{".": true}
 	for _, name := range index {
 		for ; !known[name]; name = path.Dir(name) {
 			known[name] = true
 		}
 	}
+	docs := slices.DeleteFunc(slices.Clone(index), func(name string) bool {
+		top, _, nested := strings.Cut(name, "/")
+		return path.Ext(name) != ".md" || (nested && !slices.Contains(linkedDirs, top))
+	})
+	texts, err := read(docs)
+	if err != nil {
+		return nil, err
+	}
 	var found []Finding
-	for _, doc := range index {
-		top, _, nested := strings.Cut(doc, "/")
-		if path.Ext(doc) != ".md" || (nested && !slices.Contains(linkedDirs, top)) {
-			continue
-		}
-		text, err := read(doc)
-		if err != nil {
-			return nil, err
-		}
-		for _, link := range projectmap.MarkdownLinks(text) {
+	for _, doc := range docs {
+		for _, link := range projectmap.MarkdownLinks(texts[doc]) {
 			if !known[projectmap.LinkTarget(doc, link)] {
 				found = append(found, Finding{"links", doc, fmt.Sprintf("o destino %q não existe no commit", link), true})
 			}

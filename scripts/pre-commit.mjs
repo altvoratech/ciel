@@ -1,4 +1,5 @@
-// Runs from .husky/pre-commit: the lockfile guard, then `npm run check`, whose formatter may rewrite staged files.
+// Runs from .husky/pre-commit: the lockfile guard, the documentation guard (compiled from source, so it is never
+// stale), then `npm run check`, whose formatter may rewrite staged files.
 // The formatting of a fully staged file enters the commit. A partially staged file is never staged again: that would
 // commit the hunks left out on purpose, and in a shared checkout they may belong to another session.
 import { execFileSync, spawnSync } from "node:child_process";
@@ -19,6 +20,7 @@ const modified = new Set(names());
 const partial = new Map(staged.filter((path) => modified.has(path)).map((path) => [path, unstaged(path)]));
 
 run(process.execPath, [fileURLToPath(new URL("./check-lockfile-commit.mjs", import.meta.url))]);
+run("go", ["run", "./cmd/ciel-docguard", "pre-commit"]);
 run("npm", ["run", "check"]);
 
 const rewritten = [...partial].filter(([path, before]) => unstaged(path) !== before).map(([path]) => path);

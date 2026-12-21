@@ -1,16 +1,12 @@
 package projectmap
 
 import (
-	"context"
-	"database/sql"
 	"maps"
 	"net/url"
 	"path"
 	"regexp"
 	"slices"
 	"strings"
-
-	"github.com/altvoratech/ciel/internal/storage"
 )
 
 // Bump docParser when document facts change meaning, so cached files are parsed again.
@@ -70,22 +66,18 @@ func LinkTarget(doc, link string) string {
 	return path.Join(path.Dir(doc), link)
 }
 
-// documents indexes the files and folders that documents link to. Links between documents say nothing about code, and
-// a link to the root would cover everything. This stays apart from UsedBy: a citation is not a consumer.
-func documents(inputs map[string]facts) map[string][]string {
-	linked := map[string][]string{}
-	for _, doc := range slices.Sorted(maps.Keys(inputs)) {
-		for _, link := range inputs[doc].Docs {
-			target := LinkTarget(doc, link)
-			if ext := path.Ext(target); ext == ".md" || ext == ".mdx" || target == "." || strings.HasPrefix(target, "..") {
-				continue
-			}
-			if !slices.Contains(linked[target], doc) {
-				linked[target] = append(linked[target], doc)
-			}
+// cite records the files and folders that a document links to. Links between documents say nothing about code, and a
+// link to the root would cover everything. This stays apart from UsedBy: a citation is not a consumer.
+func cite(linked map[string][]string, doc string, links []string) {
+	for _, link := range links {
+		target := LinkTarget(doc, link)
+		if ext := path.Ext(target); ext == ".md" || ext == ".mdx" || target == "." || strings.HasPrefix(target, "..") {
+			continue
+		}
+		if !slices.Contains(linked[target], doc) {
+			linked[target] = append(linked[target], doc)
 		}
 	}
-	return linked
 }
 
 // DocCoverage names the documents to review when a path changes. Via is "file" for a document that links the path,
@@ -95,64 +87,39 @@ type DocCoverage struct {
 	Docs []string
 }
 
-// Docs finds the documents that cover each path, which may no longer exist. accept, when set, limits the documents.
-func (i *Index) Docs(ctx context.Context, paths []string, accept func(doc string) bool) (map[string]DocCoverage, error) {
+// Cover finds the documents that cover each path, which may no longer exist. It needs only the file names and the
+// documents of one tree, so it answers for any commit without an index.
+func Cover(files []string, docs map[string][]byte, paths []string) map[string]DocCoverage {
+	p := project{Files: make(map[string]*file, len(files)), linked: map[string][]string{}}
+	for _, name := range files {
+		p.Files[name] = &file{Path: name}
+	}
+	for _, doc := range slices.Sorted(maps.Keys(docs)) {
+		cite(p.linked, doc, MarkdownLinks(docs[doc]))
+	}
 	result := make(map[string]DocCoverage, len(paths))
-	err := i.view(ctx, func(_ *sql.Tx, p *project) {
-		for _, name := range paths {
-			result[name] = p.coverage(name, accept)
-		}
-	})
-	return result, err
+	for _, name := range paths {
+		result[name] = p.coverage(name)
+	}
+	return result
 }
 
-func (p *project) coverage(name string, accept func(string) bool) DocCoverage {
-	accepted := func(target string) []string {
-		var docs []string
-		for _, doc := range p.linked[target] {
-			if accept == nil || accept(doc) {
-				docs = append(docs, doc)
-			}
-		}
-		return docs
-	}
-	if docs := accepted(name); docs != nil {
+func (p *project) coverage(name string) DocCoverage {
+	if docs := p.linked[name]; docs != nil {
 		return DocCoverage{"file", docs}
 	}
 	dir := path.Dir(name)
-	docs := accepted(dir)
-	for target := range p.linked {
+	docs := slices.Clone(p.linked[dir])
+	for target, citing := range p.linked {
 		if path.Dir(target) == dir && p.Files[target] != nil {
-			docs = append(docs, accepted(target)...)
+			docs = append(docs, citing...)
 		}
 	}
 	for ; docs == nil && dir != "."; dir = path.Dir(dir) {
-		docs = accepted(dir)
+		docs = slices.Clone(p.linked[dir])
 	}
 	if docs == nil {
 		return DocCoverage{Via: "none"}
 	}
 	return DocCoverage{"directory", sorted(docs)}
-}
-
-// view refreshes the index and reads it in one transaction. The scan is committed whatever use finds.
-func (i *Index) view(ctx context.Context, use func(*sql.Tx, *project)) error {
-	i.mu.Lock()
-	defer i.mu.Unlock()
-	tx, err := i.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	p, err := i.refresh(ctx, tx)
-	if err != nil {
-		return err
-	}
-	use(tx, p)
-	if err := tx.Commit(); err != nil {
-		return err
-	}
-	// Space left by replaced and deleted facts; the answer does not depend on it.
-	_ = storage.Compact(ctx, i.db)
-	return nil
 }

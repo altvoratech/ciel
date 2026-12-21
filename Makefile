@@ -1,4 +1,4 @@
-.PHONY: build dev dev-trace trace ciel ciel-offline build-executor build-web check test test-go test-rust test-race test-contract test-integration test-web coverage verify-cli verify
+.PHONY: build dev dev-trace trace ciel ciel-offline build-executor build-web check docs-guard test test-go test-rust test-race test-contract test-integration test-web coverage verify-cli verify
 
 BASH_VIEW = --locked --manifest-path cmd/ciel-bash-view/Cargo.toml --target-dir .artifacts/bash-view
 
@@ -26,6 +26,9 @@ check:
 	@files="$$(gofmt -l cmd internal)" && { test -z "$$files" || { echo "$$files"; exit 1; }; }
 	go vet ./...
 	npm run check
+
+docs-guard:
+	go run ./cmd/ciel-docguard $(or $(ARGS),pre-commit)
 
 test: test-go test-rust test-contract test-integration test-web
 

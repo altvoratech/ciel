@@ -1,4 +1,4 @@
-// Documentation guard for Git hooks and CI. It reads what Git will record, not the shared working tree.
+// Documentation guard for Git hooks and CI. It reads what Git records, not the shared working tree.
 package main
 
 import (
@@ -13,12 +13,14 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/altvoratech/ciel/internal/config"
 	"github.com/altvoratech/ciel/internal/docguard"
 	"github.com/altvoratech/ciel/internal/projectmap"
 )
 
-const usage = "uso: ciel-docguard pre-commit | commit-msg <arquivo>"
+const usage = "uso: ciel-docguard pre-commit | commit-msg <arquivo> | pre-push < refs | range <base>..<commit>"
+
+// source marks the commits that already have the guard. Earlier ones did not have to follow its rules.
+const source = "cmd/ciel-docguard/main.go"
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
@@ -46,9 +48,9 @@ func run(ctx context.Context, dir string, args []string, stdin io.Reader, out io
 	return 0
 }
 
-func check(ctx context.Context, dir string, args []string, _ io.Reader) ([]docguard.Finding, error) {
+func check(ctx context.Context, dir string, args []string, stdin io.Reader) ([]docguard.Finding, error) {
 	command := strings.Join(args[:min(1, len(args))], "")
-	if want := map[string]int{"pre-commit": 1, "commit-msg": 2}[command]; want == 0 || len(args) != want {
+	if want := map[string]int{"pre-commit": 1, "commit-msg": 2, "pre-push": 1, "range": 2}[command]; want == 0 || len(args) != want {
 		return nil, errors.New(usage)
 	}
 	top, err := docguard.Git{Dir: dir}.Run(ctx, "rev-parse", "--show-toplevel")
@@ -56,10 +58,19 @@ func check(ctx context.Context, dir string, args []string, _ io.Reader) ([]docgu
 		return nil, err
 	}
 	git := docguard.Git{Dir: strings.TrimSuffix(string(top), "\n")}
-	if command == "pre-commit" {
+	switch command {
+	case "pre-commit":
 		return preCommit(ctx, git)
+	case "commit-msg":
+		return commitMsg(ctx, git, inside(dir, args[1]))
+	case "pre-push":
+		return prePush(ctx, git, stdin)
 	}
-	return commitMsg(ctx, git, inside(dir, args[1]))
+	_, tip, ok := strings.Cut(args[1], "..")
+	if !ok || tip == "" || strings.HasPrefix(tip, ".") {
+		return nil, errors.New(usage)
+	}
+	return commits(ctx, git, tip, args[1])
 }
 
 // inside resolves a path that Git gives relative to the folder it ran in.
@@ -71,10 +82,6 @@ func inside(dir, name string) string {
 }
 
 func preCommit(ctx context.Context, git docguard.Git) ([]docguard.Finding, error) {
-	index, err := git.Paths(ctx, "ls-files", "-z")
-	if err != nil {
-		return nil, err
-	}
 	entries, err := os.ReadDir(git.Dir)
 	if err != nil {
 		return nil, err
@@ -85,9 +92,12 @@ func preCommit(ctx context.Context, git docguard.Git) ([]docguard.Finding, error
 			disk = append(disk, entry.Name())
 		}
 	}
-	links, err := docguard.Links(index, func(name string) ([]byte, error) {
-		return git.Run(ctx, "cat-file", "blob", ":0:"+name)
-	})
+	index := docguard.Tree{Git: git}
+	files, err := index.Files(ctx)
+	if err != nil {
+		return nil, err
+	}
+	findings, err := tree(ctx, index, files)
 	if err != nil {
 		return nil, err
 	}
@@ -95,8 +105,13 @@ func preCommit(ctx context.Context, git docguard.Git) ([]docguard.Finding, error
 	if err != nil {
 		return nil, err
 	}
-	findings := append(docguard.Root(index), docguard.Loose(index, disk)...)
-	return append(append(findings, links...), docguard.Secrets(diff)...), nil
+	return append(append(findings, docguard.Loose(files, disk)...), docguard.Secrets(diff)...), nil
+}
+
+// tree applies the rules about the whole content of one tree.
+func tree(ctx context.Context, t docguard.Tree, files []string) ([]docguard.Finding, error) {
+	links, err := docguard.Links(files, func(names []string) (map[string][]byte, error) { return t.Read(ctx, names) })
+	return append(docguard.Root(files), links...), err
 }
 
 func commitMsg(ctx context.Context, git docguard.Git, file string) ([]docguard.Finding, error) {
@@ -118,36 +133,104 @@ func commitMsg(ctx context.Context, git docguard.Git, file string) ([]docguard.F
 	if err != nil {
 		return nil, err
 	}
-	return coverage(ctx, git, changed, string(message))
+	index := docguard.Tree{Git: git}
+	files, err := index.Files(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return coverage(ctx, index, files, changed, string(message))
 }
 
-// coverage asks the project map which documents describe the changed code.
-func coverage(ctx context.Context, git docguard.Git, changed []string, message string) ([]docguard.Finding, error) {
+// coverage asks the project map which documents of the same tree describe the changed code.
+func coverage(ctx context.Context, t docguard.Tree, files, changed []string, message string) ([]docguard.Finding, error) {
 	code := docguard.Code(changed)
 	if len(code) == 0 {
 		return nil, nil
 	}
-	// A private profile: the guard must not add scans to the history of ciel_map.
-	profile := filepath.Join(git.Dir, ".artifacts", "docguard")
-	if err := os.MkdirAll(profile, 0o700); err != nil {
-		return nil, err
-	}
-	index, err := projectmap.Open(ctx, config.Project{CWD: git.Dir, Profile: profile}, func(ctx context.Context) ([]string, uint64, error) {
-		names, err := git.Paths(ctx, "ls-files", "-z")
-		// Another session may have removed a versioned file from disk.
-		names = slices.DeleteFunc(names, func(name string) bool {
-			_, err := os.Lstat(filepath.Join(git.Dir, name))
-			return errors.Is(err, fs.ErrNotExist)
-		})
-		return names, 0, err
-	})
+	docs, err := t.Read(ctx, slices.DeleteFunc(slices.Clone(files), func(name string) bool {
+		return filepath.Ext(name) != ".md" || !docguard.Living(name)
+	}))
 	if err != nil {
 		return nil, err
 	}
-	defer index.Close()
-	cover, err := index.Docs(ctx, code, docguard.Living)
+	return docguard.Coverage(changed, projectmap.Cover(files, docs, code), message), nil
+}
+
+// prePush reads "<local ref> <local id> <remote ref> <remote id>" lines, where zeros mean that the ref does not exist.
+func prePush(ctx context.Context, git docguard.Git, stdin io.Reader) ([]docguard.Finding, error) {
+	refs, err := io.ReadAll(stdin)
 	if err != nil {
 		return nil, err
 	}
-	return docguard.Coverage(changed, cover, message), nil
+	var findings []docguard.Finding
+	for line := range strings.Lines(string(refs)) {
+		fields := strings.Fields(line)
+		if len(fields) != 4 {
+			return nil, fmt.Errorf("pre-push: linha inesperada do Git: %q", line)
+		}
+		local, remote := fields[1], fields[3]
+		if strings.Trim(local, "0") == "" {
+			continue
+		}
+		revs := []string{local, "--not", "--remotes"}
+		// The remote id is unknown here when nobody fetched it; Git then refuses the push unless it is forced.
+		if _, err := git.Run(ctx, "cat-file", "-e", remote+"^{commit}"); err == nil {
+			revs = append(revs, remote)
+		}
+		found, err := commits(ctx, git, local, revs...)
+		if err != nil {
+			return nil, err
+		}
+		findings = append(findings, found...)
+	}
+	return findings, nil
+}
+
+// commits checks each commit of a range, because a secret removed later is still published, and then the last tree.
+func commits(ctx context.Context, git docguard.Git, tip string, revs ...string) ([]docguard.Finding, error) {
+	list, err := git.Run(ctx, append([]string{"rev-list", "--reverse", "--no-merges"}, revs...)...)
+	if err != nil {
+		return nil, err
+	}
+	var findings []docguard.Finding
+	for _, id := range strings.Fields(string(list)) {
+		found, err := commit(ctx, docguard.Tree{Git: git, Rev: id})
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range found {
+			f.Message += " (commit " + id[:10] + ")"
+			findings = append(findings, f)
+		}
+	}
+	last := docguard.Tree{Git: git, Rev: tip}
+	files, err := last.Files(ctx)
+	if err != nil || !slices.Contains(files, source) {
+		return findings, err
+	}
+	found, err := tree(ctx, last, files)
+	return append(findings, found...), err
+}
+
+func commit(ctx context.Context, t docguard.Tree) ([]docguard.Finding, error) {
+	show := []string{"diff-tree", "--root", "--no-commit-id", "-r"}
+	diff, err := t.Run(ctx, append(append(slices.Clone(show), docguard.DiffOptions...), "-p", t.Rev)...)
+	if err != nil {
+		return nil, err
+	}
+	findings := docguard.Secrets(diff)
+	files, err := t.Files(ctx)
+	if err != nil || !slices.Contains(files, source) {
+		return findings, err
+	}
+	changed, err := t.Paths(ctx, append(slices.Clone(show), "--name-only", "--no-renames", "-z", t.Rev)...)
+	if err != nil {
+		return nil, err
+	}
+	message, err := t.Run(ctx, "log", "-1", "--no-show-signature", "--format=%B", t.Rev)
+	if err != nil {
+		return nil, err
+	}
+	found, err := coverage(ctx, t, files, changed, string(message))
+	return append(findings, found...), err
 }

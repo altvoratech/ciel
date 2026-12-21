@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { devNull, tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
+const hooks = [".husky/pre-commit", ".husky/commit-msg", ".husky/pre-push"];
 
-/** A repository with the real hook, one commit, and `npm` replaced by the shell lines of `check`. */
-function repository(t, check) {
+/** A repository with the real hooks and one commit. Shell lines replace `npm` (`check`), `go` (`guard`) and `make`. */
+function repository(t, check, { guard = "exit 0", make = "exit 0" } = {}) {
 	const cwd = mkdtempSync(join(tmpdir(), "ciel-pre-commit-"));
 	t.after(() => rmSync(cwd, { recursive: true, force: true }));
 	const bin = join(cwd, ".git", "test-bin");
@@ -24,27 +25,85 @@ function repository(t, check) {
 	};
 	const git = (...args) => execFileSync("git", args, { cwd, env, encoding: "utf8" });
 	git("init", "--quiet");
-	for (const path of [".husky/pre-commit", "scripts/pre-commit.mjs", "scripts/check-lockfile-commit.mjs"])
+	for (const path of [...hooks, "scripts/pre-commit.mjs", "scripts/check-lockfile-commit.mjs"])
 		cpSync(join(root, path), join(cwd, path));
 	writeFileSync(join(cwd, "file.ts"), "one\n\n\n\n\n\n\n\ntwo\n");
 	git("add", "--", ".");
 	git("commit", "--quiet", "-m", "base");
 	mkdirSync(bin);
-	writeFileSync(join(bin, "npm"), `#!/bin/sh\n${check}\n`);
-	chmodSync(join(bin, "npm"), 0o755);
+	for (const [name, lines] of Object.entries({ npm: check, go: guard, make })) {
+		writeFileSync(join(bin, name), `#!/bin/sh\n${lines}\n`);
+		chmodSync(join(bin, name), 0o755);
+	}
 	git("config", "core.hooksPath", ".husky");
 	return {
 		git,
 		write: (path, text) => writeFileSync(join(cwd, path), text),
 		read: (path) => readFileSync(join(cwd, path), "utf8"),
 		commit: () => spawnSync("git", ["commit", "--quiet", "-m", "change"], { cwd, env, encoding: "utf8" }),
+		push: (...args) => spawnSync("git", ["push", "--quiet", "remote", ...args], { cwd, env, encoding: "utf8" }),
 	};
 }
 
-test("the hook is valid shell", () => {
-	const result = spawnSync("sh", ["-n", join(root, ".husky/pre-commit")], { encoding: "utf8" });
-	assert.equal(result.status, 0, result.stderr);
+test("the hooks are valid shell that Git can run", () => {
+	for (const hook of hooks) {
+		const result = spawnSync("sh", ["-n", join(root, hook)], { encoding: "utf8" });
+		assert.equal(result.status, 0, result.stderr);
+		assert.equal(statSync(join(root, hook)).mode & 0o111, 0o111, hook);
+	}
 });
+
+for (const command of ["pre-commit", "commit-msg"]) {
+	test(`a finding of ${command} stops the commit`, (t) => {
+		const repo = repository(t, "exit 0", { guard: `echo "$*" >> .git/guard\n[ "$3" != ${command} ]` });
+		repo.write("file.ts", "changed\n");
+		repo.git("add", "--", "file.ts");
+		assert.equal(repo.commit().status, 1);
+		assert.equal(repo.git("log", "--format=%s"), "base\n");
+		assert.match(repo.read(".git/guard"), new RegExp(`run ./cmd/ciel-docguard ${command}`));
+	});
+}
+
+test("the guard receives the message file", (t) => {
+	const repo = repository(t, "exit 0", { guard: '[ "$3" != commit-msg ] || cp "$4" .git/seen' });
+	repo.write("file.ts", "changed\n");
+	repo.git("add", "--", "file.ts");
+	assert.equal(repo.commit().status, 0);
+	assert.match(repo.read(".git/seen"), /^change$/m);
+});
+
+/** Records what a push runs: the refs that the guard reads, each command and the Git variables it inherits. */
+function pushing(t, options) {
+	const log = 'echo "$0 $* [$GIT_DIR]" | sed "s#.*/##" >> .git/log';
+	const repo = repository(t, log, {
+		guard: `cat > .git/pushed\n${options?.guard ?? "exit 0"}`,
+		make: `${log}\n${options?.make ?? "exit 0"}`,
+	});
+	repo.git("init", "--quiet", "--bare", ".git/remote");
+	repo.git("remote", "add", "remote", ".git/remote");
+	repo.write(".git/log", "");
+	return repo;
+}
+
+test("a push runs the guard, the checks and the tests", (t) => {
+	const repo = pushing(t);
+	const result = repo.push("HEAD:refs/heads/main");
+	assert.equal(result.status, 0, result.stderr);
+	assert.match(repo.read(".git/pushed"), /^HEAD [0-9a-f]{40} refs\/heads\/main 0{40}$/m);
+	assert.equal(repo.read(".git/log"), "make check build-executor test-go []\nnpm run test:scripts []\n");
+	// Deleting a branch sends no commit.
+	repo.write(".git/log", "");
+	assert.equal(repo.push("--delete", "main").status, 0);
+	assert.equal(repo.read(".git/log"), "");
+});
+
+for (const failing of ["guard", "make"]) {
+	test(`a failure of ${failing} stops the push`, (t) => {
+		const repo = pushing(t, { [failing]: "exit 1" });
+		assert.equal(repo.push("HEAD:refs/heads/main").status, 1);
+		assert.equal(repo.git("ls-remote", "remote"), "");
+	});
+}
 
 test("a failed check stops the commit", (t) => {
 	const repo = repository(t, "exit 1");

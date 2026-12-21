@@ -32,18 +32,30 @@ código Go e Rust atual junto com o TypeScript, sem bundle. Teste a lógica de
 cada linguagem com `go test ./internal/<pacote>` e `cargo test`; o lançador
 dev cobre a integração; `make ciel-offline` e o smoke cobrem o bundle.
 
-### Hook de commit
+### Hooks do Git
 
-O [`.husky/pre-commit`](../.husky/pre-commit) chama
-[`scripts/pre-commit.mjs`](../scripts/pre-commit.mjs), que verifica o lockfile e roda
-`npm run check`. A formatação de um arquivo preparado por inteiro entra no
-commit. Se o arquivo foi preparado em parte (`git add -p`), os trechos restantes
-ficam de fora; se a formatação alterar esse arquivo, o commit para e mostra o nome.
-A verificação lê a árvore de trabalho, inclusive mudanças ainda não preparadas.
+`npm install` ativa os hooks de [`.husky/`](../.husky/) no checkout principal.
+
+| Momento | O que roda | Bloqueia quando |
+| --- | --- | --- |
+| `pre-commit` | lockfile, `ciel-docguard pre-commit`, `npm run check` | Uma verificação falha |
+| `commit-msg` | `ciel-docguard commit-msg` | O código mudou sem o documento correspondente |
+| `pre-push` | `ciel-docguard pre-push`, `make check build-executor test-go`, `npm run test:scripts` | Um commit enviado quebra uma regra ou um teste falha |
+
+A formatação de um arquivo preparado por inteiro entra no commit. Se o arquivo
+foi preparado em parte (`git add -p`), os trechos restantes ficam de fora; se a
+formatação alterar esse arquivo, o commit para e mostra o nome. `npm run check` e
+os testes leem a árvore de trabalho, inclusive mudanças ainda não preparadas.
+Apagar uma branch remota não roda os testes.
+Em um checkout novo, rode `make ciel` antes do primeiro push: os testes de scripts
+usam o TypeScript compilado.
+
+O CI repete o Guardião em cada pull request e em cada push na `main`, porque
+`--no-verify` ignora os hooks locais. A suíte longa, `./test.sh`, não roda no push.
 
 ### Guardião de Documentação
 
-`go run ./cmd/ciel-docguard pre-commit` aplica as [regras](../internal/docguard/)
+`make docs-guard` aplica as [regras](../internal/docguard/)
 ao conteúdo preparado no Git, não aos arquivos do disco. Outra sessão com um
 documento incompleto no mesmo checkout não bloqueia o seu commit.
 
@@ -63,15 +75,20 @@ arquivo ou à pasta dele. Se nenhum documento cobre a pasta, atualize o
 `CHANGELOG.md` da raiz ou do pacote.
 
 Testes, `plan/`, decisões, investigações e o roteiro não contam. Se a mudança não
-afeta quem lê a documentação, escreva o motivo na mensagem do commit:
+afeta quem lê a documentação, escreva o motivo, com 10 letras ou mais, na mensagem
+do commit:
 
 ```text
 Docs-Impact: none - refatoração sem efeito externo
 ```
 
-O Guardião confirma que o documento mudou, não que o texto está certo. O índice
-que ele usa fica em `.artifacts/docguard`, separado do histórico de `ciel_map`.
-Merges não passam por essa regra.
+O Guardião confirma que o documento mudou, não que o texto está certo. Merges não
+passam por essa regra.
+
+Para conferir vários commits, use `make docs-guard ARGS="range origin/main..HEAD"`.
+Cada commit é avaliado com os documentos que ele continha. Um segredo incluído e
+removido depois ainda bloqueia, porque continua no histórico. Commits anteriores
+ao Guardião só passam pela busca de segredos.
 
 ### Build local da CLI
 

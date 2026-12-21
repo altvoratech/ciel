@@ -2,6 +2,7 @@ package projectmap
 
 import (
 	"encoding/json"
+	"maps"
 	"reflect"
 	"slices"
 	"testing"
@@ -37,12 +38,11 @@ func docsProject(t *testing.T) config.Project {
 	return p
 }
 
-func TestDocsCoverCode(t *testing.T) {
-	i := openTest(t, docsProject(t))
-	living := func(doc string) bool { return doc != "plan/old.md" }
-	got, err := i.Docs(t.Context(), []string{"internal/x/gate.go", "internal/x/other.go", "internal/x/deleted.go", "internal/y/sub/y.go", "internal/z/z.go"}, living)
-	if err != nil {
-		t.Fatal(err)
+func TestCover(t *testing.T) {
+	files := []string{"docs/a.md", "docs/folder.md", "internal/x/gate.go", "internal/x/other.go", "internal/y/sub/y.go", "internal/z/z.go", "m.ts"}
+	docs := map[string][]byte{
+		"docs/a.md":      []byte("[g](../internal/x/gate.go) [m](../m.ts) [root](../) [out](../../other.go)"),
+		"docs/folder.md": []byte("[y](../internal/y) [doc](a.md)"),
 	}
 	want := map[string]DocCoverage{
 		"internal/x/gate.go":    {"file", []string{"docs/a.md"}},
@@ -51,12 +51,8 @@ func TestDocsCoverCode(t *testing.T) {
 		"internal/y/sub/y.go":   {"directory", []string{"docs/folder.md"}},
 		"internal/z/z.go":       {"none", nil},
 	}
-	if !reflect.DeepEqual(got, want) {
+	if got := Cover(files, docs, slices.Collect(maps.Keys(want))); !reflect.DeepEqual(got, want) {
 		t.Fatalf("%+v", got)
-	}
-	all, err := i.Docs(t.Context(), []string{"internal/x/other.go"}, nil)
-	if err != nil || !reflect.DeepEqual(all["internal/x/other.go"], DocCoverage{"file", []string{"plan/old.md"}}) {
-		t.Fatal(all, err)
 	}
 }
 
@@ -97,7 +93,7 @@ func TestDocsReparseDoesNotInventChanges(t *testing.T) {
 	if len(diff.Items) != 1 || json.Unmarshal(diff.Items[0], &added) != nil || added != (change{"new.txt", "added"}) {
 		t.Fatalf("%s", diff.Items)
 	}
-	if got, err := reopened.Docs(t.Context(), []string{"internal/x/gate.go"}, nil); err != nil || got["internal/x/gate.go"].Via != "file" {
-		t.Fatal(got, err)
+	if res := run(t, reopened, Query{Action: "docs", Path: "internal/x/gate.go"}); len(res.Items) != 1 || string(res.Items[0]) != `{"path":"docs/a.md","via":"file"}` {
+		t.Fatalf("%s", res.Items)
 	}
 }

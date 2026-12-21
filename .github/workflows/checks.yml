@@ -65,6 +65,25 @@ jobs:
           tar xzf "$RUNNER_TEMP/audit.tgz" -C "$RUNNER_TEMP" --strip-components=1 cargo-audit-x86_64-unknown-linux-musl-v0.23.0/cargo-audit
           "$RUNNER_TEMP/cargo-audit" audit --file "${{ matrix.project }}/Cargo.lock"
 
+  docguard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Check root, links, secrets and mandatory documentation
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # Without a known base (schedule, manual run) only the current tree is checked.
+          if [[ -z "$BASE" ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then BASE=HEAD; fi
+          go run ./cmd/ciel-docguard range "$BASE..HEAD"
+
   links:
     runs-on: ubuntu-latest
     timeout-minutes: 5
