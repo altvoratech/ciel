@@ -34,7 +34,10 @@ dev cobre a integração; `make ciel-offline` e o smoke cobrem o bundle.
 
 ### Hooks do Git
 
-`npm install` ativa os hooks de [`.husky/`](../.husky/) no checkout principal.
+`make ciel` e os outros alvos de compilação do [Makefile](../Makefile) ativam os
+hooks de [`.husky/`](../.husky/) no checkout principal, se `core.hooksPath` ainda
+não estiver definido. Para conferir, rode `git config core.hooksPath`: a resposta
+deve ser `.husky`.
 
 | Momento | O que roda | Bloqueia quando |
 | --- | --- | --- |

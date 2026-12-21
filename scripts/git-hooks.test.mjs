@@ -32,3 +32,13 @@ test("only the main checkout sets a missing hooks path, and neither checkout rep
 		assert.equal(hooks(), "custom");
 	}
 });
+
+// The documented setup is `npm ci --ignore-scripts`, which skips `prepare`, and then one of these targets.
+// scripts/ciel-dev.sh runs build-executor.
+test("every documented build enables the hooks", () => {
+	const cwd = fileURLToPath(new URL("..", import.meta.url));
+	for (const target of ["ciel", "ciel-offline", "build-executor"]) {
+		const plan = execFileSync("make", ["--dry-run", target], { cwd, encoding: "utf8" });
+		assert.match(plan, /^node scripts\/git-hooks\.mjs$/m, target);
+	}
+});
