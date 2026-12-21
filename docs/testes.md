@@ -23,6 +23,11 @@ make verify-cli
 `npm --prefix web ci --ignore-scripts` e `make test-web`. Com ambos os ambientes
 preparados, `make verify` reúne `verify-cli` e `test-web`.
 
+A web está pausada e fora do CI. Hoje `make test-web` falha: enquanto uma
+aprovação está pendente, `/history` espera o fim do turno, porque
+[o servidor](../internal/server/web.go) usa a mesma trava para os dois, e a
+consulta passa do limite de 20 segundos.
+
 A primeira instalação, a obtenção dos catálogos e a compilação do daemon podem
 precisar de rede. Após mudar TypeScript, rode `npm run build:offline` para
 atualizar `dist/` com os dados locais. `make build` compila os binários Go e

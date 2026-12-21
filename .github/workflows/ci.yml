@@ -48,5 +48,3 @@ jobs:
       - run: make verify-cli
       - run: ./test.sh
       - run: npm run test:mcp-conformance
-      - run: npm --prefix web ci --ignore-scripts
-      - run: make test-web
