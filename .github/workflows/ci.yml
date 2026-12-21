@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
@@ -36,6 +37,8 @@ jobs:
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - run: npm ci --ignore-scripts
       - run: make ciel
+      - name: Verify Go readers with the local provider
+        run: node scripts/ciel-readers.mjs
       - run: make verify-cli
       - run: ./test.sh
       - run: npm run test:mcp-conformance
