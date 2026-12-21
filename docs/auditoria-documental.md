@@ -19,6 +19,8 @@ Base: `a79eba956`. Inventário temático, não certificação de cada afirmaçã
 | 010 | 1 | Lacunas 2473–2816; ramos 2827 | Divergências abaixo; fluxo nativo confirmado em `packages/coding-agent/docs/sessions.md`. |
 | 011 | 1 | Integrações 481; SkillGate 5010; modos 6948 | Contexto compartilhado com 008. Não contar como segunda entrega ou novo experimento. |
 
+**Complemento posterior à revisão:** o lote 008 também contém a [comparação das quatro wikis do Zread](investigacoes/ciel-vs-oh-my-pi-zread.md): `coding-agent` do Ciel e do Oh My Pi (3178–3642), motor `agent` e clientes `sdk` do Oh My Pi (3643–4073). A nota distingue o que as wikis descrevem das verificações no código e não altera a contagem da amostra original.
+
 ## Ancestralidade observada
 
 Nos 50 cabeçalhos distintos, duas sessões declaram `parentSession` dentro do conjunto. Comparação dos IDs de entradas na ordem do arquivo, sem contar cabeçalhos:
