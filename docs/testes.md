@@ -7,9 +7,9 @@ temporário. O teste cria suas próprias credenciais e não consome tokens.
 
 ## Preparar o checkout
 
-Execute os comandos na raiz. Use Go 1.27.5+, Node.js 22.19+, Git, npm, GNU Make e
-um shell POSIX. As gramáticas do mapa exigem CGO e compilador C.
-Para o visualizador Bash e o executor, instale Cargo e a [versão de Rust fixada no projeto](../packages/env/daemon/rust-toolchain.toml).
+Execute os comandos na raiz. Use Go, Node.js, npm e Rust nas [versões fixadas](#versões-fixadas),
+Git, GNU Make e um shell POSIX. As gramáticas do mapa exigem CGO e compilador C.
+O visualizador Bash e o executor usam Rust e Cargo, instalados pelo `rustup`.
 Para comparar as buscas, disponibilize `rg` e `fd` (ou `fdfind`) no `PATH`.
 
 ```sh
@@ -22,6 +22,23 @@ make verify-cli
 `./test.sh` requer o nome `fd` no PATH. A web é opcional: em separado, rode
 `npm --prefix web ci --ignore-scripts` e `make test-web`. Com ambos os ambientes
 preparados, `make verify` reúne `verify-cli` e `test-web`.
+
+### Versões fixadas
+
+`make build` e os testes só rodam com as versões exatas do projeto:
+
+| Ferramenta | Arquivo | Se a sua versão for outra |
+| --- | --- | --- |
+| Go | [`go.mod`](../go.mod) | O `go` baixa a versão fixada. |
+| Rust | [`rust-toolchain.toml`](../packages/env/daemon/rust-toolchain.toml) | O `rustup` baixa a versão fixada. |
+| Node.js e npm | `devEngines` em [`package.json`](../package.json) | A compilação para e mostra o comando de correção. |
+| Módulos npm | `package-lock.json` | A compilação para: rode `npm ci --ignore-scripts`. |
+
+[`make toolchain`](../scripts/toolchain.mjs) faz só essa verificação, sem rede e
+em cerca de 0,1 segundo. Para usar o Ciel já compilado, basta Node.js 22.19+.
+[Por que a versão é exata](decisoes/010-versoes-fixadas.md).
+
+### Web pausada
 
 A web está pausada e fora do CI. Hoje `make test-web` falha: enquanto uma
 aprovação está pendente, `/history` espera o fim do turno, porque
@@ -357,6 +374,7 @@ muda com o padrão.
 | `make test-rust` | Testes do visualizador Bash e do daemon via `cargo test --locked`. |
 | `make test-contract` | Compilação do daemon, leitura tripla, quatro suítes locais de Env e ponte e mapa Go com `-race`. |
 | `make test` | Go, Rust, contratos, integração e web. |
+| `make toolchain` | Versões de Go, Rust, Node e npm e módulos npm instalados. Os outros alvos já o chamam. |
 | `make check` | Formatação Go, `go vet` e `npm run check`. |
 | `make test-dev` | A conversa do smoke no código-fonte, pelo `./scripts/ciel-dev.sh`, em perfil temporário. |
 | `make verify-cli` | `check`, `test-race`, `test-rust`, `test-contract`, `test-integration` e `test-dev`. |

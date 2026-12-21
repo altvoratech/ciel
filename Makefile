@@ -1,9 +1,17 @@
-.PHONY: build dev dev-trace trace ciel ciel-offline build-executor build-web check docs-guard test test-go test-rust test-race test-contract test-integration test-dev test-web coverage verify-cli verify
+.PHONY: toolchain build dev dev-trace trace ciel ciel-offline build-executor build-web check docs-guard test test-go test-rust test-race test-contract test-integration test-dev test-web coverage verify-cli verify
 
 BASH_VIEW = --locked --manifest-path cmd/ciel-bash-view/Cargo.toml --target-dir .artifacts/bash-view
 
+# Every Go and Rust command uses exactly the pinned version, in any folder: a newer local Go is replaced, and
+# cmd/ciel-bash-view follows the file that rustup reads only under packages/env/daemon.
+export GOTOOLCHAIN := go$(shell awk '/^go /{print $$2}' go.mod)
+export RUSTUP_TOOLCHAIN := $(shell sed -n 's/^channel = "\(.*\)"/\1/p' packages/env/daemon/rust-toolchain.toml)
+
+toolchain:
+	@node scripts/toolchain.mjs
+
 # go install skips the link step when a binary is current, so an unchanged rebuild takes a fraction of a second.
-build:
+build: toolchain
 	node scripts/git-hooks.mjs
 	GOBIN=$(CURDIR)/.artifacts go install ./cmd/...
 	cargo build $(BASH_VIEW) --release
@@ -23,7 +31,7 @@ dev-trace:
 trace:
 	npm run trace -- $(ARGS)
 
-check:
+check: toolchain
 	@files="$$(gofmt -l cmd internal)" && { test -z "$$files" || { echo "$$files"; exit 1; }; }
 	go vet ./...
 	npm run check
@@ -41,13 +49,13 @@ test-web: build-web
 	npm --prefix web run verify
 	node web/smoke.mjs
 
-test-go:
+test-go: toolchain
 	go test ./...
 
-test-race:
+test-race: toolchain
 	go test -race ./...
 
-test-rust:
+test-rust: toolchain
 	cargo test $(BASH_VIEW)
 	cd packages/env/daemon && cargo test --locked
 

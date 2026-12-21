@@ -17,6 +17,8 @@ versão do pacote interno, não uma versão publicada do fork.
 
 ### Added
 
+- `make toolchain` bloqueia a compilação e os testes com Go, Rust, Node, npm ou módulos
+  fora das [versões fixadas](docs/testes.md#versões-fixadas).
 - `make test-dev` testa o modo de desenvolvimento: conversa, ferramentas, aprovações
   e RPC no código-fonte, pelo `scripts/ciel-dev.sh`. `make verify-cli` o inclui.
 - `ciel-docguard`, o Guardião de Documentação, verifica raiz, links e segredos

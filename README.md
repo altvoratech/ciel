@@ -37,8 +37,8 @@ checkout compilado, sem servidor HTTP e sem instalar o Pi.
 
 ## Primeiros passos
 
-Você precisa de **Go 1.27.5+** com CGO e compilador C, **Node.js 22.19+**,
-[Rust e Cargo](docs/testes.md#preparar-o-checkout), Git, npm e GNU Make.
+Você precisa de Go com CGO e compilador C, Node.js, npm, `rustup`, Git e GNU Make.
+A compilação exige as [versões fixadas](docs/testes.md#versões-fixadas) e avisa quando a sua é outra.
 O primeiro build baixa os catálogos de modelos.
 
 ```sh
