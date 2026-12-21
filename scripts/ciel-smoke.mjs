@@ -354,6 +354,7 @@ try {
 		assert.doesNotMatch(JSON.stringify(report), /ciel-only|smoke-ok|sample.txt|Generate manually/);
 		const html = await query("prompt", "--continue", "/digest");
 		assert.match(html, /^Digest salvo em: .*\.html$/);
+		assert.ok(html.startsWith(`Digest salvo em: ${join(profile, "projects")}`), html);
 		const viewer = readFileSync(html.slice("Digest salvo em: ".length), "utf8");
 		// The conversation travels base64-encoded; nothing private leaks into the raw HTML.
 		assert.doesNotMatch(viewer, /smoke-ok|sample.txt|Generate manually/);

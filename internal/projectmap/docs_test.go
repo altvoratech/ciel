@@ -38,6 +38,29 @@ func docsProject(t *testing.T) config.Project {
 	return p
 }
 
+func TestMarkdownLinksSkipExamples(t *testing.T) {
+	for name, tc := range map[string]struct {
+		text string
+		want []string
+	}{
+		"indented code":         {"text\n\n    [x](no.md)\n\n\t[y](no.md)\n\n[ok](a.md)\n", []string{"a.md"}},
+		"wrapped paragraph":     {"text\n    [ok](a.md)\n", []string{"a.md"}},
+		"list continuation":     {"- item\n\n    [ok](a.md)\n\n1. item\n\n    - [ok](b.md)\n", []string{"a.md", "b.md"}},
+		"code after a list":     {"- item\n\ntext\n\n    [x](no.md)\n", nil},
+		"double backticks":      {"`` [x](no.md) ` `` [ok](a.md)\n", []string{"a.md"}},
+		"label with code":       {"[`a` and ``b``](a.md)\n", []string{"a.md"}},
+		"comment":               {"<!-- [x](no.md)\n[y](no.md) --> [ok](a.md)\n", []string{"a.md"}},
+		"comment mark in code":  {"`<!--` [ok](a.md)\n\n[ok](b.md) `-->`\n", []string{"a.md", "b.md"}},
+		"comment mark in fence": {"```\n<!--\n```\n[ok](a.md)\n", []string{"a.md"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := MarkdownLinks([]byte(tc.text)); !slices.Equal(got, tc.want) {
+				t.Fatalf("%q", got)
+			}
+		})
+	}
+}
+
 func TestCover(t *testing.T) {
 	files := []string{"docs/a.md", "docs/folder.md", "internal/x/gate.go", "internal/x/other.go", "internal/y/sub/y.go", "internal/z/z.go", "m.ts"}
 	docs := map[string][]byte{

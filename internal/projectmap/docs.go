@@ -10,10 +10,13 @@ import (
 )
 
 // Bump docParser when document facts change meaning, so cached files are parsed again.
-const docParser = 1
+const docParser = 2
 
 var (
-	inlineCode = regexp.MustCompile("`[^`\n]*`")
+	inlineCode  = regexp.MustCompile("``[^\n]*?``|`[^`\n]*`")
+	htmlComment = regexp.MustCompile(`(?s)<!--.*?-->`)
+	listItem    = regexp.MustCompile(`^\s*(?:[-*+]|\d+[.)])\s`)
+	indented    = regexp.MustCompile(`^(?: {4}| {0,3}\t)`)
 	// <...>, or a target without spaces that may hold one level of parentheses; then an optional title.
 	markdownLink = regexp.MustCompile(`\[[^\]]*\]\(\s*(<[^>]+>|(?:[^()\s]|\([^()\s]*\))+)(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)`)
 	htmlLink     = regexp.MustCompile(`(?:href|src)="([^"]+)"`)
@@ -22,27 +25,46 @@ var (
 )
 
 // MarkdownLinks returns the local targets of a document's links as written, decoded and without anchors. It skips
-// code and external addresses.
+// code, comments and external addresses.
 func MarkdownLinks(b []byte) []string {
 	var text strings.Builder
 	fence := ""
+	// Four spaces start a code block only after a blank line, and inside a list they continue the item instead.
+	blank, code, list := true, false, false
 	for line := range strings.Lines(string(b)) {
-		start := strings.TrimLeft(line, " \t")
+		start := strings.TrimSpace(line)
 		if marker := start[:min(3, len(start))]; marker == "```" || marker == "~~~" {
 			if fence == "" {
 				fence = marker
 			} else if fence == marker {
 				fence = ""
 			}
+			blank, code = false, false
 			continue
 		}
-		if fence == "" {
+		if fence != "" {
+			continue
+		}
+		if start == "" {
+			blank = true
+			text.WriteString(line)
+			continue
+		}
+		if listItem.MatchString(line) && (list || !indented.MatchString(line)) {
+			list = true
+		} else if blank && strings.TrimLeft(line, " \t") == line {
+			list = false
+		}
+		code = indented.MatchString(line) && !list && (blank || code)
+		blank = false
+		if !code {
 			text.WriteString(inlineCode.ReplaceAllString(line, ""))
 		}
 	}
+	visible := htmlComment.ReplaceAllString(text.String(), "")
 	var links []string
 	for _, pattern := range []*regexp.Regexp{markdownLink, htmlLink} {
-		for _, match := range pattern.FindAllStringSubmatch(text.String(), -1) {
+		for _, match := range pattern.FindAllStringSubmatch(visible, -1) {
 			target, _, _ := strings.Cut(strings.Trim(match[1], "<>"), "#")
 			target, _, _ = strings.Cut(target, "?")
 			target = lineSuffix.ReplaceAllString(target, "")

@@ -86,7 +86,13 @@ Docs-Impact: none - refatoração sem efeito externo
 ```
 
 O Guardião confirma que o documento mudou, não que o texto está certo. Merges não
-passam por essa regra.
+passam por essa regra. Links em código e em comentários HTML são ignorados.
+
+Dois comandos só são conferidos por completo no push:
+
+- `git commit --amend`: o hook vê apenas o que mudou desde o último commit. Ele pode
+  pedir um documento que já está no commit original, ou não notar que você o retirou.
+- `git cherry-pick`: o Git não roda `pre-commit` nem `commit-msg`.
 
 Para conferir vários commits, use `make docs-guard ARGS="range origin/main..HEAD"`.
 Cada commit é avaliado com os documentos que ele continha. Um segredo incluído e

@@ -185,7 +185,7 @@ Attribution:
 
 Ciel is built on Pi, whose source lives in `packages/`. Nothing from `@earendil-works/*` comes from npm. [Why each package stays](docs/arquitetura/runtime-pi.md#pacotes-herdados).
 
-- `earendil-works/pi` (remote `upstream`) is a read-only sync source. Bring selected commits with `git cherry-pick -x`, as described in [Sincronizar com o Pi](docs/ciel.md#sincronizar-com-o-pi). Do not merge it whole.
+- `earendil-works/pi` (remote `upstream`) is a read-only sync source. Bring selected commits with `git cherry-pick -x`, as described in [Sincronizar com o Pi](docs/ciel.md#sincronizar-com-o-pi). Do not merge it whole. A cherry-pick skips the commit hooks: run `make docs-guard ARGS="range origin/main..HEAD"` before pushing.
 - Keep `@earendil-works/*` workspace imports and the `pi` extension manifest format: renaming them makes every sync conflict.
 - Extend Pi's TUI, agent loop, providers and SDK instead of writing a second one ([ADR-001](docs/decisoes/001-pi-como-base.md)).
 
