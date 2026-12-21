@@ -55,6 +55,24 @@ documento incompleto no mesmo checkout não bloqueia o seu commit.
 
 A mensagem mostra arquivo e linha, nunca o valor. Falha do Git também bloqueia.
 
+`go run ./cmd/ciel-docguard commit-msg <arquivo>` exige o documento junto com o
+código. O [mapa do projeto](../contracts/README.md#mapa-do-projeto) indica quais
+documentos cobrem cada pasta alterada; ao menos um precisa estar no mesmo commit.
+Exemplo: mudar `internal/policy/policy.go` pede um documento que leva a esse
+arquivo ou à pasta dele. Se nenhum documento cobre a pasta, atualize o
+`CHANGELOG.md` da raiz ou do pacote.
+
+Testes, `plan/`, decisões, investigações e o roteiro não contam. Se a mudança não
+afeta quem lê a documentação, escreva o motivo na mensagem do commit:
+
+```text
+Docs-Impact: none - refatoração sem efeito externo
+```
+
+O Guardião confirma que o documento mudou, não que o texto está certo. O índice
+que ele usa fica em `.artifacts/docguard`, separado do histórico de `ciel_map`.
+Merges não passam por essa regra.
+
 ### Build local da CLI
 
 Após `npm ci --ignore-scripts`, use `make ciel` na primeira compilação e

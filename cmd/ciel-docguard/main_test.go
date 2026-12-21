@@ -99,3 +99,42 @@ func TestFailuresBlock(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	r.expect(1, "git", "", "pre-commit")
 }
+
+func (r repository) message(text string) string {
+	r.Helper()
+	r.put(".git/COMMIT_EDITMSG", text)
+	return ".git/COMMIT_EDITMSG"
+}
+
+func TestCommitMsgAsksForTheMappedDocument(t *testing.T) {
+	r := newRepository(t)
+	r.put("internal/x/gate.go", "package x\n")
+	r.put("docs/gate.md", "[gate](../internal/x/gate.go)\n")
+	r.git("add", "--", "internal", "docs")
+	r.git("commit", "--quiet", "-m", "gate")
+
+	r.put("internal/x/gate.go", "package x\n\nconst A = 1\n")
+	r.git("add", "--", "internal")
+	plain := r.message("fix: gate\n")
+	r.expect(1, "docs/gate.md", "", "commit-msg", plain)
+	r.expect(0, "", "", "commit-msg", r.message("fix: gate\n\nDocs-Impact: none - constante interna sem uso\n"))
+	// The document counts only when it is part of the commit.
+	r.put("docs/gate.md", "[gate](../internal/x/gate.go) with A\n")
+	r.expect(1, "docs/gate.md", "", "commit-msg", r.message("fix: gate\n"))
+	r.git("add", "--", "docs")
+	r.expect(0, "", "", "commit-msg", plain)
+	r.git("commit", "--quiet", "-m", "gate A")
+
+	r.git("rm", "--quiet", "--", "internal/x/gate.go")
+	r.expect(1, "internal/x", "", "commit-msg", plain)
+	r.git("reset", "--quiet", "--hard")
+	r.git("mv", "internal/x/gate.go", "internal/x/door.go")
+	r.expect(1, "docs/gate.md", "", "commit-msg", plain)
+
+	r.put(".git/MERGE_HEAD", r.git("rev-parse", "HEAD")+"\n")
+	r.expect(0, "", "", "commit-msg", plain)
+	if err := os.Remove(filepath.Join(r.dir, ".git/MERGE_HEAD")); err != nil {
+		t.Fatal(err)
+	}
+	r.expect(1, "missing", "", "commit-msg", "missing")
+}
