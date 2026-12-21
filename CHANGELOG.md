@@ -206,6 +206,10 @@ versão do pacote interno, não uma versão publicada do fork.
 
 ### Removed
 
+- Scripts de estatística, migração e reprodução herdados do Pi, sem uso no
+  Ciel, e a pasta `.pi/`. Os prompts `/is`, `/pr`, `/wr`, `/dup`, `/deslop` e
+  `/sa` agora ficam em `.ciel/prompts/` e são carregados neste repositório.
+  Os [nove pacotes herdados](docs/arquitetura/runtime-pi.md#pacotes-herdados) continuam necessários.
 - Aplicativos p2, p2-mac, p4, p4-mac e p4-windows; Chord, Durable, Evals,
   cliente remoto de Env, reservas Go `agent`, `provider`, `subagent` e `tui`
   e automações de distribuição, publicação e releases herdadas.
