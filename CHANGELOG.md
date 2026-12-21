@@ -178,8 +178,8 @@ versão do pacote interno, não uma versão publicada do fork.
 
 ### Fixed
 
-- Os testes de imagem e streaming do OpenRouter usam `z-ai/glm-5.3-flash`. O
-  `z-ai/glm-4.5v` saiu do catálogo e quebrava a verificação de tipos no CI.
+- Dois blocos de teste do OpenRouter foram removidos. Eles citavam `z-ai/glm-4.5v`,
+  que saiu do catálogo e quebrava a verificação de tipos no CI.
 - `serde_json` 1.0.157 no visualizador Bash e no daemon corrige três falhas de
   segurança (RUSTSEC-2026-0649, 0650 e 0659). O daemon também deixa o `serde`
   1.0.229, retirado do registro, e passa ao 1.0.230.
