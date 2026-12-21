@@ -76,6 +76,8 @@ test("installed modules must match the lockfile, except links and optional packa
 		"node_modules/x: 1.0.0, esperado 1.1.0",
 	]);
 	assert.equal(staleModules(lock, {}).length, 1);
+	const left = { "node_modules/x": { version: "1.1.0" }, "node_modules/old": { version: "9.0.0" } };
+	assert.deepEqual(staleModules(lock, left), ["node_modules/old: 9.0.0, fora do lockfile"]);
 });
 
 test("pins come from the files each tool reads, and mise.toml must agree with them", (t) => {
@@ -102,7 +104,7 @@ test("the command names each wrong or missing tool, without a stack trace", (t) 
 	const result = run(project(t, { ...want, node }), { ...rest, go: "go1.28.0" });
 	assert.equal(result.status, 1);
 	assert.match(result.stderr, /go: 1\.28\.0, esperado 1\.27\.5/);
-	assert.match(result.stderr, /rust: não encontrado, esperado 1\.100\.1.*rustup toolchain install 1\.100\.1/);
+	assert.match(result.stderr, /rust: não encontrado nem baixado, esperado 1\.100\.1.*rustup toolchain install 1\.100\.1/);
 	assert.doesNotMatch(result.stderr, /\n\s+at /);
 });
 
@@ -119,9 +121,27 @@ test("the review of the pins expires after 30 days, and a bad or future date cou
 	assert.equal(reviewProblem("2026-12-21", "2026-12-21"), undefined);
 	assert.equal(reviewProblem("2026-12-21", "2027-01-20"), undefined);
 	assert.match(reviewProblem("2026-12-21", "2027-01-21"), /make toolchain-review/);
-	for (const reviewed of ["2027-02-01", "ontem", undefined]) {
+	for (const reviewed of ["2027-02-01", "ontem", undefined, "2026-12-1", "Dec 20 2026", "2026-12-20T10:00:00", "2026-11-31"]) {
 		assert.match(reviewProblem(reviewed, "2026-12-21"), /make toolchain-review/);
 	}
+});
+
+test("the push warns, without blocking, in the last week of the review", (t) => {
+	const day = (ago) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+	const fresh = (ago) => {
+		const root = project(t, want, { "scripts/toolchain-review.json": JSON.stringify({ reviewed: day(ago) }) });
+		return spawnSync(process.execPath, [script, "--fresh"], { cwd: root, encoding: "utf8" });
+	};
+	assert.deepEqual([fresh(20).status, fresh(20).stderr], [0, ""]);
+	assert.equal(fresh(25).status, 0);
+	assert.match(fresh(25).stderr, /aviso.*make toolchain-review/);
+	assert.equal(fresh(32).status, 1);
+});
+
+test("a Go that cannot be found or downloaded is explained", (t) => {
+	const { go, ...rest } = tools;
+	const result = run(project(t, { ...want, node }), rest);
+	assert.match(result.stderr, /go: não encontrado nem baixado, esperado 1\.27\.5/);
 });
 
 /** The upstream release lists, with the given newest versions. */

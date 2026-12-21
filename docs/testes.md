@@ -45,7 +45,8 @@ também bloqueia a compilação.
 
 As versões fixadas vencem em 30 dias. `make toolchain-review` consulta as listas
 oficiais de Go, Node e Rust e renova a data só se nenhuma versão estiver
-atrasada. Vencido o prazo, o push e o CI param; compilar e testar na sua máquina
+atrasada, gravando-a em `scripts/toolchain-review.json`. Na última semana, o push
+mostra um aviso. Vencido o prazo, o push e o CI param; compilar e testar na sua máquina
 continua funcionando, inclusive sem rede. Para atualizar, mude o número no
 arquivo da tabela e no `mise.toml`, instale a versão e rode a revisão de novo.
 
@@ -58,7 +59,7 @@ Cada linguagem trava as dependências no próprio lockfile:
 | --- | --- | --- |
 | Go | `go.sum` | `go mod verify` e `go mod tidy -diff` |
 | Rust | [`Cargo.lock` do daemon](../packages/env/daemon/Cargo.lock) e [do visualizador](../cmd/ciel-bash-view/Cargo.lock) | `--locked` em todo `cargo` |
-| Node.js | `package-lock.json` e [`install-lock/`](../packages/coding-agent/install-lock/package-lock.json) | `npm ci --ignore-scripts` e `make toolchain` |
+| Node.js | `package-lock.json` e [`install-lock/`](../packages/coding-agent/install-lock/package-lock.json) | `npm ci --ignore-scripts`; `make toolchain` confere o primeiro e `npm run check`, o segundo |
 | Bun, só em outros projetos | `bun.lock` | `bun install --frozen-lockfile` |
 
 O [`.npmrc`](../.npmrc) usa `engine-strict`: o npm recusa um pacote que não aceita o Node instalado.

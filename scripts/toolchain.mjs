@@ -53,20 +53,27 @@ export function mismatches(pinned, found) {
 }
 
 /**
- * The npm modules that are missing or have another version than in the lockfile. Both arguments are the `packages`
- * field of a lockfile. Links are workspaces; optional packages are often for other platforms.
+ * The npm modules that are missing, have another version than in the lockfile, or are no longer in it. Both arguments
+ * are the `packages` field of a lockfile. Links are workspaces; optional packages are often for other platforms.
  */
 export function staleModules(lock, installed) {
-	return Object.entries(lock)
+	const wrong = Object.entries(lock)
 		.filter(([path, entry]) => path.includes("node_modules/") && !entry.link && !entry.optional && !entry.devOptional)
 		.filter(([path, entry]) => installed[path]?.version !== entry.version)
 		.map(([path, entry]) => `${path}: ${installed[path]?.version ?? "ausente"}, esperado ${entry.version}`);
+	const left = Object.entries(installed)
+		.filter(([path]) => !lock[path])
+		.map(([path, entry]) => `${path}: ${entry.version}, fora do lockfile`);
+	return [...wrong, ...left];
 }
 
 /** Why the last review no longer counts, or undefined. Both dates are YYYY-MM-DD. */
 export function reviewProblem(reviewed, today) {
-	const days = (Date.parse(today) - Date.parse(reviewed)) / 86_400_000;
-	if (days >= 0 && days <= REVIEW_DAYS) return undefined;
+	const start = Date.parse(reviewed);
+	// Date.parse accepts other formats and days such as November 31, so the date must come back unchanged.
+	const valid = !Number.isNaN(start) && new Date(start).toISOString().slice(0, 10) === reviewed;
+	const days = (Date.parse(today) - start) / 86_400_000;
+	if (valid && days >= 0 && days <= REVIEW_DAYS) return undefined;
 	return `a revisão das versões fixadas (${reviewed ?? "sem data"}) não vale em ${today}: o prazo é de ${REVIEW_DAYS} dias. Rode: make toolchain-review`;
 }
 
@@ -114,6 +121,9 @@ function output(command, ...args) {
 	return result.status === 0 ? result.stdout.trim() : undefined;
 }
 
+// Under make, go and rustup fetch the pinned version by themselves, so no answer can also mean a failed download.
+const missing = (tool) => (tool === "go" || tool === "rust" ? "não encontrado nem baixado" : "não encontrado");
+
 function problems(root) {
 	const pinned = pins(root);
 	const found = {
@@ -124,7 +134,7 @@ function problems(root) {
 		...(pinned.bun && { bun: output("bun", "--version") }),
 	};
 	const wrong = mismatches(pinned, found).map(
-		(entry) => `${entry.tool}: ${entry.found ?? "não encontrado"}, esperado ${entry.expected}. Corrija com: ${entry.fix}`,
+		(entry) => `${entry.tool}: ${entry.found ?? missing(entry.tool)}, esperado ${entry.expected}. Corrija com: ${entry.fix}`,
 	);
 	const packages = (name) => JSON.parse(readFileSync(join(root, name), "utf8")).packages;
 	const installed = "node_modules/.package-lock.json";
@@ -153,6 +163,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
 			const file = join(root, REVIEW_FILE);
 			const reviewed = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).reviewed : undefined;
 			found = [reviewProblem(reviewed, today)].filter(Boolean);
+			const nextWeek = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
+			if (found.length === 0 && reviewProblem(reviewed, nextWeek)) {
+				console.error("[toolchain] aviso: a revisão das versões vence em até 7 dias. Rode: make toolchain-review");
+			}
 		} else found = problems(root);
 	} catch (error) {
 		found = [error.message];

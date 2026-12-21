@@ -27,4 +27,4 @@ Cada versão fica no arquivo que a própria ferramenta lê: `go.mod`, `packages/
 
 ## Verificação e limite
 
-Os testes cobrem versão antiga, nova, de pré-lançamento e ausente, e módulos fora do lockfile. Veja o [guia](../testes.md#versões-fixadas). `go` ou `cargo` chamados fora do `make` não passam pela trava. O `devEngines` do npm é uma camada extra, sem teste próprio.
+Os testes cobrem versão antiga, nova, de pré-lançamento e ausente, e módulos fora do lockfile. Veja o [guia](../testes.md#versões-fixadas). `go` ou `cargo` chamados fora do `make` não passam pela trava. O `devEngines` do npm é uma camada extra, sem teste próprio. Ainda não há `mise.lock`, então o `mise` instala as versões exatas sem conferi-las com um checksum versionado.
