@@ -792,7 +792,9 @@ describe("Ciel modes", () => {
 
 	it("replaces the composed Astra profile on the wire across switches, compaction and cold resume", async () => {
 		const sessions = join(home, "sessions");
-		const models = ["gateway/gpt-6.3-astra-fast", "gpt-6", "claude-opus-5-5", "other"].map((id) => ({ id }));
+		const models = ["gateway/gpt-6.3-astra-fast", "gpt-6", "claude-opus-5-5", "claude-opus-4-8", "other"].map(
+			(id) => ({ id }),
+		);
 		h = await createHarness({
 			sessionManager: SessionManager.create(home, sessions),
 			models,
@@ -813,15 +815,13 @@ describe("Ciel modes", () => {
 		expect(h.eventsOfType("ciel_status").at(-1)?.text).toContain("Perfis ativos: models/gpt.md, models/gpt-astra.md");
 		const astra = await capture();
 		expect(astra).toMatch(/trace a concrete case[\s\S]+Distinguish requests to act/);
-		await h.session.setModel(h.models[1]);
-		const gpt = await capture();
-		expect(gpt).toContain("trace a concrete case");
-		expect(gpt).not.toContain("Distinguish requests to act");
-		await h.session.setModel(h.models[2]);
-		const claude = await capture();
-		expect(claude).toContain("surrounding code");
-		expect(claude).not.toContain("trace a concrete case");
+		for (const model of h.models.slice(1, 3)) {
+			await h.session.setModel(model);
+			expect(await capture()).toBe(astra);
+		}
 		await h.session.setModel(h.models[3]);
+		expect(await capture()).toContain("surrounding code");
+		await h.session.setModel(h.models[4]);
 		expect(await capture()).toBeFalsy();
 		await h.session.setModel(h.models[0]);
 		expect(await capture()).toBe(astra);

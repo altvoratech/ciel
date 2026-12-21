@@ -67,6 +67,8 @@
 - Consolidated the A/B tool variants into one implementation each: `ask_question` absorbs `question`, `tasklist` absorbs `todo`, and planning is a single mode.
 - The reply language comes from the system locale in the `environment` section instead of an instruction to infer it from the request.
 - With `CIEL_GO_READERS=1`, persisted Ciel sessions select `ciel_history` and `ciel_metrics` with the default readers. An unavailable or invalid manifest no longer prevents startup.
+- Claude 5+ and GPT 6+ use the combined GPT and Astra instructions. Unversioned aliases keep their previous family rules. The footer shows the active profile, not the model identity.
+- The default `<tools>` section now lists all directly declared tools, including Go readers and MCP tools without a `promptSnippet`. Hidden tools remain unlisted.
 
 ### Fixed
 

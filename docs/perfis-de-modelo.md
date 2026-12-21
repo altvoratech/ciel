@@ -1,5 +1,36 @@
 # Perfis de modelo do Ciel
 
+## Seleção atual
+
+Claude a partir da geração 5 e GPT a partir da 6 usam o mesmo complemento:
+`models/gpt.md` seguido de `models/gpt-astra.md`. O corte considera a versão
+principal, não a revisão: Opus 4.8 usa `models/claude.md`, Opus 5.5 e GPT 6.2
+Sol usam os dois arquivos. Sem geração explícita, mantém-se a seleção por
+família e a exceção de GPT Astra. A variante exibida no status identifica o
+modelo; o rodapé identifica o perfil ativo. A regra não comprova regressão
+entre gerações. Os ensaios abaixo registram as configurações da época.
+
+## Observações exploratórias e próximo ensaio
+
+No pedido aberto “analise o atual estado do ciel”, alguns modelos resumiram o
+roadmap e o Git; outros cruzaram medições, código e testes. Com o complemento
+GPT + Astra, uma execução do Opus 5.5 reproduziu três falhas de testes de modos
+com `CIEL_GO_READERS=1`. Sem a variável, os 85 testes selecionados passaram.
+Isso mostra uma dependência do ambiente, não que o perfil causou a descoberta.
+
+Não houve controle de todas as variáveis: mudaram o checkout, o esforço e as
+regras de execução entre Ciel e OMP. Na comparação entre Opus 4.8 e 5.5, um
+prefixo `│` antes de `analise` impediu a inclusão de `ciel-analysis-tools` no
+pedido do 4.8. A escolha por geração é uma hipótese de trabalho.
+
+Na etapa 7.3, repetir o pedido literal em sessões independentes, com revisão,
+modelo, esforço e ferramentas fixos. Comparar as seções efetivamente enviadas.
+Separar o efeito do perfil do efeito da lista em `<tools>`: a lista agora inclui
+nomes sem resumo, inclusive leitores Go e MCP, sem alterar as declarações nem
+exigir um inventário na resposta. Avaliar conclusões verificadas, omissões,
+tempo e custo, não apenas o número de chamadas. Manter exports de sessões fora
+do repositório público.
+
 ## Auditoria da base (49089f1a6)
 
 O OpenCode de referência substitui o primeiro bloco para GPT e Astra e acrescenta instruções para Claude (`packages/core/src/plugin/optimize.ts`). O Ciel já contém as regras abaixo fora do perfil. Importar um prompt completo duplicaria regras e poderia contrariar o modo ativo.

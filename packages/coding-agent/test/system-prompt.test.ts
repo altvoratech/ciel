@@ -178,15 +178,25 @@ describe("buildSystemPrompt", () => {
 			expect(prompt).toContain("- dynamic_tool: Run dynamic test behavior");
 		});
 
-		test("omits custom tools from available tools section when promptSnippet is not provided", () => {
-			const prompt = buildSystemPrompt({
-				selectedTools: ["read", "dynamic_tool"],
-				contextFiles: [],
-				skills: [],
+		test("lists declared tools in order, including Ciel and MCP tools without snippets", () => {
+			const { tools } = buildSystemPromptSections({
+				selectedTools: ["read", "ciel_history", "hidden_tool", "ciel_metrics", "mcp__docs__search"],
+				hiddenTools: ["hidden_tool"],
+				toolSnippets: { read: "Read files" },
 				cwd: process.cwd(),
 			});
 
-			expect(prompt).not.toContain("dynamic_tool");
+			expect(tools).toBe(
+				[
+					"<tools>",
+					"- read: Read files",
+					"- ciel_history",
+					"- ciel_metrics",
+					"- mcp__docs__search",
+					"Use the tool declarations for descriptions and exact parameters.",
+					"</tools>",
+				].join("\n"),
+			);
 		});
 	});
 
