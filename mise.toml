@@ -1,0 +1,11 @@
+# Installs the pinned toolchain. scripts/toolchain.mjs refuses a version here that differs from go.mod,
+# packages/env/daemon/rust-toolchain.toml or package.json.
+min_version = "2026.11.10"
+
+[settings]
+lockfile = true
+
+[tools]
+node = "24.22.0"
+go = "1.27.5"
+rust = "1.100.1"

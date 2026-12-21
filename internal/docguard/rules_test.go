@@ -18,7 +18,7 @@ func paths(findings []Finding, block bool) []string {
 }
 
 func TestRootAcceptsOnlyListedNames(t *testing.T) {
-	index := []string{"AGENTS.md", "README.md", "go.mod", "docs/uso.md", "internal/x/x.go", ".husky/pre-commit"}
+	index := []string{"AGENTS.md", "README.md", "go.mod", "mise.toml", "mise.lock", "docs/uso.md", "internal/x/x.go", ".husky/pre-commit"}
 	if got := Root(index); got != nil {
 		t.Fatalf("%+v", got)
 	}

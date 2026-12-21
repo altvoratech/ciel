@@ -13,7 +13,7 @@ import (
 var (
 	rootFiles = []string{
 		".gitattributes", ".gitignore", ".npmrc", "AGENTS.md", "CHANGELOG.md", "LICENSE", "Makefile", "README.md",
-		"biome.json", "go.mod", "go.sum", "package-lock.json", "package.json", "test.sh", "tsconfig.base.json",
+		"biome.json", "go.mod", "go.sum", "mise.lock", "mise.toml", "package-lock.json", "package.json", "test.sh", "tsconfig.base.json",
 		"tsconfig.json", "vitest.base.ts", "vitest.config.ts", "vitest.shared-setup.ts", "vitest.support-hooks.ts",
 	}
 	rootDirs = []string{".ciel", ".github", ".husky", "cmd", "contracts", "docs", "internal", "packages", "plan", "scripts", "testdata", "web"}

@@ -38,6 +38,22 @@ preparados, `make verify` reúne `verify-cli` e `test-web`.
 em cerca de 0,1 segundo. Para usar o Ciel já compilado, basta Node.js 22.19+.
 [Por que a versão é exata](decisoes/010-versoes-fixadas.md).
 
+O [`mise`](https://mise.jdx.dev) é opcional e instala Go, Rust e Node de uma vez:
+`mise install` lê [`mise.toml`](../mise.toml). Com `nvm` e `rustup` nas mesmas
+versões, ele não é necessário. Um `mise.toml` diferente dos arquivos acima
+também bloqueia a compilação.
+
+Cada linguagem trava as dependências no próprio lockfile:
+
+| Linguagem | Lockfile | Trava |
+| --- | --- | --- |
+| Go | `go.sum` | `go mod verify` e `go mod tidy -diff` |
+| Rust | [`Cargo.lock` do daemon](../packages/env/daemon/Cargo.lock) e [do visualizador](../cmd/ciel-bash-view/Cargo.lock) | `--locked` em todo `cargo` |
+| Node.js | `package-lock.json` e [`install-lock/`](../packages/coding-agent/install-lock/package-lock.json) | `npm ci --ignore-scripts` e `make toolchain` |
+| Bun, só em outros projetos | `bun.lock` | `bun install --frozen-lockfile` |
+
+O [`.npmrc`](../.npmrc) usa `engine-strict`: o npm recusa um pacote que não aceita o Node instalado.
+
 ### Web pausada
 
 A web está pausada e fora do CI. Hoje `make test-web` falha: enquanto uma
