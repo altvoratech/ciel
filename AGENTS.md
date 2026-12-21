@@ -95,7 +95,7 @@ If rebase conflicts occur:
 
 ## Issues and PRs
 
-See `CONTRIBUTING.md` for how to report problems and submit changes.
+See `.github/CONTRIBUTING.md` for how to report problems and submit changes.
 
 When reviewing PRs:
 

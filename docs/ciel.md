@@ -30,7 +30,7 @@ O [SDK](../packages/coding-agent/src/core/sdk.ts) monta a sessão. Só a
 do JSONL via `SessionManager`. [State](../internal/session/state.go) é a visão pública
 para clientes Go. Política, mapa e executor iniciam sob demanda e podem sobreviver
 à chamada. [ciel-bash-view](../packages/coding-agent/src/core/bash-view.ts) termina
-após analisar o script. [Testes e medições](../TESTING.md) · [Próxima tarefa](../TODO.md).
+após analisar o script. [Testes e medições](testes.md) · [Próxima tarefa](roteiro.md).
 
 O [índice por componente](arquitetura/README.md) liga implementação, testes e
 [decisões](decisoes/README.md). O [inventário histórico](auditoria-documental.md)
@@ -72,7 +72,7 @@ reutiliza catálogos locais. Não há canal de distribuição do Ciel. O catálo
 remoto de modelos e o visualizador de `/share` ainda usam serviços do Pi por
 padrão. Ao consultar o catálogo, o Ciel mantém sua identificação no
 `User-Agent` e informa a versão compatível do Pi em `pi-version`. Veja a
-[comparação dos builds e do tamanho do checkout](../TESTING.md#base-reduzida).
+[comparação dos builds e do tamanho do checkout](testes.md#base-reduzida).
 
 Para quem já configurou um manifesto próprio, `CIEL_VERSION_URL` aceita
 `version` e, opcionalmente, `packageName` e `note`. `CIEL_SKIP_VERSION_CHECK=1`
@@ -84,7 +84,7 @@ depende de `CIEL_SELF_UPDATE_COMMAND` ou `selfUpdateCommand` no perfil global.
 O Ciel estende a TUI, o ciclo do agente e os provedores do Pi em TypeScript
 sobre Node.js. A sessão coordena também a delegação de tarefas. Go oferece
 serviços locais e Rust executa operações nativas. A linguagem de um componente
-só muda para resolver uma limitação demonstrada. O [TODO](../TODO.md)
+só muda para resolver uma limitação demonstrada. O [TODO](roteiro.md)
 registra as responsabilidades e os critérios de evolução.
 
 ```text
@@ -517,7 +517,7 @@ libera suas conexões. Só o pai grava o lote no JSONL; a TUI recupera o
 progresso final e as respostas desse registro, mesmo com a ferramenta
 desativada na retomada. [Contrato e limites](../contracts/README.md#delegação).
 
-No [ensaio local](../TESTING.md#ensaio-da-fase-7), as duas tarefas leram
+No [ensaio local](testes.md#ensaio-da-fase-7), as duas tarefas leram
 1.202 caracteres e o pai recebeu 302. O pedido solo leu os mesmos 1.202
 caracteres diretamente e terminou antes. Para avaliar a delegação, compare
 o trabalho do conjunto e confira os eventos `subagent` em `ciel metrics`.
@@ -586,7 +586,8 @@ O HTML completo ainda contém a mensagem original.
 O `/export` gera a transcrição completa em HTML e **↓ JSONL**. O resumo
 para revisão é o `/digest`, que chama o mesmo
 [gerador Go](../internal/digest/session.go) que `ciel digest`, passando o
-diretório do arquivo, o ID da sessão e a entrada selecionada. Depois de
+diretório do arquivo, o ID da sessão e a entrada selecionada. O HTML fica em
+`exports/`, na pasta do projeto no perfil, com acesso só do usuário. Depois de
 navegar com `/tree`, essa entrada pode ser diferente da última gravada.
 
 ```sh
@@ -701,7 +702,7 @@ identidade, tamanho, mtime e ctime antes de reutilizar dados. Sem monitoramento
 confiável, volta a conferir o conteúdo. A sessão recebe só a página solicitada.
 
 Para um caminho conhecido, prefira `read` ou `grep`. Na
-[comparação local](../TESTING.md#investigação-em-implementação), `trace` economizou
+[comparação local](testes.md#investigação-em-implementação), `trace` economizou
 uma chamada ao seguir imports, mas não reduziu o tempo total. Antes, o mapa
 listava `packages/env/daemon/src/text.rs` sem ligá-lo a `main.rs`. Agora o
 parser Rust reconhece `mod text;`, módulos declarados dentro de `mod a { … }`,
@@ -758,7 +759,7 @@ primeiros 50 KiB mais dois bytes para decidir o truncamento. A ponte foi mais
 rápida na [comparação de 8 MiB](../scripts/ciel-read-contract.mjs) em Linux.
 Node é o padrão. O ganho e a equivalência são avaliados por ferramenta no
 Linux, independentemente da validação do PowerShell no Windows. Consulte os
-[contratos](../contracts/README.md) e as [medições](../TESTING.md).
+[contratos](../contracts/README.md) e as [medições](testes.md).
 
 Trad, Project Map e Ciel Export servem de referência para testes, filas,
 indexação e privacidade. Assim como `ciel-pi` e `ciel-omp`, são projetos

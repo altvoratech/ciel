@@ -2,7 +2,7 @@
 
 O Ciel executa ferramentas com as permissões do usuário que iniciou a CLI.
 O perfil `~/.ciel/agent/` separa credenciais e sessões das do Pi, mas não
-isola o processo do sistema operacional. O [avaliador Go](internal/policy/)
+isola o processo do sistema operacional. O [avaliador Go](../internal/policy/)
 é obrigatório nas chamadas mediadas pela sessão, inclusive com `--no-extensions`.
 
 ## Alcance da política
@@ -57,13 +57,13 @@ Use `/ciel permissoes` para consultar e `/ciel revogar <id>` ou
 também nos ramos que o herdaram. A cópia do JSONL em outro caminho não traz
 permissões. Proteja o perfil e o arquivo original da sessão.
 
-Clientes [RPC](packages/coding-agent/docs/rpc-extension-ui.md#approval) devem
+Clientes [RPC](../packages/coding-agent/docs/rpc-extension-ui.md#approval) devem
 usar `method: "approval"` e `toolName` para identificar o pedido. O texto do
 título, dos botões e das respostas livres não concede permissão.
 
 ## Índice e notas locais
 
-Os [leitores Go opcionais](docs/arquitetura/ferramentas-nativas.md) expõem
+Os [leitores Go opcionais](../docs/arquitetura/ferramentas-nativas.md) expõem
 metadados de sessões e consumo do projeto ao agente, inclusive em Análise.
 Consulta local não significa que o resultado ficará só no computador:
 ele pode entrar na próxima requisição. `ciel_metrics` agrega todos os ramos;
@@ -122,7 +122,7 @@ mensagem ainda contata o provedor configurado.
 ## Servidor local
 
 `ciel-server` escuta em `127.0.0.1` e oferece o webchat, a [API de conversas
-e aprovações](web/contract/routes.md) e `GET /healthz`. Abra a URL exata
+e aprovações](../web/contract/routes.md) e `GET /healthz`. Abra a URL exata
 impressa pelo servidor. A verificação de `Host` e origem restringe requisições
 do navegador, mas o servidor ainda não autentica o cliente. Outros processos
 com acesso à porta local podem ler conversas, enviar pedidos e responder a

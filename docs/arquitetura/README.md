@@ -11,4 +11,4 @@ Comece pelo [fluxo de execução](../ciel.md). Este índice separa responsabilid
 - [Protocolos](protocolos.md): quem inicia o processo, quem decide e qual dado atravessa a fronteira.
 - [Observabilidade](observabilidade.md): que evidência coletar e o que ela não prova.
 
-Para operar, use o [guia](../uso.md). Para formatos, consulte os [contratos](../../contracts/README.md); para limites, [segurança](../../SECURITY.md); para reproduzir, [testes](../../TESTING.md). O [roteiro](../../TODO.md) separa entregas e pendências. Veja também [decisões](../decisoes/README.md), [investigações](../investigacoes/README.md) e [levantamento histórico](../auditoria-documental.md).
+Para operar, use o [guia](../uso.md). Para formatos, consulte os [contratos](../../contracts/README.md); para limites, [segurança](../../.github/SECURITY.md); para reproduzir, [testes](../testes.md). O [roteiro](../roteiro.md) separa entregas e pendências. Veja também [decisões](../decisoes/README.md), [investigações](../investigacoes/README.md) e [levantamento histórico](../auditoria-documental.md).

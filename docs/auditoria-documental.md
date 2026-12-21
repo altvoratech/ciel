@@ -50,8 +50,8 @@ Amostra dirigida às lacunas do 010. Critério: uma resposta explícita no guia 
 |---|---|---|
 | Como ativar e verificar os dois leitores? | Plano de regressão e script separados | [Catálogo](arquitetura/ferramentas-nativas.md) |
 | Toda aprovação é de uso único? | Changelog contradizia segurança | [Descrição corrigida](../CHANGELOG.md) |
-| Quando o ensaio interrompe por custo? | Só entre sessões no guia | [Verificação periódica e limite](../TESTING.md#ensaio-da-fase-7) |
-| O que o replay mediu? | Números no teste | [Cenário e contagens](../TESTING.md#governança-e-aprovações) |
+| Quando o ensaio interrompe por custo? | Só entre sessões no guia | [Verificação periódica e limite](testes.md#ensaio-da-fase-7) |
+| O que o replay mediu? | Números no teste | [Cenário e contagens](testes.md#governança-e-aprovações) |
 | Por que o editor encerrava o processo? | Comportamento final documentado, causa dispersa | [Causa e regressão](decisoes/005-transicoes-de-modo.md) |
 | Uma leitura de skill é obrigatória? | Proposta misturada à investigação | [Situação e hipótese](investigacoes/skillgate-guardian.md) |
 | Um cliente nativo substitui o motor? | Estudos e planos separados | [SDK e fronteiras](investigacoes/oh-my-pi-sdk.md) |

@@ -25,10 +25,10 @@ versão do pacote interno, não uma versão publicada do fork.
   o cliente encerra a conexão sem reenviar a mensagem.
 - `ciel-server` com `GET /healthz` em endereço local e encerramento controlado.
 - Avaliador Go por sessão para terminal, impressão e RPC, inclusive sem extensões.
-  A aprovação comum vale uma vez; [concessões de diretório](SECURITY.md#confiança-perguntas-e-aprovações)
+  A aprovação comum vale uma vez; [concessões de diretório](.github/SECURITY.md#confiança-perguntas-e-aprovações)
   podem ser reutilizadas por `write` e `edit` elegíveis no ramo. Recusas acompanham o ramo e podem ser reabertas
   com `/ciel reabrir <id>`.
-- [Verificação integrada](TESTING.md) com provedor simulado, testes de concorrência
+- [Verificação integrada](docs/testes.md) com provedor simulado, testes de concorrência
   e falhas, cobertura Go e comparação da leitura TypeScript com o daemon Rust.
 - [Fundação do fork](https://github.com/altvoratech/ciel/commit/3d0a68f3d081326c164abd6a34c57adc5e55d5d7):
   identidade Ciel, perfil `~/.ciel/agent/`, configuração `.ciel` por projeto
@@ -82,7 +82,7 @@ versão do pacote interno, não uma versão publicada do fork.
 - `ciel_map` reconhece declarações de módulos Rust como `mod text;` e mostra
   os arquivos na ordem do caminho encontrado por `trace`.
 - `make verify-cli` verifica a CLI sem instalar a web. `npm run investigate`
-  compara leituras, mapa e delegação em [14 sessões offline](TESTING.md#ensaio-da-fase-7).
+  compara leituras, mapa e delegação em [14 sessões offline](docs/testes.md#ensaio-da-fase-7).
   O modo `--live` exige perfil temporário, modelo, esforço, prazo e limiar de custo verificado durante e entre sessões.
 
 - `/model` oferece `gpt-6.3-astra-fast` em OpenAI e OpenAI Codex. A opção
@@ -90,6 +90,11 @@ versão do pacote interno, não uma versão publicada do fork.
 
 ### Changed
 
+- `/digest` salva o HTML na pasta do projeto no perfil, e não mais no diretório
+  de trabalho. `ciel digest --dir` e `/export` não mudam.
+- Os guias saíram da raiz: [testes](docs/testes.md) e [roteiro](docs/roteiro.md)
+  em `docs/`; [contribuição](.github/CONTRIBUTING.md) e
+  [segurança](.github/SECURITY.md) em `.github/`.
 - O README ficou restrito a apresentação, instalação e comandos essenciais. A
   referência completa de uso está em [docs/uso.md](docs/uso.md).
 - `make build` gera a entrada principal em `.artifacts/ciel`. Sem argumentos,
@@ -106,11 +111,11 @@ versão do pacote interno, não uma versão publicada do fork.
 - O Ciel monta as [instruções internas](docs/ciel.md#modos-e-contexto) em inglês
   por modo, família e ferramentas disponíveis. Os diálogos locais usam português
   e o modelo recebe a orientação de seguir o idioma do usuário. Nos [18 cenários
-  offline](TESTING.md#prompts-de-sistema), o total de caracteres caiu 20,7%.
+  offline](docs/testes.md#prompts-de-sistema), o total de caracteres caiu 20,7%.
 - Análise e Planejamento ativam `ls`, `find` e `grep`. Antes, sem o shell, o agente
   ficava só com `read` e não conseguia listar pastas nem buscar no projeto.
 - O executor Go/Rust conta e seleciona texto no daemon com `readText`. No
-  [ensaio de 8 MiB](TESTING.md#leitura-e-executor-rust), a mediana caiu de
+  [ensaio de 8 MiB](docs/testes.md#leitura-e-executor-rust), a mediana caiu de
   25,3 ms para 2,7–3,5 ms. Node continua sendo o padrão.
 - O terminal resume as skills em uma linha e o modelo pode buscá-las sob
   demanda por padrão. `CIEL_SKILLS_MODE=index` inclui nomes e descrições;

@@ -300,7 +300,7 @@ reconstruídos pelos ancestrais disponíveis. Uma intenção de modo pendente n�
 é copiada. Na mesma sessão, voltar para antes de uma concessão a torna inativa;
 retomar um descendente ou compactar não a revoga. Outra sessão ou arquivo não
 herda a autoridade do registro privado, mesmo com mensagens idênticas. Consulte
-[os limites de segurança](../SECURITY.md#confiança-perguntas-e-aprovações).
+[os limites de segurança](../.github/SECURITY.md#confiança-perguntas-e-aprovações).
 
 **O que não muda:** os comandos não isolam o diretório nem desfazem edições.
 Com `CIEL_GIT_CHECKPOINT=1`, um fork anterior à mensagem pode oferecer uma
@@ -376,8 +376,10 @@ a nota não apaga mensagens já enviadas. Veja o [contrato das consultas](../con
 
 ## Digest da sessão
 
-No terminal interativo, `/digest` cria `digest-*.html` na raiz do projeto
-(o diretório de trabalho da sessão, não a pasta das sessões) e mostra o caminho. O arquivo é o mesmo visualizador do `/export` — conversa
+No terminal interativo, `/digest` cria `digest-*.html` na pasta privada do
+projeto no perfil, `~/.ciel/agent/projects/<hash>/exports/`, e mostra o caminho.
+Nada é gravado no diretório de trabalho. Para escolher outra pasta, use
+`ciel digest --html --dir <pasta>`. O arquivo é o mesmo visualizador do `/export` — conversa
 completa, árvore de ramos e busca — com a camada digest: métricas do ramo,
 turnos com resultado, alertas do Guardian e botões que baixam o diálogo
 filtrado em Markdown ou o relatório em JSON.
@@ -422,11 +424,11 @@ mostra a linha que motivou a pergunta. Veja as [regras](ciel.md#evolução-por-c
 
 `ciel prompt` e `-p` podem reutilizar uma concessão válida, mas bloqueiam ações que ainda exigem aprovação. A política também
 vale com `--no-extensions`. Se o avaliador estiver ausente, rode `make build`
-na raiz do checkout. Consulte os [limites de confiança](../SECURITY.md).
+na raiz do checkout. Consulte os [limites de confiança](../.github/SECURITY.md).
 
 ## Executor nativo experimental
 
-Com [Rust e Cargo](../TESTING.md) instalados, compile o executor e selecione as
+Com [Rust e Cargo](testes.md) instalados, compile o executor e selecione as
 ferramentas que devem usá-lo:
 
 ```sh
@@ -443,7 +445,7 @@ sendo Node.js. O Bash do modelo tem prazo de 600 segundos; ajuste com
 estado local e compara commits com a consulta anterior no mesmo ramo. Requer
 uma sessão ociosa em Implementação, projeto confiável e Bash ativo.
 Para habilitar a ferramenta privilegiada no terminal local, configure
-[a autenticação do sistema](../SECURITY.md#operações-privilegiadas) e use
+[a autenticação do sistema](../.github/SECURITY.md#operações-privilegiadas) e use
 `ciel --tools +secure_sudo`.
 
 ## Onde ficam os dados
@@ -458,4 +460,4 @@ Para habilitar a ferramenta privilegiada no terminal local, configure
 
 O perfil é próprio. O Ciel não importa automaticamente as credenciais do Pi.
 Veja [configuração e provedores](../packages/coding-agent/README.md) e
-[permissões de execução](../SECURITY.md).
+[permissões de execução](../.github/SECURITY.md).

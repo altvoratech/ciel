@@ -10,9 +10,9 @@
 <p align="center">
   <a href="#primeiros-passos">Primeiros passos</a> ·
   <a href="docs/uso.md">Guia de uso</a> ·
-  <a href="TESTING.md">Testes</a> ·
+  <a href="docs/testes.md">Testes</a> ·
   <a href="docs/ciel.md">Arquitetura</a> ·
-  <a href="TODO.md">Roadmap</a> ·
+  <a href="docs/roteiro.md">Roadmap</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
@@ -28,7 +28,7 @@ checkout compilado, sem servidor HTTP e sem instalar o Pi.
 - **Três modos:** Análise e Planejamento só leem; Implementação edita e executa.
 - **Aprovações:** uma política em Go avalia as operações do agente e pede
   confirmação nas que podem causar perda. Ela não isola o processo: veja os
-  [limites de segurança](SECURITY.md).
+  [limites de segurança](.github/SECURITY.md).
 - **Planos:** salve, revise e execute um plano por etapas, com acompanhamento.
 - **Mapa do projeto:** descubra quem usa um arquivo e o que uma mudança afeta.
 - **Histórico local:** navegue pelos ramos da conversa, consulte o consumo e
@@ -38,7 +38,7 @@ checkout compilado, sem servidor HTTP e sem instalar o Pi.
 ## Primeiros passos
 
 Você precisa de **Go 1.27.5+** com CGO e compilador C, **Node.js 22.19+**,
-[Rust e Cargo](TESTING.md#preparar-o-checkout), Git, npm e GNU Make.
+[Rust e Cargo](docs/testes.md#preparar-o-checkout), Git, npm e GNU Make.
 O primeiro build baixa os catálogos de modelos.
 
 ```sh
@@ -127,12 +127,12 @@ mapa e executor podem ficar ativos entre chamadas. Já
 [ciel-bash-view](cmd/ciel-bash-view/src/main.rs) termina após analisar o script.
 O [Makefile](Makefile) compila os binários, incluindo o [daemon local](packages/env/daemon/);
 o [manifesto](package.json) define os oito pacotes TypeScript do build.
-O webchat está pausado e é opcional. [Prioridade atual](TODO.md).
+O webchat está pausado e é opcional. [Prioridade atual](docs/roteiro.md).
 
 ## Webchat local
 
 O desenvolvimento da interface web está pausado. A autenticação do cliente
-local continua pendente. Veja os [limites atuais](SECURITY.md#servidor-local).
+local continua pendente. Veja os [limites atuais](.github/SECURITY.md#servidor-local).
 
 Depois dos primeiros passos, na raiz do checkout:
 
@@ -181,11 +181,11 @@ da sessão, inclusive argumentos e resultados de ferramentas. Não compartilhe o
 `.payload.ndjson`. A captura exige uma sessão salva. Veja [seleção de sessão,
 privacidade e diagnóstico](docs/uso.md#acompanhar-o-trabalho-no-terminal).
 
-O teste de integração e o [ensaio de investigação](TESTING.md#ensaio-da-fase-7)
+O teste de integração e o [ensaio de investigação](docs/testes.md#ensaio-da-fase-7)
 usam um provedor local e perfis temporários. O ensaio compara leituras, mapa e
 delegação em 14 sessões com chamadas e respostas prescritas. Veja também as
-[medições do checkout antes e depois da redução](TESTING.md#base-reduzida).
+[medições do checkout antes e depois da redução](docs/testes.md#base-reduzida).
 Para preparar o ambiente Rust, reproduzir falhas ou ler os relatórios,
-consulte o [guia de testes](TESTING.md).
+consulte o [guia de testes](docs/testes.md).
 
-[Contribuição](CONTRIBUTING.md) · [Contratos](contracts/README.md) · [Licença MIT](LICENSE)
+[Contribuição](.github/CONTRIBUTING.md) · [Contratos](contracts/README.md) · [Licença MIT](LICENSE)

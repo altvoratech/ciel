@@ -9,7 +9,7 @@ temporário. O teste cria suas próprias credenciais e não consome tokens.
 
 Execute os comandos na raiz. Use Go 1.27.5+, Node.js 22.19+, Git, npm, GNU Make e
 um shell POSIX. As gramáticas do mapa exigem CGO e compilador C.
-Para o visualizador Bash e o executor, instale Cargo e a [versão de Rust fixada no projeto](packages/env/daemon/rust-toolchain.toml).
+Para o visualizador Bash e o executor, instale Cargo e a [versão de Rust fixada no projeto](../packages/env/daemon/rust-toolchain.toml).
 Para comparar as buscas, disponibilize `rg` e `fd` (ou `fdfind`) no `PATH`.
 
 ```sh
@@ -34,8 +34,8 @@ dev cobre a integração; `make ciel-offline` e o smoke cobrem o bundle.
 
 ### Hook de commit
 
-O [`.husky/pre-commit`](.husky/pre-commit) chama
-[`scripts/pre-commit.mjs`](scripts/pre-commit.mjs), que verifica o lockfile e roda
+O [`.husky/pre-commit`](../.husky/pre-commit) chama
+[`scripts/pre-commit.mjs`](../scripts/pre-commit.mjs), que verifica o lockfile e roda
 `npm run check`. A formatação de um arquivo preparado por inteiro entra no
 commit. Se o arquivo foi preparado em parte (`git add -p`), os trechos restantes
 ficam de fora; se a formatação alterar esse arquivo, o commit para e mostra o nome.
@@ -68,7 +68,7 @@ não foram necessários.
 Linux, 17/12/2026, Node 24.22.0 e npm 11.19.1. Duas cópias limpas da base
 `228910355` com as mudanças locais, antes e depois do corte. Copiamos os
 arquivos existentes de `git ls-files -co --exclude-standard`, exceto planos e
-exportações pessoais. O inventário do mapa tem [exclusões próprias](contracts/README.md#mapa-do-projeto).
+exportações pessoais. O inventário do mapa tem [exclusões próprias](../contracts/README.md#mapa-do-projeto).
 
 | Medida | Antes | Depois |
 | --- | ---: | ---: |
@@ -131,7 +131,7 @@ sem leitura.
 ### Investigação em Implementação
 
 No checkout de 17/12/2026, `internal/session` continha apenas `state.go`.
-O [teste de regressão](packages/coding-agent/test/suite/agent-session-modes.test.ts)
+O [teste de regressão](../packages/coding-agent/test/suite/agent-session-modes.test.ts)
 cria também `doc.go` em um diretório temporário. Com `limit: 1`, a primeira
 página de `files` traz só `doc.go`. A segunda usa `offset: nextOffset` e
 encontra `state.go`. `find`, `grep` e `read` confirmam a definição de `State`.
@@ -157,7 +157,7 @@ As dez sessões passaram sem erro de ferramenta nem evidência esperada ausente.
 As duas estratégias encontraram os dois consumidores Go e os seis imports
 de `ciel-mode.ts` em `src` (incluindo o novo `ciel-delegate.ts`). Antes da
 análise Rust, `trace` não encontrava a ligação declarada por `mod text;`.
-O [teste do parser](internal/projectmap/rust_test.go) cobre essa ligação,
+O [teste do parser](../internal/projectmap/rust_test.go) cobre essa ligação,
 módulos aninhados, `#[path]` e a atualização de índices antigos sem edições fictícias.
 
 Tempos totais da amostra anterior, incluindo inicialização e instrumentação;
@@ -177,7 +177,7 @@ configurado antes de mudar a seleção padrão.
 ### Ensaio da fase 7
 
 Após `make ciel` ou `make ciel-offline`, rode `npm run investigate` na raiz
-com `ps`, `rg` e `fd` no `PATH`. O [roteiro](scripts/ciel-investigation.mjs)
+com `ps`, `rg` e `fd` no `PATH`. O [roteiro](../scripts/ciel-investigation.mjs)
 inicia 14 sessões em Implementação sem extensões nem shell, em perfil temporário, com
 `CIEL_EXECUTOR=rust`, modelo local `fixture/local` e esforço desligado.
 As chamadas e as respostas finais são prescritas. As leituras, o mapa,
@@ -192,7 +192,7 @@ a delegação e a persistência são reais.
 
 Os dois primeiros roteiros verificaram manifesto, Makefile, SDK, estado Go,
 daemon e gravação do JSONL. A versão guiada leu 491 caracteres a menos.
-Na [sessão real anterior](plan/ciel-base-enxuta-fase-7.md#1-o-que-a-sessão-demonstrou),
+Na [sessão real anterior](../plan/ciel-base-enxuta-fase-7.md#1-o-que-a-sessão-demonstrou),
 só as duas leituras de documentação somaram 32.800 caracteres. O ensaio
 demonstra que é possível reunir as evidências com leituras menores; não mede
 se um modelo escolheria esses trechos ou produziria a resposta esperada.
@@ -216,7 +216,7 @@ Uma execução por linha. Pico de RSS de 253 MiB no mapa frio, 194–203 MiB
 no quente e 151–157 MiB nas buscas. Nas 14 sessões, `modelMs` variou de 89 a
 225 ms; nenhum processo observado permaneceu após 100 ms. Nenhum erro de
 ferramenta, trecho obrigatório ausente, omissão ou fonte desconhecida pelo
-[avaliador](scripts/ciel-investigation-score.mjs). Ele testa padrões específicos;
+[avaliador](../scripts/ciel-investigation-score.mjs). Ele testa padrões específicos;
 um nome de arquivo encontrado não comprova todas as afirmações sobre ele.
 
 **Etapa 7.3 — comparação autônoma pendente.** Use um perfil novo criado com `mktemp -d`
@@ -231,7 +231,7 @@ npm run --silent investigate -- --live --profile "$PERFIL" --model "$MODELO" \
 
 Guarde o JSONL da saída para revisar respostas, fontes, omissões, tarefas,
 tokens, cache e custo (`provider` ou `estimate`). As sessões temporárias
-são apagadas ao final. O [ensaio](scripts/ciel-investigation.mjs) confere o limiar em USD antes do
+são apagadas ao final. O [ensaio](../scripts/ciel-investigation.mjs) confere o limiar em USD antes do
 próximo cenário e, com `--live`, a cada segundo durante a execução. Ao detectar
 que o acumulado alcançou o limiar, envia `SIGTERM` ao processo filho. Custo ainda
 não registrado e chamadas em curso podem ultrapassá-lo: não é teto de gasto. Se o custo não estiver disponível, o
@@ -243,14 +243,14 @@ pelo pai. Atribua evidência só após conferir as fontes.
 ### Prompts de sistema
 
 Em 17/12/2026, comparamos a base `3856a8ce1` com os novos
-[recursos internos](packages/coding-agent/prompts/). O total de `messages[0].content`
+[recursos internos](../packages/coding-agent/prompts/). O total de `messages[0].content`
 caiu de 98.928 para 78.420 caracteres (20,7%). Os 18 pedidos ficaram menores
 e mantiveram os mesmos nomes de ferramentas na mesma ordem. Veja as
-[medições por modo e seção](plan/ciel-prompts-fase-7.md#medições-de-17122026).
+[medições por modo e seção](../plan/ciel-prompts-fase-7.md#medições-de-17122026).
 
 Para repetir a comparação, compile cada revisão com os mesmos catálogos e
 use o mesmo caminho de checkout e de projeto, pois ambos aparecem no prompt.
-Configure um provedor local como no [smoke da CLI](scripts/ciel-smoke.mjs).
+Configure um provedor local como no [smoke da CLI](../scripts/ciel-smoke.mjs).
 
 1. Use um projeto mínimo com `package.json` vazio (`{}`), sem `AGENTS.md`.
    Crie um perfil temporário para cada combinação de `ask`, `plan` e `build`
@@ -301,13 +301,13 @@ muda com o padrão.
 
 `make verify` cobre a migração do Ciel. A suíte mais ampla de `packages/*`
 usa `./test.sh` e precisa de `rg` e `fd` no `PATH`. Consulte as
-[regras de testes](AGENTS.md) para as suítes herdadas.
+[regras de testes](../AGENTS.md) para as suítes herdadas.
 
 ## O que deve acontecer
 
 ### CLI e sessão
 
-O [teste de integração](scripts/ciel-smoke.mjs) cria dois perfis temporários,
+O [teste de integração](../scripts/ciel-smoke.mjs) cria dois perfis temporários,
 com credenciais distintas. O provedor deve receber a chave fictícia do Ciel.
 O teste verifica o isolamento do atualizador e executa a seguinte sequência:
 
@@ -364,7 +364,7 @@ barra acompanha o editor, que o painel de tarefas some ao concluir tudo e que
 `/` mostra uma única linha `skill:` expansível.
 
 Em Linux com Bash 5+, `make test-integration` também executa os
-[testes de visualização do Bash](packages/coding-agent/test/bash-view.test.ts).
+[testes de visualização do Bash](../packages/coding-agent/test/bash-view.test.ts).
 Eles comparam Node e Rust com escrita única, `pipefail`, `errexit`, comandos
 pulados, prefixos, expansão do original e execução sem o visualizador.
 
@@ -388,10 +388,10 @@ resposta e a tarefa em andamento.
 
 ### Delegação e retomada
 
-`make test-integration` inclui os [testes com provedor simulado](packages/coding-agent/test/suite/agent-session-delegate.test.ts).
+`make test-integration` inclui os [testes com provedor simulado](../packages/coding-agent/test/suite/agent-session-delegate.test.ts).
 Eles verificam sessões concorrentes, diretórios e links, leitores, modelos
 permitidos, limite de fila, Planejamento, falha parcial, orçamento, prazo e cancelamento.
-O [teste Go](internal/metrics/events_test.go) confere a correlação e a soma
+O [teste Go](../internal/metrics/events_test.go) confere a correlação e a soma
 única do consumo.
 
 No `tmux`, com perfil temporário, `CIEL_EXECUTOR=rust` e `--tools +ciel_delegate`,
@@ -408,7 +408,7 @@ pedidos. `metrics` registrou duas tarefas `ok` e três `cancelled`.
 ### Leitores Go opcionais
 
 Com o checkout compilado, na raiz, rode `node scripts/ciel-readers.mjs`.
-O [ensaio](scripts/ciel-readers.mjs) usa perfil temporário e provedor local.
+O [ensaio](../scripts/ciel-readers.mjs) usa perfil temporário e provedor local.
 Compara `CIEL_GO_READERS=1` sem configuração adicional com `--tools` e
 `defaultTools`, verifica exclusões, sessões em memória, variável ausente ou
 inativa e inicialização sem binário ou com manifesto inválido. Em Análise devem aparecer `ciel_history`
@@ -424,7 +424,7 @@ TypeScript direcionados, incluindo retomada, árvore, clone, fork e compactaçã
 
 ### Governança e aprovações
 
-O [replay sanitizado](internal/approval/replay_test.go) preserva a ordem, a
+O [replay sanitizado](../internal/approval/replay_test.go) preserva a ordem, a
 hierarquia dos alvos e as classes de risco, não executa comandos históricos.
 Execute na raiz `go test -race -count=1 -run TestReplayDirectoryReviews ./internal/approval`.
 Nesse cenário foram **29 → 11 diálogos (62,1% a menos)**: 5 concessões,
@@ -438,9 +438,9 @@ cd packages/coding-agent
 node ../../node_modules/vitest/dist/cli.js --run test/suite/agent-session-governance.test.ts
 ```
 
-Os [casos de conformidade](internal/policy/policy_test.go) usam índices Git
+Os [casos de conformidade](../internal/policy/policy_test.go) usam índices Git
 temporários, hooks, scripts npm e links simbólicos. Reproduzem os cenários
-de Bash e arquivos do `ciel-pi`. Os [testes de aprovação](internal/approval/gate_test.go)
+de Bash e arquivos do `ciel-pi`. Os [testes de aprovação](../internal/approval/gate_test.go)
 disputam uma mesma autorização entre respostas concorrentes e mudam o destino
 de um link durante a espera.
 
@@ -452,7 +452,7 @@ arquivo local não versionado e movê-lo para a área temporária. Há controles
 adicionais de leitura e de comandos Git. Os padrões para programas de
 interpretadores são heurísticos; a política não executa nem interpreta esses programas.
 
-Na [sessão real com modelo simulado](packages/coding-agent/test/suite/agent-session-governance.test.ts),
+Na [sessão real com modelo simulado](../packages/coding-agent/test/suite/agent-session-governance.test.ts),
 os testes verificam os bytes em disco após cancelamento, recusa e troca de ramo.
 Também exercitam MCP direto e pelo CodeMode, ausência do binário e resposta
 com ID incorreto. O teste de integração da CLI usa `--no-extensions`: recusa
@@ -464,7 +464,7 @@ não existe. Só a última tentativa, com `decision: "approve"`, cria o arquivo.
 ### Modos e modelos
 
 Uma rejeição de submissão assíncrona sem tratamento durante streaming podia
-encerrar a TUI. A [regressão](packages/coding-agent/test/suite/mode-transition.test.ts)
+encerrar a TUI. A [regressão](../packages/coding-agent/test/suite/mode-transition.test.ts)
 exercita Enter e Alt+Enter, compactação, retry, as seis transições e a
 persistência só após aplicação. Em `packages/coding-agent`, execute:
 
@@ -472,14 +472,14 @@ persistência só após aplicação. Em `packages/coding-agent`, execute:
 node ../../node_modules/vitest/dist/cli.js --run test/suite/mode-transition.test.ts test/suite/plan-tracking.test.ts
 ```
 
-Para conferir na [TUI isolada](.ciel/skills/interactive-testing.md), mantenha
+Para conferir na [TUI isolada](../.ciel/skills/interactive-testing.md), mantenha
 uma resposta local aberta. Envie `/ciel instrucoes off` e depois `/plan`:
 o erro deve aparecer sem encerrar o processo, e o rodapé deve indicar a
 pendência. Libere a resposta e confira Planejamento. Em outro pedido, envie
 `/analise` e Esc. Retome com `--continue`: Análise deve estar ativa sem
 uma inferência adicional causada pela troca.
 
-Os [testes de modos](packages/coding-agent/test/suite/agent-session-modes.test.ts)
+Os [testes de modos](../packages/coding-agent/test/suite/agent-session-modes.test.ts)
 comparam as declarações recebidas pelo modelo simulado com as operações
 realmente executadas. Cobrem ferramentas substituídas, chamadas aninhadas,
 recarga, compactação, retomada, troca de ramo e falha de gravação da escolha.
@@ -502,7 +502,7 @@ node ../../node_modules/vitest/dist/cli.js --config vitest.isolated.config.ts \
   --run test/startup-ui-program-status.test.ts
 ```
 
-A [suíte Qwen](packages/coding-agent/test/qwen-levels.test.ts) captura os
+A [suíte Qwen](../packages/coding-agent/test/qwen-levels.test.ts) captura os
 parâmetros em `onPayload` e interrompe o envio antes da rede. Verifica os
 quatro provedores, a sobreposição do catálogo local e `CIEL_QWEN=0`. Isso
 valida o pedido produzido pelo runtime, não a resposta do serviço remoto.
@@ -513,7 +513,7 @@ valida o pedido produzido pelo runtime, não a resposta do serviço remoto.
 go test -race -cover ./internal/{history,metrics,memory,storage,digest} ./cmd/ciel
 ```
 
-Os [testes do índice](internal/history/index_test.go) apagam o banco temporário
+Os [testes do índice](../internal/history/index_test.go) apagam o banco temporário
 e comparam a reconstrução com a árvore original, incluindo ramos, edição de
 contexto e compactação. Também interrompem uma linha maior que 64 KiB e
 disputam a atualização em conexões independentes. Para provocar `SQLITE_FULL`,
@@ -521,31 +521,31 @@ o teste limita `max_page_count` ao tamanho atual do banco. O índice anterior
 precisa permanecer legível e a consulta deve recuperar as 500 entradas depois
 de levantar o limite.
 
-Os [testes de métricas](internal/metrics/events_test.go) usam marcadores em
+Os [testes de métricas](../internal/metrics/events_test.go) usam marcadores em
 mensagens, nomes de extensões, erros, identificadores e argumentos. Conferimos
 a ausência desses dados no relatório e no arquivo SQLite de histórico. Os
-[testes de memória](internal/memory/memory_test.go) verificam isolamento entre
+[testes de memória](../internal/memory/memory_test.go) verificam isolamento entre
 perfis e caminhos com a mesma codificação de pasta, persistência, permissões
 e escritas concorrentes.
 
 A integração compara IDs, pais, chamadas e resultados do índice com o JSONL
 gravado pelo runtime. O provedor local recebe a nota somente com `--memory`.
 A nota sobrevive à reconstrução e uma nota ausente impede o envio.
-O [teste do digest](internal/digest/note_test.go) exige que o texto filtrado
+O [teste do digest](../internal/digest/note_test.go) exige que o texto filtrado
 preserve o pedido e remova a nota com qualquer um dos dois prefixos conhecidos.
 
 ### Concorrência e falhas
 
-Os [testes do executor](internal/executor/client_test.go) intercalam chamadas,
+Os [testes do executor](../internal/executor/client_test.go) intercalam chamadas,
 derrubam o daemon entre escrita e confirmação e simulam versões incompatíveis.
 O relógio virtual de `testing/synctest` verifica o prazo de 30 s de silêncio
 e o bloqueio da entrada sem esperar esses prazos em tempo real.
 
-Os [testes RPC](internal/rpc/client_test.go) usam subprocessos controlados
+Os [testes RPC](../internal/rpc/client_test.go) usam subprocessos controlados
 para inverter respostas, antecipar `agent_settled`, simular novas tentativas,
 interromper um registro JSONL e travar o processo. Um cancelamento confirmado
 permite reutilizar o cliente. Sem confirmação, a conexão deve ser descartada.
-O [contrato de estado](testdata/rpc/state.jsonl) também verifica a omissão de
+O [contrato de estado](../testdata/rpc/state.jsonl) também verifica a omissão de
 cabeçalhos privados.
 
 Para reproduzir os casos críticos sem cache de testes:
@@ -555,29 +555,29 @@ go test -race -count=1 -timeout 30s -v ./internal/rpc \
   -run 'Test(CancelAndReuse|UnconfirmedAbortStopsSession|LostProcess|IndependentSessions)$'
 ```
 
-O [servidor](internal/server/http_test.go) é testado com `httptest`. O
-[teste do comando](cmd/ciel-server/main_test.go) abre uma porta temporária,
+O [servidor](../internal/server/http_test.go) é testado com `httptest`. O
+[teste do comando](../cmd/ciel-server/main_test.go) abre uma porta temporária,
 faz uma requisição local e solicita o encerramento pelo contexto Go.
 
-O [smoke web](web/smoke.mjs) usa um perfil temporário e um provedor local.
+O [smoke web](../web/smoke.mjs) usa um perfil temporário e um provedor local.
 Exercita web → terminal → web, descoberta de uma sessão criada no terminal,
 modelo por conversa, troca de modo, projetos, perda do JSONL, HTTP 401 e
 recuperação após 503. Confere efeitos no disco, ordem das aprovações,
 replay de decisão, observador, desconexão e shutdown com um pedido aberto.
-Os [testes Go](internal/server/web_test.go) isolam expiração, disputa de
+Os [testes Go](../internal/server/web_test.go) isolam expiração, disputa de
 32 decisões, falta de interface e normalização da compactação. O cliente
-reproduz as [17 capturas SSE](web/contract/fixtures) nos três canais.
+reproduz as [17 capturas SSE](../web/contract/fixtures) nos três canais.
 
 ### Leitura e executor Rust
 
 Antes do corte, `make test-contract` passou em 86 testes de Env. A nova suíte
 passou em 53 antes da remoção e em 59 após ampliar os casos de conexão,
 arquivos, processos, cancelamento, janela de saída, monitoramento e 1.500
-passos com semente. A [matriz de contratos](contracts/README.md#correspondência-dos-testes-locais-de-env)
+passos com semente. A [matriz de contratos](../contracts/README.md#correspondência-dos-testes-locais-de-env)
 identifica as interfaces retiradas e os testes Go complementares. O suporte
 de protocolo é carregado do fonte e dispensa `packages/env/dist`.
 
-O [teste de leitura](scripts/ciel-read-contract.mjs) compara Node, o adaptador
+O [teste de leitura](../scripts/ciel-read-contract.mjs) compara Node, o adaptador
 de referência e a ponte Go/Rust em 15 casos de texto, incluindo BOM,
 CRLF, UTF-8 inválido, caractere dividido entre blocos e arquivo de 8 MiB.
 Também compara uma imagem, três erros, cancelamento de stream e de `readText`
@@ -624,7 +624,7 @@ Node continua padrão nas sete: venceu nos casos pequenos e em cinco grandes.
 Para comparar a leitura e listagem grandes, use `CIEL_EXECUTOR=read,ls`.
 Os dados não justificam manter uma segunda integração nativa via N-API.
 
-Os [testes de sessão](packages/coding-agent/test/suite/agent-session-executor.test.ts)
+Os [testes de sessão](../packages/coding-agent/test/suite/agent-session-executor.test.ts)
 comparam buscas, listagens, diffs e bytes gravados, exercitam timeout,
 cancelamento e reconexão, e verificam o inventário Git. O teste de sudo
 simula a execução privilegiada. Em Linux, um executável simulado confirma os
@@ -659,7 +659,7 @@ go tool cover -html=coverage/go.out
 `coverage/cli.*` contém uma execução isolada do binário instrumentado pelo
 teste de integração. As medições se sobrepõem e não devem ser somadas.
 
-Em **17/12/2026**, após a [revisão dos prompts](plan/ciel-prompts-fase-7.md),
+Em **17/12/2026**, após a [revisão dos prompts](../plan/ciel-prompts-fase-7.md),
 passaram `make ciel-offline`, `make verify-cli` (100 testes de integração),
 `node scripts/ciel-smoke.mjs`, as 14 investigações offline e `make test-web`
 (24 testes de contrato, 50 da interface e integração HTTP/RPC).
@@ -676,7 +676,7 @@ Na base reduzida, antes da revisão dos prompts, passaram:
   a sessão e `/export` no `tmux` com a resposta conferida no HTML decodificado.
 - Laboratório CodeMode/MCP: seis cenários disponíveis, duas repetições de
   `github-release` com modelo local corretas. `npm run test:mcp-conformance`
-  não apresentou regressões contra a [referência com falhas conhecidas](packages/coding-agent/test/mcp-conformance/README.md#known-failures).
+  não apresentou regressões contra a [referência com falhas conhecidas](../packages/coding-agent/test/mcp-conformance/README.md#known-failures).
 - Em separado, `make test-web`: 24 testes do contrato, 50 do React e
   integração SSE, aprovações, cancelamento e ida e volta ao terminal.
 
@@ -715,5 +715,5 @@ Referência local de **16/12/2026**, em Linux, após as fases 1 a 7:
 
 Antes de substituir uma implementação, reproduza sucesso, falha e cancelamento
 nas duas versões. Compare os eventos, os efeitos no disco, a sessão e as
-chamadas ao modelo. Registre diferenças intencionais nos [contratos](contracts/README.md)
-e casos pendentes no [roadmap](TODO.md).
+chamadas ao modelo. Registre diferenças intencionais nos [contratos](../contracts/README.md)
+e casos pendentes no [roadmap](roteiro.md).

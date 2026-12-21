@@ -75,7 +75,7 @@ apenas em `.ciel/settings.json`, passe `--session-dir` explicitamente.
   arquivo de nome único e imprime o caminho. `--json`, `--markdown` e
   `--excerpts` não existem.
 - `/digest` não recebe argumentos: gera o HTML da entrada ativa de uma sessão
-  salva com `--dir .` no diretório do projeto da sessão. Emite `ciel_status`
+  salva em `projects/<sha256 do cwd>/exports/`, no perfil (diretório `0700`). Emite `ciel_status`
   com o caminho e retorna `handled`. O RPC web não disponibiliza o comando.
   A forma `ciel digest export.md` ou `ciel digest -` lê Markdown do OpenCode
   sem acessar o perfil.
@@ -392,7 +392,7 @@ Bash em Go, revisão obrigatória de PowerShell e de mutações MCP reconhecidas
 incluindo ferramentas com `destructiveHint`. `secure_sudo` pede aprovação para
 o programa resolvido e o vetor de argumentos após os hooks. A autenticação usa
 o auxiliar local do sudo; o prazo padrão é 300 s, entre 1 e 1800 s.
-Regras e limites em [SECURITY.md](../SECURITY.md).
+Regras e limites na [política de segurança](../.github/SECURITY.md).
 
 ## Servidor local
 

@@ -1,9 +1,9 @@
 # Ciel — reduzir a base do Pi e avançar na fase 7
 
 17/12/2026 · `altvoratech/ciel` · base `228910355` mais alterações locais.
-Continuação do [plano de arquitetura híbrida](ciel-arquitetura-hibrida.md). O [roteiro ativo](../TODO.md#roteiro-híbrido) registra as fases 0–6, a resolução de módulos Rust e a avaliação das investigações na fase 7.
+Continuação do [plano de arquitetura híbrida](ciel-arquitetura-hibrida.md). O [roteiro ativo](../docs/roteiro.md#roteiro-híbrido) registra as fases 0–6, a resolução de módulos Rust e a avaliação das investigações na fase 7.
 
-**Resultado em 17/12/2026:** A–C concluídas e D validada offline. A [comparação em cópia limpa](../TESTING.md#base-reduzida) e as [14 investigações](../TESTING.md#ensaio-da-fase-7) estão documentadas. Falta medir a escolha autônoma com modelo e orçamento de avaliação.
+**Resultado em 17/12/2026:** A–C concluídas e D validada offline. A [comparação em cópia limpa](../docs/testes.md#base-reduzida) e as [14 investigações](../docs/testes.md#ensaio-da-fase-7) estão documentadas. Falta medir a escolha autônoma com modelo e orçamento de avaliação.
 
 ## 1. O que a sessão demonstrou
 
@@ -85,7 +85,7 @@ Antes do corte, `scripts/ciel-read-contract.mjs` importava `packages/env/dist/in
 
 ## 4. Verificação final
 
-**Concluída em Linux.** [Resultados por suíte](../TESTING.md#cobertura-e-resultados) e [correspondência dos contratos de Env](../contracts/README.md#correspondência-dos-testes-locais-de-env). Para reproduzir:
+**Concluída em Linux.** [Resultados por suíte](../docs/testes.md#cobertura-e-resultados) e [correspondência dos contratos de Env](../contracts/README.md#correspondência-dos-testes-locais-de-env). Para reproduzir:
 
 1. Em cópia limpa com as mudanças propostas e sem `node_modules` ou `dist/` antigos: `npm ci --ignore-scripts`, `make ciel`, `make ciel-offline`, `make check` (inclui `npm run check` com saída completa), `git diff --check`. Verificar também a rota de build npm documentada.
 2. `make test-race`, `make test-rust`, `make test-contract`, `make test-integration`, `node scripts/ciel-smoke.mjs`, `node scripts/ciel-investigation.mjs` e `./test.sh` conforme os pré-requisitos locais. Executar testes específicos alterados, incluindo os de scripts. Conferir que a ausência de dependências não pulou testes obrigatórios.

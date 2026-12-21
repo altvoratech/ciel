@@ -8,4 +8,4 @@
 
 Uma investigação preserva uma pergunta, as fontes disponíveis, o resultado delimitado e a condição para reabrir o assunto. Experimentos externos não habilitam ferramentas no Ciel. Uma recomendação só passa a [decisão](../decisoes/README.md) com fundamento explícito.
 
-Use o [inventário](../auditoria-documental.md) para localizar a origem sem contar cópias como evidências independentes. Compare os resultados com a [arquitetura atual](../arquitetura/README.md) e mantenha as tarefas aprovadas no [roteiro](../../TODO.md).
+Use o [inventário](../auditoria-documental.md) para localizar a origem sem contar cópias como evidências independentes. Compare os resultados com a [arquitetura atual](../arquitetura/README.md) e mantenha as tarefas aprovadas no [roteiro](../roteiro.md).
