@@ -24,7 +24,10 @@ Abra uma issue antes do primeiro PR para combinar o escopo.
    e `./test.sh` com `rg` e `fd` no PATH. Para a web, instale separadamente com
    `npm --prefix web ci --ignore-scripts` e rode `make test-web`.
    Veja o [guia de testes](../docs/testes.md) para os pré-requisitos.
-4. Descreva o impacto, os testes executados e como conferir o resultado.
+4. Atualize no mesmo commit o documento ligado ao código alterado. Os hooks do Git
+   e o CI [conferem isso](../docs/testes.md#guardião-de-documentação). Se nada muda
+   para quem lê, acrescente `Docs-Impact: none - <motivo>` à mensagem do commit.
+5. Descreva o impacto, os testes executados e como conferir o resultado.
    Revise todo o código enviado, inclusive o que foi gerado por agentes.
 
 Os mantenedores registram as mudanças do fork no [changelog](../CHANGELOG.md).

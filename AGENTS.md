@@ -1,13 +1,54 @@
-# Development Rules
+# Ciel Development Rules
 
 ## Ciel
 
-- This checkout is `altvoratech/ciel` (`origin`). `earendil-works/pi` is the read-only sync source (`upstream`). Target this fork for issues, PRs and pushes.
-- Read [the fork roadmap](docs/ciel.md) before migrating a feature. `ciel-pi` and `ciel-omp` are external references, never runtime dependencies. Implement shared behavior in the session runtime so terminal, print, RPC and future web clients agree.
-- Keep `@earendil-works/*` workspace imports and the `pi` extension manifest format. Use `APP_NAME`, `APP_TITLE`, `CONFIG_DIR_NAME`, `ENV_AGENT_DIR`, `ENV_SESSION_DIR` and the path helpers in `packages/coding-agent/src/config.ts` for application identity and storage.
-- Test against temporary profiles, never against a real Pi or Ciel home. After identity, authentication, packaging or session changes, rebuild (`make ciel-offline`) and run `CIEL_EXECUTOR=rust node scripts/ciel-smoke.mjs .artifacts/ciel` from the repository root. The script uses a local model fixture and a clean environment, and tests the bundle, not the source. Without the binary argument it skips every Go CLI check.
-- Ciel is an open-source, personal Linux CLI run from the checkout. No distribution, installers, publishing, release feeds or automatic updates are planned. Keep upstream credentials out of Ciel builds.
-- Extend Pi's TypeScript TUI, agent loop, providers and SDK on Node.js. `AgentSession` owns turns, delegation and session writes. Go provides local commands, policy, approvals, indexes and service bridges. Rust handles native operations. Keep the CLI independent of HTTP and Python. Require a demonstrated need and measurements before changing implementation languages or defaults.
+Ciel is an open-source coding agent for the terminal: a personal Linux CLI, run from this checkout (`altvoratech/ciel`, remote `origin`). No distribution, installers, publishing, release feeds or automatic updates are planned. Target this repository for issues, PRs and pushes.
+
+| Language | Owns |
+| --- | --- |
+| TypeScript on Node.js | TUI, agent loop, providers, SDK. `AgentSession` owns turns, delegation and session writes. |
+| Go (`cmd/`, `internal/`) | Local commands, policy, approvals, indexes, project map, service bridges. |
+| Rust (`packages/env/daemon`, `cmd/ciel-bash-view`) | Files, processes, search and other native operations. |
+
+- Implement shared behavior in the session runtime so terminal, print, RPC and future web clients agree.
+- Keep the CLI independent of HTTP and Python. Require a demonstrated need and measurements before changing implementation languages or defaults.
+- Use `APP_NAME`, `APP_TITLE`, `CONFIG_DIR_NAME`, `ENV_AGENT_DIR`, `ENV_SESSION_DIR` and the path helpers in `packages/coding-agent/src/config.ts` for application identity and storage.
+- Read [the architecture guide](docs/ciel.md) before migrating a feature and [the decisions](docs/decisoes/README.md) before replacing a mechanism. `ciel-pi` and `ciel-omp` are external references, never runtime dependencies.
+
+## Find Code First
+
+Query the project map before searching text or drawing a map by hand. It follows imports in TypeScript, Go, Rust and Python, and links documents to code.
+
+| Question | `ciel_map` action |
+| --- | --- |
+| Where is it? | `files`, `symbols` with `query` |
+| What breaks if I change or remove it? | `impact`, with `all: true` for indirect consumers |
+| How are two files connected? | `trace` |
+| Which documents must I update? | `docs` |
+
+In an agent without `ciel_map`, run `project-map scan .` at the root and then `project-map impact <file>`. The map is static: it misses calls from shell, `package.json`, Makefile and CI, and dynamic uses. Before removing a file, also run `git grep` for its name.
+
+## Protocols
+
+Read the contract before changing either side, and update it in the same commit.
+
+- Session: JSONL tree, written only by the session runtime. [Session state](contracts/README.md#estado-da-sessão)
+- RPC: JSONL over standard input and output, for `ciel prompt`, `ciel state` and clients. [Turns](contracts/README.md#turnos-em-uma-sessão-rpc)
+- Approvals: `ciel-policy` decides in Go; the session shows the dialog and records the event. [Governance](contracts/README.md#governança-e-aprovações)
+- Executor: private bridge from the session to `ciel-executor` and the Rust daemon `pi-env`. [Executor](contracts/README.md#executor-privado)
+- Project map: `ciel-map` answers bounded queries over its own index. [Map](contracts/README.md#mapa-do-projeto)
+
+Who starts each process and who decides: [protocols and data owners](docs/arquitetura/protocolos.md).
+
+## Policies
+
+- Approvals: a prompt or the Guardian only guides. The Go policy authorizes, and a missing interface is never consent. See [governance](docs/arquitetura/governanca.md).
+- Secrets: never commit credentials or print their values. Keep upstream credentials out of Ciel builds. `gitleaks:allow` on a line is only for fake examples.
+- Profiles: test against temporary profiles, never against a real Pi or Ciel home.
+- Documentation: a commit that changes code includes a document that the map links to it, or the changelog when there is none. If nothing changes for the reader, add the line `Docs-Impact: none - <reason>` (10 characters or more) to the commit message. Never use it to skip a document that is now wrong.
+- Root: only the files and folders accepted by `internal/docguard/rules.go`. Guides go to `docs/`, plans to `plan/`, exports to the profile.
+
+`ciel-docguard`, the documentation guard, enforces secrets, documentation, root and local links in the hooks and in CI. See [the rules](docs/testes.md#guardião-de-documentação).
 
 ## Conversational Style
 
@@ -47,11 +88,11 @@
 ## Commands
 
 - After code changes (not docs), and before every commit: `npm run check` at the repository root (full output, no tail). It runs Biome with --write, incremental TypeScript and the repository checks. Fix all findings before committing. Tests are separate.
-- Shared test workers (coding-agent): their test files share worker processes (`isolate: false`), so a module is loaded once per worker, not once per file. A test file leaves nothing behind for the files after it: use `vi.stubEnv`, `vi.stubGlobal` and `vi.spyOn` (undone after each test), never assign `process.env` directly; don't count calls on a module object other files also use (`vi.spyOn(lockfile, "lock")` then `toHaveBeenCalledTimes`): filter the calls by your own arguments. `vitest.shared-setup.ts` puts back the environment, working directory and real timers after each file. A support module (a module test files import) is evaluated once per worker, so a top-level `afterEach`/`afterAll` in it attaches to the first file that imports it only: register its hooks with `vitest.support-hooks.ts` (`afterEachTest`, `afterEachFile`, `beforeEachFile`) instead. A patch of a shared class's method must end with its test or suite.
-- Isolated test files: a file runs in a fresh module graph (the package's `*-isolated` project) when it calls `vi.mock`/`vi.doMock` (found automatically, `vitest.base.ts` `isolatedTestFiles`) or needs module state no other file touched (a module-level cache, counter or registry seeded on first use): mark it with a line `// vitest: isolated (<why>)` after its head comment. Prefer making the test independent of module state; mark it only when that isn't possible. A test that passes alone but fails in the full run is almost always a leak from an earlier file in the same worker, or a dependency on fresh module state.
-- Run `make ciel` for a first build; `make ciel-offline` reuses local catalogs. `npm run build:offline` updates TypeScript only. `./scripts/ciel-dev.sh` runs the TypeScript sources and first rebuilds the changed Go and Rust binaries (`make build-executor`; a no-op takes under a second); a compile error stops it. Outside it (tests, smoke runs with `CIEL_EXECUTOR=rust`), rebuild with `make build-executor` after changes to `packages/env/daemon`, and bundles still need `make ciel-offline`. Use `make check` for Go formatting, vet and the root checks.
+- Vitest files in coding-agent share worker processes. Leave nothing behind: use `vi.stubEnv`, `vi.stubGlobal` and `vi.spyOn`, never assign `process.env`. Read [the worker rules](docs/testes.md#workers-do-vitest) before writing a mock, a support module or a test that depends on module state.
+- Run `make ciel` for a first build; `make ciel-offline` reuses local catalogs. `npm run build:offline` updates TypeScript only. `./scripts/ciel-dev.sh` runs the TypeScript sources and first rebuilds the changed Go and Rust binaries (`make build-executor`; a no-op takes under a second); a compile error stops it. Outside it (tests, smoke runs with `CIEL_EXECUTOR=rust`), rebuild with `make build-executor` after changes to Go code (`cmd`, `internal`) or `packages/env/daemon`, and bundles still need `make ciel-offline`. Use `make check` for Go formatting, vet and the root checks.
+- After identity, authentication, packaging or session changes, rebuild (`make ciel-offline`) and run `CIEL_EXECUTOR=rust node scripts/ciel-smoke.mjs .artifacts/ciel` from the repository root. The script uses a local model fixture and a clean environment, and tests the bundle, not the source. Without the binary argument it skips every Go CLI check.
 - Never run `npm test` unless requested by the user.
-- `./test.sh` needs `rg` (ripgrep) and `fd` on `PATH`. Its isolated home has no tools and coding-agent tests run offline. If Pi already installed both, run `PATH="$PATH:$HOME/.pi/agent/bin" ./test.sh`.
+- `./test.sh` needs `rg` (ripgrep) and `fd` on `PATH`. Its isolated home has no tools and coding-agent tests run offline. If Ciel already installed both, run `PATH="$PATH:$HOME/.ciel/agent/bin" ./test.sh`.
 - Never run the full vitest suite directly: it includes e2e tests that activate when endpoint/auth env vars are present. For all non-e2e tests, run `./test.sh` from the repo root. It runs workspace and script tests. Otherwise run specific tests from the package root:
   - Vitest: `node "$(git rev-parse --show-toplevel)/node_modules/vitest/dist/cli.js" --run test/specific.test.ts`
   - `packages/tui` (`node:test`): `node --test test/specific.test.ts`
@@ -73,7 +114,7 @@
 
 ## Git
 
-Multiple pi sessions may be running in this cwd at the same time, each modifying different files. Git operations that touch unstaged, staged, or untracked files outside your own changes will stomp on other sessions' work. Follow these rules:
+Multiple agent sessions may be running in this cwd at the same time, each modifying different files. Git operations that touch unstaged, staged, or untracked files outside your own changes will stomp on other sessions' work. Follow these rules:
 
 Committing:
 
@@ -81,6 +122,7 @@ Committing:
 - Stage explicit paths (`git add <path1> <path2>`); never `git add -A` / `git add .`.
 - Before committing, run `git status` and verify you are only staging your files.
 - `packages/ai/src/models.generated.ts` may always be included alongside your files.
+- The hooks in `.husky/` run on commit and push ([what each one checks](docs/testes.md#hooks-do-git)). Fix what they report.
 - Message format: `{feat,fix,docs}[(ai,tui,agent,coding-agent)]: <commit message> (optionally multiple lines)`. Message is informative and concise.
 
 Never run (destroys other agents' work or bypasses checks):
@@ -117,13 +159,13 @@ When closing issues via commit:
 
 - Include `fixes #<number>` or `closes #<number>` in the message so merging auto-closes the issue. For multiple issues, repeat the keyword per issue (`closes #1, closes #2`); a shared keyword (`closes #1, #2`) only closes the first.
 
-## Testing pi Interactive Mode with tmux
+## Testing Interactive Mode with tmux
 
-For testing pi's interactive mode, load and follow [.ciel/skills/interactive-testing.md](.ciel/skills/interactive-testing.md).
+For testing the interactive mode, load and follow [.ciel/skills/interactive-testing.md](.ciel/skills/interactive-testing.md).
 
 ## Changelog
 
-Location: `packages/*/CHANGELOG.md` (one per package).
+Location: the root `CHANGELOG.md` records this fork's changes; `packages/*/CHANGELOG.md` (one per package) keeps each package's history.
 
 Sections under `## [Unreleased]`: `### Breaking Changes` (API changes requiring migration), `### Added`, `### Changed`, `### Fixed`, `### Removed`.
 
@@ -135,8 +177,17 @@ Rules:
 
 Attribution:
 
-- Internal (from issues): `Fixed foo bar ([#123](https://github.com/earendil-works/pi/issues/123))`
-- External contributions: `Added feature X ([#456](https://github.com/earendil-works/pi/pull/456) by [@username](https://github.com/username))`
+- Internal (from issues): `Fixed foo bar ([#123](https://github.com/altvoratech/ciel/issues/123))`
+- External contributions: `Added feature X ([#456](https://github.com/altvoratech/ciel/pull/456) by [@username](https://github.com/username))`
+- Keep `earendil-works/pi` URLs for issues and PRs that belong to upstream.
+
+## Pi Sync
+
+Ciel is built on Pi, whose source lives in `packages/`. Nothing from `@earendil-works/*` comes from npm. [Why each package stays](docs/arquitetura/runtime-pi.md#pacotes-herdados).
+
+- `earendil-works/pi` (remote `upstream`) is a read-only sync source. Bring selected commits with `git cherry-pick -x`, as described in [Sincronizar com o Pi](docs/ciel.md#sincronizar-com-o-pi). Do not merge it whole.
+- Keep `@earendil-works/*` workspace imports and the `pi` extension manifest format: renaming them makes every sync conflict.
+- Extend Pi's TUI, agent loop, providers and SDK instead of writing a second one ([ADR-001](docs/decisoes/001-pi-como-base.md)).
 
 ## User Override
 

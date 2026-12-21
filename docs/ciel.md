@@ -796,7 +796,10 @@ Evite o merge integral: confira se o diff e o grafo de dependências não reintr
 `apps/`, Chord, Durable, Evals, Env remoto ou distribuição. Revise `piConfig`,
 `bin`, perfis, OAuth, atualizações e ordem dos eventos. Confira os dois lockfiles
 após mudanças no manifesto. Execute `npm ci --ignore-scripts`, `make ciel`, `make verify-cli`,
-`node scripts/ciel-smoke.mjs` e os testes das áreas afetadas. Integre o
+`node scripts/ciel-smoke.mjs` e os testes das áreas afetadas. O
+[Guardião de Documentação](testes.md#guardião-de-documentação) também vale para esses
+commits: atualize o documento indicado ou registre
+`Docs-Impact: none - sincronização com o Pi`. Integre o
 resultado revisado em `origin/main` mantendo o histórico do Pi. Recompile o
 checkout usado pela CLI após atualizar a `main` do Ciel.
 

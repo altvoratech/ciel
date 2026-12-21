@@ -96,6 +96,8 @@ versão do pacote interno, não uma versão publicada do fork.
 
 ### Changed
 
+- `AGENTS.md` declara o Ciel, seus protocolos e políticas e reúne as regras do Pi
+  em uma seção. As regras dos workers do Vitest passaram para o [guia de testes](docs/testes.md#workers-do-vitest).
 - `/digest` salva o HTML na pasta do projeto no perfil, e não mais no diretório
   de trabalho. `ciel digest --dir` e `/export` não mudam.
 - Os guias saíram da raiz: [testes](docs/testes.md) e [roteiro](docs/roteiro.md)

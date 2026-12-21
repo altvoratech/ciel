@@ -8,6 +8,7 @@
 - [006 — Uma árvore e clientes RPC](006-rpc-e-arvore.md)
 - [007 — Separar orientação de autorização](007-guardian-e-politica.md)
 - [008 — Descobrir recursos sob demanda](008-descoberta-e-selecao.md)
+- [009 — Exigir o documento ligado ao código](009-guardiao-de-documentacao.md)
 
 Um registro explica uma escolha do Ciel, não uma opção disponível em outro agente. Registre estado, problema, mecanismo do Pi, alternativas, motivo, consequência, implementação, teste e pendência. Quando faltar evidência da motivação original, indique isso. Não atribua aprovação a uma proposta por aparecer numa conversa.
 

@@ -352,6 +352,40 @@ muda com o padrão.
 usa `./test.sh` e precisa de `rg` e `fd` no `PATH`. Consulte as
 [regras de testes](../AGENTS.md) para as suítes herdadas.
 
+### Workers do Vitest
+
+Em `packages/coding-agent`, os arquivos de teste compartilham processos
+(`isolate: false`). Um módulo é carregado uma vez por processo, não por arquivo,
+e um teste pode afetar o arquivo seguinte.
+
+- Use `vi.stubEnv`, `vi.stubGlobal` e `vi.spyOn`, desfeitos depois de cada teste.
+  Nunca atribua valores a `process.env`.
+- Não conte todas as chamadas de um módulo que outros arquivos também usam, como
+  `vi.spyOn(lockfile, "lock")` seguido de `toHaveBeenCalledTimes`. Filtre as
+  chamadas pelos seus próprios argumentos.
+- Um `afterEach` ou `afterAll` no topo de um módulo de apoio vale só para o primeiro
+  arquivo que o importa. Registre com `afterEachTest`, `afterEachFile` ou
+  `beforeEachFile`, de [`vitest.support-hooks.ts`](../vitest.support-hooks.ts).
+- Desfaça no próprio teste ou suíte a alteração de um método de classe compartilhada.
+
+[`vitest.shared-setup.ts`](../vitest.shared-setup.ts) restaura ambiente, pasta de
+trabalho e temporizadores reais depois de cada arquivo.
+
+Um arquivo roda isolado, no projeto `*-isolated` do pacote, em dois casos:
+
+- chama `vi.mock` ou `vi.doMock`, o que `isolatedTestFiles` em
+  [`vitest.base.ts`](../vitest.base.ts) detecta sozinho;
+- depende de um módulo que nenhum outro arquivo usou, como cache, contador ou
+  registro preenchido no primeiro uso. Marque com `// vitest: isolated (<motivo>)`
+  depois do comentário inicial. Prefira tornar o teste independente desse estado.
+
+Para rodar um arquivo isolado em `packages/coding-agent`, acrescente
+`-c vitest.isolated.config.ts` ao comando do Vitest. Sem isso ele responde
+"No test files found".
+
+Se um teste passa sozinho e falha na suíte, procure um vazamento de um arquivo
+anterior no mesmo processo ou uma dependência de módulo recém-carregado.
+
 ## O que deve acontecer
 
 ### CLI e sessão

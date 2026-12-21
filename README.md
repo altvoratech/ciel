@@ -186,6 +186,7 @@ usam um provedor local e perfis temporários. O ensaio compara leituras, mapa e
 delegação em 14 sessões com chamadas e respostas prescritas. Veja também as
 [medições do checkout antes e depois da redução](docs/testes.md#base-reduzida).
 Para preparar o ambiente Rust, reproduzir falhas ou ler os relatórios,
-consulte o [guia de testes](docs/testes.md).
+consulte o [guia de testes](docs/testes.md). Os [hooks do Git](docs/testes.md#hooks-do-git)
+barram commits e pushes com erro ou sem o documento correspondente.
 
 [Contribuição](.github/CONTRIBUTING.md) · [Contratos](contracts/README.md) · [Licença MIT](LICENSE)

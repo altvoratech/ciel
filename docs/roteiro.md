@@ -233,6 +233,8 @@ em favor da base TypeScript. A antiga fase 13 de distribuição saiu do escopo.
 - [x] 7.2. [Revisar prompts e diálogos](../plan/ciel-prompts-fase-7.md). Separar
   perguntas, confiança no projeto e aprovação de uma chamada. Validar a
   composição nos três modos, a recuperação de tarefas e os clientes RPC.
+- [x] [Exigir o documento ligado ao código](decisoes/009-guardiao-de-documentacao.md)
+  em commits, pushes e CI, com o mapa do projeto como fonte.
 - [ ] 7.3. [Medir escolhas autônomas](testes.md#ensaio-da-fase-7) e revisar
   as respostas do modelo real, incluindo idioma, fontes e uso das ferramentas.
   As [observações exploratórias de 21/12](perfis-de-modelo.md#observações-exploratórias-e-próximo-ensaio)
