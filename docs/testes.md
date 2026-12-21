@@ -41,6 +41,20 @@ commit. Se o arquivo foi preparado em parte (`git add -p`), os trechos restantes
 ficam de fora; se a formatação alterar esse arquivo, o commit para e mostra o nome.
 A verificação lê a árvore de trabalho, inclusive mudanças ainda não preparadas.
 
+### Guardião de Documentação
+
+`go run ./cmd/ciel-docguard pre-commit` aplica as [regras](../internal/docguard/)
+ao conteúdo preparado no Git, não aos arquivos do disco. Outra sessão com um
+documento incompleto no mesmo checkout não bloqueia o seu commit.
+
+| Regra | Bloqueia |
+| --- | --- |
+| `raiz` | Arquivo ou pasta versionada fora da lista aceita. Um `.md` ou `.html` solto, fora do Git, só gera aviso. |
+| `links` | Link local sem destino em `.md` da raiz, `docs/`, `contracts/`, `plan/`, `.github/` e `.ciel/`. |
+| `segredos` | Nome de arquivo sensível, chave privada, `AIza…` ou `sk-…` em linha acrescentada. URL de banco com senha só avisa. `gitleaks:allow` na linha libera um exemplo. |
+
+A mensagem mostra arquivo e linha, nunca o valor. Falha do Git também bloqueia.
+
 ### Build local da CLI
 
 Após `npm ci --ignore-scripts`, use `make ciel` na primeira compilação e

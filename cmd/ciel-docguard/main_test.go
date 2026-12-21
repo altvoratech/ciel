@@ -1,0 +1,101 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+type repository struct {
+	*testing.T
+	dir string
+}
+
+func newRepository(t *testing.T) repository {
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	for _, who := range []string{"AUTHOR", "COMMITTER"} {
+		t.Setenv("GIT_"+who+"_NAME", "Test")
+		t.Setenv("GIT_"+who+"_EMAIL", "test@example.com")
+	}
+	r := repository{t, t.TempDir()}
+	r.git("init", "--quiet", "--initial-branch=main")
+	r.put("README.md", "[guide](docs/a%20b%20ç.md)\n")
+	r.put("docs/a b ç.md", "text\n")
+	r.git("add", "--", ".")
+	r.git("commit", "--quiet", "-m", "base")
+	return r
+}
+
+func (r repository) git(args ...string) string {
+	r.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = r.dir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		r.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func (r repository) put(name, body string) {
+	r.Helper()
+	file := filepath.Join(r.dir, name)
+	if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
+		r.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(body), 0600); err != nil {
+		r.Fatal(err)
+	}
+}
+
+func (r repository) guard(stdin string, args ...string) (int, string) {
+	var out bytes.Buffer
+	code := run(r.Context(), r.dir, args, strings.NewReader(stdin), &out)
+	return code, out.String()
+}
+
+func (r repository) expect(code int, text, stdin string, args ...string) {
+	r.Helper()
+	got, out := r.guard(stdin, args...)
+	if got != code || !strings.Contains(out, text) {
+		r.Fatalf("exit %d, want %d with %q:\n%s", got, code, text, out)
+	}
+}
+
+func TestPreCommitReadsTheIndex(t *testing.T) {
+	r := newRepository(t)
+	r.expect(0, "", "", "pre-commit")
+	// Another session's loose file and broken link are only on disk.
+	r.put("notes.md", "[x](gone.md)")
+	r.put("docs/a b ç.md", "[x](gone.md)")
+	r.expect(0, "notes.md", "", "pre-commit")
+	r.git("add", "--", "docs/a b ç.md")
+	r.expect(1, "docs/a b ç.md", "", "pre-commit")
+	r.git("restore", "--staged", "--", ".")
+	r.git("add", "--", "notes.md")
+	r.expect(1, "notes.md", "", "pre-commit")
+}
+
+func TestPreCommitFindsStagedSecrets(t *testing.T) {
+	r := newRepository(t)
+	// Local diff settings must not change what the guard reads.
+	r.git("config", "diff.noprefix", "true")
+	r.git("config", "color.ui", "always")
+	r.put("docs/a b ç.md", "s"+"k-"+strings.Repeat("a", 30)+"\n")
+	r.expect(0, "", "", "pre-commit")
+	r.git("add", "--", ".")
+	r.expect(1, "docs/a b ç.md", "", "pre-commit")
+}
+
+func TestFailuresBlock(t *testing.T) {
+	r := newRepository(t)
+	r.expect(1, "uso:", "", "unknown")
+	outside := repository{t, t.TempDir()}
+	outside.expect(1, "git", "", "pre-commit")
+	t.Setenv("PATH", t.TempDir())
+	r.expect(1, "git", "", "pre-commit")
+}

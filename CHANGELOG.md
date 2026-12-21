@@ -17,6 +17,8 @@ versão do pacote interno, não uma versão publicada do fork.
 
 ### Added
 
+- `ciel-docguard`, o Guardião de Documentação, verifica raiz, links e segredos
+  no conteúdo preparado para commit. Veja as [regras](docs/testes.md#guardião-de-documentação).
 - `ciel_map` ganhou a ação `docs`, que lista os documentos ligados a um arquivo
   ou à sua pasta. `inspect` mostra os links diretos em `documentedBy`.
 - CLI Go com `ciel state` para consultar uma sessão em memória e `ciel state
