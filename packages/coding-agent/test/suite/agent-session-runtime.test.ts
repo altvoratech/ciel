@@ -249,6 +249,22 @@ describe("AgentSessionRuntime characterization", () => {
 		]);
 	});
 
+	it("keeps Go reader choices at the selected clone and fork boundary", async () => {
+		vi.stubEnv("CIEL_GO_READERS", "1");
+		const { runtime } = await createRuntimeForTest(() => {});
+		await runtime.session.prompt("before");
+		await runtime.session.prompt("alternative");
+		const manager = runtime.session.sessionManager;
+		const user = manager.getBranch().findLast((entry) => entry.type === "message" && entry.message.role === "user")!;
+		manager.appendCustomEntry("ciel-tools", { name: "ciel_metrics", enabled: false });
+		await runtime.fork(manager.getLeafId()!, { position: "at" });
+		expect(runtime.session.getActiveToolNames()).toContain("ciel_history");
+		expect(runtime.session.getActiveToolNames()).not.toContain("ciel_metrics");
+		const fork = await runtime.fork(user.id);
+		expect(fork.selectedText).toBe("alternative");
+		expect(runtime.session.getActiveToolNames()).toContain("ciel_metrics");
+	});
+
 	it("keeps a custom session directory across resume, new session and fork", async () => {
 		const cwd = join(tmpdir(), `pi-runtime-suite-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 		const sessionDir = join(cwd, "custom-sessions");

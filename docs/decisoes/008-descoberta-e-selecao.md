@@ -10,6 +10,8 @@ Catálogos completos têm custo de contexto. O Pi permite selecionar ferramentas
 
 Usar busca compacta de skills quando disponível, conservar os modos `index` e `native` e respeitar seleção explícita. Diferenciar ferramentas registradas, declaradas ao modelo e chamáveis. O mecanismo não obriga o modelo a ler uma skill.
 
+Para os [leitores Go](003-leitores-go.md), `CIEL_GO_READERS=1` solicita registro e seleção automática nas sessões persistentes com os padrões do Ciel. Isso não altera os padrões globais do Pi nem autoriza ferramentas adicionais.
+
 **Evidência:** [Seleção](../../packages/coding-agent/src/core/ciel-skills.ts), [contexto](../ciel.md#modos-e-contexto), 006 e 008.
 
 ## Verificação e limite

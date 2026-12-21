@@ -7,11 +7,27 @@ import type { ToolDefinition } from "./extensions/types.ts";
 
 // Only the checkout's own binary can supply built-in readers. Go policy
 // independently authorizes each name in read-only modes.
-function loadReaders(): ToolDefinition[] {
+export const goReaderNames: readonly string[] = ["ciel_history", "ciel_metrics"];
+
+export function loadGoReaders(): ToolDefinition[] {
 	if (process.env.CIEL_GO_READERS !== "1") return [];
 	const binary = resolve(getPackageDir(), "../../.artifacts/ciel-readers");
-	const manifest: unknown = JSON.parse(execFileSync(binary, ["--manifest"], { encoding: "utf8", timeout: 5000 }));
-	if (!Array.isArray(manifest)) throw new Error("Invalid Ciel reader manifest");
+	try {
+		const manifest: unknown = JSON.parse(
+			execFileSync(binary, ["--manifest"], { encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "pipe"] }),
+		);
+		return parseReaders(manifest, binary);
+	} catch {
+		process.stderr.write(
+			"Ciel: Leitores Go indisponíveis. Confira .artifacts/ciel-readers --manifest e recompile com make ciel-offline.\n",
+		);
+		return [];
+	}
+}
+
+function parseReaders(manifest: unknown, binary: string): ToolDefinition[] {
+	if (!Array.isArray(manifest) || manifest.length !== goReaderNames.length)
+		throw new Error("Invalid Ciel reader manifest");
 	const names = new Set<string>();
 	return manifest.map((entry: unknown): ToolDefinition => {
 		if (
@@ -19,10 +35,11 @@ function loadReaders(): ToolDefinition[] {
 			typeof entry !== "object" ||
 			!("name" in entry) ||
 			typeof entry.name !== "string" ||
-			!/^ciel_[a-z_]+$/.test(entry.name) ||
+			!goReaderNames.includes(entry.name) ||
 			names.has(entry.name) ||
 			!("description" in entry) ||
 			typeof entry.description !== "string" ||
+			!entry.description.trim() ||
 			!("parameters" in entry) ||
 			!entry.parameters ||
 			typeof entry.parameters !== "object" ||
@@ -54,5 +71,3 @@ function loadReaders(): ToolDefinition[] {
 		};
 	});
 }
-
-export const goReaders = loadReaders();

@@ -66,6 +66,7 @@
 - `CIEL_PERMISSION_GATE=1` now gates world-writable permission changes (`chmod` `777`/`0777` and symbolic `a+w`/`o+w`/`+w`, plus `install -m`/`mkdir -m`) and no longer triggers on `chown`. A delegated decision key uses `projectCwd`, so a refusal in the parent also covers the same command rerun by a subagent in another `cwd`.
 - Consolidated the A/B tool variants into one implementation each: `ask_question` absorbs `question`, `tasklist` absorbs `todo`, and planning is a single mode.
 - The reply language comes from the system locale in the `environment` section instead of an instruction to infer it from the request.
+- With `CIEL_GO_READERS=1`, persisted Ciel sessions select `ciel_history` and `ciel_metrics` with the default readers. An unavailable or invalid manifest no longer prevents startup.
 
 ### Fixed
 

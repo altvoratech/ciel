@@ -1,5 +1,5 @@
 // Branch preferences are state entries, never instructions supplied by the model.
-import { goReaders } from "./ciel-readers.ts";
+import { goReaderNames } from "./ciel-readers.ts";
 import { Guardian } from "./guardian.ts";
 import { PlanTracker, planSteps, planStepsEntry } from "./plan-mode.ts";
 import { BuiltinPrompts, type ModelPrompt } from "./prompts/loader.ts";
@@ -24,7 +24,7 @@ export const readerNames = new Set([
 	"ciel_skill_search",
 	"ask_question",
 	"tasklist",
-	...goReaders.map((reader) => reader.name),
+	...goReaderNames,
 ]);
 export const listerNames = ["ls", "find", "grep"];
 /** Direct slash commands that switch the mode: the same path as `/ciel modo <mode>`. */

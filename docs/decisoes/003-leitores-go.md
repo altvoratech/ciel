@@ -14,4 +14,6 @@ O manifesto do binário fornece as definições para o registro TS. O modelo rec
 
 ## Verificação e limite
 
-Ativar como no [catálogo](../arquitetura/ferramentas-nativas.md) e executar `node scripts/ciel-readers.mjs`. A importação síncrona ainda acopla o início da CLI à disponibilidade do binário.
+A inspiração nos Host Tools do Oh My Pi não exige um canal RPC novo. Com `CIEL_GO_READERS=1`, o [AgentSession](../../packages/coding-agent/src/core/agent-session.ts) reutiliza a seleção do Pi e os padrões do Ciel para ativar os dois leitores. A variável mantém a exposição de metadados e o custo de contexto opcionais. Uma ferramenta futura exige revisão explícita do contrato e da política.
+
+Ativar como no [catálogo](../arquitetura/ferramentas-nativas.md) e executar `node scripts/ciel-readers.mjs`. A leitura síncrona passou da importação para a criação da sessão persistente. Falhas geram aviso sem impedir o uso das demais ferramentas.

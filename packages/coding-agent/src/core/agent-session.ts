@@ -89,6 +89,7 @@ import {
 	resolveSavedPlan,
 	savePlan,
 } from "./ciel-plans.ts";
+import { goReaderNames, loadGoReaders } from "./ciel-readers.ts";
 import { CielSkills } from "./ciel-skills.ts";
 import {
 	type CompactionPreparation,
@@ -562,6 +563,7 @@ export class AgentSession {
 	private _cwd: string;
 	private readonly _agentDir?: string;
 	private _extensionRunnerRef?: { current?: ExtensionRunner };
+	private readonly _goReaders: ToolDefinition[];
 	private _initialActiveToolNames?: string[];
 	/**
 	 * Tools of the restored or reloaded loadout that are not registered yet, such as tools of MCP
@@ -654,6 +656,7 @@ export class AgentSession {
 		}
 		this._excludedTools = config.excludedToolNames ? createToolNameMatcher(config.excludedToolNames) : undefined;
 		this._baseToolsOverride = config.baseToolsOverride;
+		this._goReaders = !this._baseToolsOverride && this.sessionManager.isPersisted() ? loadGoReaders() : [];
 		this._sessionStartEvent = config.sessionStartEvent ?? { type: "session_start", reason: "startup" };
 
 		// Always subscribe to agent events for internal handling
@@ -2448,7 +2451,7 @@ export class AgentSession {
 	 * @param modifiers `+name`/`-name` entries applied to the restored loadout.
 	 */
 	private _withToolChoices(names: string[]): string[] {
-		if (!this._toolChoices.size) return names;
+		if (!this._toolChoices.size && !this._goReaders.length) return names;
 		const result = new Set(names);
 		for (const [name, enabled] of this._toolChoices) {
 			if (!enabled) result.delete(name);
@@ -2459,6 +2462,16 @@ export class AgentSession {
 				this._isActivatable(name)
 			)
 				result.add(name);
+		}
+		// An old branch may still declare a reader excluded from this invocation.
+		if (this._usesDefaultTools && this._goReaders.length) {
+			const entries = this.settingsManager.getDefaultToolEntries();
+			const selected =
+				entries?.length && entries.every(isToolModifier)
+					? applyToolModifiers(goReaderNames, entries)
+					: (this.settingsManager.getDefaultTools() ?? goReaderNames);
+			const allowed = applyToolModifiers(selected, this._defaultToolModifiers);
+			for (const name of goReaderNames) if (!allowed.includes(name)) result.delete(name);
 		}
 		return [...result];
 	}
@@ -2495,6 +2508,7 @@ export class AgentSession {
 		if (!mentioned.has(this._map.tool.name)) this._addDefaultMap(names);
 		if (!mentioned.has("codemode")) this._addDefaultCodemode(names);
 		this._addConversationDefaults(names, mentioned);
+		this._addDefaultGoReaders(names, mentioned);
 		// Recorded tools that are not registered yet, such as MCP tools of servers still connecting, are
 		// activated when they register. Excluded tools never register, so they are not kept pending.
 		this._pendingToolNames = new Set(names.filter((name) => this._isAllowedTool(name)));
@@ -4917,6 +4931,12 @@ export class AgentSession {
 		return this._isDeclarable(name) && this._toolDefinitions.get(name)?.definition.defaultActive !== false;
 	}
 
+	private _addDefaultGoReaders(names: string[], mentioned?: ReadonlySet<string>): void {
+		for (const { name } of this._goReaders) {
+			if (!mentioned?.has(name) && this._addsCielDefault(name, names)) names.push(name);
+		}
+	}
+
 	private _addDefaultMap(names: string[]): void {
 		const name = this._map.tool.name;
 		if (this._baseToolDefinitions.has(name) && this._addsCielDefault(name, names)) names.push(name);
@@ -4960,6 +4980,7 @@ export class AgentSession {
 		this._baseToolDefinitions = new Map(
 			Object.entries(baseToolDefinitions).map(([name, tool]) => [name, tool as ToolDefinition]),
 		);
+		for (const reader of this._goReaders) this._baseToolDefinitions.set(reader.name, reader);
 		this._registerSkillSearch();
 		if (!this._baseToolsOverride) {
 			if (this._initialActiveToolNames?.includes(this._map.tool.name) || this._map.available(this._cwd)) {
@@ -5028,6 +5049,7 @@ export class AgentSession {
 		}
 		this._addDefaultSkillSearch(baseActiveToolNames);
 		this._addDefaultMap(baseActiveToolNames);
+		if (!this._reloadCount) this._addDefaultGoReaders(baseActiveToolNames);
 		this._addDefaultCodemode(baseActiveToolNames);
 		this._refreshToolRegistry({
 			activeToolNames: baseActiveToolNames,

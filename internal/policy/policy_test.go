@@ -197,6 +197,27 @@ func TestInvestigation(t *testing.T) {
 	}
 }
 
+func TestGoReadersInReadOnlyModes(t *testing.T) {
+	root := t.TempDir()
+	for _, mode := range []string{"ask", "plan"} {
+		for _, tool := range []string{"ciel_history", "ciel_metrics"} {
+			for _, builtin := range []bool{true, false} {
+				for _, destructive := range []bool{true, false} {
+					c := Call{Cwd: root, Root: root, Profile: root, Mode: mode, Tool: tool, Builtin: builtin, Destructive: destructive}
+					findings := Evaluate(t.Context(), c)
+					if builtin && !destructive {
+						if len(findings) != 0 {
+							t.Errorf("%+v: unexpected findings %+v", c, findings)
+						}
+					} else if len(findings) != 1 || findings[0].Outcome != Deny {
+						t.Errorf("%+v: expected denial, got %+v", c, findings)
+					}
+				}
+			}
+		}
+	}
+}
+
 func TestModes(t *testing.T) {
 	root := t.TempDir()
 	c := Call{Cwd: root, Root: root, Profile: root}

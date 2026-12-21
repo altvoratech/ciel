@@ -102,8 +102,8 @@ projeto, as aprovações e onde ficam os dados.
 
 Para descobrir o que já existe e o que exige ativação, veja o
 [catálogo de capacidades](docs/arquitetura/ferramentas-nativas.md). Por exemplo,
-`ciel history` é um comando local; expor `ciel_history` e `ciel_metrics` ao agente
-exige registro e seleção. Veja também o [mapa da arquitetura](docs/arquitetura/README.md),
+`ciel history` é um comando local. Com `CIEL_GO_READERS=1 ciel`, a seleção padrão de uma sessão salva inclui `ciel_history` e `ciel_metrics` sem `--tools`.
+Veja também o [mapa da arquitetura](docs/arquitetura/README.md),
 as [decisões](docs/decisoes/README.md) e as [investigações](docs/investigacoes/README.md).
 
 ## Como funciona hoje

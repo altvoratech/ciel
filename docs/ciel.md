@@ -38,9 +38,11 @@ distingue entregas, alternativas e pendências.
 
 ### Leitores Go opcionais
 
-`CIEL_GO_READERS=1` registra definições de `ciel_history` e `ciel_metrics` pelo
-manifesto de `ciel-readers` durante a importação. Não basta para selecioná-las.
-A seleção continua no SDK do Pi; não é uma nova implementação do agente nem
+Com `CIEL_GO_READERS=1`, ao criar uma sessão persistente com ferramentas nativas,
+`AgentSession` lê e valida o manifesto uma vez. Registra `ciel_history` e
+`ciel_metrics` e os inclui na seleção padrão com `read`, sem sobrescrever
+exclusões ou reativar leitores removidos no ramo. O Ciel reutiliza a seleção
+do Pi e a política Go continua independente. O manifesto não é
 um cliente RPC. Ao contrário da conexão do executor, a consulta invoca o binário
 local. Veja [ativação e limites](arquitetura/ferramentas-nativas.md) e a
 [decisão de manter o experimento](decisoes/003-leitores-go.md).

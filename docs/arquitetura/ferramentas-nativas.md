@@ -8,14 +8,14 @@ Referência do checkout, não do perfil pessoal. Uma implementação compilada n
 
 ```sh
 .artifacts/ciel-readers --manifest
-CIEL_GO_READERS=1 .artifacts/ciel --tools +ciel_history,+ciel_metrics
+CIEL_GO_READERS=1 .artifacts/ciel
 ```
 
-Para repetir a seleção via configuração, acrescente os modificadores à lista existente de `defaultTools`, sem eliminar exclusões. Isso não substitui a variável, que precisa chegar ao processo **antes** da importação. Reinicie após alterar o ambiente. Usar `--continue` retoma uma sessão, não registra ferramentas.
+Com a variável exportada no shell, use `ciel` ou `ciel --continue`. Reinicie ao mudar o ambiente. Sem `--session` explícito, a CLI normalmente persiste a conversa; `--no-session` não registra leitores. Com a seleção padrão e `read`, os dois entram automaticamente nos três modos. `--tools -ciel_metrics` exclui só as métricas; listas exatas, `--no-tools` e exclusões em `defaultTools` continuam valendo. Ao retomar, leitores nunca mencionados no ramo podem entrar; remoções anteriores não são desfeitas por `/reload`.
 
-- [Carregador TS](../../packages/coding-agent/src/core/ciel-readers.ts): lê o manifesto sincronamente na importação (5 s). Com a variável ativa, binário ausente ou manifesto inválido pode impedir a inicialização. Retire a variável para diagnosticar e confira a compilação local. O carregamento tardio é pendência, não comportamento atual.
+- [Carregador TS](../../packages/coding-agent/src/core/ciel-readers.ts): consulta síncrona por sessão, não na importação (limite de 5 s). Se o binário estiver ausente ou o manifesto for inválido, a CLI avisa em `stderr` e continua sem os dois leitores. Confira `make ciel-offline` e reinicie.
 - [Binário Go](../../cmd/ciel-readers/main.go): `ciel_history` retorna metadados recentes do projeto, padrão 5, limite de 1 a 50. Passe um `sessionId` retornado para `ciel_metrics`; ele agrega **todos os ramos** da sessão. Para um ramo específico use a CLI com `--branch`.
-- [Ensaio local](../../scripts/ciel-readers.mjs): execute `node scripts/ciel-readers.mjs` na raiz. Usa perfil temporário, modelo de loopback e seleção por configuração. Confirma os dois nomes em Análise sem Bash e escrita, e verifica que o texto privado de controle não aparece nos resultados. Metadados ainda podem ser sensíveis. Com tmux disponível, `--tui` acrescenta o terminal.
+- [Ensaio local](../../scripts/ciel-readers.mjs): execute `node scripts/ciel-readers.mjs` na raiz. Usa perfil temporário, modelo de loopback e comparação entre seleção automática, `--tools` e `defaultTools`. Confirma os dois nomes em Análise sem Bash e escrita, e verifica que o texto privado de controle não aparece nos resultados. Metadados ainda podem ser sensíveis. Com tmux disponível, `--tui` acrescenta o terminal.
 
 ## Ferramentas e serviços
 

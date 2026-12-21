@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -33,7 +33,9 @@ const server = createServer(async (request, response) => {
 	}
 	const hints = messages.flatMap(({ content }) =>
 		(typeof content === "string" ? content : "").match(/Available tools for this analysis: [^.]+/g) ?? []);
-	requests.push({ names: tools.map((tool) => tool.function.name), last: messages.at(-1).content, hints });
+	const readers = (tools ?? []).filter(tool => ["ciel_history", "ciel_metrics"].includes(tool.function.name))
+		.sort((a, b) => a.function.name.localeCompare(b.function.name));
+	requests.push({ names: (tools ?? []).map(tool => tool.function.name), readers, last: messages.at(-1).content, hints });
 	stage++;
 	const choice = { index: 0, delta, finish_reason: delta.tool_calls ? "tool_calls" : "stop" };
 	response.writeHead(200, { "Content-Type": "text/event-stream" });
@@ -74,7 +76,50 @@ try {
 	const fixture = { baseUrl: `http://127.0.0.1:${server.address().port}/v1`, api: "openai-completions", models: [{ id: "local" }] };
 	writeFileSync(join(profile, "models.json"), JSON.stringify({ providers: { fixture } }));
 	writeFileSync(join(profile, "auth.json"), JSON.stringify({ fixture: { type: "api_key", key: "local" } }));
+	// Compare the actual provider declarations, not the model's description of its tools.
+	const probe = async (flag, ...args) => {
+		stage = 0;
+		const result = promisify(execFile)(cli, ["--offline", "--no-extensions", "--model", "fixture/local", ...args, "-p", "probe"], {
+			cwd, env: { ...env, CIEL_GO_READERS: flag, CIEL_CODING_AGENT_SESSION_DIR: join(home, "probes") }, timeout: 30000,
+		});
+		result.child.stdin.end();
+		assert.equal((await result).stdout.trim(), "private-seed");
+		return requests.at(-1).readers;
+	};
+	const automatic = await probe("1");
+	assert.deepEqual(automatic.map(t => t.function.name), ["ciel_history", "ciel_metrics"]);
+	assert.deepEqual(await probe("1", "--tools", "+ciel_history,+ciel_metrics"), automatic);
+	assert.deepEqual(await probe(undefined), []);
+	assert.deepEqual(await probe("0"), []);
+	assert.deepEqual(await probe("1", "--tools", "-ciel_metrics"), [automatic[0]]);
+	assert.deepEqual(await probe("1", "--tools", "-ciel_history"), [automatic[1]]);
+	assert.deepEqual(await probe("1", "--tools", "read,bash"), []);
+	assert.deepEqual(await probe("1", "--no-tools"), []);
+	assert.deepEqual(await probe("1", "--no-session"), []);
 	writeFileSync(join(profile, "settings.json"), JSON.stringify({ defaultTools: ["+ciel_history", "+ciel_metrics"] }));
+	assert.deepEqual(await probe("1"), automatic);
+	writeFileSync(join(profile, "settings.json"), "{}");
+	// The package path points to a temporary checkout with no reader binary, then a malformed one.
+	const packageDir = join(home, "packages/coding-agent");
+	mkdirSync(join(home, "packages"));
+	symlinkSync(resolve("packages/coding-agent"), packageDir, "dir");
+	const artifacts = join(home, ".artifacts");
+	mkdirSync(artifacts);
+	for (const missing of [true, false]) {
+		if (!missing) writeFileSync(join(artifacts, "ciel-readers"), "#!/bin/sh\necho '{}'\n", { mode: 0o700 });
+		stage = 0;
+		const result = promisify(execFile)(cli, ["--offline", "--no-extensions", "--model", "fixture/local", "-p", "probe"], {
+			cwd, env: { ...env, CIEL_PACKAGE_DIR: packageDir, CIEL_CODING_AGENT_SESSION_DIR: join(home, "probes") }, timeout: 30000,
+		});
+		result.child.stdin.end();
+		const { stdout, stderr } = await result;
+		assert.equal(stdout.trim(), "private-seed");
+		assert.deepEqual(requests.at(-1).readers, []);
+		assert.match(stderr, /Leitores Go indisponíveis/);
+		assert.ok(requests.at(-1).names.includes("read"));
+	}
+	console.log(`Declarações dos leitores: ${Buffer.byteLength(JSON.stringify(automatic))} bytes JSON, idênticas via variável, --tools e defaultTools`);
+	stage = 0;
 	assert.equal(await run("prompt", "--model", "fixture/local", "Older"), "private-seed");
 	stage = 0;
 	assert.equal(await run("prompt", "--model", "fixture/local", "Seed"), "private-seed");

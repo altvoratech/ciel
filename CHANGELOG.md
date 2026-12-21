@@ -161,6 +161,7 @@ versão do pacote interno, não uma versão publicada do fork.
   a CLI para carregar o novo avaliador.
 - O HTML do digest usa a paleta `ciel`. Na exportação HTML, ferramentas com
   fundo transparente no terminal recebem um fundo visível.
+- `CIEL_GO_READERS=1` ativa `ciel_history` e `ciel_metrics` na seleção padrão de sessões persistentes. Se o manifesto falhar, a CLI avisa e continua sem os leitores.
 
 ### Fixed
 

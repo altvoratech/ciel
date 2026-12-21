@@ -89,8 +89,11 @@ apenas em `.ciel/settings.json`, passe `--session-dir` explicitamente.
 ### Leitores Go do agente
 
 O [manifesto](../cmd/ciel-readers/main.go) de `ciel-readers --manifest` descreve
-ferramentas, não comandos do canal RPC. `CIEL_GO_READERS=1` habilita o registro;
-a seleção é separada. `ciel_history` admite `limit` inteiro de 1 a 50 (padrão 5)
+ferramentas, não comandos do canal RPC. Com `CIEL_GO_READERS=1`, sessões
+persistentes com ferramentas nativas registram os dois leitores e a seleção
+padrão com `read` os ativa. Listas exatas e exclusões prevalecem. Sem o binário
+ou com manifesto inválido, a CLI avisa em `stderr` e não registra nenhum leitor.
+`ciel_history` admite `limit` inteiro de 1 a 50 (padrão 5)
 e lista metadados do projeto. `ciel_metrics` recebe `sessionId`, não uma folha:
 agrega a sessão inteira. Para restringir o recorte, use `metrics --branch`
 na CLI. Veja o [ensaio](../scripts/ciel-readers.mjs).

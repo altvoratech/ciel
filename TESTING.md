@@ -399,11 +399,19 @@ pedidos. `metrics` registrou duas tarefas `ok` e três `cancelled`.
 ### Leitores Go opcionais
 
 Com o checkout compilado, na raiz, rode `node scripts/ciel-readers.mjs`.
-O [ensaio](scripts/ciel-readers.mjs) configura `CIEL_GO_READERS=1` e
-`defaultTools` num perfil temporário. Em Análise devem aparecer `ciel_history`
+O [ensaio](scripts/ciel-readers.mjs) usa perfil temporário e provedor local.
+Compara `CIEL_GO_READERS=1` sem configuração adicional com `--tools` e
+`defaultTools`, verifica exclusões, sessões em memória, variável ausente ou
+inativa e inicialização sem binário ou com manifesto inválido. Em Análise devem aparecer `ciel_history`
 e `ciel_metrics`, sem Bash nem escrita. O conteúdo de controle não deve
 voltar nos resultados. Com tmux, acrescente `--tui` para conferir a retomada
 no terminal. Não é necessário alterar o perfil pessoal.
+
+Em 21/12/2026, as duas declarações somaram 676 bytes de JSON no provedor
+local, idênticas nas três formas de seleção. Sem a variável, nenhuma das duas
+foi declarada. O tamanho não mede tokens nem preço. Passaram o ensaio com
+`--tui`, os smokes Node e Rust, quatro pacotes Go com `-race` e 245 testes
+TypeScript direcionados, incluindo retomada, árvore, clone, fork e compactação.
 
 ### Governança e aprovações
 

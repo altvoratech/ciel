@@ -292,8 +292,16 @@ Para o próprio agente consultar metadados e consumo do projeto, com o checkout
 compilado, inicie um novo processo:
 
 ```sh
-CIEL_GO_READERS=1 ciel --tools +ciel_history,+ciel_metrics
+CIEL_GO_READERS=1 ciel
+CIEL_GO_READERS=1 ciel --continue
+CIEL_GO_READERS=1 ciel --tools -ciel_metrics  # manter apenas o histórico entre os leitores
 ```
+
+Se o shell já exporta `CIEL_GO_READERS=1`, basta `ciel` ou `ciel --continue`.
+Reinicie depois de mudar a variável. Não é preciso editar `settings.json`.
+A seleção automática vale nos três modos com histórico persistente e seleção
+padrão com `read`. Uma lista explícita substitui os padrões. Para desativar
+ambos neste processo, use `CIEL_GO_READERS=0 ciel`.
 
 Peça a lista de sessões e depois as métricas de uma delas. A consulta de
 métricas pela ferramenta inclui todos os ramos. Antes de habilitar, confira

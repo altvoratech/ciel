@@ -41,8 +41,9 @@ provedores e a coordenação dos filhos permanecem em TypeScript.
 
 - [x] Reunir [capacidades](docs/arquitetura/ferramentas-nativas.md),
   [decisões](docs/decisoes/README.md) e [investigações](docs/investigacoes/README.md).
-- [ ] Avaliar o carregamento síncrono de `ciel-readers` na importação com
-  `CIEL_GO_READERS=1` e binário ausente. O experimento não é seleção padrão.
+- [x] Carregar `ciel-readers` por sessão persistente e ativar os dois leitores
+  com `CIEL_GO_READERS=1` sem exigir `--tools`. Validar exclusões, retomada e
+  falhas do manifesto no [ensaio local](TESTING.md#leitores-go-opcionais).
 - [ ] Conferir a resolução de diretórios do extrator de transcrições frente ao
   runtime e explicitar o recorte de ramos antes de usá-lo como fonte de auditoria.
 
