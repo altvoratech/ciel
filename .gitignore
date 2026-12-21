@@ -42,6 +42,9 @@ digest-*.md
 /session-transcripts/
 sessions/
 .ciel/settings.json
+/.ciel/agents
+/.ciel/extensions/
+/packages/coding-agent/.zread/
 out.html
 packages/coding-agent/binaries/
 packages/env/bin/
