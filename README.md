@@ -100,6 +100,12 @@ Para retomar a conversa, use `ciel --continue` no diretório do projeto.
 O [guia de uso](docs/uso.md) traz todos os comandos, os planos, a memória do
 projeto, as aprovações e onde ficam os dados.
 
+Para descobrir o que já existe e o que exige ativação, veja o
+[catálogo de capacidades](docs/arquitetura/ferramentas-nativas.md). Por exemplo,
+`ciel history` é um comando local; expor `ciel_history` e `ciel_metrics` ao agente
+exige registro e seleção. Veja também o [mapa da arquitetura](docs/arquitetura/README.md),
+as [decisões](docs/decisoes/README.md) e as [investigações](docs/investigacoes/README.md).
+
 ## Como funciona hoje
 
 **Go** inicia o terminal, avalia as operações e controla `state` e `prompt` pelo protocolo RPC.

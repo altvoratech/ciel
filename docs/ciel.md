@@ -32,6 +32,19 @@ para clientes Go. Política, mapa e executor iniciam sob demanda e podem sobrevi
 à chamada. [ciel-bash-view](../packages/coding-agent/src/core/bash-view.ts) termina
 após analisar o script. [Testes e medições](../TESTING.md) · [Próxima tarefa](../TODO.md).
 
+O [índice por componente](arquitetura/README.md) liga implementação, testes e
+[decisões](decisoes/README.md). O [inventário histórico](auditoria-documental.md)
+distingue entregas, alternativas e pendências.
+
+### Leitores Go opcionais
+
+`CIEL_GO_READERS=1` registra definições de `ciel_history` e `ciel_metrics` pelo
+manifesto de `ciel-readers` durante a importação. Não basta para selecioná-las.
+A seleção continua no SDK do Pi; não é uma nova implementação do agente nem
+um cliente RPC. Ao contrário da conexão do executor, a consulta invoca o binário
+local. Veja [ativação e limites](arquitetura/ferramentas-nativas.md) e a
+[decisão de manter o experimento](decisoes/003-leitores-go.md).
+
 ## Caminho de execução
 
 `cmd/ciel` é a entrada principal. Sem argumentos ou com opções como `--model`,

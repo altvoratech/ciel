@@ -1,0 +1,40 @@
+# Catálogo de capacidades do Ciel
+
+Referência do checkout, não do perfil pessoal. Uma implementação compilada não implica ferramenta registrada. Registro não implica seleção e seleção não supera modo, confiança ou política. O [SDK](../../packages/coding-agent/src/core/sdk.ts) parte de `defaultTools` ou dos padrões e aplica modificadores. Uma lista apenas com `+nome` e `-nome` ajusta a seleção; nomes sem prefixo definem uma lista explícita. Confira as declarações recebidas pelo provedor, não o relato do modelo.
+
+## Histórico e métricas como ferramentas
+
+**Experimental, desativado sem a variável.** A CLI Go já oferece `ciel history` e `ciel metrics`. Para que o agente consulte o índice local diretamente, após o [primeiro build](../../TESTING.md#preparar-o-checkout):
+
+```sh
+.artifacts/ciel-readers --manifest
+CIEL_GO_READERS=1 .artifacts/ciel --tools +ciel_history,+ciel_metrics
+```
+
+Para repetir a seleção via configuração, acrescente os modificadores à lista existente de `defaultTools`, sem eliminar exclusões. Isso não substitui a variável, que precisa chegar ao processo **antes** da importação. Reinicie após alterar o ambiente. Usar `--continue` retoma uma sessão, não registra ferramentas.
+
+- [Carregador TS](../../packages/coding-agent/src/core/ciel-readers.ts): lê o manifesto sincronamente na importação (5 s). Com a variável ativa, binário ausente ou manifesto inválido pode impedir a inicialização. Retire a variável para diagnosticar e confira a compilação local. O carregamento tardio é pendência, não comportamento atual.
+- [Binário Go](../../cmd/ciel-readers/main.go): `ciel_history` retorna metadados recentes do projeto, padrão 5, limite de 1 a 50. Passe um `sessionId` retornado para `ciel_metrics`; ele agrega **todos os ramos** da sessão. Para um ramo específico use a CLI com `--branch`.
+- [Ensaio local](../../scripts/ciel-readers.mjs): execute `node scripts/ciel-readers.mjs` na raiz. Usa perfil temporário, modelo de loopback e seleção por configuração. Confirma os dois nomes em Análise sem Bash e escrita, e verifica que o texto privado de controle não aparece nos resultados. Metadados ainda podem ser sensíveis. Com tmux disponível, `--tui` acrescenta o terminal.
+
+## Ferramentas e serviços
+
+Testes TypeScript abaixo são relativos a `packages/coding-agent/test/`. Para prepará-los veja [TESTING](../../TESTING.md).
+
+| Capacidade e estado | Ativação ou condição | Como conferir |
+|---|---|---|
+| CodeMode, padrão de Implementação | `--tools -codemode` remove; Análise e Planejamento usam `ciel_consulta` de leitura quando disponível | `suite/agent-session-modes.test.ts`; desligar só o complemento do prompt não remove a ferramenta. |
+| Project Map, integrado | `ciel_map` consulta índice sob demanda, requer binários de `make build-executor` | Consultar símbolo e consumidores, seguir `nextOffset`; `make test-contract`. |
+| Skills, integrado | Recursos descobertos pelo runtime; `ciel_skill_search` busca quando selecionada | `suite/agent-session-modes.test.ts`; localizar não prova leitura. |
+| MCP, configurável | Servidores configurados e permitidos; descoberta via CodeMode ou `tool_search` conforme seleção | `suite/agent-session-mcp.test.ts`. Não é autorização universal. |
+| Perguntas e tarefas, integradas | Interface de diálogo disponível; `--tools -ask_question,-tasklist` exclui | `suite/agent-session-modes.test.ts`; conferir retomada de tarefas. |
+| Delegação, opcional | `--tools +ciel_delegate,+grep,+find,+ls` para investigação ou `--tools +subagent` em Implementação | [Limites distintos](../ciel.md#delegação); `suite/native-subagent.test.ts`. |
+| Guardian, integrado | Sinais no contexto; política Go independente | `suite/agent-session-guardian.test.ts` e `suite/agent-session-governance.test.ts`. |
+| Executor Rust, experimental | Node padrão; `CIEL_EXECUTOR=rust` ou lista, binários locais necessários | `make test-contract`; não ativa ferramentas excluídas. |
+| Operação privilegiada, opcional | `--tools +secure_sudo`, terminal local, projeto confiável e [autenticação externa](../../SECURITY.md#operações-privilegiadas) | Conferir restrições em `src/core/agent-session.ts` do pacote, sem executar ação privilegiada. |
+| Inventário Git, local | `/ciel mudancas`, projeto confiável, Implementação ociosa, Bash ativo e executor nativo | `suite/agent-session-executor.test.ts`. |
+| Notas Go, explícitas | `ciel prompt --memory <chave> "pedido"`, nota existente | `scripts/ciel-smoke.mjs` na raiz; não é leitor automático do modelo. |
+| Trace e payload | Trace de sessão persistida; payload só com `CIEL_TRACE_PAYLOAD=1` | [Observabilidade](observabilidade.md); `run-trace.test.ts`. |
+| Webchat, pausado | Servidor local separado, não iniciado pelo terminal | [Restrições](../../SECURITY.md#servidor-local); testes Go em `internal/server`. |
+
+Para proteção de caminhos e opções Git, consulte a [arquitetura](../ciel.md). Para histórico da seleção dos leitores, veja a [decisão 003](../decisoes/003-leitores-go.md).

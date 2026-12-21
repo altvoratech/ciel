@@ -11,8 +11,7 @@ consultar a sessão durante um turno.
 O cliente aceita LF e CRLF, ignora eventos e respostas de outros IDs e exige
 `command: "get_state"`, `success: true` e `data.sessionId` não vazio. A saída é
 um objeto JSON com `sessionId`, `messageCount`, `cielMode` e, quando disponíveis,
-`pendingCielMode`,
-`sessionFile` e `model.{provider,id}`. Erros vão para stderr com saída não zero.
+`pendingCielMode`, `sessionFile` e `model.{provider,id}`. Erros vão para stderr com saída não zero.
 Veja o [fluxo de teste](../testdata/rpc/state.jsonl).
 
 ## Histórico local
@@ -86,6 +85,15 @@ apenas em `.ciel/settings.json`, passe `--session-dir` explicitamente.
   `get <chave>` uma string JSON e `delete <chave>` é idempotente. Não há
   extração automática. `prompt --memory <chave>` exige a nota antes de enviar
   o primeiro turno e rejeita comandos locais como primeira mensagem.
+
+### Leitores Go do agente
+
+O [manifesto](../cmd/ciel-readers/main.go) de `ciel-readers --manifest` descreve
+ferramentas, não comandos do canal RPC. `CIEL_GO_READERS=1` habilita o registro;
+a seleção é separada. `ciel_history` admite `limit` inteiro de 1 a 50 (padrão 5)
+e lista metadados do projeto. `ciel_metrics` recebe `sessionId`, não uma folha:
+agrega a sessão inteira. Para restringir o recorte, use `metrics --branch`
+na CLI. Veja o [ensaio](../scripts/ciel-readers.mjs).
 
 ## Turnos em uma sessão RPC
 

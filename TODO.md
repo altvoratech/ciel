@@ -37,6 +37,18 @@ benefício concreto. Não há plano de distribuição.
 `internal/session` descreve o estado que o cliente Go consulta. A TUI, os
 provedores e a coordenação dos filhos permanecem em TypeScript.
 
+## Conhecimento e pendências
+
+- [x] Reunir [capacidades](docs/arquitetura/ferramentas-nativas.md),
+  [decisões](docs/decisoes/README.md) e [investigações](docs/investigacoes/README.md).
+- [ ] Avaliar o carregamento síncrono de `ciel-readers` na importação com
+  `CIEL_GO_READERS=1` e binário ausente. O experimento não é seleção padrão.
+- [ ] Conferir a resolução de diretórios do extrator de transcrições frente ao
+  runtime e explicitar o recorte de ramos antes de usá-lo como fonte de auditoria.
+
+[Obrigações do Guardian](docs/investigacoes/skillgate-guardian.md) são proposta,
+não entrega aprovada. O próximo ensaio continua sendo 7.3.
+
 ## Critérios de evolução
 
 - A CLI local funciona sem HTTP. Os clientes compartilham o mesmo núcleo de
@@ -46,8 +58,8 @@ provedores e a coordenação dos filhos permanecem em TypeScript.
 - A sessão TypeScript é a única escritora da [árvore JSONL](packages/coding-agent/docs/session-format.md).
   Índices derivados podem ser reconstruídos.
 - Usar o [RPC JSONL](packages/coding-agent/docs/rpc.md) para o runtime TS e o
-  [protocolo binário](packages/env/docs/protocol.md) para Rust. Não abrir um
-  processo por ferramenta. Uma escrita sem confirmação não é repetida.
+  [protocolo binário](packages/env/docs/protocol.md) para Rust. Reutilizar a conexão do executor, sem abrir um
+  daemon por operação. Os leitores Go experimentais invocam um binário à parte. Uma escrita sem confirmação não é repetida.
 - Antes de trocar o padrão, executar os mesmos cenários nas duas implementações.
   Comparar eventos, resultados, erros e efeitos em disco. Documentar divergências
   intencionais nos [contratos](contracts/README.md) e reproduzir falhas em testes.

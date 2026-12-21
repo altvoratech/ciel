@@ -63,6 +63,17 @@ título, dos botões e das respostas livres não concede permissão.
 
 ## Índice e notas locais
 
+Os [leitores Go opcionais](docs/arquitetura/ferramentas-nativas.md) expõem
+metadados de sessões e consumo do projeto ao agente, inclusive em Análise.
+Consulta local não significa que o resultado ficará só no computador:
+ele pode entrar na próxima requisição. `ciel_metrics` agrega todos os ramos;
+separar assuntos na árvore não cria uma fronteira de confidencialidade.
+Para inspecionar sem enviar o resultado ao modelo, use a CLI diretamente.
+
+O HTML completo pode carregar ramos fora do relatório visível. Não publique
+o arquivo, JSONL, traces de payload ou registros privados como evidência de
+uma decisão. Prefira um exemplo sintético e uma referência ao teste.
+
 O índice guarda IDs da árvore e datas. As métricas usam hashes para sessão,
 modelo e chamadas, nomes conhecidos de ferramentas e categorias fixas.
 Mensagens, raciocínio, credenciais, argumentos, saídas e textos de erro não

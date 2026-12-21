@@ -25,7 +25,8 @@ versão do pacote interno, não uma versão publicada do fork.
   o cliente encerra a conexão sem reenviar a mensagem.
 - `ciel-server` com `GET /healthz` em endereço local e encerramento controlado.
 - Avaliador Go por sessão para terminal, impressão e RPC, inclusive sem extensões.
-  Aprovações valem uma vez. Recusas acompanham o ramo e podem ser reabertas
+  A aprovação comum vale uma vez; [concessões de diretório](SECURITY.md#confiança-perguntas-e-aprovações)
+  podem ser reutilizadas por `write` e `edit` elegíveis no ramo. Recusas acompanham o ramo e podem ser reabertas
   com `/ciel reabrir <id>`.
 - [Verificação integrada](TESTING.md) com provedor simulado, testes de concorrência
   e falhas, cobertura Go e comparação da leitura TypeScript com o daemon Rust.
@@ -38,6 +39,8 @@ versão do pacote interno, não uma versão publicada do fork.
   opcional com aprovação no terminal e autenticação local pelo sistema.
 - `/ciel modo` para alternar entre Análise, Planejamento e Implementação e `/ciel instrucoes`
   para controlar perfis por família de modelo. As escolhas acompanham o ramo.
+  A [troca de modo](docs/decisoes/005-transicoes-de-modo.md) aguarda o fim do pedido;
+  erros de submissão durante streaming são exibidos sem encerrar a TUI.
 - `ciel_consulta` para combinar leituras em JavaScript e `ciel_skill_search`
   para localizar skills sem enviar o catálogo inteiro a cada pedido.
 - `ciel history` e `ciel metrics` para consultar a árvore e o consumo por
@@ -80,7 +83,7 @@ versão do pacote interno, não uma versão publicada do fork.
   os arquivos na ordem do caminho encontrado por `trace`.
 - `make verify-cli` verifica a CLI sem instalar a web. `npm run investigate`
   compara leituras, mapa e delegação em [14 sessões offline](TESTING.md#ensaio-da-fase-7).
-  O modo `--live` exige perfil temporário, modelo, esforço, prazo e limite de custo entre sessões.
+  O modo `--live` exige perfil temporário, modelo, esforço, prazo e limiar de custo verificado durante e entre sessões.
 
 - `/model` oferece `gpt-6.3-astra-fast` em OpenAI e OpenAI Codex. A opção
   solicita processamento prioritário com os níveis de raciocínio do Astra.

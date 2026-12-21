@@ -1,0 +1,17 @@
+# ADR-008 — Descobrir recursos sob demanda
+
+**Estado:** Implementada; eficácia em avaliação. Registro retrospectivo em `a79eba956`.
+
+## Problema e alternativa
+
+Catálogos completos têm custo de contexto. O Pi permite selecionar ferramentas e carregar skills. Ocultar demais também pode piorar a escolha do agente.
+
+## Escolha e consequência
+
+Usar busca compacta de skills quando disponível, conservar os modos `index` e `native` e respeitar seleção explícita. Diferenciar ferramentas registradas, declaradas ao modelo e chamáveis. O mecanismo não obriga o modelo a ler uma skill.
+
+**Evidência:** [Seleção](../../packages/coding-agent/src/core/ciel-skills.ts), [contexto](../ciel.md#modos-e-contexto), 006 e 008.
+
+## Verificação e limite
+
+Comparar declarações e prompt no teste de modos; confrontar pedidos aberto e guiado na fase 7.3 antes de recomendar outra seleção padrão. A redução de tokens por si só não mede qualidade.

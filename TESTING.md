@@ -222,8 +222,10 @@ npm run --silent investigate -- --live --profile "$PERFIL" --model "$MODELO" \
 
 Guarde o JSONL da saída para revisar respostas, fontes, omissões, tarefas,
 tokens, cache e custo (`provider` ou `estimate`). As sessões temporárias
-são apagadas ao final. O limiar em USD é conferido **entre sessões** e pode
-ser ultrapassado durante uma delas. Se o custo não estiver disponível, o
+são apagadas ao final. O [ensaio](scripts/ciel-investigation.mjs) confere o limiar em USD antes do
+próximo cenário e, com `--live`, a cada segundo durante a execução. Ao detectar
+que o acumulado alcançou o limiar, envia `SIGTERM` ao processo filho. Custo ainda
+não registrado e chamadas em curso podem ultrapassá-lo: não é teto de gasto. Se o custo não estiver disponível, o
 ensaio para. O caminho `--live` e a parada foram testados com um provedor
 local. Diferencie o índice do mapa do cache do provedor. Em execução real,
 as respostas dos filhos ficam no lote, mas suas leituras não são observáveis
@@ -394,7 +396,23 @@ impediu o envio do terceiro. Os seis processos adicionais (`ciel-policy`,
 `--continue --tools read` em 82 colunas restaurou os resultados sem novos
 pedidos. `metrics` registrou duas tarefas `ok` e três `cancelled`.
 
+### Leitores Go opcionais
+
+Com o checkout compilado, na raiz, rode `node scripts/ciel-readers.mjs`.
+O [ensaio](scripts/ciel-readers.mjs) configura `CIEL_GO_READERS=1` e
+`defaultTools` num perfil temporário. Em Análise devem aparecer `ciel_history`
+e `ciel_metrics`, sem Bash nem escrita. O conteúdo de controle não deve
+voltar nos resultados. Com tmux, acrescente `--tui` para conferir a retomada
+no terminal. Não é necessário alterar o perfil pessoal.
+
 ### Governança e aprovações
+
+O [replay sanitizado](internal/approval/replay_test.go) preserva a ordem, a
+hierarquia dos alvos e as classes de risco, não executa comandos históricos.
+Execute na raiz `go test -race -count=1 -run TestReplayDirectoryReviews ./internal/approval`.
+Nesse cenário foram **29 → 11 diálogos (62,1% a menos)**: 5 concessões,
+18 reutilizações, 6 revisões Bash e 3 bloqueios mantidos. Não é uma estimativa
+para outras sessões.
 
 ```sh
 make build
@@ -427,6 +445,22 @@ também envia `value: "approve"` ao diálogo `approval` e verifica que o arquivo
 não existe. Só a última tentativa, com `decision: "approve"`, cria o arquivo.
 
 ### Modos e modelos
+
+Uma rejeição de submissão assíncrona sem tratamento durante streaming podia
+encerrar a TUI. A [regressão](packages/coding-agent/test/suite/mode-transition.test.ts)
+exercita Enter e Alt+Enter, compactação, retry, as seis transições e a
+persistência só após aplicação. Em `packages/coding-agent`, execute:
+
+```sh
+node ../../node_modules/vitest/dist/cli.js --run test/suite/mode-transition.test.ts test/suite/plan-tracking.test.ts
+```
+
+Para conferir na [TUI isolada](.ciel/skills/interactive-testing.md), mantenha
+uma resposta local aberta. Envie `/ciel instrucoes off` e depois `/plan`:
+o erro deve aparecer sem encerrar o processo, e o rodapé deve indicar a
+pendência. Libere a resposta e confira Planejamento. Em outro pedido, envie
+`/analise` e Esc. Retome com `--continue`: Análise deve estar ativa sem
+uma inferência adicional causada pela troca.
 
 Os [testes de modos](packages/coding-agent/test/suite/agent-session-modes.test.ts)
 comparam as declarações recebidas pelo modelo simulado com as operações

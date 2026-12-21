@@ -9,6 +9,7 @@ Referência dos comandos e recursos da CLI. Para instalar, comece pelos
 - [Planos](#planos)
 - [Mapa do projeto](#mapa-do-projeto)
 - [Investigações em paralelo](#investigações-em-paralelo)
+- [Ramos e cópias](#ramos-e-cópias)
 - [Uma conversa em vários comandos](#uma-conversa-em-vários-comandos)
 - [Histórico e memória do projeto](#histórico-e-memória-do-projeto)
 - [Digest da sessão](#digest-da-sessão)
@@ -232,6 +233,42 @@ Para confirmar se o modelo delegou, rode `ciel metrics` após o turno. Procure
 o evento `ciel_delegate` e os eventos `subagent` ligados pelo mesmo `parentCall`.
 O total da sessão já inclui o consumo dos filhos.
 
+## Ramos e cópias
+
+Escolha pelo que deve acontecer com o histórico, não pelo tamanho da conversa.
+
+| Objetivo | Comando no terminal | Resultado |
+|---|---|---|
+| Experimentar outra resposta no mesmo arquivo | `/tree` | Escolha uma mensagem sua para recuperar o texto no editor e reenviar uma variante. Selecione uma resposta para continuar depois dela. O ramo anterior permanece acessível. |
+| Comparar alternativas a partir do estado atual | `/clone` | Cria outra sessão com o ramo até a folha inclusive, sem os ramos irmãos. Exige uma folha e deixa o editor vazio. |
+| Separar uma tarefa anterior | `/fork` | Escolha uma mensagem sua. A nova sessão recebe o caminho até **antes** dela e o texto volta ao editor. Edite e envie para iniciar a alternativa. |
+| Reduzir o histórico enviado ao modelo | `/compact` | Resume o contexto antigo e conserva mensagens recentes na mesma sessão. Não apaga as entradas anteriores nem cria uma cópia. |
+
+**Exemplo:** termine um diagnóstico em Análise. Use `/tree` para voltar à
+resposta com as premissas comuns e `/clone` para iniciar uma comparação
+independente a partir dela. Confira `/ciel modo status`, `/tarefas` e
+`/ciel permissoes` antes de trabalhar. Para mudar o pedido original, prefira
+`/fork`. Para voltar à origem, use `/resume` e selecione a sessão original;
+`--continue` pode abrir a cópia mais recente.
+
+O modelo recebe o contexto projetado do ramo ativo, não todos os irmãos.
+Ao sair de um ramo pelo `/tree`, é possível anexar um resumo ao destino.
+Esse resumo traz informação do caminho abandonado, não mescla as duas árvores.
+`/compact Preserve as decisões e os testes pendentes` orienta a síntese do
+ramo atual. Resumir pode chamar o provedor, consumir tokens ou falhar.
+
+**O que acompanha o ramo:** modo efetivado, tarefas e escolhas registradas são
+reconstruídos pelos ancestrais disponíveis. Uma intenção de modo pendente não
+é copiada. Na mesma sessão, voltar para antes de uma concessão a torna inativa;
+retomar um descendente ou compactar não a revoga. Outra sessão ou arquivo não
+herda a autoridade do registro privado, mesmo com mensagens idênticas. Consulte
+[os limites de segurança](../SECURITY.md#confiança-perguntas-e-aprovações).
+
+**O que não muda:** os comandos não isolam o diretório nem desfazem edições.
+Com `CIEL_GIT_CHECKPOINT=1`, um fork anterior à mensagem pode oferecer uma
+restauração separada por arquivo, não um retorno automático do Git. Confira
+[os limites do checkpoint](ciel.md) e [as sessões do Pi](../packages/coding-agent/docs/sessions.md#choose-how-to-branch).
+
 ## Uma conversa em vários comandos
 
 ```sh
@@ -249,6 +286,19 @@ turno. Ajuste com `--timeout 10m` ou pressione **Ctrl+C** para cancelar a
 execução e descartar os turnos restantes.
 
 ## Histórico e memória do projeto
+
+Para usar os comandos abaixo, não é preciso habilitar ferramentas no modelo.
+Para o próprio agente consultar metadados e consumo do projeto, com o checkout
+compilado, inicie um novo processo:
+
+```sh
+CIEL_GO_READERS=1 ciel --tools +ciel_history,+ciel_metrics
+```
+
+Peça a lista de sessões e depois as métricas de uma delas. A consulta de
+métricas pela ferramenta inclui todos os ramos. Antes de habilitar, confira
+[o binário, os limites e a seleção por configuração](arquitetura/ferramentas-nativas.md).
+Resultados de ferramentas podem chegar ao provedor.
 
 `ciel history` e `ciel metrics` consultam as conversas salvas no diretório
 atual e retornam JSON sem chamar o modelo. O SQLite já vem no binário Go.
