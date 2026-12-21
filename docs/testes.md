@@ -108,7 +108,7 @@ deve ser `.husky`.
 | --- | --- | --- |
 | `pre-commit` | lockfile, `ciel-docguard pre-commit`, `npm run check` | Uma verificação falha |
 | `commit-msg` | `ciel-docguard commit-msg` | O código mudou sem o documento correspondente |
-| `pre-push` | `ciel-docguard pre-push`, `make check build-executor test-go`, `npm run test:scripts` | Um commit enviado quebra uma regra ou um teste falha |
+| `pre-push` | `ciel-docguard pre-push`, `make toolchain-fresh check build-executor test-go`, `npm run test:scripts` | Um commit enviado quebra uma regra, um teste falha ou a revisão das versões venceu |
 
 A formatação de um arquivo preparado por inteiro entra no commit. Se o arquivo
 foi preparado em parte (`git add -p`), os trechos restantes ficam de fora; se a

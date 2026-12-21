@@ -90,7 +90,7 @@ test("a push runs the guard, the checks and the tests", (t) => {
 	const result = repo.push("HEAD:refs/heads/main");
 	assert.equal(result.status, 0, result.stderr);
 	assert.match(repo.read(".git/pushed"), /^HEAD [0-9a-f]{40} refs\/heads\/main 0{40}$/m);
-	assert.equal(repo.read(".git/log"), "make check build-executor test-go []\nnpm run test:scripts []\n");
+	assert.equal(repo.read(".git/log"), "make toolchain-fresh check build-executor test-go []\nnpm run test:scripts []\n");
 	// Deleting a branch sends no commit.
 	repo.write(".git/log", "");
 	assert.equal(repo.push("--delete", "main").status, 0);
