@@ -2,6 +2,7 @@
 
 - [SkillGate e Guardian](skillgate-guardian.md): evidência de leitura e limites do bloqueio.
 - [Runtimes e exportação](runtimes-dos-agentes.md): origem, projeção e fidelidade.
+- [Ciel e Oh My Pi nas quatro wikis do Zread](ciel-vs-oh-my-pi-zread.md): motor, contexto, ferramentas, SDK e limites da comparação.
 - [SDK do Oh My Pi](oh-my-pi-sdk.md): RPC, Host Tools e N-API.
 - [Eficiência](eficiencia-da-investigacao.md): experimentos e comparação pendente.
 
