@@ -1,6 +1,8 @@
 name: npm audit
 
+# ci.yml also calls this workflow on each push and pull request.
 on:
+  workflow_call:
   schedule:
     - cron: '37 7 * * *'
   workflow_dispatch:
@@ -11,18 +13,15 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Setup Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - name: Install the pinned Node.js and the dependencies, without lifecycle scripts
+        uses: ./.github/actions/setup
         with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies without lifecycle scripts
-        run: npm ci --ignore-scripts --no-audit --no-fund
+          build: 'false'
 
       - name: Audit production vulnerabilities
         run: node scripts/npm-audit.mjs

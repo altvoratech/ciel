@@ -1,5 +1,8 @@
 name: CI
 
+# prepare -> static, unit, integration -> build -> gate. security and audit also hold the build.
+# The builds inside the test jobs are only for testing: `build` compiles the result, from the same sources and model
+# catalog, after everything else passed. `gate` is the one check that main has to require.
 on:
   workflow_dispatch:
   push:
@@ -15,28 +18,67 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  linux:
+  prepare:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
-          cache: npm
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: make toolchain-fresh
+      # The catalog changes every day: one download keeps the tested and the built one the same.
+      - run: npm run hydrate:model-data
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          go-version-file: go.mod
-      # rustup on the runner installs the channel pinned in packages/env/daemon/rust-toolchain.toml.
-      - run: rustup toolchain install
-        working-directory: packages/env/daemon
-      - name: Install CLI test tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends fd-find ripgrep
-          ln -s "$(command -v fdfind)" "$RUNNER_TEMP/fd"
-          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
-      - run: npm ci --ignore-scripts
-      - run: make ciel
+          name: model-catalog
+          path: packages/ai/src/providers/data
+          if-no-files-found: error
+          retention-days: 7
+
+  static:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          catalog: 'true'
+      - run: make ciel-offline
+      - run: make lint
+      # `npm run check` formats files instead of failing, so a difference here is unformatted code.
+      - run: git diff --exit-code
+
+  unit:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          catalog: 'true'
+      - run: make ciel-offline
+      - run: make test-race test-rust
+      - run: ./test.sh
+
+  integration:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          catalog: 'true'
+      - run: make ciel-offline
       - name: Verify Go readers with the local provider
         run: node scripts/ciel-readers.mjs
       # The runner's system Git config sets the LFS filter. `/ciel mudancas` skips the local status when an external
@@ -45,6 +87,41 @@ jobs:
         run: |
           git config --system --get-regexp '^filter\.' || true
           sudo git lfs uninstall --system
-      - run: make verify-cli
-      - run: ./test.sh
+      - run: make test-contract test-integration test-dev
       - run: npm run test:mcp-conformance
+
+  security:
+    uses: ./.github/workflows/checks.yml
+
+  audit:
+    uses: ./.github/workflows/npm-audit.yml
+
+  build:
+    needs: [prepare, static, unit, integration, security, audit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          catalog: 'true'
+      - run: make ciel-offline
+      - run: |
+          .artifacts/ciel --version
+          { echo '```'; sha256sum .artifacts/ciel* .artifacts/pi-env; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  # GitHub accepts a skipped required check, and a failure above only skips `build`. So this job always runs and fails
+  # unless every other job succeeded.
+  gate:
+    if: always()
+    needs: [prepare, static, unit, integration, security, audit, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -e 'to_entries | map(select(.value.result != "success") | .key) |
+            if length == 0 then true else error("bloqueado por: " + join(", ")) end' <<<"$NEEDS"

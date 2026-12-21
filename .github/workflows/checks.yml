@@ -1,10 +1,8 @@
 name: Security and docs
 
+# ci.yml calls this workflow on each push and pull request.
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
   schedule:
     - cron: '17 8 * * 2'
@@ -13,6 +11,20 @@ permissions:
   contents: read
 
 jobs:
+  # Warns about outdated pins before their review expires. The renewed date stays in the runner.
+  pins:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          build: 'false'
+      - run: make toolchain-review
+
   secrets:
     runs-on: ubuntu-latest
     timeout-minutes: 15

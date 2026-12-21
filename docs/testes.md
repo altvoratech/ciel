@@ -63,6 +63,24 @@ Cada linguagem trava as dependências no próprio lockfile:
 
 O [`.npmrc`](../.npmrc) usa `engine-strict`: o npm recusa um pacote que não aceita o Node instalado.
 
+### Bloqueio no CI
+
+No [CI](../.github/workflows/ci.yml), a compilação final só começa depois que tudo passou:
+
+| Job | O que roda |
+| --- | --- |
+| `prepare` | `make toolchain`, prazo das versões e download do catálogo que os outros jobs usam |
+| `static` | `make lint`; código fora do formato também reprova |
+| `unit` | `make test-race test-rust` e `./test.sh` |
+| `integration` | Leitores Go, `make test-contract test-integration test-dev` e conformidade MCP |
+| `security` e `audit` | [Segredos, vulnerabilidades, links e documentação](../.github/workflows/checks.yml) e [`npm audit`](../.github/workflows/npm-audit.yml) |
+| `build` | `make ciel-offline`, só se os seis anteriores passaram |
+| `gate` | Falha se qualquer job falhou, foi cancelado ou pulado |
+
+Os testes compilam seus próprios binários, porque precisam deles para rodar. O
+`gate` resume o resultado: o GitHub trata um job pulado como aprovado, e é isso
+que acontece com o `build` quando um teste falha.
+
 ### Web pausada
 
 A web está pausada e fora do CI. Hoje `make test-web` falha: enquanto uma

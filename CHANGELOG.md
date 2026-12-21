@@ -106,6 +106,8 @@ versão do pacote interno, não uma versão publicada do fork.
 ### Changed
 
 - O CI não testa mais a web, que está pausada. `make test-web` continua disponível.
+- O CI só faz a [compilação final](docs/testes.md#bloqueio-no-ci) depois de testes, análise
+  estática e auditorias passarem, com o catálogo de modelos que foi testado.
 - `AGENTS.md` declara o Ciel, seus protocolos e políticas e reúne as regras do Pi
   em uma seção. As regras dos workers do Vitest passaram para o [guia de testes](docs/testes.md#workers-do-vitest).
 - `/digest` salva o HTML na pasta do projeto no perfil, e não mais no diretório
