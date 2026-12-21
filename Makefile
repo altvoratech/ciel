@@ -1,4 +1,4 @@
-.PHONY: toolchain build dev dev-trace trace ciel ciel-offline build-executor build-web check docs-guard test test-go test-rust test-race test-contract test-integration test-dev test-web coverage verify-cli verify
+.PHONY: toolchain build dev dev-trace trace ciel ciel-offline build-executor build-web check lint docs-guard test test-go test-rust test-race test-contract test-integration test-dev test-web coverage verify-cli verify
 
 BASH_VIEW = --locked --manifest-path cmd/ciel-bash-view/Cargo.toml --target-dir .artifacts/bash-view
 
@@ -35,6 +35,15 @@ check: toolchain
 	@files="$$(gofmt -l cmd internal)" && { test -z "$$files" || { echo "$$files"; exit 1; }; }
 	go vet ./...
 	npm run check
+
+# Strict static analysis. The Rust daemon comes from Pi and is not reformatted, so its syncs stay free of conflicts.
+lint: check
+	go tool staticcheck ./...
+	go mod verify
+	go mod tidy -diff
+	cargo clippy $(BASH_VIEW) --all-targets -- -D warnings
+	cargo fmt --check --manifest-path cmd/ciel-bash-view/Cargo.toml
+	cd packages/env/daemon && cargo clippy --locked --all-targets -- -D warnings
 
 docs-guard:
 	go run ./cmd/ciel-docguard $(or $(ARGS),pre-commit)
@@ -88,6 +97,6 @@ coverage: build-web
 		GOCOVERDIR="$$dir" node web/smoke.mjs .artifacts/ciel-server-cover && \
 		go tool covdata percent -i="$$dir"
 
-verify-cli: check test-race test-rust test-contract test-integration test-dev
+verify-cli: lint test-race test-rust test-contract test-integration test-dev
 
 verify: verify-cli test-web

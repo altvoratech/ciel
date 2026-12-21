@@ -62,7 +62,7 @@ func Web(ctx context.Context, host string) (http.Handler, func()) {
 			}
 			root, err := os.OpenRoot(dist)
 			if err != nil {
-				http.Error(w, "Execute make build-web", 503)
+				http.Error(w, "Execute make build-web", http.StatusServiceUnavailable)
 				return
 			}
 			defer root.Close()

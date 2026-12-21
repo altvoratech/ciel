@@ -392,8 +392,9 @@ muda com o padrão.
 | `make test` | Go, Rust, contratos, integração e web. |
 | `make toolchain` | Versões de Go, Rust, Node e npm e módulos npm instalados. Os outros alvos já o chamam. |
 | `make check` | Formatação Go, `go vet` e `npm run check`. |
+| `make lint` | `check`, staticcheck, Clippy sem avisos, módulos Go em ordem e formatação do visualizador Bash. O daemon vem do Pi e não é reformatado. |
 | `make test-dev` | A conversa do smoke no código-fonte, pelo `./scripts/ciel-dev.sh`, em perfil temporário. |
-| `make verify-cli` | `check`, `test-race`, `test-rust`, `test-contract`, `test-integration` e `test-dev`. |
+| `make verify-cli` | `lint`, `test-race`, `test-rust`, `test-contract`, `test-integration` e `test-dev`. |
 | `make verify` | `verify-cli` e `test-web`. |
 | `make coverage` | Cobertura dos testes Go, da CLI e do servidor instrumentados, em relatórios separados. |
 
