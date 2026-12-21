@@ -178,6 +178,9 @@ versão do pacote interno, não uma versão publicada do fork.
 
 ### Fixed
 
+- `serde_json` 1.0.157 no visualizador Bash e no daemon corrige três falhas de
+  segurança (RUSTSEC-2026-0649, 0650 e 0659). O daemon também deixa o `serde`
+  1.0.229, retirado do registro, e passa ao 1.0.230.
 - `make ciel` e `scripts/ciel-dev.sh` ativam os hooks do Git. Antes, a instalação
   documentada, com `--ignore-scripts`, os deixava desligados.
 - O hook de commit não prepara mais trechos deixados fora do commit e aceita
