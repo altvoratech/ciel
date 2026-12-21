@@ -9,17 +9,6 @@
 - Ciel is an open-source, personal Linux CLI run from the checkout. No distribution, installers, publishing, release feeds or automatic updates are planned. Keep upstream credentials out of Ciel builds.
 - Extend Pi's TypeScript TUI, agent loop, providers and SDK on Node.js. `AgentSession` owns turns, delegation and session writes. Go provides local commands, policy, approvals, indexes and service bridges. Rust handles native operations. Keep the CLI independent of HTTP and Python. Require a demonstrated need and measurements before changing implementation languages or defaults.
 
-
-<!-- begin Recall Core instructions -->
-## Recall Core
-A vector database containing user memories (sessions, projects, documentation), accessed via the `recall` MCP.
-- Consult it before undertaking tasks that depend on previous projects, decisions, or sessions.
-- Perform searches in English using specific phrases; do not translate proper nouns or code-related terms. Provide responses in the user's language.
-- If a memory conflicts with the current state, the current state takes precedence; point out the discrepancy.
-- If no information is found, state this clearly—do not fabricate anything.
-- If the MCP is unavailable, notify the user once and proceed.
-<!-- end Recall Core instructions -->
-
 ## Conversational Style
 
 - Keep answers short and concise
