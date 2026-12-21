@@ -25,6 +25,9 @@
 	},
 	"files": {
 		"includes": [
+			"scripts/ciel-trace.ts",
+			"scripts/ciel-trace.test.ts",
+			"scripts/ciel-trace-live.test.mjs",
 			"scripts/model-catalog-protocol.ts",
 			"scripts/model-catalog-protocol.test.ts",
 			"packages/*/src/**/*.ts",

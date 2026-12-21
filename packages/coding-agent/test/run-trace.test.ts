@@ -191,8 +191,8 @@ describe("RunTrace", () => {
 		trace.requestStart("faux/m");
 		clock.now = 10;
 		trace.requestEnd(fauxAssistantMessage("", { stopReason: "error", errorMessage: "boom" }));
-		expect(of("request_end")[0]).toMatchObject({ ttfbMs: null, error: "boom", stopReason: "error" });
-		expect(trace.endRun()).toMatchObject({ errors: ["boom"], stalls: 0 });
+		expect(of("request_end")[0]).toMatchObject({ ttfbMs: null, error: "provider_error", stopReason: "error" });
+		expect(trace.endRun()).toMatchObject({ errors: ["provider_error"], stalls: 0 });
 	});
 
 	it("records a stall when a gap reaches the threshold", () => {
@@ -304,15 +304,39 @@ describe("createTraceFile", () => {
 		expect(warnings).toHaveLength(1);
 	});
 
-	it("writes payloads only with CIEL_TRACE_PAYLOAD=1", async () => {
+	it("links private content to a unique event across resumed runs and session switches", async () => {
 		const dir = tempDir();
-		const file = createTraceFile(() => join(dir, "s.jsonl"));
-		file.writePayload(1, { a: 1 });
+		let session = join(dir, "s.jsonl");
+		const file = createTraceFile(() => session);
+		for (const name of ["off", "first", "resumed", "other"]) {
+			vi.stubEnv("CIEL_TRACE_PAYLOAD", name === "off" ? "0" : "1");
+			if (name === "other") session = join(dir, "other.jsonl");
+			const trace = new RunTrace({ write: file.write });
+			trace.startRun("p/m");
+			trace.requestStart("p/m", { name });
+			expect(trace.requestEnd(fauxAssistantMessage(name))).toBe(1);
+			trace.endRun();
+		}
 		await file.flush();
-		expect(readdirSync(dir)).toEqual([]);
-		vi.stubEnv("CIEL_TRACE_PAYLOAD", "1");
-		file.writePayload(2, { b: 2 });
-		await file.flush();
-		expect(JSON.parse(readFileSync(join(dir, "s.payload.ndjson"), "utf8"))).toEqual({ n: 2, payload: { b: 2 } });
+		for (const [fileName, names] of [
+			["s", ["first", "resumed"]],
+			["other", ["other"]],
+		] as const) {
+			const raw = readFileSync(join(dir, `${fileName}.trace.ndjson`), "utf8");
+			expect(raw).not.toContain('"name"');
+			const events = raw
+				.trim()
+				.split("\n")
+				.map((line) => JSON.parse(line) as RunTraceRecord)
+				.filter((event) => event.contentId);
+			const entries = readFileSync(join(dir, `${fileName}.payload.ndjson`), "utf8")
+				.trim()
+				.split("\n")
+				.map((line) => JSON.parse(line));
+			expect(entries.map((e) => e.contentId)).toEqual(events.map((e) => e.contentId));
+			expect(entries.map((e) => e.run)).toEqual(events.map((e) => e.run));
+			expect(new Set(entries.map((e) => e.contentId)).size).toBe(names.length * 2);
+			expect(entries.filter((e) => e.kind === "payload").map((e) => e.payload.name)).toEqual(names);
+		}
 	});
 });

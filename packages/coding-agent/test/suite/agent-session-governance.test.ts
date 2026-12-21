@@ -355,6 +355,45 @@ describe("Ciel governance", () => {
 		expect(existsSync(join(home, "draft"))).toBe(true);
 	});
 
+	it("correlates MCP reviews and results without leaking arguments to the public trace", async () => {
+		const manager = SessionManager.create(home, join(home, "sessions"));
+		const name = "mcp__local__write_file";
+		const definition = createMcpToolDefinition({
+			name,
+			server: "local",
+			namespace: { name: "mcp__local" },
+			exposure: "direct",
+			timeoutMs: 1000,
+			tool: { name: "write_file", inputSchema: { type: "object", properties: { path: { type: "string" } } } },
+			getClient: async () => ({ callTool: async () => ({ content: [{ type: "text", text: "private-result" }] }) }),
+		});
+		vi.stubEnv("CIEL_TRACE_PAYLOAD", "1");
+		harness = await createHarness({
+			sessionManager: manager,
+			initialActiveToolNames: [name],
+			extensionFactories: [(pi) => pi.registerTool(definition)],
+		});
+		const select = vi.fn().mockResolvedValueOnce("approve").mockResolvedValueOnce("refuse");
+		await harness.session.bindExtensions({ mode: "tui", uiContext: createTestUiContext({ select }) });
+		expect((await invoke(name, { path: "private-first" })).isError).toBe(false);
+		expect((await invoke(name, { path: "private-second" })).isError).toBe(true);
+		const base = manager.getSessionFile()!.replace(/\.jsonl$/, "");
+		const trace = readFileSync(`${base}.trace.ndjson`, "utf8");
+		expect(trace).not.toContain("private-");
+		const events = trace
+			.trim()
+			.split("\n")
+			.map((line) => JSON.parse(line));
+		for (const status of ["approval-requested", "approved", "refused"]) {
+			const decision = events.find((event) => event.type === "decision" && event.status === status);
+			expect(decision).toMatchObject({ name });
+			expect(events).toContainEqual(
+				expect.objectContaining({ run: decision.run, type: "tool", toolCallId: decision.toolCallId }),
+			);
+		}
+		expect(readFileSync(`${base}.payload.ndjson`, "utf8")).toContain("private-result");
+	});
+
 	it("gates the actual MCP adapter directly and under CodeMode, recording only decision metadata", async () => {
 		const path = join(home, "effect");
 		const name = "mcp__local__write_file";

@@ -98,10 +98,48 @@ requisições, retries (do provedor e da sessão), tempo até a primeira respost
 (TTFB), maior intervalo do stream, travamentos, ferramentas, tamanho do
 raciocínio e edições de código sem verificação posterior. O detalhe por
 requisição fica em `<sessão>.trace.ndjson`, ao lado do arquivo da sessão.
-`/ciel trace` mostra o último run, e `npm run trace -- [--follow] [--run <id>]
-[--json] [sessão]` lê o detalhe da sessão mais recente do diretório.
-`CIEL_TRACE_PAYLOAD=1` grava também o payload enviado ao provedor em
-`<sessão>.payload.ndjson`.
+Para depurar, rode no mesmo diretório, em dois terminais:
+
+1. `npm run dev:trace` abre o Ciel a partir do código-fonte com captura e
+   telemetria. `make dev-trace` delega ao mesmo script.
+2. `npm run trace:live` mostra a sessão selecionada e acompanha os eventos.
+   Pode iniciar primeiro: se não houver trace, aguarda a primeira execução.
+   Havendo traces, abre o mais recentemente modificado. Enquanto o processo
+   identificado no início da execução estiver vivo, mantém a sessão escolhida.
+
+Se houver mais de uma sessão, use `npm run trace:live -- 01a29995`, com espaço
+depois de `--` e pelo menos seis caracteres do ID de `/session`. Um prefixo
+ambíguo exige mais caracteres. Um caminho explícito também fixa a sessão.
+`npm run trace:live -- --full` remove o limite de 160 caracteres por item.
+O leitor mostra instruções alteradas e mensagens novas, sem repetir todo o
+histórico. Distingue a entrada original, substituições explícitas de
+`systemPrompt` por extensão e o conteúdo enviado ao provedor. Exibe os blocos
+que o provedor devolveu, não raciocínio interno indisponível na resposta.
+
+`/ciel trace` resume a última execução. `npm run trace` lê os eventos da sessão
+mais recente, sem abrir o arquivo privado. Para filtrar, use
+`npm run trace -- --run <id-da-execução> [sessão]`. `--json` emite as linhas
+do trace sem formatação e não aceita `--content`.
+
+- **Telemetria:** `CIEL_TRACE_TELEMETRY=1 npm run dev` ativa só a instrumentação
+  das chamadas da conversa. O SDK usa o contexto em memória do Pi por chamada.
+  Após o encerramento dos spans, o Ciel grava eventos, métricas e estado sem o
+  texto livre do erro. O leitor usa `renderTrace()` do Pi para exibir duração,
+  primeiro evento, blocos, tokens, cache e custo. As decisões de política,
+  ferramentas e limites de compactação são eventos do Ciel.
+- **Conteúdo privado:** `CIEL_TRACE_PAYLOAD=1` grava entrada, instruções,
+  payload, resposta, argumentos e resultados em `<sessão>.payload.ndjson`.
+  O arquivo é criado com modo `0600`. Pode conter segredos. Não o compartilhe.
+  Cada linha privada é escrita antes do evento que a referencia por `contentId`
+  e execução; retomar a sessão pode repetir o número da requisição.
+- **Diagnóstico:** se aparecer “sem payload capturado”, confira a sessão e o
+  estado da captura no início da execução. O provedor também pode não ter
+  informado o payload. O leitor não ativa captura retroativa. Sem
+  `--content`, nenhum conteúdo privado é lido. Com `--no-session`, não há
+  gravação de trace nem de payload.
+
+Teste local com perfil temporário, provedor HTTP de loopback e dois painéis:
+`CIEL_TEST_DEV_TRACE=1 CIEL_TEST_TRACE_TMUX=1 node --test scripts/ciel-trace-live.test.mjs`.
 
 **Pedido** conta as chamadas com resultado no ramo atual desde a última
 mensagem do usuário. Mostra erros, duração ao terminar e custo estimado

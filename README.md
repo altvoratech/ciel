@@ -155,12 +155,19 @@ Para recompilar só o TypeScript da CLI, use `npm run build:ciel:offline`.
 `make build-executor` inclui também o daemon Rust necessário para `ciel_map`,
 `/ciel mudancas` e as ferramentas selecionadas por `CIEL_EXECUTOR`. Tanto
 `make ciel` quanto `make ciel-offline` já incluem o daemon.
-Para desenvolver, `./scripts/ciel-dev.sh` roda o TypeScript do código-fonte e,
-antes de abrir, recompila só o Go e o Rust que mudaram (`make build-executor`,
-menos de um segundo sem mudanças). Um erro de compilação interrompe a abertura,
-em vez de rodar binários antigos de `.artifacts/`.
+Para desenvolver, `make dev` roda o TypeScript do código-fonte sem gerar o
+bundle. Ele chama `./scripts/ciel-dev.sh`, que recompila só o Go e o Rust que
+mudaram (`make build-executor`, menos de um segundo sem mudanças). Um erro de
+compilação interrompe a abertura em vez de usar binários antigos de `.artifacts/`.
 
 ```sh
+make dev                 # Abre a CLI a partir do código-fonte
+make dev ARGS='--no-session --no-tools'  # Passa opções para a CLI
+npm run dev:trace         # Terminal 1: Ciel com captura privada e telemetria do Pi
+npm run trace:live        # Terminal 2: acompanha a sessão no mesmo diretório
+npm run trace:live -- --full  # Mostra o texto completo de cada item novo
+npm run trace             # Consulta eventos sem abrir o conteúdo privado
+make test-go test-rust   # Testa Go e Rust sem abrir a CLI nem gerar o bundle
 make ciel-offline        # Recompila a CLI com os catálogos locais
 npm run investigate      # Compara investigações offline com a CLI compilada
 make test-integration    # Compila Go e Rust e simula uma conversa com ferramentas
@@ -168,6 +175,11 @@ make verify-cli          # Verificações da CLI, sem dependências da web
 make verify              # Inclui a web após npm --prefix web ci --ignore-scripts
 make coverage            # Mede testes Go e execução da CLI separadamente
 ```
+
+Use `npm run dev:trace` somente para depuração: o conteúdo fica em disco junto
+da sessão, inclusive argumentos e resultados de ferramentas. Não compartilhe o
+`.payload.ndjson`. A captura exige uma sessão salva. Veja [seleção de sessão,
+privacidade e diagnóstico](docs/uso.md#acompanhar-o-trabalho-no-terminal).
 
 O teste de integração e o [ensaio de investigação](TESTING.md#ensaio-da-fase-7)
 usam um provedor local e perfis temporários. O ensaio compara leituras, mapa e

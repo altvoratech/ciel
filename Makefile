@@ -1,4 +1,4 @@
-.PHONY: build ciel ciel-offline build-executor build-web check test test-go test-rust test-race test-contract test-integration test-web coverage verify-cli verify
+.PHONY: build dev dev-trace trace ciel ciel-offline build-executor build-web check test test-go test-rust test-race test-contract test-integration test-web coverage verify-cli verify
 
 BASH_VIEW = --locked --manifest-path cmd/ciel-bash-view/Cargo.toml --target-dir .artifacts/bash-view
 
@@ -12,6 +12,15 @@ ciel: build-executor
 
 ciel-offline: build-executor
 	npm run build:ciel:offline
+
+dev:
+	./scripts/ciel-dev.sh $(ARGS)
+
+dev-trace:
+	npm run dev:trace -- $(ARGS)
+
+trace:
+	npm run trace -- $(ARGS)
 
 check:
 	@files="$$(gofmt -l cmd internal)" && { test -z "$$files" || { echo "$$files"; exit 1; }; }

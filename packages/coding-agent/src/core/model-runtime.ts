@@ -51,6 +51,7 @@ import {
 	type ModelTypeMap,
 	type MutableModels,
 	normalizeContext,
+	observeModelRequest,
 	type Provider,
 	type ProviderHeaders,
 	type ProviderRequestOptions,
@@ -804,7 +805,7 @@ export class ModelRuntime implements Models {
 				const prepared = await this.prepareRequest(model, options);
 				return prepared.provider.streamSimple(prepared.model, transcript, prepared.options as SimpleStreamOptions);
 			},
-			undefined,
+			options?.telemetry ? observeModelRequest(model, options, false) : undefined,
 			options?.signal,
 		);
 	}

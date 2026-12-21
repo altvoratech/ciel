@@ -29,6 +29,15 @@ interface Finding {
 	detail: string;
 }
 
+type DecisionLog = Partial<Decision> & {
+	status?: string;
+	grantId?: string;
+	tool?: string;
+	toolCallId?: string;
+	parentToolCallId?: string;
+	rules?: { rule: string; reason: string; id: string }[];
+};
+
 interface Decision {
 	ids: string[];
 	refused: boolean;
@@ -276,7 +285,7 @@ async function interruptible<T>(task: Promise<T>, signal: AbortSignal): Promise<
 export class Governance {
 	private readonly manager: SessionManager;
 	private readonly preferences: CielPreferences;
-	private readonly append: (type: string, data: object) => void;
+	private readonly append: (type: string, data: DecisionLog) => void;
 	private worker?: Evaluator;
 	private generation = new AbortController();
 	private queue = Promise.resolve();
@@ -290,7 +299,7 @@ export class Governance {
 		manager: SessionManager,
 		preferences: CielPreferences,
 		project: string,
-		append: (type: string, data: object) => void,
+		append: (type: string, data: DecisionLog) => void,
 	) {
 		this.project = project;
 		this.manager = manager;
