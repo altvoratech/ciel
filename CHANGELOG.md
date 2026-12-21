@@ -178,6 +178,8 @@ versão do pacote interno, não uma versão publicada do fork.
 
 ### Fixed
 
+- O CI remove o filtro Git LFS da máquina do GitHub antes de `make verify-cli`. Com
+  ele, `/ciel mudancas` não consulta o estado local e o smoke falhava.
 - Dois blocos de teste do OpenRouter foram removidos. Eles citavam `z-ai/glm-4.5v`,
   que saiu do catálogo e quebrava a verificação de tipos no CI.
 - `serde_json` 1.0.157 no visualizador Bash e no daemon corrige três falhas de
