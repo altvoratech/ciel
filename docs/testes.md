@@ -43,6 +43,15 @@ O [`mise`](https://mise.jdx.dev) é opcional e instala Go, Rust e Node de uma ve
 versões, ele não é necessário. Um `mise.toml` diferente dos arquivos acima
 também bloqueia a compilação.
 
+As versões fixadas vencem em 30 dias. `make toolchain-review` consulta as listas
+oficiais de Go, Node e Rust e renova a data só se nenhuma versão estiver
+atrasada. Vencido o prazo, o push e o CI param; compilar e testar na sua máquina
+continua funcionando, inclusive sem rede. Para atualizar, mude o número no
+arquivo da tabela e no `mise.toml`, instale a versão e rode a revisão de novo.
+
+[`npm audit`](../scripts/npm-audit.mjs) bloqueia vulnerabilidades de nível moderado
+ou maior. Uma exceção aceita precisa de motivo e data de validade.
+
 Cada linguagem trava as dependências no próprio lockfile:
 
 | Linguagem | Lockfile | Trava |

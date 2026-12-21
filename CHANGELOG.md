@@ -19,6 +19,8 @@ versão do pacote interno, não uma versão publicada do fork.
 
 - `make toolchain` bloqueia a compilação e os testes com Go, Rust, Node, npm ou módulos
   fora das [versões fixadas](docs/testes.md#versões-fixadas).
+- `make toolchain-review` confere se as versões fixadas são as atuais. A revisão vale
+  30 dias; depois disso, o push para. Exceções do `npm audit` também vencem.
 - `make lint` acrescenta staticcheck, Clippy e a ordem dos módulos Go às verificações.
   `make verify-cli` o usa no lugar de `make check`.
 - `mise.toml` instala as versões fixadas de Go, Rust e Node com `mise install`.

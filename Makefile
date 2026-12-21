@@ -1,4 +1,4 @@
-.PHONY: toolchain build dev dev-trace trace ciel ciel-offline build-executor build-web check lint docs-guard test test-go test-rust test-race test-contract test-integration test-dev test-web coverage verify-cli verify
+.PHONY: toolchain toolchain-fresh toolchain-review build dev dev-trace trace ciel ciel-offline build-executor build-web check lint docs-guard test test-go test-rust test-race test-contract test-integration test-dev test-web coverage verify-cli verify
 
 BASH_VIEW = --locked --manifest-path cmd/ciel-bash-view/Cargo.toml --target-dir .artifacts/bash-view
 
@@ -9,6 +9,10 @@ export RUSTUP_TOOLCHAIN := $(shell sed -n 's/^channel = "\(.*\)"/\1/p' packages/
 
 toolchain:
 	@node scripts/toolchain.mjs
+
+# The pinned versions must be reviewed every 30 days. toolchain-review needs network; toolchain-fresh does not.
+toolchain-fresh toolchain-review:
+	@node scripts/toolchain.mjs --$(@:toolchain-%=%)
 
 # go install skips the link step when a binary is current, so an unchanged rebuild takes a fraction of a second.
 build: toolchain

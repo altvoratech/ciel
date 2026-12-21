@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { mismatches, pins, staleModules } from "./toolchain.mjs";
+import { mismatches, outdated, pins, review, reviewProblem, staleModules } from "./toolchain.mjs";
 
 const script = fileURLToPath(new URL("./toolchain.mjs", import.meta.url));
 const want = { go: "1.27.5", rust: "1.100.1", node: "24.24.0", npm: "11.21.3" };
@@ -113,4 +113,50 @@ test("stale or absent modules point at npm ci", (t) => {
 		assert.equal(result.status, 1);
 		assert.equal(result.stderr.match(/npm ci --ignore-scripts/g).length, 1, result.stderr);
 	}
+});
+
+test("the review of the pins expires after 30 days, and a bad or future date counts as expired", () => {
+	assert.equal(reviewProblem("2026-12-21", "2026-12-21"), undefined);
+	assert.equal(reviewProblem("2026-12-21", "2027-01-20"), undefined);
+	assert.match(reviewProblem("2026-12-21", "2027-01-21"), /make toolchain-review/);
+	for (const reviewed of ["2027-02-01", "ontem", undefined]) {
+		assert.match(reviewProblem(reviewed, "2026-12-21"), /make toolchain-review/);
+	}
+});
+
+/** The upstream release lists, with the given newest versions. */
+const upstream = ({ go = ["go1.27.5", "go1.26.12"], node = {}, rust = "1.100.1" } = {}) => {
+	const release = { version: "v24.24.0", lts: "Krypton", npm: "11.21.3", ...node };
+	const pages = {
+		"go.dev": JSON.stringify(go.map((version) => ({ version }))),
+		"nodejs.org": JSON.stringify([{ version: "v26.15.1", lts: "Lithium", npm: "11.21.3" }, release]),
+		"static.rust-lang.org": `[pkg.cargo]\nversion = "0.1.0"\n[pkg.rustc]\nversion = "${rust} (abc 2026-11-25)"\n`,
+	};
+	return async (url) => pages[new URL(url).host];
+};
+
+test("a pin is outdated when its own line has a newer release or left support", async () => {
+	const late = async (lists) => (await outdated(want, upstream(lists))).map(({ tool, latest }) => [tool, latest]);
+	assert.deepEqual(await late(), []);
+	assert.deepEqual(await late({ go: ["go1.28.0", "go1.27.5"] }), []);
+	assert.deepEqual(await late({ go: ["go1.28.0", "go1.27.6"] }), [["go", "1.27.6"]]);
+	assert.deepEqual(await late({ go: ["go1.29.0", "go1.28.3"] }), [["go", "1.29.0"]]);
+	assert.deepEqual(await late({ node: { version: "v24.25.0" } }), [["node", "24.25.0"]]);
+	assert.deepEqual(await late({ node: { lts: false } }), [["node", "26.15.1"]]);
+	assert.deepEqual(await late({ node: { npm: "11.22.0" } }), [["npm", "11.22.0"]]);
+	assert.deepEqual(await late({ rust: "1.101.0" }), [["rust", "1.101.0"]]);
+});
+
+test("the review writes today's date only when every pin is current", async (t) => {
+	const stamp = "scripts/toolchain-review.json";
+	const root = project(t, want, { [stamp]: '{ "reviewed": "2026-11-01" }\n' });
+	const before = readFileSync(join(root, stamp), "utf8");
+	assert.equal((await review(root, "2026-12-21", upstream({ rust: "1.101.0" }))).length, 1);
+	const offline = async () => {
+		throw new TypeError("fetch failed");
+	};
+	assert.match((await review(root, "2026-12-21", offline))[0], /fetch failed/);
+	assert.equal(readFileSync(join(root, stamp), "utf8"), before);
+	assert.deepEqual(await review(root, "2026-12-21", upstream()), []);
+	assert.equal(JSON.parse(readFileSync(join(root, stamp), "utf8")).reviewed, "2026-12-21");
 });

@@ -1,13 +1,17 @@
 // Refuses to build with a compiler, a runtime or npm modules other than the pinned ones. `make build` and the test
 // targets depend on it. It reads each version from the file that the tool itself reads, needs no network, and prints
 // nothing when everything matches.
-// Usage: node scripts/toolchain.mjs
+// The pins also expire: `--fresh` (push and CI, no network) refuses a review older than REVIEW_DAYS, and `--review`
+// asks the official release lists and renews the date only when no pin is outdated.
+// Usage: node scripts/toolchain.mjs [--fresh | --review]
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const RUST_FILE = "packages/env/daemon/rust-toolchain.toml";
+const REVIEW_FILE = "scripts/toolchain-review.json";
+export const REVIEW_DAYS = 30;
 const SOURCES = { go: "go.mod", rust: RUST_FILE, node: "package.json" };
 
 /** The version each tool must have. mise.toml repeats go, rust and node; a difference is an error. */
@@ -59,6 +63,51 @@ export function staleModules(lock, installed) {
 		.map(([path, entry]) => `${path}: ${installed[path]?.version ?? "ausente"}, esperado ${entry.version}`);
 }
 
+/** Why the last review no longer counts, or undefined. Both dates are YYYY-MM-DD. */
+export function reviewProblem(reviewed, today) {
+	const days = (Date.parse(today) - Date.parse(reviewed)) / 86_400_000;
+	if (days >= 0 && days <= REVIEW_DAYS) return undefined;
+	return `a revisão das versões fixadas (${reviewed ?? "sem data"}) não vale em ${today}: o prazo é de ${REVIEW_DAYS} dias. Rode: make toolchain-review`;
+}
+
+/**
+ * The pins with a newer release on their own line (Go 1.27.x, Node 24.x), or whose line left support. Rust only fixes
+ * its newest stable release. npm must be the one that ships with the pinned Node.
+ */
+export async function outdated(pinned, fetchText) {
+	const [goList, nodeList, rustChannel] = await Promise.all([
+		fetchText("https://go.dev/dl/?mode=json"),
+		fetchText("https://nodejs.org/dist/index.json"),
+		fetchText("https://static.rust-lang.org/dist/channel-rust-stable.toml"),
+	]);
+	// Both lists are ordered from the newest release.
+	const goReleases = JSON.parse(goList).map((release) => release.version.replace(/^go/, ""));
+	const goLine = `${pinned.go.split(".").slice(0, 2).join(".")}.`;
+	const lts = JSON.parse(nodeList).filter((release) => release.lts);
+	const node = lts.find((release) => release.version.startsWith(`v${pinned.node.split(".")[0]}.`)) ?? lts[0];
+	const latest = {
+		go: goReleases.find((version) => version.startsWith(goLine)) ?? goReleases[0],
+		node: node.version.slice(1),
+		npm: node.npm,
+		rust: rustChannel.match(/^\[pkg\.rustc\]\nversion = "(\S+)/m)[1],
+	};
+	return Object.entries(latest)
+		.filter(([tool, version]) => pinned[tool] !== version)
+		.map(([tool, version]) => ({ tool, pinned: pinned[tool], latest: version }));
+}
+
+/** Renews the review date when no pin is outdated; otherwise returns the problems and leaves the file alone. */
+export async function review(root, today, fetchText) {
+	let late;
+	try {
+		late = await outdated(pins(root), fetchText);
+	} catch (error) {
+		return [`não foi possível consultar as versões atuais: ${error.message}`];
+	}
+	if (late.length === 0) writeFileSync(join(root, REVIEW_FILE), `{ "reviewed": "${today}" }\n`);
+	return late.map((entry) => `${entry.tool} ${entry.pinned} está atrasado: atualize para ${entry.latest}`);
+}
+
 /** What a command prints, or undefined when it is missing or fails. */
 function output(command, ...args) {
 	const result = spawnSync(command, args, { encoding: "utf8" });
@@ -92,7 +141,19 @@ function problems(root) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
 	let found;
 	try {
-		found = problems(process.cwd());
+		const root = process.cwd();
+		const today = new Date().toISOString().slice(0, 10);
+		if (process.argv[2] === "--review") {
+			found = await review(root, today, async (url) => {
+				const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+				if (!response.ok) throw new Error(`${url}: ${response.status}`);
+				return response.text();
+			});
+		} else if (process.argv[2] === "--fresh") {
+			const file = join(root, REVIEW_FILE);
+			const reviewed = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).reviewed : undefined;
+			found = [reviewProblem(reviewed, today)].filter(Boolean);
+		} else found = problems(root);
 	} catch (error) {
 		found = [error.message];
 	}

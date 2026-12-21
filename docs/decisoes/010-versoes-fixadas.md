@@ -19,6 +19,7 @@ Cada versão fica no arquivo que a própria ferramenta lê: `go.mod`, `packages/
 
 - **Go e Rust.** O `Makefile` exporta `GOTOOLCHAIN` e `RUSTUP_TOOLCHAIN` com a versão exata. Se ela faltar, o `go` e o `rustup` a baixam.
 - **Node e npm.** Não se trocam sozinhos: a compilação para e mostra o comando de correção.
+- **As versões vencem.** Uma versão exata também envelhece. A revisão vale 30 dias e bloqueia push e CI, mas não a compilação local nem um `git bisect`.
 - **Uso e compilação são diferentes.** `engines` continua com o mínimo para usar o Ciel. `devEngines` vale para quem compila.
 - **Pasta do Pi preservada.** `rust-toolchain.toml` não foi movido para a raiz, para não criar conflito nas sincronizações.
 
