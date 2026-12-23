@@ -1,9 +1,9 @@
-import { Container, Text, Tree, type TreeRow, truncateToWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
+import { Text, Tree, type TreeRow, truncateToWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { keyText } from "../../../modes/interactive/components/keybinding-hints.ts";
 import type { Theme } from "../../../modes/interactive/theme/theme.ts";
 import { getTreeTheme } from "../../../modes/interactive/theme/tree.ts";
 import type { ExtensionUIContext, ToolRenderContext, ToolRenderers } from "../../extensions/types.ts";
-import type { ReadonlySessionManager } from "../../session-manager.ts";
+import type { ReadonlySessionManager } from "../../session/session-manager.ts";
 import {
 	branchSnapshot,
 	choiceLabel,
@@ -14,40 +14,44 @@ import {
 } from "../conversation.ts";
 import { formatToolDuration, getTextOutput, toolActivity } from "../render-utils.ts";
 
-const labels = { pending: "Pending", in_progress: "In progress", completed: "Completed", blocked: "Blocked" };
+const labels = { pending: "Pendente", in_progress: "Em andamento", completed: "Concluída", blocked: "Bloqueada" };
 const states = { pending: "pending", in_progress: "running", completed: "success", blocked: "warning" } as const;
 
 function progress(tasks: Tasks): string {
 	const blocked = tasks.filter((task) => task.status === "blocked").length;
-	return `Tasks: ${tasks.filter((task) => task.status === "completed").length}/${tasks.length}${blocked ? ` · ${blocked} blocked` : ""}`;
+	const count = blocked ? ` · ${blocked} ${blocked === 1 ? "bloqueada" : "bloqueadas"}` : "";
+	return `Tarefas ${tasks.filter((task) => task.status === "completed").length}/${tasks.length}${count}`;
 }
 
 /** Tree rows shared by the transcript list, the `/tarefas` overlay and the persistent dock above the editor. */
 function taskRows(tasks: Tasks, limit = tasks.length, start = 0, withLabels = false): TreeRow[] {
 	const visible = tasks.slice(start, start + limit);
 	const rows: TreeRow[] = [];
-	if (start > 0) rows.push({ text: `… ${start} earlier` });
+	if (start > 0) rows.push({ text: `… ${start} antes` });
 	for (const task of visible) {
 		const reason = task.blockReason !== task.content ? task.blockReason : undefined;
 		const needs = task.blockedBy?.map((id) => `#${id}`).join(", ");
-		const text = [task.content, reason, needs && `Depends on ${needs}`].filter(Boolean).join(" · ");
-		rows.push({ status: states[task.status], text: withLabels ? `${labels[task.status]} · ${text}` : text });
+		const text = [withLabels && labels[task.status], task.content, reason, needs && `depende de ${needs}`]
+			.filter(Boolean)
+			.join(" · ");
+		rows.push({ status: states[task.status], text: task.id === undefined ? text : `#${task.id} ${text}` });
 	}
 	const remaining = tasks.length - start - visible.length;
-	if (remaining > 0) rows.push({ text: `… ${remaining} more ${remaining === 1 ? "task" : "tasks"}` });
+	if (remaining > 0) rows.push({ text: `… mais ${remaining}` });
 	return rows;
 }
 
-export function formatTasks(tasks: Tasks): string {
-	if (!tasks.length) return "No tasks on this branch.";
-	return [progress(tasks), ...new Tree(taskRows(tasks, tasks.length, 0, true)).render(Infinity)].join("\n");
+/** Finished work recedes, so the open tasks stand out. */
+function taskTree(rows: TreeRow[], theme: Theme, compact: boolean): Tree {
+	const shown = rows.map((row) =>
+		row.status === "success" || row.status === "cancelled" ? { ...row, text: theme.fg("dim", row.text) } : row,
+	);
+	return new Tree(shown, getTreeTheme(theme), compact);
 }
 
-function taskPanel(tasks: Tasks, rows: TreeRow[], theme: Theme, compact: boolean): Container {
-	const panel = new Container();
-	panel.addChild(new Text(theme.fg("toolTitle", progress(tasks)), 0, 0));
-	panel.addChild(new Tree(rows, getTreeTheme(theme), compact));
-	return panel;
+export function formatTasks(tasks: Tasks): string {
+	if (!tasks.length) return "Nenhuma tarefa neste ramo.";
+	return [progress(tasks), ...new Tree(taskRows(tasks, tasks.length, 0, true)).render(Infinity)].join("\n");
 }
 
 export function showTasks(ui: ExtensionUIContext, manager: ReadonlySessionManager, running: boolean): void {
@@ -64,14 +68,14 @@ export function showTasks(ui: ExtensionUIContext, manager: ReadonlySessionManage
 	const title = progress(tasks);
 	const updatedAt = running && active ? Date.parse(active.updatedAt) : undefined;
 	ui.setWidget("ciel-tarefas", (_tui, theme) => {
-		const tree = new Tree(rows, getTreeTheme(theme), true);
+		const tree = taskTree(rows, theme, true);
 		return {
 			invalidate: () => tree.invalidate(),
 			render(width) {
 				const elapsed =
 					updatedAt === undefined
 						? ""
-						: ` · ${formatToolDuration(Math.max(0, Date.now() - updatedAt))} since update`;
+						: ` · atualizada há ${formatToolDuration(Math.max(0, Date.now() - updatedAt))}`;
 				return [truncateToWidth(theme.fg("toolTitle", title + elapsed), width), ...tree.render(width)];
 			},
 		};
@@ -80,17 +84,17 @@ export function showTasks(ui: ExtensionUIContext, manager: ReadonlySessionManage
 
 function taskDetails(task: TaskSnapshot["tasks"][number], tasks: Tasks): string[] {
 	const lines = [`#${task.id} · ${labels[task.status]}`, task.content];
-	if (task.blockReason && task.blockReason !== task.content) lines.push(`Reason: ${task.blockReason}`);
+	if (task.blockReason && task.blockReason !== task.content) lines.push(`Motivo: ${task.blockReason}`);
 	for (const id of task.blockedBy ?? []) {
 		const dependency = tasks.find((other) => other.id === id);
-		lines.push(`Depends on #${id}${dependency ? ` · ${labels[dependency.status]} · ${dependency.content}` : ""}`);
+		lines.push(`Depende de #${id}${dependency ? ` · ${labels[dependency.status]} · ${dependency.content}` : ""}`);
 	}
-	if (task.attempts !== undefined) lines.push(`Attempts: ${task.attempts}`);
+	if (task.attempts !== undefined) lines.push(`Tentativas: ${task.attempts}`);
 	if (task.status !== "completed" || task.completedAt) {
 		const end = task.completedAt ? Date.parse(task.completedAt) : Date.now();
-		lines.push(`Since creation: ${formatToolDuration(Math.max(0, end - Date.parse(task.createdAt)))}`);
+		lines.push(`Desde a criação: ${formatToolDuration(Math.max(0, end - Date.parse(task.createdAt)))}`);
 	}
-	lines.push(`Updated: ${task.updatedAt}`);
+	lines.push(`Atualizada: ${task.updatedAt}`);
 	return lines;
 }
 
@@ -111,7 +115,7 @@ export function browseTasks(ui: ExtensionUIContext, manager: ReadonlySessionMana
 		let details = false;
 		let offset = 0;
 		let start = 0;
-		// The header, the footer and the "earlier"/"more" rows stay outside the window.
+		// The title, the blank line, the footer and the "antes"/"mais" rows stay outside the window.
 		const pageSize = () => Math.max(1, tui.terminal.rows - 6);
 		return {
 			handleInput(data) {
@@ -151,10 +155,15 @@ export function browseTasks(ui: ExtensionUIContext, manager: ReadonlySessionMana
 					const height = Math.max(1, tui.terminal.rows - 3);
 					offset = Math.max(0, Math.min(offset, full.length - height));
 					body = full.slice(offset, offset + height);
-				} else
-					body = tasks.length
-						? taskPanel(tasks, rows, theme, true).render(width)
-						: [theme.fg("dim", formatTasks(tasks))];
+				} else if (tasks.length) {
+					const title = `── ${progress(tasks)} `;
+					const rule = "─".repeat(Math.max(0, width - title.length));
+					body = [
+						theme.fg("accent", title) + theme.fg("dim", rule),
+						"",
+						...taskTree(rows, theme, true).render(width),
+					];
+				} else body = [theme.fg("dim", formatTasks(tasks))];
 				const scroll = tasks.length ? `${keyText("tui.select.up")}/${keyText("tui.select.down")} navegar · ` : "";
 				const action = tasks.length && !details ? `${keyText("tui.select.confirm")} detalhes · ` : "";
 				const lines = [
@@ -239,26 +248,40 @@ export const questionRenderers = {
 	},
 } satisfies ToolRenderers;
 
-/** " 1/8 · Comparar": completed count and the first task in progress; empty while the arguments stream in. */
+/** " 1/8": completed count; empty while the arguments stream in. */
 function taskCall(args: unknown): string {
 	const tasks = field(args, "tasks");
 	if (!Array.isArray(tasks) || !tasks.length) return "";
-	const done = tasks.filter((task) => field(task, "status") === "completed").length;
-	const active = text(
-		field(
-			tasks.find((task) => field(task, "status") === "in_progress"),
-			"content",
-		),
-	)
-		?.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ")
-		.trim();
-	return ` ${done}/${tasks.length}${active ? ` · ${active}` : ""}`;
+	return ` ${tasks.filter((task) => field(task, "status") === "completed").length}/${tasks.length}`;
+}
+
+/**
+ * The tasks an update touched, in their current state. Tasks of one update share its timestamp, so the stored
+ * snapshot is enough, also on resume. Lists from before timestamps show every task.
+ */
+function changedTasks(tasks: Tasks): Tasks {
+	const times = tasks.map((task) => text(field(task, "updatedAt")));
+	const latest = times.reduce(
+		(last, time) => (time && (!last || Date.parse(time) > Date.parse(last)) ? time : last),
+		undefined,
+	);
+	return tasks.filter((_task, index) => times[index] === latest);
+}
+
+function cancelledRows(args: unknown): TreeRow[] {
+	const ids = field(args, "cancel");
+	if (!Array.isArray(ids)) return [];
+	return ids
+		.filter((id) => typeof id === "number")
+		.map((id) => ({ status: "cancelled" as const, text: `#${id} cancelada` }));
 }
 
 export const taskRenderers = {
 	renderCall(args: unknown, theme, context) {
 		return new Text(
-			toolActivity(context, theme) + theme.fg("toolTitle", theme.bold("Tasks")) + theme.fg("muted", taskCall(args)),
+			toolActivity(context, theme) +
+				theme.fg("toolTitle", theme.bold("Tarefas")) +
+				theme.fg("muted", taskCall(args)),
 			0,
 			0,
 		);
@@ -266,11 +289,11 @@ export const taskRenderers = {
 	renderResult(result, options, theme, context) {
 		const tasks = context.isError ? undefined : storedTasks(result.details);
 		if (!tasks) return textResult(getTextOutput(result, context.showImages), options.expanded, theme, context);
-		if (!tasks.length) return new Text(theme.fg("toolOutput", formatTasks(tasks)), 0, 0);
-		const limit = options.expanded ? tasks.length : 5;
-		const panel = taskPanel(tasks, taskRows(tasks, limit, 0, true), theme, !options.expanded);
-		if (tasks.length > limit)
-			panel.addChild(new Text(theme.fg("dim", `${context.keyText("app.tools.expand")} to expand`), 0, 0));
-		return panel;
+		if (options.expanded && tasks.length) return taskTree(taskRows(tasks), theme, false);
+		// The panel above the editor already lists the open tasks: show only what this call did.
+		if (!Array.isArray(field(context.args, "tasks")))
+			return new Text(theme.fg("dim", tasks.length ? progress(tasks) : formatTasks(tasks)), 0, 0);
+		const rows = [...cancelledRows(context.args), ...taskRows(changedTasks(tasks), 3)];
+		return rows.length ? taskTree(rows, theme, true) : new Text(theme.fg("dim", formatTasks(tasks)), 0, 0);
 	},
 } satisfies ToolRenderers;

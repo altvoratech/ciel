@@ -1,10 +1,10 @@
 import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
 import { assert, describe, expect, it } from "vitest";
-import { AuthStorage } from "../src/core/auth-storage.ts";
-import { resolveModelReference } from "../src/core/model-resolver.ts";
-import { ModelRuntime } from "../src/core/model-runtime.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
-import { getBranchSelection } from "../src/core/virtual-models.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
+import { resolveModelReference } from "../src/core/models/model-resolver.ts";
+import { ModelRuntime } from "../src/core/models/model-runtime.ts";
+import { getBranchSelection } from "../src/core/models/virtual-models.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
 
 const astra = "gpt-6.3-astra";
 const fast = "gpt-6.3-astra-fast";

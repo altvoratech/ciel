@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { type CielMode, CielPreferences } from "../src/core/ciel-mode.ts";
 import { BuiltinPrompts, type ModelPrompt } from "../src/core/prompts/loader.ts";
-import { normalizeBuildSystemPromptOptions } from "../src/core/system-prompt.ts";
+import { normalizeBuildSystemPromptOptions } from "../src/core/prompts/system-prompt.ts";
+import { type CielMode, CielPreferences } from "../src/core/session/modes/ciel-mode.ts";
 
 const cases: [string, string, ModelPrompt[]][] = [
 	["gpt-6-luna", "gpt", ["models/gpt", "models/gpt-astra"]],

@@ -10,7 +10,7 @@ import { type Component, Container, Text, TruncatedText } from "@earendil-works/
 import { keyHint } from "../../../modes/interactive/components/keybinding-hints.ts";
 import { VisualLinePreview } from "../../../modes/interactive/components/visual-truncate.ts";
 import { highlightCode, theme } from "../../../modes/interactive/theme/theme.ts";
-import type { BashRow } from "../../bash-view.ts";
+import type { BashRow } from "../../execution/bash-view.ts";
 import type { ToolDefinition, ToolRenderResultOptions } from "../../extensions/types.ts";
 import type { BashRenderState, BashToolDetails } from "../bash.ts";
 import {

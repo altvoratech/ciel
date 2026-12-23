@@ -7,8 +7,8 @@ import { Type } from "typebox";
 import { afterEach, describe, expect, it } from "vitest";
 import { defineTool } from "../src/core/extensions/types.ts";
 import { createAgentSession } from "../src/core/sdk.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
-import { SettingsManager } from "../src/core/settings-manager.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
+import { SettingsManager } from "../src/core/settings/settings-manager.ts";
 import { exportSessionForShare } from "../src/modes/interactive/session-share.ts";
 import { assistantMsg, userMsg } from "./utilities.ts";
 

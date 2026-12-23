@@ -8,10 +8,10 @@ import {
 } from "@earendil-works/pi-tui";
 import { existsSync } from "fs";
 import { APP_NAME, CONFIG_DIR_NAME, ENV_AGENT_DIR, getAgentDir, getSettingsPath, PACKAGE_NAME } from "../config.ts";
-import { areExperimentalFeaturesEnabled } from "../core/experimental.ts";
-import { KeybindingsManager } from "../core/keybindings.ts";
-import { DefaultPackageManager, type ResolvedResource } from "../core/package-manager.ts";
-import { SettingsManager } from "../core/settings-manager.ts";
+import { DefaultPackageManager, type ResolvedResource } from "../core/resources/package-manager.ts";
+import { areExperimentalFeaturesEnabled } from "../core/settings/experimental.ts";
+import { SettingsManager } from "../core/settings/settings-manager.ts";
+import { KeybindingsManager } from "../core/terminal/keybindings.ts";
 import { ExtensionInputComponent } from "../modes/interactive/components/extension-input.ts";
 import { ExtensionSelectorComponent } from "../modes/interactive/components/extension-selector.ts";
 import {

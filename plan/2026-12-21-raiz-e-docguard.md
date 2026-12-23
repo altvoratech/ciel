@@ -95,7 +95,7 @@ Motivo: os oito scripts vêm do Pi, não têm chamadas e os de estatística leem
 **Files:**
 - Move: `TESTING.md` → `docs/testes.md`; `TODO.md` → `docs/roteiro.md`; `CONTRIBUTING.md` e `SECURITY.md` → `.github/`.
 - Modify: os 27 arquivos que citam os quatro, entre eles `README.md`, `.github/ISSUE_TEMPLATE/*.yml`, `.github/workflows/checks.yml` (lista do lychee), `.gitignore` (`!/TODO.md`), `contracts/README.md` e `docs/**`. Changelogs de versões publicadas não mudam.
-- Modify: `packages/coding-agent/src/core/ciel-digest.ts`, `ciel-plans.ts`, `docs/uso.md`, `scripts/ciel-smoke.mjs` se a verificação depender da pasta.
+- Modify: `packages/coding-agent/src/core/session/ciel-digest.ts`, `ciel-plans.ts`, `docs/uso.md`, `scripts/ciel-smoke.mjs` se a verificação depender da pasta.
 - Test: `packages/coding-agent/test/ciel-digest.test.ts`.
 
 **Interfaces:** Produces: `getProjectDataDir(cwd?: string, agentDir?: string): string` em `ciel-plans.ts`, extraída de `getPlansDir`, que passa a usá-la.
@@ -112,7 +112,7 @@ Resultado: de 24 para 20 arquivos versionados na raiz, sem HTML. Os de configura
 
 ### Task 4: Ensinar o `ciel_map` a ligar documentos ao código
 
-**Files:** Modify `internal/projectmap/{parse,index,graph,query}.go`, `packages/coding-agent/src/core/ciel-map.ts`, `contracts/README.md`. Create `internal/projectmap/docs.go`, `docs_test.go`.
+**Files:** Modify `internal/projectmap/{parse,index,graph,query}.go`, `packages/coding-agent/src/core/tools/ciel-map.ts`, `contracts/README.md`. Create `internal/projectmap/docs.go`, `docs_test.go`.
 
 **Interfaces:** Produces:
 

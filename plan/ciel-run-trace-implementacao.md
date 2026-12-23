@@ -33,7 +33,7 @@
 ### Tarefa 1: acumulador `RunTrace` e métricas de raciocínio
 
 **Arquivos:**
-- Criar: `packages/coding-agent/src/core/run-trace.ts`
+- Criar: `packages/coding-agent/src/core/diagnostics/run-trace.ts`
 - Teste: `packages/coding-agent/test/run-trace.test.ts`
 
 **Interfaces produzidas:**
@@ -103,7 +103,7 @@ Regras que os testes fixam:
 ### Tarefa 2: arquivo ao lado da sessão
 
 **Arquivos:**
-- Modificar: `packages/coding-agent/src/core/run-trace.ts`
+- Modificar: `packages/coding-agent/src/core/diagnostics/run-trace.ts`
 - Teste: `packages/coding-agent/test/run-trace.test.ts`
 
 **Interfaces produzidas:**
@@ -131,7 +131,7 @@ export function createTraceFile(sessionFile: () => string | undefined): TraceFil
 ### Tarefa 3: integração no `AgentSession`, `/ciel trace` e remoção do `flow-log`
 
 **Arquivos:**
-- Modificar: `packages/coding-agent/src/core/agent-session.ts`, `packages/coding-agent/src/core/governance.ts`, `packages/coding-agent/src/core/ciel-mode.ts` (texto de uso), `packages/coding-agent/src/core/slash-commands.ts` (`argumentHint` de `ciel`), `package.json` da raiz
+- Modificar: `packages/coding-agent/src/core/session/agent-session.ts`, `packages/coding-agent/src/core/governance/governance.ts`, `packages/coding-agent/src/core/session/modes/ciel-mode.ts` (texto de uso), `packages/coding-agent/src/core/terminal/slash-commands.ts` (`argumentHint` de `ciel`), `package.json` da raiz
 - Remover: `packages/coding-agent/src/core/flow-log.ts`, `scripts/ciel-flow-log.ts`
 - Teste: `packages/coding-agent/test/suite/agent-session-run-trace.test.ts`
 
@@ -164,7 +164,7 @@ Integração:
 - Criar: `scripts/ciel-trace.ts`
 - Modificar: `package.json` da raiz (`"trace": "node scripts/ciel-trace.ts"`)
 
-**Interfaces consumidas:** `formatTraceRecord`, `RunTraceRecord` (Tarefa 1); `getDefaultSessionDir`, `findMostRecentSession` (`core/session-manager.ts`); `getAgentDir` (`config.ts`).
+**Interfaces consumidas:** `formatTraceRecord`, `RunTraceRecord` (Tarefa 1); `getDefaultSessionDir`, `findMostRecentSession` (`core/session/session-manager.ts`); `getAgentDir` (`config.ts`).
 
 Uso: `npm run trace -- [--follow] [--run <id>] [--json] [arquivo de sessão ou .trace.ndjson]`. Sem arquivo: a sessão mais recente do diretório atual. Imprime uma linha por registro com `formatTraceRecord`; `--json` imprime as linhas cruas; `--follow` continua lendo a partir do último byte, mantendo uma linha incompleta para a próxima leitura (como `cursor` em `ciel-pi/src/obs/logs.ts`). Linhas inválidas são ignoradas.
 

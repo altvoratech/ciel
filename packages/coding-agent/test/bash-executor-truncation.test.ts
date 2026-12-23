@@ -1,7 +1,7 @@
 import { readFile, rm } from "node:fs/promises";
 import { afterEach, describe, expect, it } from "vitest";
-import { executeBashWithOperations } from "../src/core/bash-executor.ts";
-import { bashExecutionToText } from "../src/core/messages.ts";
+import { executeBashWithOperations } from "../src/core/execution/bash-executor.ts";
+import { bashExecutionToText } from "../src/core/session/messages.ts";
 
 describe("user bash output truncation (#10164)", () => {
 	const tempFiles: string[] = [];

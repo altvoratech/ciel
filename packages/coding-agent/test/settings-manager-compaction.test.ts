@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { InMemorySettingsStorage, SettingsManager } from "../src/core/settings-manager.ts";
+import { InMemorySettingsStorage, SettingsManager } from "../src/core/settings/settings-manager.ts";
 
 const model = { provider: "provider", id: "family/model" };
 const modelKey = "provider/family/model";

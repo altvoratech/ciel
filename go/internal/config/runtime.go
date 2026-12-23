@@ -35,7 +35,7 @@ func LoadRuntime() (Runtime, error) {
 	path := filepath.Join(dir, "package.json")
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return Runtime{}, fmt.Errorf("execute make build ou defina CIEL_PACKAGE_DIR: %w", err)
+		return Runtime{}, fmt.Errorf("execute npm run build:native ou defina CIEL_PACKAGE_DIR: %w", err)
 	}
 	var manifest struct {
 		Version string `json:"version"`

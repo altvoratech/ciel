@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { exportFromFile } from "../src/core/export-html/index.ts";
-import { CURRENT_SESSION_VERSION, type SessionHeader } from "../src/core/session-manager.ts";
+import { CURRENT_SESSION_VERSION, type SessionHeader } from "../src/core/session/session-manager.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 
 const templateDir = new URL("../../../go/internal/exporthtml/", import.meta.url);

@@ -8,11 +8,11 @@ import {
 	type SimpleStreamOptions,
 } from "@earendil-works/pi-ai";
 import { afterEach, describe, expect, it } from "vitest";
-import { AuthStorage } from "../../../src/core/auth-storage.ts";
-import { ModelRuntime } from "../../../src/core/model-runtime.ts";
+import { AuthStorage } from "../../../src/core/auth/auth-storage.ts";
+import { ModelRuntime } from "../../../src/core/models/model-runtime.ts";
 import { createAgentSession } from "../../../src/core/sdk.ts";
-import { SessionManager } from "../../../src/core/session-manager.ts";
-import { SettingsManager } from "../../../src/core/settings-manager.ts";
+import { SessionManager } from "../../../src/core/session/session-manager.ts";
+import { SettingsManager } from "../../../src/core/settings/settings-manager.ts";
 import { assistantMsg, createTestResourceLoader, userMsg } from "../../utilities.ts";
 
 // Issue #11520: summaries in SDK sessions passed the resolved OAuth token back to the

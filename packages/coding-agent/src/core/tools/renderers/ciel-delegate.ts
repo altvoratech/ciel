@@ -11,9 +11,9 @@ import {
 } from "@earendil-works/pi-tui";
 import { getMarkdownTheme, type Theme } from "../../../modes/interactive/theme/theme.ts";
 import { getTreeTheme } from "../../../modes/interactive/theme/tree.ts";
-import type { ToolCallSummary } from "../../ciel-delegate.ts";
+import type { ToolCallSummary } from "../../delegation/ciel-delegate.ts";
+import { createUsageTotals, type UsageTotals } from "../../diagnostics/usage-totals.ts";
 import type { ToolRenderers } from "../../extensions/types.ts";
-import { createUsageTotals, type UsageTotals } from "../../usage-totals.ts";
 import {
 	formatTokens,
 	formatToolCallWithArgs,

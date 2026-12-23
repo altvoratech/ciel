@@ -1,6 +1,6 @@
 // Writes runtime diagnostics to stderr for the CLI and the non-interactive modes.
 import chalk from "chalk";
-import type { AgentSessionRuntimeDiagnostic } from "../core/agent-session-services.ts";
+import type { AgentSessionRuntimeDiagnostic } from "../core/session/agent-session-services.ts";
 
 /** Print each diagnostic to stderr as `Error: ...` (red), `Warning: ...` (yellow) or a dim info line. */
 export function writeDiagnosticsToStderr(diagnostics: readonly AgentSessionRuntimeDiagnostic[]): void {

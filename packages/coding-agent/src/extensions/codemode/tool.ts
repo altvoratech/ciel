@@ -38,9 +38,9 @@ import type {
 	ToolLoadoutChanges,
 	ToolNamespace,
 } from "../../core/extensions/types.ts";
-import type { ModelRegistry } from "../../core/model-registry.ts";
-import { SETTINGS_DEFAULTS } from "../../core/settings-defaults.ts";
-import type { CodemodeMode } from "../../core/settings-manager.ts";
+import type { ModelRegistry } from "../../core/models/model-registry.ts";
+import { SETTINGS_DEFAULTS } from "../../core/settings/settings-defaults.ts";
+import type { CodemodeMode } from "../../core/settings/settings-manager.ts";
 import { type TypeBoxAgentTool, wrapToolDefinition } from "../../core/tools/tool-definition-wrapper.ts";
 import { loadCodemodeExecutor } from "./execute.lazy.ts";
 import { codemodeRenderers } from "./renderer.ts";

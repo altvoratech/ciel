@@ -1,6 +1,6 @@
 import { setKeybindings, type TUI } from "@earendil-works/pi-tui";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
+import { KeybindingsManager } from "../src/core/terminal/keybindings.ts";
 import {
 	type AuthSelectorProvider,
 	OAuthSelectorComponent,

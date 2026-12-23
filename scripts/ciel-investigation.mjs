@@ -33,8 +33,8 @@ const env = { HOME: home, PATH: process.env.PATH, CIEL_CODING_AGENT_DIR: live ? 
 const model = values.model ?? "fixture/local";
 const thinking = values.thinking ?? "off";
 const state = "go/internal/session/state.go";
-const mode = "packages/coding-agent/src/core/ciel-mode.ts";
-const session = "packages/coding-agent/src/core/agent-session.ts";
+const mode = "packages/coding-agent/src/core/session/modes/ciel-mode.ts";
+const session = "packages/coding-agent/src/core/session/agent-session.ts";
 const sdk = "packages/coding-agent/src/core/sdk.ts";
 const history = "go/internal/history/jsonl.go";
 const main = "rust/crates/env/src/main.rs";
@@ -52,22 +52,22 @@ const tasks = [{ prompt: "Quem grava a sessão? Cite o arquivo." }, { prompt: "Q
 const writer = "AgentSession grava o JSONL via sessionManager.appendMessage em agent-session.ts.";
 const reader = "O índice Go lê o histórico em go/internal/history/jsonl.go (Index.load).";
 const project = {
-	expect: ["build:ciel", "build:daemon", "new AgentSession", "sessionId", "mod text;", "ciel-bash-view", "appendMessage", "após analisar o script"],
-	claims: [/package\.json/, /Makefile/, /sdk\.ts/, /go\/internal\/session\/state\.go/, /rust\/crates\/env/,
+	expect: ["build:ts", "build-daemon.mjs", "new AgentSession", "sessionId", "mod text;", "ciel-bash-view", "appendMessage", "após analisar o script"],
+	claims: [/package\.json/, /scripts\/tasks\.mjs/, /sdk\.ts/, /go\/internal\/session\/state\.go/, /rust\/crates\/env/,
 		/AgentSession.{0,70}(?:escreve|grava|persiste).{0,35}JSONL/i, /ciel-bash-view.{0,45}(?:breve|termina|por script)/i,
 		/(?:pi-env|daemon).{0,65}(?:mapa|inventário|executor)/i, /política.{0,35}mapa.{0,25}executor.{0,45}(?:ativ|persist|sobreviv)/i,
 		/não (?:executei|rodei|foram executados) testes/i],
 	answer: `${writer} sdk.ts cria a sessão; go/internal/session/state.go expõe o estado. package.json define o build TS. ` +
-		"O Makefile compila pi-env (rust/crates/env) para mapa e executor. Política, mapa e executor podem ficar ativos entre chamadas. " +
+		"scripts/tasks.mjs compila pi-env (rust/crates/env) para mapa e executor. Política, mapa e executor podem ficar ativos entre chamadas. " +
 		"ciel-bash-view termina por script. Não executei testes.",
 };
-const inspect = [read("package.json", 23), read("Makefile", 42), around(sdk, "new AgentSession(", 9), read(state, 15), around(main, "mod text;", 5), writing];
+const inspect = [around("package.json", '"build:ts"', 5), around("scripts/tasks.mjs", '"build:native": {', 12), around("scripts/tasks.mjs", "const buildDaemon", 3), around(sdk, "new AgentSession(", 9), read(state, 21), around(main, "mod text;", 5), writing];
 const cases = [
 	{
 		task: "Localize State em go/internal/session, seus campos JSON e os dois consumidores diretos. Cite arquivos.",
 		map: [map("files", { path: "go/internal/session" }), map("impact", { path: state })],
 		direct: [["find", { pattern: "*.go", path: "go/internal/session" }], grep("session\\.State", "go/internal")],
-		read: read(state, 15),
+		read: read(state, 21),
 		expect: ["sessionId", "messageCount", "rpc/state.go", "server/chats.go"],
 		claims: [/sessionId/, /messageCount/, /sessionFile/, /model/, /rpc\/state\.go/, /server\/chats\.go/],
 		answer: `${state}: sessionId, messageCount, sessionFile e model. Consumidores: rpc/state.go e server/chats.go.`,
@@ -85,7 +85,7 @@ const cases = [
 		task: "Identifique a cadeia de imports de sdk.ts até ciel-mode.ts. Cite arquivos na ordem.",
 		map: [map("trace", { path: "packages/coding-agent/src/core/sdk.ts", to: mode })],
 		direct: [grep("from .*agent-session\\.ts", "packages/coding-agent/src/core/sdk.ts"), grep("from .*ciel-mode\\.ts", session)],
-		read: around(session, 'from "./ciel-mode.ts"', 5),
+		read: around(session, 'from "./modes/ciel-mode.ts"', 5),
 		expect: ["agent-session.ts", "ciel-mode.ts"],
 		claims: [/sdk\.ts[\s\S]+agent-session\.ts[\s\S]+ciel-mode\.ts/],
 		answer: "sdk.ts → agent-session.ts → ciel-mode.ts.",
@@ -102,8 +102,8 @@ const cases = [
 ];
 
 const extra = [
-	{ ...project, strategy: "original", task: "analise o projeto ciel", steps: [read("README.md", 54), ...inspect] },
-	{ ...project, strategy: "guided", task: "Analise o projeto Ciel. Cite package.json, Makefile, sdk.ts, go/internal/session/state.go e rust/crates/env. Quem grava JSONL? Quais processos são breves? Por que manter Env? Quais testes executou?", steps: [read("docs/ciel.md", 33), ...inspect] },
+	{ ...project, strategy: "original", task: "analise o projeto ciel", steps: [around("README.md", "## Como funciona hoje", 24), ...inspect] },
+	{ ...project, strategy: "guided", task: "Analise o projeto Ciel. Cite package.json, scripts/tasks.mjs, sdk.ts, go/internal/session/state.go e rust/crates/env. Quem grava JSONL? Quais processos são breves? Por que manter Env? Quais testes executou?", steps: [read("docs/ciel.md", 33), ...inspect] },
 	...["solo", "delegated", "subagent"].map(strategy => {
 		const intro = strategy === "solo" ? "Investigue diretamente"
 			: strategy === "delegated" ? "Use ciel_delegate uma vez com duas tarefas independentes"

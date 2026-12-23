@@ -4,9 +4,9 @@ import { join } from "node:path";
 import { InMemoryModelsStore } from "@earendil-works/pi-ai";
 import { DEFAULT_RADIUS_GATEWAY, getRadiusAllModelsFromConfig } from "@earendil-works/pi-ai/providers/radius-config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AuthStorage } from "../src/core/auth-storage.ts";
-import { ModelRuntime } from "../src/core/model-runtime.ts";
-import { RADIUS_PROVIDER_ID } from "../src/core/radius.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
+import { ModelRuntime } from "../src/core/models/model-runtime.ts";
+import { RADIUS_PROVIDER_ID } from "../src/core/models/providers/radius.ts";
 import { allowNetwork } from "./test-network-env.ts";
 
 function radiusOAuthCredential(gatewayBaseUrl: string) {

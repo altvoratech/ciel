@@ -2,9 +2,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai";
 import { expect, it, vi } from "vitest";
-import type { RunTraceRecord } from "../../src/core/run-trace.ts";
+import type { RunTraceRecord } from "../../src/core/diagnostics/run-trace.ts";
 import { createAgentSession } from "../../src/core/sdk.ts";
-import { SessionManager } from "../../src/core/session-manager.ts";
+import { SessionManager } from "../../src/core/session/session-manager.ts";
 import { createTestResourceLoader } from "../utilities.ts";
 import { createHarness } from "./harness.ts";
 

@@ -30,7 +30,7 @@ As referências abaixo usam o número do arquivo no catálogo: A8 é a página 8
 | Delegação | `ciel_delegate` limita investigações paralelas a leitura; `subagent` usa perfis; `ciel_map` consulta um índice do projeto (C21). | `task` delega trabalho; Agent Hub observa os agentes. IRC permite comunicação entre pares; Goal acompanha objetivos e orçamento (O23–24). |
 | Colaboração | A wiki distingue clientes do mesmo motor: terminal, execução não interativa, RPC e SDK (C24–27). | Um processo hospedeiro mantém a sessão e transmite réplicas a participantes remotos. Compartilhar uma sessão em execução difere de exportá-la (O25). |
 
-**Exemplo de contexto.** No catálogo compacto do Ciel, `a2a` não seleciona `a2a-cli`: o código compara nomes normalizados inteiros e limita a três os itens apresentados. Isso explica a seleção observada sem atribuí-la a uma inferência. Ver [`CielSkills.compact`](../../packages/coding-agent/src/core/ciel-skills.ts) e [descoberta e seleção](../decisoes/008-descoberta-e-selecao.md).
+**Exemplo de contexto.** No catálogo compacto do Ciel, `a2a` não seleciona `a2a-cli`: o código compara nomes normalizados inteiros e limita a três os itens apresentados. Isso explica a seleção observada sem atribuí-la a uma inferência. Ver [`CielSkills.compact`](../../packages/coding-agent/src/core/tools/ciel-skills.ts) e [descoberta e seleção](../decisoes/008-descoberta-e-selecao.md).
 
 **Compactação.** C19 descreve seleção do ponto de corte, resumos de ramo e rastreamento de operações em arquivos. O20 distingue resumo pelo provedor (`remote`), documento de transferência (`handoff`), seleção por relevância (`spotlight`), redução estrutural (`shake`), seleção de turnos por modelo menor (`smolscan`) e representação visual (`snapcompact`). Essas estratégias preservam informações diferentes. A lista não demonstra qual delas reduz custo sem prejudicar a retomada.
 
@@ -40,7 +40,7 @@ Considere uma ferramenta que devolve uma saída extensa. O registro persistido p
 
 1. **Histórico.** `AgentMessage[]` pode conter tipos próprios da aplicação. Uma entrada pode ser descartada ou convertida para outro papel antes de chegar ao provedor (A8, A10).
 2. **Preparação.** No OMP, `transformContext` atua sobre as mensagens internas, `convertToLlm` produz mensagens aceitas pelo modelo e `transformProviderContext` recebe o contexto já montado. `beforeModelCall` pode impedir o despacho (A8–9; OMP `packages/agent/src/agent-loop.ts:1634,2300–2335`). É uma sequência de callbacks do motor, não o registro de plugins da aplicação.
-3. **Observação no Ciel.** O [loop](../../packages/agent/src/agent-loop.ts) também chama `transformContext` e `convertToLlm`. Em [`AgentSession`](../../packages/coding-agent/src/core/agent-session.ts), `onPayload` recebe o objeto do provedor e aplica o manipulador anterior antes de chamar `writePayload`. O [trace](../../packages/coding-agent/src/core/run-trace.ts) só grava esse objeto com `CIEL_TRACE_PAYLOAD=1`. Isso não recupera chamadas passadas nem prova que o servidor recebeu os bytes.
+3. **Observação no Ciel.** O [loop](../../packages/agent/src/agent-loop.ts) também chama `transformContext` e `convertToLlm`. Em [`AgentSession`](../../packages/coding-agent/src/core/session/agent-session.ts), `onPayload` recebe o objeto do provedor e aplica o manipulador anterior antes de chamar `writePayload`. O [trace](../../packages/coding-agent/src/core/diagnostics/run-trace.ts) só grava esse objeto com `CIEL_TRACE_PAYLOAD=1`. Isso não recupera chamadas passadas nem prova que o servidor recebeu os bytes.
 
 Para conferir uma injeção de skill, use uma sessão descartável e entradas sintéticas com e sem o nome da skill. Compare a seção registrada, a requisição correspondente em `.payload.ndjson` e os contadores do provedor. Não publique nem indexe os payloads. Consulte [observabilidade](../arquitetura/observabilidade.md).
 
@@ -62,7 +62,7 @@ O `tui.ts` do `ciel-export` ilustra a direção inversa: o OpenCode fornece uma 
 
 ## Onde a documentação gerada induziu a erro
 
-- **Ciel, C6:141–150.** A wiki generaliza o ramo ativo para toda exportação. O [JSONL](../../packages/coding-agent/src/core/session-export.ts) percorre `getBranch()`. O [HTML](../../packages/coding-agent/src/core/export-html/index.ts) recebe `getEntries()` e `getLeafId()`: pode incluir outros ramos. Antes de compartilhar, confira a árvore, não apenas a conversa visível.
+- **Ciel, C6:141–150.** A wiki generaliza o ramo ativo para toda exportação. O [JSONL](../../packages/coding-agent/src/core/session/session-export.ts) percorre `getBranch()`. O [HTML](../../packages/coding-agent/src/core/export-html/index.ts) recebe `getEntries()` e `getLeafId()`: pode incluir outros ramos. Antes de compartilhar, confira a árvore, não apenas a conversa visível.
 - **OMP, catálogo O.** A falta de uma página dedicada à exportação não significa que ela inexista. O clone contém `/export` em `packages/coding-agent/src/slash-commands/builtin-collaboration.ts:211–222` e `exportHtml` em `packages/coding-agent/src/modes/rpc/rpc-client.ts:1256`.
 - **Ciel, comparação original do SDK.** Procurar apenas em `packages/coding-agent` não bastava para encontrar `go/internal/rpc/client.go`. O escopo de uma wiki de pacote não é o monorepositório inteiro.
 

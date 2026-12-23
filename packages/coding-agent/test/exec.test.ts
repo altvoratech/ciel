@@ -1,6 +1,6 @@
 import { constants as bufferConstants } from "node:buffer";
 import { describe, expect, it } from "vitest";
-import { execCommand } from "../src/core/exec.ts";
+import { execCommand } from "../src/core/execution/exec.ts";
 
 describe("execCommand", () => {
 	// Regression test for https://github.com/earendil-works/pi/issues/11085

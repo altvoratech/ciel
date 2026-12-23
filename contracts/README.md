@@ -270,7 +270,7 @@ passa pela mesma política.
 
 ## Mapa do projeto
 
-`make build-executor` prepara `ciel-map` e `pi-env`. Com o daemon instalado,
+`npm run build:native` prepara `ciel-map` e `pi-env`. Com o daemon instalado,
 a seleção padrão com `read` inclui `ciel_map` quando o diretório contém `.git`,
 `go.mod`, `package.json`, `pyproject.toml` ou `Cargo.toml`. Use `--tools +ciel_map`
 para incluir explicitamente ou `--tools -ciel_map` para excluir. A sessão fornece
@@ -326,7 +326,7 @@ reexecuta etapas e fica salva em `details.rows` quando disponível.
 
 ## Governança e aprovações
 
-`make build` cria `ciel-policy` junto à CLI. A sessão usa JSONL em stdin/stdout
+`npm run build:native` cria `ciel-policy` junto à CLI. A sessão usa JSONL em stdin/stdout
 privados, uma solicitação por vez, IDs numéricos crescentes e limite de 4 MiB
 por solicitação. O avaliador recebe ferramenta, diretórios, caminho, comando
 efetivo e indicação de operação destrutiva. Não recebe o conteúdo de `write`
@@ -415,7 +415,7 @@ decide sobre cada chamada com os argumentos efetivos.
 
 `CIEL_EXECUTOR=rust` seleciona as oito implementações nativas. Uma lista
 separada por vírgulas seleciona ferramentas individuais e `node` mantém o
-padrão; um nome desconhecido impede o início da sessão. A seleção não altera a lista de ferramentas ativas. `make build-executor` compila Go e o daemon release
+padrão; um nome desconhecido impede o início da sessão. A seleção não altera a lista de ferramentas ativas. `npm run build:native` compila Go e o daemon release
 em `bin/pi-env`.
 
 Uma conexão privada por sessão, com frames binários de até 16 MiB. O Go reserva
@@ -424,7 +424,7 @@ O prazo de abertura é 5 s. Pings a cada 5 s detectam 30 s de silêncio. Eventos
 podem se intercalar, mas cada ID recebe um único resultado ou erro. Sem resposta
 ao cancelamento em 2 s, a sessão descarta a conexão. Cada pedido, exceto
 `process`, que tem prazo próprio, é cancelado após 150 s sem resposta. Se o
-binário não inicia, o erro indica `make build-executor` em vez de perda. A perda invalida todos os
+binário não inicia, o erro indica `npm run build:native` em vez de perda. A perda invalida todos os
 identificadores de arquivo e cancela as chamadas pendentes. Uma escrita pode
 ter sido aplicada parcial ou integralmente; não há repetição automática.
 
@@ -446,7 +446,7 @@ sessão continua com cancelamento manual.
 
 ### Correspondência dos testes locais de Env
 
-| Comportamento anterior | Exercitado por `make test-contract` |
+| Comportamento anterior | Exercitado por `npm run test:contract` |
 | --- | --- |
 | `conformance`: arquivos, links, identificadores, paginação, nomes inválidos, inventário, limites, watch nativo e polling, Bash | [local.test.ts](../packages/env/test/local.test.ts), leitura tripla e cliente Go |
 | `differential`: sequências com semente | `local.test.ts`: 60 sequências de 25 passos, comparando bytes com Node após escrita, append, truncamento e renomeação |
@@ -459,7 +459,7 @@ substituição de arquivos e monitoramento após renomeação e remoção.
 Não há equivalência caso a caso: saem os contratos de `RemoteExecutionEnv`,
 contexto Chord, transporte SSH e a comparação com o ambiente de Durable.
 A [leitura tripla](../scripts/ciel-read-contract.mjs) usa os bytes do daemon
-sem passar pelo adaptador Go de produção. `make test-integration` verifica as
+sem passar pelo adaptador Go de produção. `npm run test:integration` verifica as
 ferramentas da sessão, incluindo a reconexão depois de uma falha.
 
 ## Inventário Git

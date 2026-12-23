@@ -1,9 +1,9 @@
 // Ranking of ciel_skill_search over a catalog like the one that returned SEO and Kotlin skills for "testing".
 import { describe, expect, it } from "vitest";
-import { CielSkills } from "../src/core/ciel-skills.ts";
-import type { Skill } from "../src/core/skills.ts";
-import { createSyntheticSourceInfo } from "../src/core/source-info.ts";
-import { normalizeBuildSystemPromptOptions } from "../src/core/system-prompt.ts";
+import { normalizeBuildSystemPromptOptions } from "../src/core/prompts/system-prompt.ts";
+import type { Skill } from "../src/core/resources/skills.ts";
+import { createSyntheticSourceInfo } from "../src/core/resources/source-info.ts";
+import { CielSkills } from "../src/core/tools/ciel-skills.ts";
 
 function catalog(entries: Array<[string, string]>): CielSkills {
 	const skills: Skill[] = entries.map(([name, description]) => ({

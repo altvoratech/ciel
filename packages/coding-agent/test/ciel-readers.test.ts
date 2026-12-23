@@ -1,7 +1,7 @@
 import type * as ChildProcessModule from "node:child_process";
 import { execFileSync } from "node:child_process";
 import { expect, it, vi } from "vitest";
-import { loadGoReaders } from "../src/core/ciel-readers.ts";
+import { loadGoReaders } from "../src/core/tools/ciel-readers.ts";
 
 vi.mock("node:child_process", async (importOriginal) => ({
 	...(await importOriginal<typeof ChildProcessModule>()),

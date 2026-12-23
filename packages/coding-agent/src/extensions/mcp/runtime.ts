@@ -39,7 +39,7 @@ import {
 	type OAuthChallenge,
 } from "@earendil-works/pi-mcp/oauth";
 import { APP_NAME, VERSION } from "../../config.ts";
-import { resolveConfigValueOrThrow, resolveHeadersOrThrow } from "../../core/resolve-config-value.ts";
+import { resolveConfigValueOrThrow, resolveHeadersOrThrow } from "../../core/settings/resolve-config-value.ts";
 import { sliceTail } from "../../core/tools/truncate.ts";
 import type { McpServerEntry } from "./config.ts";
 import type { McpServerLog } from "./log.ts";

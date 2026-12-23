@@ -11,9 +11,8 @@ import type { OAuthCredentials } from "@earendil-works/pi-ai";
 import { getModel, streamSimple } from "@earendil-works/pi-ai/compat";
 import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
 import { getAgentDir, getAuthPath } from "../src/config.ts";
-import { AgentSession } from "../src/core/agent-session.ts";
-import { AuthStorage } from "../src/core/auth-storage.ts";
-import { createEventBus } from "../src/core/event-bus.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
+import { createEventBus } from "../src/core/extensions/event-bus.ts";
 import type {
 	Extension,
 	ExtensionFactory,
@@ -21,9 +20,10 @@ import type {
 	LoadExtensionsResult,
 } from "../src/core/extensions/index.ts";
 import { createExtensionRuntime, loadExtensionFromFactory } from "../src/core/extensions/loader.ts";
-import type { ResourceLoader } from "../src/core/resource-loader.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
-import { SettingsManager } from "../src/core/settings-manager.ts";
+import type { ResourceLoader } from "../src/core/resources/resource-loader.ts";
+import { AgentSession } from "../src/core/session/agent-session.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
+import { SettingsManager } from "../src/core/settings/settings-manager.ts";
 import { createCodingTools } from "../src/index.ts";
 
 /**

@@ -26,7 +26,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - run: make toolchain-fresh
+      - run: npm run toolchain:fresh
       # The catalog changes every day: one download keeps the tested and the built one the same.
       - run: npm run hydrate:model-data
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -49,8 +49,8 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           catalog: 'true'
-      - run: make ciel-offline
-      - run: make lint
+      - run: npm run build:offline
+      - run: npm run lint
       # `npm run check` formats files instead of failing, so a difference here is unformatted code.
       - run: git diff --exit-code
 
@@ -65,8 +65,8 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           catalog: 'true'
-      - run: make ciel-offline
-      - run: make test-race test-rust
+      - run: npm run build:offline
+      - run: node scripts/tasks.mjs test:race test:rust
       - run: ./test.sh
 
   integration:
@@ -80,10 +80,10 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           catalog: 'true'
-      - run: make ciel-offline
+      - run: npm run build:offline
       - name: Verify Go readers with the local provider
         run: node scripts/ciel-readers.mjs
-      - run: make test-contract test-integration test-dev
+      - run: node scripts/tasks.mjs test:contract test:integration test:dev
       - run: npm run test:mcp-conformance
 
   security:
@@ -103,7 +103,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           catalog: 'true'
-      - run: make ciel-offline
+      - run: npm run build:offline
       - run: |
           bin/ciel --version
           { echo '```'; sha256sum bin/ciel* bin/pi-env; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

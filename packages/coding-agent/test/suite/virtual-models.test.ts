@@ -3,7 +3,11 @@ import { type FauxResponseStep, fauxAssistantMessage, fauxToolCall } from "@eare
 import { Type } from "typebox";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionContext } from "../../src/core/extensions/index.ts";
-import { type ModelRoute, type ModelRouteRequest, VIRTUAL_MODEL_STATE_ENTRY } from "../../src/core/virtual-models.ts";
+import {
+	type ModelRoute,
+	type ModelRouteRequest,
+	VIRTUAL_MODEL_STATE_ENTRY,
+} from "../../src/core/models/virtual-models.ts";
 import { createHarness, type Harness, type HarnessOptions } from "./harness.ts";
 
 const echoTool: AgentTool = {

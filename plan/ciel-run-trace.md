@@ -4,7 +4,7 @@ Design aprovado e implementado em 2026-12-18. Referência externa: `~/Documentos
 
 ## Intenção
 
-Medir cada run com dados persistidos para comparar modelos e provedores: travamentos, lentidão da primeira resposta, retries e raciocínio longo. Hoje o Ciel só avisa travamento no terminal interativo (`modes/interactive/live-run.ts`) e só calcula métricas por pedido a partir das entradas da sessão (`core/request-metrics.ts`). O tempo de cada requisição ao provedor não fica registrado. O `flow-log` (`core/flow-log.ts`, `scripts/ciel-flow-log.ts`) era um log temporário de depuração e sai.
+Medir cada run com dados persistidos para comparar modelos e provedores: travamentos, lentidão da primeira resposta, retries e raciocínio longo. Hoje o Ciel só avisa travamento no terminal interativo (`modes/interactive/live-run.ts`) e só calcula métricas por pedido a partir das entradas da sessão (`core/diagnostics/request-metrics.ts`). O tempo de cada requisição ao provedor não fica registrado. O `flow-log` (`core/flow-log.ts`, `scripts/ciel-flow-log.ts`) era um log temporário de depuração e sai.
 
 ## Objetivos
 
@@ -34,7 +34,7 @@ Medir cada run com dados persistidos para comparar modelos e provedores: travame
 
 ## Desenho
 
-- `core/run-trace.ts`: classe que acumula o estado do run e das requisições. Recebe os ganchos do provedor (`onPayload`, `onResponse`, `onProviderStreamEvent` em `core/sdk.ts`) e os eventos da sessão (`agent_start`, `turn_start`, `message_update`, `message_end`, `tool_execution_*`, `agent_end`).
+- `core/diagnostics/run-trace.ts`: classe que acumula o estado do run e das requisições. Recebe os ganchos do provedor (`onPayload`, `onResponse`, `onProviderStreamEvent` em `core/sdk.ts`) e os eventos da sessão (`agent_start`, `turn_start`, `message_update`, `message_end`, `tool_execution_*`, `agent_end`).
 - Métricas de raciocínio: função pura portada de `thinking.ts` (caracteres de raciocínio e texto, autointerrupções `wait|hmm|actually|hold on`, abertura que reconta o pedido).
 - Fim do run: o `AgentSession` grava uma entrada personalizada oculta `ciel-run-trace` com o resumo.
 - Detalhe: uma linha JSON por evento em `<arquivo da sessão sem .jsonl>.trace.ndjson` (`run_start`, `request_start`, `request_end`, `http_error`, `stall`, `tool`, `run_summary`). Sessões em memória não gravam detalhe.

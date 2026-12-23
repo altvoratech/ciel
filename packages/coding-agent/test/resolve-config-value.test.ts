@@ -6,7 +6,7 @@ import {
 	clearConfigValueCache,
 	resolveConfigValue,
 	resolveConfigValueUncached,
-} from "../src/core/resolve-config-value.ts";
+} from "../src/core/settings/resolve-config-value.ts";
 import * as shellModule from "../src/utils/shell.ts";
 
 describe("resolveConfigValue", () => {

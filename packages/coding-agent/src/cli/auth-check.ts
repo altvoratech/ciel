@@ -1,7 +1,7 @@
 import type { CredentialStore } from "@earendil-works/pi-ai";
-import { resolveCliModel } from "../core/model-resolver.ts";
-import { ModelRuntime } from "../core/model-runtime.ts";
-import { InMemoryCodingAgentModelsStore } from "../core/models-store.ts";
+import { resolveCliModel } from "../core/models/model-resolver.ts";
+import { ModelRuntime } from "../core/models/model-runtime.ts";
+import { InMemoryCodingAgentModelsStore } from "../core/models/models-store.ts";
 import type { Args } from "./args.ts";
 import { AuthCommandError, getAuthCredential, validateAuthCommandArgs } from "./auth-command.ts";
 

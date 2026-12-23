@@ -5,9 +5,9 @@ import { normalizeContext } from "@earendil-works/pi-ai";
 import type { AnthropicMessagesCompat, Api, Model, OpenAICompletionsCompat } from "@earendil-works/pi-ai/compat";
 import { getApiProvider, getModels, getSupportedThinkingLevels } from "@earendil-works/pi-ai/compat";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { AuthStorage } from "../src/core/auth-storage.ts";
-import type { ModelsJsonProvider } from "../src/core/model-config.ts";
-import { clearApiKeyCache, type ModelRegistry, type ProviderConfigInput } from "../src/core/model-registry.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
+import type { ModelsJsonProvider } from "../src/core/models/model-config.ts";
+import { clearApiKeyCache, type ModelRegistry, type ProviderConfigInput } from "../src/core/models/model-registry.ts";
 import { createModelRegistry } from "./model-runtime-test-utils.ts";
 
 describe("ModelRegistry", () => {

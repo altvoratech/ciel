@@ -5,8 +5,8 @@ import { join } from "path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { shouldRunFirstTimeSetup } from "../src/cli/startup-ui.ts";
 import { ENV_AGENT_DIR } from "../src/config.ts";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
-import { SettingsManager } from "../src/core/settings-manager.ts";
+import { SettingsManager } from "../src/core/settings/settings-manager.ts";
+import { KeybindingsManager } from "../src/core/terminal/keybindings.ts";
 import {
 	FirstTimeSetupComponent,
 	type FirstTimeSetupResult,

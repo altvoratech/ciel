@@ -7,7 +7,7 @@ publicados pelo Pi instalam o Pi.
 
 ```sh
 npm ci --ignore-scripts
-make ciel
+npm run build
 bin/ciel
 ```
 
@@ -19,17 +19,17 @@ Go → terminal/print ou RPC → AgentSession → JSONL → histórico e métric
 ```
 
 O [manifesto](../package.json) lista os oito pacotes do runtime: `coding-agent`,
-`agent`, `ai`, `tui`, `schema`, `telemetry`, `mcp` e `codemode`. O [Makefile](../Makefile)
+`agent`, `ai`, `tui`, `schema`, `telemetry`, `mcp` e `codemode`. O [executor de tarefas](../scripts/tasks.mjs)
 também prepara o [daemon de Env](../rust/crates/env/), que fornece inventário,
 monitoramento e operações nativas. Env é privado; o suporte TypeScript testa o protocolo.
 Os exemplos `with-deps` e `custom-provider-anthropic` participam da verificação de tipos;
 `gondolin` fica fora dela e requer instalação separada.
 
 O [SDK](../packages/coding-agent/src/core/sdk.ts) monta a sessão. Só a
-[AgentSession](../packages/coding-agent/src/core/agent-session.ts) coordena a gravação
+[AgentSession](../packages/coding-agent/src/core/session/agent-session.ts) coordena a gravação
 do JSONL via `SessionManager`. [State](../go/internal/session/state.go) é a visão pública
 para clientes Go. Política, mapa e executor iniciam sob demanda e podem sobreviver
-à chamada. [ciel-bash-view](../packages/coding-agent/src/core/bash-view.ts) termina
+à chamada. [ciel-bash-view](../packages/coding-agent/src/core/execution/bash-view.ts) termina
 após analisar o script. [Testes e medições](testes.md) · [Próxima tarefa](roteiro.md).
 
 O [índice por componente](arquitetura/README.md) liga implementação, testes e
@@ -65,9 +65,9 @@ localmente. Os nomes `@earendil-works/*` evitam alterar o grafo de imports
 durante a migração. O nome npm interno também é o de um pacote publicado pelo
 Pi. Por isso, o Ciel bloqueia a atualização automática via npm desse pacote.
 
-Para preparar a CLI, `make ciel` compila Go, `ciel-bash-view` e `pi-env`,
+Para preparar a CLI, `npm run build` compila Go, `ciel-bash-view` e `pi-env`,
 obtém os catálogos e monta os oito pacotes TypeScript necessários, incluindo
-os recursos do visualizador HTML usado pelo digest. `make ciel-offline`
+os recursos do visualizador HTML usado pelo digest. `npm run build:offline`
 reutiliza catálogos locais. Não há canal de distribuição do Ciel. O catálogo
 remoto de modelos e o visualizador de `/share` ainda usam serviços do Pi por
 padrão. Ao consultar o catálogo, o Ciel mantém sua identificação no
@@ -108,7 +108,7 @@ ou a confirmação de que o runtime tratou o pedido sem iniciar um turno.
 
 `AgentSession` continua escrevendo as sessões. Na primeira chamada de ferramenta,
 inicia `bin/ciel-policy` por canais privados, sem depender de um processo
-Go pai ou do servidor HTTP. O mesmo [adaptador](../packages/coding-agent/src/core/governance.ts)
+Go pai ou do servidor HTTP. O mesmo [adaptador](../packages/coding-agent/src/core/governance/governance.ts)
 atende terminal, impressão e RPC. O Go inspeciona o alvo, consulta as recusas do
 ramo e consome a resposta uma única vez. O TypeScript mantém a fila de diálogos,
 interrompe esperas e grava a decisão na árvore JSONL. Mudar de ramo descarta o
@@ -230,7 +230,7 @@ O idioma vem da primeira variável preenchida entre `LC_ALL`, `LC_MESSAGES` e
 `LANG`. Com `C`, `POSIX` ou um valor inválido, a linha não aparece. Para usar
 outro idioma só no Ciel, abra com `LC_ALL=en_US.UTF-8 ciel`. A sessão reenvia a
 seção só quando o texto muda, como na virada do dia. O conteúdo está em
-[`environment.ts`](../packages/coding-agent/src/core/environment.ts).
+[`environment.ts`](../packages/coding-agent/src/core/prompts/environment.ts).
 
 | Origem | O que fornece |
 | --- | --- |
@@ -252,7 +252,7 @@ ou vazio gera um erro com o caminho. Esses arquivos não viram comandos
 2. `--append-system-prompt` escolhe os suplementos explicitamente. Sem essa opção,
    `APPEND_SYSTEM.md` segue a mesma prioridade entre projeto e perfil. O suplemento,
    os arquivos de contexto e as skills elegíveis continuam em seções próprias.
-3. O [compositor](../packages/coding-agent/src/core/system-prompt.ts) usa as
+3. O [compositor](../packages/coding-agent/src/core/prompts/system-prompt.ts) usa as
    ferramentas declaradas no pedido. As seções do Ciel vêm primeiro; suplemento,
    skills e as instruções do projeto (`AGENTS.md`) vêm por último, o que mantém as
    regras do harness à frente e o mesmo prefixo em cache entre projetos. O preâmbulo
@@ -263,7 +263,7 @@ ou vazio gera um erro com o caminho. Esses arquivos não viram comandos
    o texto enviado ao provedor em `before_agent_start`. A árvore mantém as
    diferenças entre seções, sem gravar essa substituição.
 
-O [estado do ramo](../packages/coding-agent/src/core/ciel-mode.ts) controla
+O [estado do ramo](../packages/coding-agent/src/core/session/modes/ciel-mode.ts) controla
 o modo e as instruções por família. A sessão mantém a seleção de ferramentas
 de Implementação no JSONL e filtra as declarações enviadas ao provedor. Por exemplo,
 ao passar para Planejamento, `read` continua disponível e `write` deixa de ser anunciada. Uma tentativa de
@@ -321,17 +321,17 @@ recursos da sessão; mudanças no código compilado exigem novo build e reiníci
 com `tasks: []`. `blocked` exige `blockReason` ou `blockedBy`. Para concluir,
 passe por `in_progress`. O [motor Go](../go/internal/tasklist/README.md) valida a
 alteração via `ciel-executor --tasklist` sem iniciar o daemon Rust. Execute
-`make build-executor` antes de usar os fontes TypeScript diretamente.
+`npm run build:native` antes de usar os fontes TypeScript diretamente.
 
 O último resultado válido nos ancestrais do ramo guarda o estado no JSONL,
 mesmo antes de uma compactação. Listas antigas recebem IDs pela ordem original.
 Com a ferramenta ativa, a seção `ciel-tasks` do prompt padrão mostra revisão,
 progresso, IDs, estados e dependências abertas, sem incorporar o texto das
-tarefas. A seção desaparece ao encerrar o trabalho. Na chamada, o renderizador
-mostra a contagem concluída e a primeira tarefa em andamento. `/tarefas` consulta
-esse histórico localmente: na TUI abre uma sobreposição rolável (setas e
-PageUp/PageDown sobre as tarefas do ramo) e, em impressão e RPC, publica o
-resumo.
+tarefas. A seção desaparece ao encerrar o trabalho. Na conversa, o renderizador
+mostra a contagem de concluídas. Ao atualizar, exibe os cancelamentos e até três
+tarefas com o horário de atualização mais recente. Ctrl+O expande a lista gravada
+naquela chamada. `/tarefas` consulta o estado atual do ramo sem chamar o modelo:
+abre uma lista rolável no terminal e publica o resumo em impressão e RPC.
 
 O rodapé acompanha cada turno: mostra a fase, os caracteres de raciocínio
 ou escrita recebidos e o tempo desde o início da execução. `+~` estima um
@@ -346,7 +346,7 @@ transcript assume esse resumo, com a mesma contagem. Confirmações de ajustes e
 de cópia, como `Thinking level: high`, ocupam o lugar do status por 4 s e não
 entram no transcript. Com um rodapé de extensão, elas continuam no transcript.
 
-O `AgentSession` mede cada run em [`run-trace.ts`](../packages/coding-agent/src/core/run-trace.ts),
+O `AgentSession` mede cada run em [`run-trace.ts`](../packages/coding-agent/src/core/diagnostics/run-trace.ts),
 igual no terminal, em `-p` e no RPC. Uma requisição começa no `onPayload` do
 provedor, ou no início da resposta quando o provedor não o chama, e termina no
 `message_end` do assistente. Um novo `onPayload` com uma requisição aberta a
@@ -411,7 +411,7 @@ até cinco resultados com descrição e caminho. A escolha depende da tarefa.
 prompt. `CIEL_SKILLS_MODE=native` inclui também os caminhos. O catálogo nativo
 é usado quando a busca direta não está disponível no prompt padrão.
 
-Nos quatro provedores Qwen Token Plan, o runtime [ajusta os níveis](../packages/coding-agent/src/core/qwen-levels.ts)
+Nos quatro provedores Qwen Token Plan, o runtime [ajusta os níveis](../packages/coding-agent/src/core/models/providers/qwen-levels.ts)
 após combinar os catálogos e antes dos ajustes do usuário. O Qwen 3.8 recebe
 esforço sem orçamento adicional. GLM 5.2 e DeepSeek V4 Pro e Flash 0731
 aceitam orçamento; GLM 5.3 e 5.4 exigem raciocínio ligado. `CIEL_QWEN=0`
@@ -505,7 +505,7 @@ antes de uma compactação.
 ### Delegação
 
 Em Implementação, a seleção explícita de `ciel_delegate` registra a
-[ferramenta](../packages/coding-agent/src/core/ciel-delegate.ts) no SDK.
+[ferramenta](../packages/coding-agent/src/core/delegation/ciel-delegate.ts) no SDK.
 Cada tarefa abre outra `AgentSession` em Análise com histórico em memória.
 Ela compartilha o registro de provedores do pai, mas tem ID, modelo,
 diretório, ferramentas e limites próprios. O carregador começa vazio para
@@ -692,7 +692,7 @@ O [comando](../go/cmd/ciel/main.go) [local `ciel map`](../go/cmd/ciel/map.go) e 
 
 `validate`, `boundaries` e `broken-links` verificam a estrutura do Ciel na raiz Git, nos caminhos visíveis ao mapa. Para conferir o commit, use o [Guardião](testes.md#guardião-de-documentação). Os [diagnósticos do grafo](../go/internal/projectmap/diagnostics.go) incluem grupos de imports cíclicos, imports não resolvidos, fontes idênticas analisadas, fontes com pelo menos 800 linhas e fontes sem documento no mapa. Não removem código.
 
-O [cliente da sessão](../packages/coding-agent/src/core/ciel-map.ts) enfileira
+O [cliente da sessão](../packages/coding-agent/src/core/tools/ciel-map.ts) enfileira
 consultas e inicia um processo persistente na primeira chamada. O Rust lista
 arquivos e monitora mudanças. O [índice Go](../go/internal/projectmap/) guarda
 os dados sintáticos por arquivo, não uma cópia do código. Imagens, binários,
@@ -718,7 +718,7 @@ caminhos `crate::` e `super::`, grupos `use crate::{a, b}` e as raízes de
 
 ### Visualização do Bash
 
-`make build` compila o [analisador Rust](../rust/crates/bash-view/src/main.rs).
+`npm run build:native` compila o [analisador Rust](../rust/crates/bash-view/src/main.rs).
 A política Go avalia o script original com `shellCommandPrefix` antes da
 execução. A aprovação mostra esse mesmo texto com caracteres de controle
 escapados. O diálogo identifica o tipo de risco e o motivo de cada regra acionada,
@@ -738,7 +738,7 @@ O terminal mostra que `grep` retornou 1 e que as outras duas etapas retornaram
 sequência recebem durações próprias. `&&` e `||` identificam comandos pulados.
 Laços e blocos `if` são medidos como uma unidade.
 
-O [adaptador da sessão](../packages/coding-agent/src/core/bash-view.ts) envia
+O [adaptador da sessão](../packages/coding-agent/src/core/execution/bash-view.ts) envia
 o script uma única vez ao executor Node ou Rust. Para várias etapas no Bash
 padrão com `EPOCHREALTIME` (Bash 5+), um `BASH_ENV` temporário instala
 `DEBUG` e `EXIT`. O registro privado contém horários, linhas e códigos de
@@ -751,7 +751,7 @@ geral do Bash. A ausência do analisador também usa essa apresentação.
 
 ### Executor nativo
 
-O [adaptador da sessão](../packages/coding-agent/src/core/executor.ts) inicia
+O [adaptador da sessão](../packages/coding-agent/src/core/execution/executor.ts) inicia
 `bin/ciel-executor` sob demanda. O [cliente Go](../go/internal/executor/client.go)
 negocia o protocolo do [daemon Rust](../packages/env/README.md) e correlaciona
 pedidos simultâneos por ID. Se a
@@ -799,11 +799,11 @@ Para commits mistos, adapte apenas os trechos necessários e registre a origem.
 Evite o merge integral: confira se o diff e o grafo de dependências não reintroduzem
 `apps/`, Chord, Durable, Evals, Env remoto ou distribuição. Revise `piConfig`,
 `bin`, perfis, OAuth, atualizações e ordem dos eventos. Confira os dois lockfiles
-após mudanças no manifesto. Execute `npm ci --ignore-scripts`, `make ciel`, `make verify-cli`,
+após mudanças no manifesto. Execute `npm ci --ignore-scripts`, `npm run build`, `npm run verify:cli`,
 `node scripts/ciel-smoke.mjs` e os testes das áreas afetadas. O
 [Guardião de Documentação](testes.md#guardião-de-documentação) também vale para esses
 commits, mas o `cherry-pick` não roda os hooks e a falha só aparece no push. Confira
-antes com `make docs-guard ARGS="range origin/main..HEAD"`. Para registrar
+antes com `npm run docs-guard range origin/main..HEAD`. Para registrar
 `Docs-Impact: none - sincronização com o Pi` na mensagem, use `git cherry-pick -x -e`.
 Integre o
 resultado revisado em `origin/main` mantendo o histórico do Pi. Recompile o

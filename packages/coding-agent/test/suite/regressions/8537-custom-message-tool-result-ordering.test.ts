@@ -2,7 +2,7 @@ import type { AgentMessage, AgentTool } from "@earendil-works/pi-agent-core";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it } from "vitest";
-import { convertToLlm } from "../../../src/core/messages.ts";
+import { convertToLlm } from "../../../src/core/session/messages.ts";
 import { createHarness, type Harness } from "../harness.ts";
 
 function roles(messages: AgentMessage[]): string[] {

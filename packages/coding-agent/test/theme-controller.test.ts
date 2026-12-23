@@ -1,6 +1,6 @@
 import type { TerminalColors, TUI } from "@earendil-works/pi-tui";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SettingsManager } from "../src/core/settings-manager.ts";
+import { SettingsManager } from "../src/core/settings/settings-manager.ts";
 import {
 	initTheme,
 	setTerminalColorScheme,

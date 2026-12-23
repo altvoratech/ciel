@@ -8,13 +8,13 @@ Base: `a79eba956`. Inventário temático, não certificação de cada afirmaçã
 |---|---:|---|---|
 | 000 | 12 | CodeMode 652; recuperação 1001 | Implementado: seleção de ferramentas; causa da corrupção não confirmada. Ver `docs/ciel.md`, CodeMode. |
 | 001 | 2 | Tamanho do mapa 822; instruções 1225 | Implementado: índice e perfis. Medidas antigas não definem limites atuais (`TESTING.md`, `docs/perfis-de-modelo.md`). |
-| 002 | 8 | OpenCode 3; perguntas e tarefas 1802 | Implementado: `ask_question` e `tasklist` nativos; OpenCode é referência, não dependência (`src/core/agent-session.ts`, no pacote coding-agent). |
+| 002 | 8 | OpenCode 3; perguntas e tarefas 1802 | Implementado: `ask_question` e `tasklist` nativos; OpenCode é referência, não dependência (`src/core/session/agent-session.ts`, no pacote coding-agent). |
 | 003 | 7 | Comparação de investigação 1652; planos 1794 | Implementado: consulta de projeto e biblioteca de planos (`docs/uso.md`). Não deduzir equivalência com outro agente. |
-| 004 | 10 | Eventos e payload 1459–1528 | Implementado: trace; opcional: payload (`packages/coding-agent/src/core/run-trace.ts`). |
+| 004 | 10 | Eventos e payload 1459–1528 | Implementado: trace; opcional: payload (`packages/coding-agent/src/core/diagnostics/run-trace.ts`). |
 | 005 | 2 | Integração nativa 123; recuperação 535 | Decisão mantida: não depender de extensões externas para o núcleo. Leitores experimentais (`plan/regressao-07496860a.md`, item 2 das decisões). |
 | 006 | 1 | Perfis, validação e ensaios 3039–3101 | Implementado: composição por modelo. Resultados limitados aos ensaios em `docs/perfis-de-modelo.md`. |
 | 007 | 2 | Prompt desatualizado 31–44 | Proposta histórica; verificar o pedido efetivo, não a captura antiga (`test/suite/agent-session-modes.test.ts` no pacote). |
-| 008 | 1 | Runtimes 4115; obrigações 5486; testes 6948 | Implementados: concessões e troca adiada. Proposta: obrigações persistentes. Ver `contracts/README.md` e `packages/coding-agent/src/core/guardian.ts`. |
+| 008 | 1 | Runtimes 4115; obrigações 5486; testes 6948 | Implementados: concessões e troca adiada. Proposta: obrigações persistentes. Ver `contracts/README.md` e `packages/coding-agent/src/core/governance/guardian.ts`. |
 | 009 | 3 | Transcrições e busca 318–545 | Extração local implementada (`scripts/session-transcripts.ts`); qualidade de recuperação depende da representação. Integração externa não certificada aqui. |
 | 010 | 1 | Lacunas 2473–2816; ramos 2827 | Divergências abaixo; fluxo nativo confirmado em `packages/coding-agent/docs/sessions.md`. |
 | 011 | 1 | Integrações 481; SkillGate 5010; modos 6948 | Contexto compartilhado com 008. Não contar como segunda entrega ou novo experimento. |

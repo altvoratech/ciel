@@ -11,7 +11,7 @@ import {
 	selectModelCatalog,
 } from "../../../scripts/model-catalog-protocol.ts";
 import { VERSION } from "../src/config.ts";
-import { ModelRuntime } from "../src/core/model-runtime.ts";
+import { ModelRuntime } from "../src/core/models/model-runtime.ts";
 import { allowNetwork } from "./test-network-env.ts";
 
 // Runs the current client against the catalog selection pi.dev performs, using

@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Executor } from "../packages/coding-agent/dist/core/executor.js";
+import { Executor } from "../packages/coding-agent/dist/core/execution/executor.js";
 import { createAllTools } from "../packages/coding-agent/dist/core/tools/index.js";
 
 assert.equal(process.env.CIEL_EXECUTOR, "rust", "run with CIEL_EXECUTOR=rust");

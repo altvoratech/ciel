@@ -13,19 +13,19 @@ import type { KeyId } from "@earendil-works/pi-tui";
 import type { createJiti } from "jiti";
 import { CONFIG_DIR_NAME, getAgentDir, isBunBinary, isBundledNode } from "../../config.ts";
 import { canonicalizePath, pathsEqual, resolvePath } from "../../utils/paths.ts";
-import { createEventBus, type EventBus } from "../event-bus.ts";
-import type { ExecOptions } from "../exec.ts";
-import { execCommand } from "../exec.ts";
-import { type McpServerConfig, McpServerRegistry, validateMcpServerConfig } from "../mcp-servers.ts";
-import { readPiManifest } from "../pi-manifest.ts";
+import { time } from "../diagnostics/timings.ts";
+import type { ExecOptions } from "../execution/exec.ts";
+import { execCommand } from "../execution/exec.ts";
+import { type McpServerConfig, McpServerRegistry, validateMcpServerConfig } from "../mcp/mcp-servers.ts";
+import type { ModelRouteRequest, VirtualModelDefinition } from "../models/virtual-models.ts";
+import { readPiManifest } from "../resources/pi-manifest.ts";
 import {
 	createSyntheticSourceInfo,
 	getResourcePathKey,
 	getSyntheticPathSource,
 	isSyntheticPath,
-} from "../source-info.ts";
-import { time } from "../timings.ts";
-import type { ModelRouteRequest, VirtualModelDefinition } from "../virtual-models.ts";
+} from "../resources/source-info.ts";
+import { createEventBus, type EventBus } from "./event-bus.ts";
 import type {
 	EntryRenderer,
 	Extension,

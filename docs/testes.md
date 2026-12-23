@@ -1,6 +1,6 @@
 # Testes do Ciel
 
-O caminho mais curto para testar uma conversa completa é `make test-integration`.
+O caminho mais curto para testar uma conversa completa é `npm run test:integration`.
 Ele compila os binários Go e Rust, abre a CLI TypeScript e usa um modelo simulado
 em `127.0.0.1`. As ferramentas leem e escrevem arquivos reais em um diretório
 temporário. O teste cria suas próprias credenciais e não consome tokens.
@@ -8,33 +8,38 @@ temporário. O teste cria suas próprias credenciais e não consome tokens.
 ## Preparar o checkout
 
 Execute os comandos na raiz. Use Go, Node.js, npm e Rust nas [versões fixadas](#versões-fixadas),
-Git, GNU Make e um shell POSIX. As gramáticas do mapa exigem CGO e compilador C.
+Git e um shell POSIX. As gramáticas do mapa exigem CGO e compilador C.
 O visualizador Bash e o executor usam Rust e Cargo, instalados pelo `rustup`.
 Para comparar as buscas, disponibilize `rg` e `fd` (ou `fdfind`) no `PATH`.
 
 ```sh
 npm ci --ignore-scripts
-make ciel
-make verify-cli
+npm run build
+npm run verify:cli
 ./test.sh
 ```
 
 `./test.sh` requer o nome `fd` no PATH. A web é opcional: em separado, rode
-`npm --prefix web ci --ignore-scripts` e `make test-web`. Com ambos os ambientes
-preparados, `make verify` reúne `verify-cli` e `test-web`.
+`npm --prefix web ci --ignore-scripts` e `npm run test:web`. Com ambos os ambientes
+preparados, `npm run verify` reúne `verify:cli` e `test:web`.
+
+O [executor de tarefas](../scripts/tasks.mjs) define a ordem e os pré-requisitos de
+cada comando. Ele aceita várias tarefas e não repete o que elas têm em comum:
+`node scripts/tasks.mjs test:go test:rust`. Resultados com data neste guia citam os
+comandos `make` da época, [substituídos em 23/12/2026](decisoes/011-tarefas-em-node.md).
 
 ### Versões fixadas
 
-`make build` e os testes só rodam com as versões exatas do projeto:
+`npm run build:native` e os testes só rodam com as versões exatas do projeto:
 
 | Ferramenta | Arquivo | Se a sua versão for outra |
 | --- | --- | --- |
 | Go | [`go/go.mod`](../go/go.mod) | O `go` baixa a versão fixada. |
 | Rust | [`rust-toolchain.toml`](../rust/rust-toolchain.toml) | O `rustup` baixa a versão fixada. |
-| Node.js e npm | `devEngines` em [`package.json`](../package.json) | A compilação para e mostra o comando de correção. |
+| Node.js e npm | `devEngines` em [`package.json`](../package.json) | O npm para com `EBADDEVENGINES` e mostra a versão em `required`. Instale-a com `nvm install <versão>`. |
 | Módulos npm | `package-lock.json` | A compilação para: rode `npm ci --ignore-scripts`. |
 
-[`make toolchain`](../scripts/toolchain.mjs) faz só essa verificação, sem rede e
+[`npm run toolchain`](../scripts/toolchain.mjs) faz só essa verificação, sem rede e
 em cerca de 0,1 segundo. Para usar o Ciel já compilado, basta Node.js 22.19+.
 [Por que a versão é exata](decisoes/010-versoes-fixadas.md).
 
@@ -43,7 +48,7 @@ O [`mise`](https://mise.jdx.dev) é opcional e instala Go, Rust e Node de uma ve
 versões, ele não é necessário. Um `mise.toml` diferente dos arquivos acima
 também bloqueia a compilação.
 
-As versões fixadas vencem em 30 dias. `make toolchain-review` consulta as listas
+As versões fixadas vencem em 30 dias. `npm run toolchain:review` consulta as listas
 oficiais de Go, Node e Rust e renova a data só se nenhuma versão estiver
 atrasada, gravando-a em `scripts/toolchain-review.json`. Na última semana, o push
 mostra um aviso. Vencido o prazo, o push e o CI param; compilar e testar na sua máquina
@@ -51,8 +56,9 @@ continua funcionando, inclusive sem rede. Para atualizar, mude o número no
 arquivo da tabela e no `mise.toml`, instale a versão e rode a revisão de novo.
 Inclua `scripts/toolchain-review.json` no commit: o push e o CI leem a data dali.
 
-Com `nvm`, ferramentas npm globais ficam na versão antiga do Node. Para levá-las,
-use `nvm install <nova> --reinstall-packages-from=<antiga>`.
+O `nvm` mantém as ferramentas npm globais por versão do Node. Ao instalar uma
+versão nova, use `nvm install <nova> --reinstall-packages-from=<antiga>`. Se ela
+já estiver instalada, execute `nvm use <nova>` e depois `nvm reinstall-packages <antiga>`.
 
 [`npm audit`](../scripts/npm-audit.mjs) bloqueia vulnerabilidades de nível moderado
 ou maior. Uma exceção aceita precisa de motivo e data de validade.
@@ -63,7 +69,7 @@ Cada linguagem trava as dependências no próprio lockfile:
 | --- | --- | --- |
 | Go | `go/go.sum` | `go -C go mod verify` e `go -C go mod tidy -diff` |
 | Rust | [Lock único do workspace](../rust/Cargo.lock) | `--locked` nos builds e testes dos dois crates |
-| Node.js | `package-lock.json` e [`install-lock/`](../packages/coding-agent/install-lock/package-lock.json) | `npm ci --ignore-scripts`; `make toolchain` confere o primeiro e `npm run check`, o segundo |
+| Node.js | `package-lock.json` e [`install-lock/`](../packages/coding-agent/install-lock/package-lock.json) | `npm ci --ignore-scripts`; `npm run toolchain` confere o primeiro e `npm run check`, o segundo |
 | Bun, só em outros projetos | `bun.lock` | `bun install --frozen-lockfile` |
 
 O [`.npmrc`](../.npmrc) usa `engine-strict`: o npm recusa um pacote que não aceita o Node instalado.
@@ -74,12 +80,12 @@ No [CI](../.github/workflows/ci.yml), a compilação final só começa depois qu
 
 | Job | O que roda |
 | --- | --- |
-| `prepare` | `make toolchain`, prazo das versões e download do catálogo que os outros jobs usam |
-| `static` | `make lint`; código fora do formato também reprova |
-| `unit` | `make test-race test-rust` e `./test.sh` |
-| `integration` | Leitores Go, `make test-contract test-integration test-dev` e conformidade MCP |
+| `prepare` | `npm run toolchain`, prazo das versões e download do catálogo que os outros jobs usam |
+| `static` | `npm run lint`; código fora do formato também reprova |
+| `unit` | `node scripts/tasks.mjs test:race test:rust` e `./test.sh` |
+| `integration` | Leitores Go, `node scripts/tasks.mjs test:contract test:integration test:dev` e conformidade MCP |
 | `security` e `audit` | [Segredos, vulnerabilidades, links e documentação](../.github/workflows/checks.yml) e [`npm audit`](../.github/workflows/npm-audit.yml) |
-| `build` | `make ciel-offline`, só se os seis anteriores passaram |
+| `build` | `npm run build:offline`, só se os seis anteriores passaram |
 | `gate` | Falha se qualquer job falhou, foi cancelado ou pulado |
 
 Os testes compilam seus próprios binários, porque precisam deles para rodar. O
@@ -88,23 +94,23 @@ que acontece com o `build` quando um teste falha.
 
 ### Web pausada
 
-A web está pausada e fora do CI. Hoje `make test-web` falha: enquanto uma
+A web está pausada e fora do CI. Hoje `npm run test:web` falha: enquanto uma
 aprovação está pendente, `/history` espera o fim do turno, porque
 [o servidor](../go/internal/server/web.go) usa a mesma trava para os dois, e a
 consulta passa do limite de 20 segundos.
 
 A primeira instalação, a obtenção dos catálogos e a compilação do daemon podem
-precisar de rede. Após mudar TypeScript, rode `npm run build:offline` para
-atualizar `dist/` com os dados locais. `make build` compila os binários Go e
-o visualizador Bash em Rust. `make build-executor` inclui também o daemon.
-`./scripts/ciel-dev.sh` roda `make build-executor` antes de abrir: testa o
+precisar de rede. Após mudar TypeScript, rode `npm run build:ts` para
+atualizar `dist/` com os dados locais. `npm run build:native` compila os binários Go,
+o visualizador Bash e o daemon em Rust.
+`./scripts/ciel-dev.sh` roda `npm run build:native` antes de abrir: testa o
 código Go e Rust atual junto com o TypeScript, sem bundle. Teste a lógica de
 cada linguagem com `go -C go test ./internal/<pacote>` e `cargo test --manifest-path rust/Cargo.toml --locked`; o lançador
-dev cobre a integração; `make ciel-offline` e o smoke cobrem o bundle.
+dev cobre a integração; `npm run build:offline` e o smoke cobrem o bundle.
 
 ### Hooks do Git
 
-`make ciel` e os outros alvos de compilação do [Makefile](../Makefile) ativam os
+`npm run build`, `build:offline` e `build:native` ativam os
 hooks de [`.husky/`](../.husky/) no checkout principal, se `core.hooksPath` ainda
 não estiver definido. Para conferir, rode `git config core.hooksPath`: a resposta
 deve ser `.husky`.
@@ -113,14 +119,14 @@ deve ser `.husky`.
 | --- | --- | --- |
 | `pre-commit` | lockfile, `ciel-docguard pre-commit`, `npm run check` | Uma verificação falha |
 | `commit-msg` | `ciel-docguard commit-msg` | O código mudou sem o documento correspondente |
-| `pre-push` | `ciel-docguard pre-push`, `make toolchain-fresh check build-executor test-go`, `npm run test:scripts` | Um commit enviado quebra uma regra, um teste falha ou a revisão das versões venceu |
+| `pre-push` | `ciel-docguard pre-push`, `npm run verify:push`: prazo das versões, `check:go`, `check`, `build:native`, `test:go` e `test:scripts` | Um commit enviado quebra uma regra, um teste falha ou a revisão das versões venceu |
 
 A formatação de um arquivo preparado por inteiro entra no commit. Se o arquivo
 foi preparado em parte (`git add -p`), os trechos restantes ficam de fora; se a
 formatação alterar esse arquivo, o commit para e mostra o nome. `npm run check` e
 os testes leem a árvore de trabalho, inclusive mudanças ainda não preparadas.
 Apagar uma branch remota não roda os testes.
-Em um checkout novo, rode `make ciel` antes do primeiro push: os testes de scripts
+Em um checkout novo, rode `npm run build` antes do primeiro push: os testes de scripts
 usam o TypeScript compilado.
 
 O CI repete o Guardião em cada pull request e em cada push na `main`, porque
@@ -128,11 +134,11 @@ O CI repete o Guardião em cada pull request e em cada push na `main`, porque
 
 ### Guardião de Documentação
 
-`make docs-guard` executa o [modo workspace](../go/cmd/ciel-docguard/main.go) e verifica raiz, limites e links no disco usando o [inventário nativo](../go/internal/projectmap/inventory.go). Não exige staging. Arquivos e pastas na raiz fora da lista permitida bloqueiam a verificação, mesmo quando não versionados. Uma falha do inventário interrompe a verificação.
+`npm run docs-guard` executa o [modo workspace](../go/cmd/ciel-docguard/main.go) e verifica raiz, limites e links no disco usando o [inventário nativo](../go/internal/projectmap/inventory.go). Não exige staging. Arquivos e pastas na raiz fora da lista permitida bloqueiam a verificação, mesmo quando não versionados. Uma falha do inventário interrompe a verificação.
 
 Se a política bloquear `GIT_INDEX_FILE`, o [Guardian](../packages/coding-agent/prompts/guardian/policy-rewrite.md) orienta a informar o que não foi validado. `-C` não resolve esse bloqueio. Validar o disco não valida o índice temporário nem autoriza alterar o índice real. Se o usuário optar pelo staging real, confira o [escopo autorizado](../AGENTS.md#git). Mostre os caminhos e peça confirmação se o escopo estiver indefinido ou tiver mudado. Preserve alterações alheias e trechos preparados em parte.
 
-`make docs-guard ARGS="pre-commit"` aplica as [regras](../go/internal/docguard/) ao índice Git, inclusive a busca de segredos no diff. Os hooks e o CI não iniciam o daemon. Um documento incompleto no disco não bloqueia um commit que não o inclui.
+`npm run docs-guard pre-commit` aplica as [regras](../go/internal/docguard/) ao índice Git, inclusive a busca de segredos no diff. Os hooks e o CI não iniciam o daemon. Um documento incompleto no disco não bloqueia um commit que não o inclui.
 
 | Regra | Bloqueia |
 | --- | --- |
@@ -167,17 +173,17 @@ Dois comandos só são conferidos por completo no push:
   pedir um documento que já está no commit original, ou não notar que você o retirou.
 - `git cherry-pick`: o Git não roda `pre-commit` nem `commit-msg`.
 
-Para conferir vários commits, use `make docs-guard ARGS="range origin/main..HEAD"`.
+Para conferir vários commits, use `npm run docs-guard range origin/main..HEAD`.
 Cada commit é avaliado com os documentos que ele continha. Um segredo incluído e
 removido depois ainda bloqueia, porque continua no histórico. Commits anteriores
 ao Guardião só passam pela busca de segredos.
 
 ### Build local da CLI
 
-Após `npm ci --ignore-scripts`, use `make ciel` na primeira compilação e
-`make ciel-offline` quando já houver catálogos locais. O alvo inclui Go,
-`ciel-bash-view` e o daemon `pi-env`. `npm run build` e `npm run build:offline`
-agora usam as mesmas rotas TypeScript que `build:ciel` e `build:ciel:offline`.
+Após `npm ci --ignore-scripts`, use `npm run build` na primeira compilação e
+`npm run build:offline` quando já houver catálogos locais. O alvo inclui Go,
+`ciel-bash-view` e o daemon `pi-env`. `npm run build:ts` compila só o TypeScript;
+na tabela, ele aparece com o nome antigo, `build:ciel:offline`.
 Os números abaixo são **anteriores à redução do checkout**. Para comparar só a parte TypeScript,
 rode cada comando em um clone separado sem `dist/`, com as mesmas dependências
 e os mesmos catálogos. Meça com `time` e `du -sch packages/*/dist`.
@@ -231,11 +237,11 @@ pedidos; pode contar páginas compartilhadas mais de uma vez.
 
 ## Mapa do projeto
 
-Após `make build-executor`, rode `go -C go test -race -cover ./internal/projectmap ./cmd/ciel-map`.
+Após `npm run build:native`, rode `go -C go test -race -cover ./internal/projectmap ./cmd/ciel-map`.
 Os testes comparam o grafo incremental com uma varredura limpa após edições,
 movimentações, exclusões e alterações de aliases, manifestos e arquivos gerados.
 Cobrem também concorrência, rollback, cancelamento e perda do daemon.
-`make test-integration` exercita a ferramenta pelo provedor simulado nos três modos.
+`npm run test:integration` exercita a ferramenta pelo provedor simulado nos três modos.
 
 Referência anterior à redução, Linux, sem provedor: com 9.356 arquivos, a primeira
 consulta `overview` levou 5,75 s com quatro analisadores, contra 20,67 s com
@@ -307,7 +313,7 @@ configurado antes de mudar a seleção padrão.
 
 ### Ensaio da fase 7
 
-Após `make ciel` ou `make ciel-offline`, rode `npm run investigate` na raiz
+Após `npm run build` ou `npm run build:offline`, rode `npm run investigate` na raiz
 com `ps`, `rg` e `fd` no `PATH`. O [roteiro](../scripts/ciel-investigation.mjs)
 inicia 14 sessões em Implementação sem extensões nem shell, em perfil temporário, com
 `CIEL_EXECUTOR=rust`, modelo local `fixture/local` e esforço desligado.
@@ -321,7 +327,7 @@ a delegação e a persistência são reais.
 | Escrita da sessão e leitura do histórico, solo | 423 ms | 2 | 1.202 | 155 MiB |
 | Mesmas perguntas, duas tarefas delegadas | 459 ms | 1 | 302 | 179 MiB |
 
-Os dois primeiros roteiros verificaram manifesto, Makefile, SDK, estado Go,
+Os dois primeiros roteiros verificaram manifesto, build nativo, SDK, estado Go,
 daemon e gravação do JSONL. A versão guiada leu 491 caracteres a menos.
 Na [sessão real anterior](../plan/ciel-base-enxuta-fase-7.md#1-o-que-a-sessão-demonstrou),
 só as duas leituras de documentação somaram 32.800 caracteres. O ensaio
@@ -418,22 +424,24 @@ muda com o padrão.
 
 | Comando | Quando usar |
 | --- | --- |
-| `make test-go` | CLI, configuração, histórico, memória, métricas, governança, aprovações, RPC, executor e servidor local. |
-| `make test-race` | Mudanças em concorrência, cancelamento ou encerramento de processos Go. |
-| `make test-integration` | Conversa, ferramentas, aprovações, seleção de modelo e retomada entre Go e TypeScript. |
-| `make test-web` | Build React, tipos, replay SSE, componentes e integração HTTP/RPC com o terminal. |
-| `make test-rust` | Testes do visualizador Bash e do daemon via `cargo test --locked`. |
-| `make test-contract` | Compilação do daemon, leitura tripla, quatro suítes locais de Env e ponte e mapa Go com `-race`. |
-| `make test` | Go, Rust, contratos, integração e web. |
-| `make toolchain` | Versões de Go, Rust, Node e npm e módulos npm instalados. Os outros alvos já o chamam. |
-| `make check` | Formatação Go, `go vet` e `npm run check`. |
-| `make lint` | `check`, staticcheck, Clippy sem avisos, módulos Go em ordem e formatação do visualizador Bash. O daemon vem do Pi e não é reformatado. |
-| `make test-dev` | A conversa do smoke no código-fonte, pelo `./scripts/ciel-dev.sh`, em perfil temporário. |
-| `make verify-cli` | `lint`, `test-race`, `test-rust`, `test-contract`, `test-integration` e `test-dev`. |
-| `make verify` | `verify-cli` e `test-web`. |
-| `make coverage` | Cobertura dos testes Go, da CLI e do servidor instrumentados, em relatórios separados. |
+| `npm run test:go` | CLI, configuração, histórico, memória, métricas, governança, aprovações, RPC, executor e servidor local. |
+| `npm run test:race` | Mudanças em concorrência, cancelamento ou encerramento de processos Go. |
+| `npm run test:integration` | Conversa, ferramentas, aprovações, seleção de modelo e retomada entre Go e TypeScript. |
+| `npm run test:web` | Build React, tipos, replay SSE, componentes e integração HTTP/RPC com o terminal. |
+| `npm run test:rust` | Testes do visualizador Bash e do daemon via `cargo test --locked`. |
+| `npm run test:contract` | Compilação do daemon, leitura tripla, quatro suítes locais de Env e ponte e mapa Go com `-race`. |
+| `npm run toolchain` | Versões de Go, Rust, Node e npm e módulos npm instalados. As outras tarefas de Go e Rust já o chamam. |
+| `npm run toolchain:fresh` | Prazo da revisão das versões, sem rede. O push e o CI o usam. |
+| `npm run hooks` | Ativa os [hooks do Git](#hooks-do-git) sem compilar. |
+| `npm run check` | Biome, TypeScript e verificações do repositório. |
+| `npm run check:go` | Formatação Go e `go vet`. |
+| `npm run lint` | `check:go`, `check`, staticcheck, Clippy sem avisos, módulos Go em ordem e formatação do visualizador Bash. O daemon vem do Pi e não é reformatado. |
+| `npm run test:dev` | A conversa do smoke no código-fonte, pelo `./scripts/ciel-dev.sh`, em perfil temporário. |
+| `npm run verify:cli` | `lint`, `test:race`, `test:rust`, `test:contract`, `test:integration` e `test:dev`. |
+| `npm run verify` | `verify:cli` e `test:web`. |
+| `npm run coverage` | Cobertura dos testes Go, da CLI e do servidor instrumentados, em relatórios separados. |
 
-`make verify` cobre a migração do Ciel. A suíte mais ampla de `packages/*`
+`npm run verify` cobre a migração do Ciel. A suíte mais ampla de `packages/*`
 usa `./test.sh` e precisa de `rg` e `fd` no `PATH`. Consulte as
 [regras de testes](../AGENTS.md) para as suítes herdadas.
 
@@ -492,17 +500,17 @@ O teste verifica o isolamento do atualizador e executa a seguinte sequência:
 5. Uma chamada com `--model` e `-p` passa pela entrada Go e chega ao modelo
    alternativo da CLI TypeScript.
 
-Para verificar a CLI TypeScript com o avaliador Go, rode `make build` seguido
+Para verificar a CLI TypeScript com o avaliador Go, rode `npm run build:native` seguido
 de `node scripts/ciel-smoke.mjs`. A suíte de ferramentas requer `ciel-policy`
 mesmo quando a entrada principal é Node.
 
 O smoke executa o bundle `packages/coding-agent/dist/bundle`, não o código-fonte:
-rode `make ciel-offline` antes, ou ele testa o build anterior. Sem argumento, o
+rode `npm run build:offline` antes, ou ele testa o build anterior. Sem argumento, o
 script cobre só a CLI TypeScript. Os passos da CLI Go acima, além de `history`,
 `metrics`, `digest` e `memory`, só rodam com o caminho do binário:
 `CIEL_EXECUTOR=rust node scripts/ciel-smoke.mjs bin/ciel`, o mesmo que
-`make test-integration` executa.
-`make test-dev` roda a mesma conversa no código-fonte, sem bundle: usa a opção
+`npm run test:integration` executa.
+`npm run test:dev` roda a mesma conversa no código-fonte, sem bundle: usa a opção
 `--source` do script, que abre a CLI e o RPC pelo `./scripts/ciel-dev.sh`. Ele
 recompila antes o Go e o Rust que mudaram e não cobre a CLI Go, que usa o bundle.
 
@@ -529,7 +537,7 @@ coordenadas de mouse ajustadas. No terminal interativo, vale verificar que a
 barra acompanha o editor, que o painel de tarefas some ao concluir tudo e que
 `/` mostra uma única linha `skill:` expansível.
 
-Em Linux com Bash 5+, `make test-integration` também executa os
+Em Linux com Bash 5+, `npm run test:integration` também executa os
 [testes de visualização do Bash](../packages/coding-agent/test/bash-view.test.ts).
 Eles comparam Node e Rust com escrita única, `pipefail`, `errexit`, comandos
 pulados, prefixos, expansão do original e execução sem o visualizador.
@@ -554,7 +562,7 @@ resposta e a tarefa em andamento.
 
 ### Delegação e retomada
 
-`make test-integration` inclui os [testes com provedor simulado](../packages/coding-agent/test/suite/agent-session-delegate.test.ts).
+`npm run test:integration` inclui os [testes com provedor simulado](../packages/coding-agent/test/suite/agent-session-delegate.test.ts).
 Eles verificam sessões concorrentes, diretórios e links, leitores, modelos
 permitidos, limite de fila, Planejamento, falha parcial, orçamento, prazo e cancelamento.
 O [teste Go](../go/internal/metrics/events_test.go) confere a correlação e a soma
@@ -598,7 +606,7 @@ Nesse cenário foram **29 → 11 diálogos (62,1% a menos)**: 5 concessões,
 para outras sessões.
 
 ```sh
-make build
+npm run build:native
 go -C go test -race -cover ./internal/policy ./internal/approval ./cmd/ciel-policy
 cd packages/coding-agent
 node ../../node_modules/vitest/dist/cli.js --run test/suite/agent-session-governance.test.ts
@@ -750,7 +758,7 @@ Também compara uma imagem, três erros, cancelamento de stream e de `readText`
 e reutilização do executor.
 
 ```sh
-make build-executor
+npm run build:native
 CIEL_EXECUTOR=rust node scripts/ciel-read-contract.mjs --bench
 ```
 
@@ -769,7 +777,7 @@ exclusiva. O aquecimento passou de 9 para 15 casos. O arquivo de 8 MiB tem
 uma linha longa; o resultado não representa a latência de todos os arquivos.
 
 Para comparar as sete ferramentas Linux, rode
-`CIEL_EXECUTOR=rust node scripts/ciel-executor-bench.mjs` após `make ciel-offline`.
+`CIEL_EXECUTOR=rust node scripts/ciel-executor-bench.mjs` após `npm run build:offline`.
 O script alterna a ordem e compara respostas, diffs e bytes gravados em uma
 pasta temporária. Para Bash compara só o conteúdo, pois a duração varia.
 Medianas em ms, nove repetições após aquecimento, uma ponte persistente:
@@ -798,7 +806,7 @@ argumentos de PowerShell. A execução real requer Windows. A integração da CL
 confere que `-p` e `ciel prompt` mostram o mesmo inventário sem chamar o modelo.
 
 Para testar autenticação real no Linux com Docker, após o build do TypeScript
-e `make build-executor`, rode `sh scripts/ciel-askpass.sh`. A construção da
+e `npm run build:native`, rode `sh scripts/ciel-askpass.sh`. A construção da
 imagem Debian trixie instala `sudo`. O teste roda sem rede, com uma conta e
 senha descartáveis no contêiner. Verifica que o auxiliar local foi chamado,
 `id -u` retornou `0` e a senha não apareceu no resultado ou nas decisões.
@@ -815,7 +823,7 @@ por plataforma e o teste com executável simulado cobre os argumentos.
 
 ## Análise local de sessões e ferramentas
 
-Após `make ciel-offline`, execute na raiz os comandos do [package.json](../package.json).
+Após `npm run build:offline`, execute na raiz os comandos do [package.json](../package.json).
 Os relatórios usam o `dist` compilado. Os analisadores em Python e os cenários de edição
 usam `python3` (3.10 ou superior, biblioteca padrão), não a CLI do Ciel.
 
@@ -850,7 +858,7 @@ sem extensões e em perfil temporário. São estimativas, não a tokenização d
 com respostas programadas e casos diretos de edição; aceita também `table`, `md` e `csv`.
 Ele verifica a aplicação e a rejeição das edições, não a qualidade de um modelo comercial.
 
-Depois de `make build-executor`, `npm run scan:cleanup -- --pkg=agent,tui --top=5` executa o [scanner](../scripts/cleanup-scan.ts). Ele chama [`bin/ciel-map inventory`](../go/cmd/ciel-map/main.go) para obter o corpus TypeScript sem gravar um índice.
+Depois de `npm run build:native`, `npm run scan:cleanup -- --pkg=agent,tui --top=5` executa o [scanner](../scripts/cleanup-scan.ts). Ele chama [`bin/ciel-map inventory`](../go/cmd/ciel-map/main.go) para obter o corpus TypeScript sem gravar um índice.
 Use `--pkg=all` para todos os pacotes e `--json` para dados estruturados. Os resultados
 são candidatos para inspeção, não autorização para apagar código. As adaptações acima
 preservam o [aviso de licença MIT](../scripts/session-stats/LICENSE).
@@ -858,7 +866,7 @@ preservam o [aviso de licença MIT](../scripts/session-stats/LICENSE).
 ## Cobertura e resultados
 
 ```sh
-make coverage
+npm run coverage
 go tool cover -func=coverage/go.out
 go tool cover -html=coverage/go.out
 ```

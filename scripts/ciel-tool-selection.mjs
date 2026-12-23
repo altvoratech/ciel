@@ -1,7 +1,7 @@
 // Compare selected user requests in real Ciel exports. Replay recorded outcomes, never scripts or commands.
 // Usage: node scripts/ciel-tool-selection.mjs digest-A.html#313 digest-B.html#392
 import { readFileSync } from "node:fs";
-import { Guardian } from "../packages/coding-agent/dist/core/guardian.js";
+import { Guardian } from "../packages/coding-agent/dist/core/governance/guardian.js";
 import { BuiltinPrompts } from "../packages/coding-agent/dist/core/prompts/loader.js";
 
 function load(path) {

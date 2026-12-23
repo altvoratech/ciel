@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, wr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import { exportDigest } from "../src/core/ciel-digest.ts";
-import { getProjectDataDir } from "../src/core/ciel-plans.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
+import { exportDigest } from "../src/core/session/ciel-digest.ts";
+import { getProjectDataDir } from "../src/core/session/modes/ciel-plans.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
 import { assistantMsg, userMsg } from "./utilities.ts";
 
 let root: string | undefined;

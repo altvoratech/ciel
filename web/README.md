@@ -4,7 +4,7 @@ Após [compilar o Ciel](../README.md#primeiros-passos), rode na raiz:
 
 ```sh
 npm --prefix web ci --ignore-scripts
-make build-web
+npm run build:web
 bin/ciel-server
 ```
 
@@ -14,7 +14,7 @@ Abra diretamente a URL `http://127.0.0.1:…` impressa pelo servidor. Trocar
 
 O servidor Go serve o React e a [API HTTP/SSE](contract/routes.md) na mesma
 origem. Para desenvolver, rode `npm --prefix web run build -- --watch`
-em outro terminal. `make test-web` verifica os tipos, os componentes, o
+em outro terminal. `npm run test:web` verifica os tipos, os componentes, o
 replay das 17 capturas e a integração com o runtime compilado.
 
 Cada conversa tem um diretório de trabalho. O servidor descobre também as

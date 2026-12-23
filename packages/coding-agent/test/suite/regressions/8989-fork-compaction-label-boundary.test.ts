@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type CompactionEntry, SessionManager } from "../../../src/core/session-manager.ts";
+import { type CompactionEntry, SessionManager } from "../../../src/core/session/session-manager.ts";
 import { userMsg } from "../../utilities.ts";
 
 describe("regression #8989", () => {

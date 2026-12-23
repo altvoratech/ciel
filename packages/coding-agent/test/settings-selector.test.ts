@@ -1,6 +1,6 @@
 import { setKeybindings } from "@earendil-works/pi-tui";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
+import { KeybindingsManager } from "../src/core/terminal/keybindings.ts";
 import {
 	type SettingsCallbacks,
 	type SettingsConfig,

@@ -15,7 +15,7 @@ import { createInterface } from "node:readline";
 import { join, resolve } from "path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { APP_NAME, getAgentDir } from "../packages/coding-agent/src/config.ts";
-import { parseSessionEntries, type SessionMessageEntry } from "../packages/coding-agent/src/core/session-manager.ts";
+import { parseSessionEntries, type SessionMessageEntry } from "../packages/coding-agent/src/core/session/session-manager.ts";
 import chalk from "chalk";
 
 const MAX_CHARS_PER_FILE = 100_000; // ~20k tokens, leaving room for prompt + analysis + output

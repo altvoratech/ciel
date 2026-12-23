@@ -6,7 +6,7 @@ import { tmpdir } from "os";
 import { dirname, join } from "path";
 import { pathToFileURL } from "url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { executeBashWithOperations } from "../src/core/bash-executor.ts";
+import { executeBashWithOperations } from "../src/core/execution/bash-executor.ts";
 import type { ExtensionToolContext } from "../src/core/extensions/types.ts";
 import {
 	type BashOperations,

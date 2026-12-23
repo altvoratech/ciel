@@ -13,7 +13,7 @@
 
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { InMemoryAuthStorageBackend } from "../../src/core/auth-storage.ts";
+import { InMemoryAuthStorageBackend } from "../../src/core/auth/auth-storage.ts";
 import type { McpHttpServerConfig, McpServerEntry } from "../../src/extensions/mcp/config.ts";
 import type { McpSignInPrompt } from "../../src/extensions/mcp/oauth.ts";
 import {

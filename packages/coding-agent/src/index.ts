@@ -12,19 +12,7 @@ export {
 	getReadmePath,
 	VERSION,
 } from "./config.ts";
-export {
-	AgentSession,
-	type AgentSessionConfig,
-	type AgentSessionEvent,
-	type AgentSessionEventListener,
-	type ModelCycleResult,
-	type ParsedSkillBlock,
-	type PromptOptions,
-	parseSkillBlock,
-	type SessionStats,
-} from "./core/agent-session.ts";
-export { readStoredCredential } from "./core/auth-storage.ts";
-export type { CacheWarmingDecision, CacheWarmingStatus } from "./core/cache-warmer.ts";
+export { readStoredCredential } from "./core/auth/auth-storage.ts";
 // Compaction
 export {
 	type BranchPreparation,
@@ -49,7 +37,7 @@ export {
 	serializeConversation,
 	shouldCompact,
 } from "./core/compaction/index.ts";
-export { createEventBus, type EventBus, type EventBusController } from "./core/event-bus.ts";
+export { createEventBus, type EventBus, type EventBusController } from "./core/extensions/event-bus.ts";
 // Extension system
 export type {
 	AfterProviderResponseEvent,
@@ -222,11 +210,16 @@ export {
 	wrapRegisteredTool,
 	wrapRegisteredTools,
 } from "./core/extensions/index.ts";
-// Footer data provider (git branch + extension statuses - data not otherwise available to extensions)
-export type { ReadonlyFooterDataProvider } from "./core/footer-data-provider.ts";
-export type { RegisteredMcpServer } from "./core/mcp-servers.ts";
-export { convertToLlm } from "./core/messages.ts";
-export { ModelRegistry } from "./core/model-registry.ts";
+export {
+	hasTrustRequiringProjectResources,
+	type ProjectTrustDecision,
+	ProjectTrustStore,
+	type ProjectTrustStoreEntry,
+	type ProjectTrustUpdate,
+} from "./core/governance/trust-manager.ts";
+export type { RegisteredMcpServer } from "./core/mcp/mcp-servers.ts";
+export type { CacheWarmingDecision, CacheWarmingStatus } from "./core/models/cache-warmer.ts";
+export { ModelRegistry } from "./core/models/model-registry.ts";
 export {
 	type ModelScopeDiagnostic,
 	type ResolveCliModelResult,
@@ -234,14 +227,22 @@ export {
 	resolveCliModel,
 	resolveModelScopeWithDiagnostics,
 	type ScopedModel,
-} from "./core/model-resolver.ts";
+} from "./core/models/model-resolver.ts";
 export {
 	type CreateModelRuntimeOptions,
 	CredentialSynchronizationError,
 	type CredentialSynchronizationOperation,
 	ModelRuntime,
 	type ModelRuntimeAuthOverrides,
-} from "./core/model-runtime.ts";
+} from "./core/models/model-runtime.ts";
+export {
+	type ModelRoute,
+	type ModelRouteReason,
+	type ModelRouteRequest,
+	VIRTUAL_MODEL_STATE_ENTRY,
+	type VirtualModelDefinition,
+	type VirtualModelStateData,
+} from "./core/models/virtual-models.ts";
 export type {
 	PackageInstallFailure,
 	PackageManager,
@@ -250,10 +251,21 @@ export type {
 	ProgressEvent,
 	ResolvedPaths,
 	ResolvedResource,
-} from "./core/package-manager.ts";
-export { DefaultPackageManager } from "./core/package-manager.ts";
-export type { ResourceCollision, ResourceDiagnostic, ResourceLoader } from "./core/resource-loader.ts";
-export { DefaultResourceLoader, loadProjectContextFiles } from "./core/resource-loader.ts";
+} from "./core/resources/package-manager.ts";
+export { DefaultPackageManager } from "./core/resources/package-manager.ts";
+export type { ResourceCollision, ResourceDiagnostic, ResourceLoader } from "./core/resources/resource-loader.ts";
+export { DefaultResourceLoader, loadProjectContextFiles } from "./core/resources/resource-loader.ts";
+// Skills
+export {
+	formatSkillsForPrompt,
+	type LoadSkillsFromDirOptions,
+	type LoadSkillsResult,
+	loadSkills,
+	loadSkillsFromDir,
+	type Skill,
+	type SkillFrontmatter,
+} from "./core/resources/skills.ts";
+export { createSyntheticSourceInfo } from "./core/resources/source-info.ts";
 // SDK for programmatic usage
 export {
 	AgentSessionRuntime,
@@ -284,6 +296,18 @@ export {
 	type PromptTemplate,
 } from "./core/sdk.ts";
 export {
+	AgentSession,
+	type AgentSessionConfig,
+	type AgentSessionEvent,
+	type AgentSessionEventListener,
+	type ModelCycleResult,
+	type ParsedSkillBlock,
+	type PromptOptions,
+	parseSkillBlock,
+	type SessionStats,
+} from "./core/session/agent-session.ts";
+export { convertToLlm } from "./core/session/messages.ts";
+export {
 	type BranchSummaryEntry,
 	buildContextEntries,
 	buildSessionContext,
@@ -313,7 +337,7 @@ export {
 	type SessionTreeNode,
 	sessionEntryToContextMessages,
 	type ThinkingLevelChangeEntry,
-} from "./core/session-manager.ts";
+} from "./core/session/session-manager.ts";
 export {
 	type CacheWarmingMode,
 	type CompactionModelOverride,
@@ -327,18 +351,9 @@ export {
 	SettingsManager,
 	type SettingsManagerCreateOptions,
 	type TuiMode,
-} from "./core/settings-manager.ts";
-// Skills
-export {
-	formatSkillsForPrompt,
-	type LoadSkillsFromDirOptions,
-	type LoadSkillsResult,
-	loadSkills,
-	loadSkillsFromDir,
-	type Skill,
-	type SkillFrontmatter,
-} from "./core/skills.ts";
-export { createSyntheticSourceInfo } from "./core/source-info.ts";
+} from "./core/settings/settings-manager.ts";
+// Footer data provider (git branch + extension statuses - data not otherwise available to extensions)
+export type { ReadonlyFooterDataProvider } from "./core/terminal/footer-data-provider.ts";
 export { type EditDiffResult, generateDiffString, generateUnifiedPatch } from "./core/tools/edit-diff.ts";
 // Tools
 export {
@@ -399,21 +414,6 @@ export {
 	withFileMutationQueue,
 } from "./core/tools/index.ts";
 export { formatReadLineRange } from "./core/tools/render-utils.ts";
-export {
-	hasTrustRequiringProjectResources,
-	type ProjectTrustDecision,
-	ProjectTrustStore,
-	type ProjectTrustStoreEntry,
-	type ProjectTrustUpdate,
-} from "./core/trust-manager.ts";
-export {
-	type ModelRoute,
-	type ModelRouteReason,
-	type ModelRouteRequest,
-	VIRTUAL_MODEL_STATE_ENTRY,
-	type VirtualModelDefinition,
-	type VirtualModelStateData,
-} from "./core/virtual-models.ts";
 // Built-in extensions. The CLI loads them; SDK sessions add them to their extension factories.
 export { type CodemodeExtensionOptions, createCodemodeExtension } from "./extensions/codemode/index.ts";
 export type { CodemodeStoreEntryData, CodemodeToolDetails } from "./extensions/codemode/tool.ts";

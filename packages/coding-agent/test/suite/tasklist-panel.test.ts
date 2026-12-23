@@ -7,8 +7,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { VirtualTerminal } from "../../../tui/test/virtual-terminal.ts";
 import { ENV_AGENT_DIR } from "../../src/config.ts";
 import type { ExtensionUIContext, ToolRenderContext } from "../../src/core/extensions/types.ts";
-import { KeybindingsManager } from "../../src/core/keybindings.ts";
-import { BUILTIN_SLASH_COMMANDS } from "../../src/core/slash-commands.ts";
+import { KeybindingsManager } from "../../src/core/terminal/keybindings.ts";
+import { BUILTIN_SLASH_COMMANDS } from "../../src/core/terminal/slash-commands.ts";
 import { showTasks } from "../../src/core/tools/renderers/conversation.ts";
 import { tasklist } from "../../src/core/tools/tasklist.ts";
 import { createInteractiveTui } from "../../src/modes/interactive/interactive-mode.ts";
@@ -113,16 +113,16 @@ it("publishes the Tree summary in print and RPC mode, and says so when the branc
 	h = await createHarness({ initialActiveToolNames: ["tasklist"] });
 	await h.session.bindExtensions({ mode: "print" });
 	await h.session.prompt("/tarefas");
-	expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("No tasks on this branch.");
+	expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("Nenhuma tarefa neste ramo.");
 	await save(many.slice(0, 2));
 	await h.session.prompt("/tarefas");
 	const text = h.eventsOfType("ciel_status").at(-1)?.text;
-	expect(text).toContain("Tasks: 1/2");
-	expect(text).toContain("✓ Completed · Ler");
-	expect(text).toContain("◉ In progress · Comparar");
+	expect(text).toContain("Tarefas 1/2");
+	expect(text).toContain("✓ #1 Concluída · Ler");
+	expect(text).toContain("◉ #2 Em andamento · Comparar");
 	await h.session.bindExtensions({ mode: "rpc", uiContext: createTestUiContext() });
 	await h.session.prompt("/tarefas");
-	expect(h.eventsOfType("ciel_status").at(-1)?.text).toContain("Completed · Ler");
+	expect(h.eventsOfType("ciel_status").at(-1)?.text).toContain("Concluída · Ler");
 });
 
 it("moves the old /ciel tarefas alias away while /ciel keeps its other commands", async () => {
@@ -133,7 +133,7 @@ it("moves the old /ciel tarefas alias away while /ciel keeps its other commands"
 	const text = h.eventsOfType("ciel_status").at(-1)?.text;
 	expect(text).toContain("Uso:");
 	expect(text).not.toContain("tarefas");
-	expect(text).not.toContain("Completed · Ler");
+	expect(text).not.toContain("Concluída · Ler");
 });
 
 it("opens a scrollable Tree panel over the branch tasks and closes with the Esc default", async () => {
@@ -141,20 +141,21 @@ it("opens a scrollable Tree panel over the branch tasks and closes with the Esc 
 	await save(many);
 	const opened = await openPanel(new KeybindingsManager(), [
 		(screen, rows) => {
-			expect(screen).toContain("Tasks: 1/8");
-			expect(screen).toContain("✓ Completed · Ler");
-			expect(screen).toContain("◉ In progress · Comparar");
-			expect(screen).toContain("! Blocked · Esperar");
+			expect(rows[0]).toMatch(/^── Tarefas 1\/8 · 1 bloqueada ─+$/);
+			expect(rows[1]).toBe("");
+			expect(screen).toContain("✓ #1 Concluída · Ler");
+			expect(screen).toContain("◉ #2 Em andamento · Comparar");
+			expect(screen).toContain("! #3 Bloqueada · Esperar");
 			expect(screen).not.toContain("Tarefa 8");
 			expect(rows.length).toBeLessThan(10);
 		},
 		"\x1b[6~",
 		(screen) => {
-			expect(screen).toContain("○ Pending · Tarefa 8");
-			expect(screen).toContain("earlier");
+			expect(screen).toContain("○ #8 Pendente · Tarefa 8");
+			expect(screen).toContain("antes");
 		},
 		"\x1b[5~",
-		(screen) => expect(screen).toContain("Completed · Ler"),
+		(screen) => expect(screen).toContain("Concluída · Ler"),
 		"\x1b",
 	]);
 	expect(opened).toBe(1);
@@ -169,17 +170,17 @@ it("prioritizes active and blocked rows in the compact dock without changing the
 		showTasks(ui, h.sessionManager, running);
 		const panel = setWidget.mock.lastCall![1](undefined, getThemeByName("ciel")!);
 		const rows = panel.render(80).map(stripTerminalSequences);
-		expect(rows[0]).toContain("Tasks: 1/8 · 1 blocked");
-		expect(rows[0].includes("since update")).toBe(running);
-		expect(rows[1]).toContain("Comparar");
+		expect(rows[0]).toContain("Tarefas 1/8 · 1 bloqueada");
+		expect(rows[0].includes("atualizada há")).toBe(running);
+		expect(rows[1]).toContain("#7 Comparar");
 		expect(rows[2]).toContain("Esperar · Aprovação");
-		expect(rows.at(-1)).toContain(running ? "2 more" : "4 more");
+		expect(rows.at(-1)).toContain(running ? "mais 2" : "mais 4");
 		expect(panel.render(12).every((line: string) => visibleWidth(line) <= 12)).toBe(true);
 	}
 	expect(
 		await openPanel(new KeybindingsManager(), [
 			"\r",
-			(screen) => expect(screen).toContain("#1 · Pending"),
+			(screen) => expect(screen).toContain("#1 · Pendente"),
 			"\x1b",
 			"\x1b",
 		]),
@@ -192,20 +193,20 @@ it("opens task details and returns to the selected row without changing the task
 	await openPanel(new KeybindingsManager(), [
 		"\r",
 		(screen) => {
-			expect(screen).toContain("#1 · In progress");
-			expect(screen).toContain("Attempts: 1");
-			expect(screen).toContain("Since creation:");
+			expect(screen).toContain("#1 · Em andamento");
+			expect(screen).toContain("Tentativas: 1");
+			expect(screen).toContain("Desde a criação:");
 		},
 		"\x1b",
 		"\x1b[B",
 		"\r",
 		(screen) => {
-			expect(screen).toContain("#2 · Blocked");
-			expect(screen).toContain("Reason: Aprovação");
-			expect(screen).toContain("Depends on #1 · In progress · Comparar");
+			expect(screen).toContain("#2 · Bloqueada");
+			expect(screen).toContain("Motivo: Aprovação");
+			expect(screen).toContain("Depende de #1 · Em andamento · Comparar");
 		},
 		"\x1b",
-		(screen) => expect(screen).toContain("Tasks: 0/2 · 1 blocked"),
+		(screen) => expect(screen).toContain("Tarefas 0/2 · 1 bloqueada"),
 		"\x1b",
 	]);
 });
@@ -217,12 +218,12 @@ it("scrolls long reasons within the details view", async () => {
 		new KeybindingsManager(),
 		[
 			"\r",
-			(screen) => expect(screen).not.toContain("Updated:"),
+			(screen) => expect(screen).not.toContain("Atualizada:"),
 			"\x1b[6~",
 			"\x1b[6~",
 			"\x1b[6~",
 			(screen, rows) => {
-				expect(screen).toContain("Updated:");
+				expect(screen).toContain("Atualizada:");
 				expect(rows.length).toBeLessThan(8);
 			},
 			"\x1b",
@@ -254,7 +255,7 @@ it("closes with the configured cancel key and not with the replaced default", as
 				.then((view) => {
 					view.handleInput?.("\x1b");
 					expect(closed).toBe(false);
-					expect(stripTerminalSequences(view.render(60).join("\n"))).toContain("Tasks: 1/8");
+					expect(stripTerminalSequences(view.render(60).join("\n"))).toContain("Tarefas 1/8");
 					expect(view.render(12).every((line) => visibleWidth(line) <= 12)).toBe(true);
 					view.handleInput?.("q");
 				})
@@ -268,7 +269,7 @@ it("closes with the configured cancel key and not with the replaced default", as
 it("shows a message instead of a list when the branch has no tasks", async () => {
 	h = await createHarness({ initialActiveToolNames: ["tasklist"] });
 	await openPanel(new KeybindingsManager(), [
-		(screen) => expect(screen).toContain("No tasks on this branch."),
+		(screen) => expect(screen).toContain("Nenhuma tarefa neste ramo."),
 		"\x1b",
 	]);
 });
@@ -297,11 +298,45 @@ function callContext(args: unknown): ToolRenderContext {
 	};
 }
 
-it("renders the call with the completed count and the first task in progress", () => {
+it("shows in the conversation only the tasks an update touched, and the whole list when expanded", () => {
+	const before = "2026-12-23T10:00:00Z";
+	const now = "2026-12-23T10:05:00.5Z";
+	const task = (id: number, content: string, status: Task["status"], updatedAt: string) => ({
+		id,
+		content,
+		status,
+		createdAt: before,
+		updatedAt,
+	});
+	const tasks = [
+		task(1, "Ler", "completed", now),
+		task(2, "Comparar", "in_progress", now),
+		task(4, "Testar", "pending", before),
+	];
+	const render = (args: unknown, shown: unknown[] = tasks, expanded = false) =>
+		tasklist
+			.renderResult?.(
+				{ content: [], details: { revision: 2, lastId: 4, tasks: shown } } as never,
+				{ expanded, isPartial: false },
+				plainTheme,
+				callContext(args),
+			)
+			.render(80)
+			.map((line) => line.trimEnd());
+	expect(render({ tasks })).toEqual(["├─ ✓ #1 Ler", "└─ ◉ #2 Comparar"]);
+	expect(render({ tasks, cancel: [3] })[0]).toBe("├─ – #3 cancelada");
+	expect(render({ tasks }, tasks, true)).toEqual(["├─ ✓ #1 Ler", "├─ ◉ #2 Comparar", "└─ ○ #4 Testar"]);
+	expect(render({ tasks: [], cancel: [1] }, [])).toEqual(["└─ – #1 cancelada"]);
+	// Reading the list changes nothing.
+	expect(render({})).toEqual(["Tarefas 1/3"]);
+	expect(render({}, [])).toEqual(["Nenhuma tarefa neste ramo."]);
+});
+
+it("renders the call with the completed count", () => {
 	const render = (args: Parameters<NonNullable<typeof tasklist.renderCall>>[0]) =>
 		tasklist.renderCall?.(args, plainTheme, callContext(args)).render(200).join("\n").trimEnd();
-	expect(render({ tasks: many })).toBe("Tasks 1/8 · Comparar");
-	expect(render({ tasks: [{ content: "Ler", status: "completed" }] })).toBe("Tasks 1/1");
-	expect(render({})).toBe("Tasks");
-	expect(render({ tasks: [] })).toBe("Tasks");
+	expect(render({ tasks: many })).toBe("Tarefas 1/8");
+	expect(render({ tasks: [{ content: "Ler", status: "completed" }] })).toBe("Tarefas 1/1");
+	expect(render({})).toBe("Tarefas");
+	expect(render({ tasks: [] })).toBe("Tarefas");
 });

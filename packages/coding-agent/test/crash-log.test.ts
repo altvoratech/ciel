@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { findExtensionStackMatches, recordCrash, takeUnnotifiedCrash } from "../src/core/crash-log.ts";
+import { findExtensionStackMatches, recordCrash, takeUnnotifiedCrash } from "../src/core/diagnostics/crash-log.ts";
 
 type StackExtension = Parameters<typeof findExtensionStackMatches>[1][number];
 

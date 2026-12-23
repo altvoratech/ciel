@@ -1,9 +1,9 @@
 // Entry point for ciel-askpass.sh only, using a disposable account and a real policy worker.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { Executor } from "../packages/coding-agent/dist/core/executor.js";
-import { Governance } from "../packages/coding-agent/dist/core/governance.js";
-import { secureSudo } from "../packages/coding-agent/dist/core/secure-sudo.js";
+import { Executor } from "../packages/coding-agent/dist/core/execution/executor.js";
+import { Governance } from "../packages/coding-agent/dist/core/governance/governance.js";
+import { secureSudo } from "../packages/coding-agent/dist/core/governance/secure-sudo.js";
 
 assert.equal(process.cwd(), "/home/fixture");
 assert.equal(process.env.CIEL_PACKAGE_DIR, "/test/packages/coding-agent");

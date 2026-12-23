@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { getDocsPath } from "../src/config.ts";
-import type { Skill } from "../src/core/skills.ts";
-import { createSyntheticSourceInfo } from "../src/core/source-info.ts";
-import { buildSystemPrompt, buildSystemPromptSections } from "../src/core/system-prompt.ts";
+import { buildSystemPrompt, buildSystemPromptSections } from "../src/core/prompts/system-prompt.ts";
+import type { Skill } from "../src/core/resources/skills.ts";
+import { createSyntheticSourceInfo } from "../src/core/resources/source-info.ts";
 
 const testSkill: Skill = {
 	name: "test-skill",

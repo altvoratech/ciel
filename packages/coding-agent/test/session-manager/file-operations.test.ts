@@ -17,7 +17,7 @@ import { tmpdir } from "os";
 import { dirname, join } from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { APP_NAME, ENV_AGENT_DIR, getSessionsDir } from "../../src/config.ts";
-import { findMostRecentSession, loadEntriesFromFile, SessionManager } from "../../src/core/session-manager.ts";
+import { findMostRecentSession, loadEntriesFromFile, SessionManager } from "../../src/core/session/session-manager.ts";
 import { assistantMsg, readSessionFileRoles, userMsg } from "../utilities.ts";
 
 const HEADER_SCAN_LIMIT_BYTES = 1024 * 1024;

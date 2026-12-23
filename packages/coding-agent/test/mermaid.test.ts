@@ -1,7 +1,7 @@
 import { Marked, resetCapabilitiesCache, setCapabilities } from "@earendil-works/pi-tui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MarkdownTransformContext } from "../src/core/extensions/types.ts";
-import type { MermaidRenderingMode } from "../src/core/settings-manager.ts";
+import type { MermaidRenderingMode } from "../src/core/settings/settings-manager.ts";
 import { createMermaidMarkdownTransformer } from "../src/modes/interactive/components/mermaid.ts";
 import type { Theme } from "../src/modes/interactive/theme/theme.ts";
 

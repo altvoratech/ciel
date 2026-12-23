@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Executor } from "../src/core/executor.ts";
+import type { Executor } from "../src/core/execution/executor.ts";
 import {
 	createGitRunner,
 	GitBlockedError,
 	type GitPolicyCheck,
 	gitCommand,
 	isProtectedPath,
-} from "../src/core/git-runner.ts";
+} from "../src/core/git/git-runner.ts";
 
 type Run = Executor["run"];
 

@@ -69,32 +69,18 @@ import {
 	VERSION,
 } from "../../config.ts";
 import {
-	type AgentSession,
-	type AgentSessionEvent,
-	parseSkillBlock,
-	resolveTreeNavigationTarget,
-} from "../../core/agent-session.ts";
-import { type AgentSessionRuntime, SessionImportFileNotFoundError } from "../../core/agent-session-runtime.ts";
-import type { AgentSessionRuntimeDiagnostic } from "../../core/agent-session-services.ts";
+	type CrashRecord,
+	findExtensionStackMatches,
+	recordCrash,
+	takeUnnotifiedCrash,
+} from "../../core/diagnostics/crash-log.ts";
 import {
-	CACHE_TTL_MS,
-	type CacheMiss,
-	collectCacheMisses,
-	computeCacheWaste,
-	detectCacheMiss,
-} from "../../core/cache-stats.ts";
-import { formatCacheWarmingStatus, formatCacheWarmingUsage } from "../../core/cache-warmer.ts";
-import { modeCommands } from "../../core/ciel-mode.ts";
-import {
-	exportPlan,
-	listPlans,
-	readPlanFile,
-	resolveSavedPlan,
-	savePlan,
-	transformPlanMarkdown,
-} from "../../core/ciel-plans.ts";
-import { type CrashRecord, findExtensionStackMatches, recordCrash, takeUnnotifiedCrash } from "../../core/crash-log.ts";
-import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "../../core/defaults.ts";
+	collectTurnMetrics,
+	formatRequestMetrics,
+	latestTurnMetrics,
+	type RequestMetrics,
+} from "../../core/diagnostics/request-metrics.ts";
+import { getUsageCostBreakdown } from "../../core/diagnostics/usage-totals.ts";
 import type {
 	AutocompleteProviderFactory,
 	EditorFactory,
@@ -109,48 +95,67 @@ import type {
 	UserBashEventResult,
 	WorkingIndicatorOptions,
 } from "../../core/extensions/index.ts";
-import { FooterDataProvider, type ReadonlyFooterDataProvider } from "../../core/footer-data-provider.ts";
-import { configureHttpDispatcher, formatHttpIdleTimeoutMs } from "../../core/http-dispatcher.ts";
-import { type AppKeybinding, KeybindingsManager } from "../../core/keybindings.ts";
-import { createCompactionSummaryMessage, createCustomMessage } from "../../core/messages.ts";
+import { hasTrustRequiringProjectResources, ProjectTrustStore } from "../../core/governance/trust-manager.ts";
+import { planRadiusMcpServer } from "../../core/mcp/radius-mcp.ts";
+import {
+	CACHE_TTL_MS,
+	type CacheMiss,
+	collectCacheMisses,
+	computeCacheWaste,
+	detectCacheMiss,
+} from "../../core/models/cache-stats.ts";
+import { formatCacheWarmingStatus, formatCacheWarmingUsage } from "../../core/models/cache-warmer.ts";
+import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "../../core/models/defaults.ts";
 import {
 	defaultModelPerProvider,
 	findExactModelReferenceMatch,
 	resolveModelScopeFromModels,
-} from "../../core/model-resolver.ts";
-import { CredentialSynchronizationError } from "../../core/model-runtime.ts";
-import { DefaultPackageManager } from "../../core/package-manager.ts";
-import { planCompleteMarkdown } from "../../core/plan-mode.ts";
-import { compareProviders } from "../../core/preferred-providers.ts";
-import { findMatchingProviders } from "../../core/provider-matching.ts";
-import { RADIUS_PROVIDER_ID } from "../../core/radius.ts";
-import { planRadiusMcpServer } from "../../core/radius-mcp.ts";
+} from "../../core/models/model-resolver.ts";
+import { CredentialSynchronizationError } from "../../core/models/model-runtime.ts";
+import { compareProviders } from "../../core/models/providers/preferred-providers.ts";
+import { findMatchingProviders } from "../../core/models/providers/provider-matching.ts";
+import { RADIUS_PROVIDER_ID } from "../../core/models/providers/radius.ts";
+import { DefaultPackageManager } from "../../core/resources/package-manager.ts";
+import type { ResourceDiagnostic } from "../../core/resources/resource-loader.ts";
+import { getSourcePackageKey, type SourceInfo } from "../../core/resources/source-info.ts";
 import {
-	collectTurnMetrics,
-	formatRequestMetrics,
-	latestTurnMetrics,
-	type RequestMetrics,
-} from "../../core/request-metrics.ts";
-import type { ResourceDiagnostic } from "../../core/resource-loader.ts";
+	type AgentSession,
+	type AgentSessionEvent,
+	parseSkillBlock,
+	resolveTreeNavigationTarget,
+} from "../../core/session/agent-session.ts";
+import { type AgentSessionRuntime, SessionImportFileNotFoundError } from "../../core/session/agent-session-runtime.ts";
+import type { AgentSessionRuntimeDiagnostic } from "../../core/session/agent-session-services.ts";
+import { createCompactionSummaryMessage, createCustomMessage } from "../../core/session/messages.ts";
+import { modeCommands } from "../../core/session/modes/ciel-mode.ts";
+import {
+	exportPlan,
+	listPlans,
+	readPlanFile,
+	resolveSavedPlan,
+	savePlan,
+	transformPlanMarkdown,
+} from "../../core/session/modes/ciel-plans.ts";
+import { planCompleteMarkdown } from "../../core/session/modes/plan-mode.ts";
 import {
 	formatMissingSessionCwdPrompt,
 	getMissingSessionCwdOptions,
 	type MissingSessionCwdChoice,
 	MissingSessionCwdError,
-} from "../../core/session-cwd.ts";
+} from "../../core/session/session-cwd.ts";
 import {
 	type SessionEntry,
 	SessionManager,
 	sessionEntryToContextMessages,
 	type UsageEntry,
-} from "../../core/session-manager.ts";
-import type { FullscreenExitOutput, TuiMode } from "../../core/settings-manager.ts";
-import { BUILTIN_SLASH_COMMANDS } from "../../core/slash-commands.ts";
-import { getSourcePackageKey, type SourceInfo } from "../../core/source-info.ts";
+} from "../../core/session/session-manager.ts";
+import { configureHttpDispatcher, formatHttpIdleTimeoutMs } from "../../core/settings/http-dispatcher.ts";
+import type { FullscreenExitOutput, TuiMode } from "../../core/settings/settings-manager.ts";
+import { FooterDataProvider, type ReadonlyFooterDataProvider } from "../../core/terminal/footer-data-provider.ts";
+import { type AppKeybinding, KeybindingsManager } from "../../core/terminal/keybindings.ts";
+import { BUILTIN_SLASH_COMMANDS } from "../../core/terminal/slash-commands.ts";
 import { withBuiltInRenderers } from "../../core/tools/renderers/index.ts";
 import type { TruncationResult } from "../../core/tools/truncate.ts";
-import { hasTrustRequiringProjectResources, ProjectTrustStore } from "../../core/trust-manager.ts";
-import { getUsageCostBreakdown } from "../../core/usage-totals.ts";
 import { addMcpServerConfig } from "../../extensions/mcp/config.ts";
 import { getChangelogPath, getNewEntries, normalizeChangelogLinks, parseChangelog } from "../../utils/changelog.ts";
 import { copyToClipboard, readClipboardFilePaths, readClipboardText } from "../../utils/clipboard.ts";

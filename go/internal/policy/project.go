@@ -65,7 +65,7 @@ func resolve(path string, links int) (string, error) {
 
 // An environment file has `env` as a whole dot-separated word after a dot: .env, .env.local,
 // prod.env, app.env.local. Templates and source code that loads variables are not secrets.
-// Keep in sync with isProtectedPath in packages/coding-agent/src/core/git-runner.ts.
+// Keep in sync with isProtectedPath in packages/coding-agent/src/core/git/git-runner.ts.
 var (
 	envFile     = regexp.MustCompile(`^(?:[^/]*\.)env(?:\.[^/]*)?$|^\.envrc$`)
 	envTemplate = regexp.MustCompile(`\.(?:example|sample|template)$`)

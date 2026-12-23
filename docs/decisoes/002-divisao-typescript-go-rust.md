@@ -10,8 +10,8 @@ O custo e a semântica de uma operação de arquivos não são os mesmos da infe
 
 Manter TypeScript para sessão e provedores, Go para comandos, política e pontes, Rust para operações nativas. Não promover o executor inteiro por ganho isolado. Não introduzir N-API sem medir o custo da ponte. Node continua padrão das ferramentas intercambiáveis.
 
-**Evidência:** [Plano híbrido](../../plan/ciel-arquitetura-hibrida.md), seleção e N-API; [executor](../../packages/coding-agent/src/core/executor.ts).
+**Evidência:** [Plano híbrido](../../plan/ciel-arquitetura-hibrida.md), seleção e N-API; [executor](../../packages/coding-agent/src/core/execution/executor.ts).
 
 ## Verificação e limite
 
-Rodar `make test-contract` e comparar os mesmos cenários, erros, cancelamento, custo de inicialização e memória antes de mudar padrões.
+Rodar `npm run test:contract` e comparar os mesmos cenários, erros, cancelamento, custo de inicialização e memória antes de mudar padrões.

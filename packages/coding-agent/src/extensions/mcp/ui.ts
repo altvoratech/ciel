@@ -17,7 +17,7 @@ import {
 	visibleWidth,
 } from "@earendil-works/pi-tui";
 import type { ExtensionCommandContext } from "../../core/extensions/types.ts";
-import type { KeybindingsManager } from "../../core/keybindings.ts";
+import type { KeybindingsManager } from "../../core/terminal/keybindings.ts";
 import { AuthUrlComponent } from "../../modes/interactive/components/auth-url.ts";
 import { DynamicBorder } from "../../modes/interactive/components/dynamic-border.ts";
 import { keyHint } from "../../modes/interactive/components/keybinding-hints.ts";

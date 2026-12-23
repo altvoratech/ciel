@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionUIContext } from "../src/core/extensions/types.ts";
-import { mergeAndResolve } from "../src/core/git-merge-and-resolve.ts";
-import { GitBlockedError, type GitRunner } from "../src/core/git-runner.ts";
+import { mergeAndResolve } from "../src/core/git/git-merge-and-resolve.ts";
+import { GitBlockedError, type GitRunner } from "../src/core/git/git-runner.ts";
 import { createTestUiContext } from "./suite/harness.ts";
 
 let root: string;

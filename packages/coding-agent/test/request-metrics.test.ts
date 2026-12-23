@@ -4,8 +4,8 @@ import {
 	formatRequestMetrics,
 	latestTurnMetrics,
 	requestProgress,
-} from "../src/core/request-metrics.ts";
-import type { SessionEntry } from "../src/core/session-manager.ts";
+} from "../src/core/diagnostics/request-metrics.ts";
+import type { SessionEntry } from "../src/core/session/session-manager.ts";
 
 function usage(input: number, output: number, cost: number) {
 	return {

@@ -122,7 +122,7 @@ Lacunas que nem A nem B cobrem, todas presentes nos exemplos do Pi:
 
 ### Task 2: Merge Git pela política e pelo executor
 
-**Arquivos:** `packages/coding-agent/src/core/git-merge-and-resolve.ts`, `src/core/agent-session.ts` (`_reviewGitMerge`), `test/git-merge-and-resolve.test.ts`.
+**Arquivos:** `packages/coding-agent/src/core/git/git-merge-and-resolve.ts`, `src/core/session/agent-session.ts` (`_reviewGitMerge`), `test/git-merge-and-resolve.test.ts`.
 
 **Interfaces:**
 - Consome `Executor.run(argv, cwd, env, output, signal?)` (`executor.ts:167`).
@@ -143,7 +143,7 @@ Lacunas que nem A nem B cobrem, todas presentes nos exemplos do Pi:
 
 ### Task 3: Checkpoint Git pelo executor, com correções
 
-**Arquivos:** `src/core/git-checkpoint.ts`, `src/core/agent-session.ts` (`offerGitCheckpoint`, captura em `message_end`), `test/git-checkpoint.test.ts`.
+**Arquivos:** `src/core/git/git-checkpoint.ts`, `src/core/session/agent-session.ts` (`offerGitCheckpoint`, captura em `message_end`), `test/git-checkpoint.test.ts`.
 
 **Interfaces:**
 - `GitCheckpoints.capture(cwd, entryId, git: GitRunner, signal)`.
@@ -163,7 +163,7 @@ Lacunas que nem A nem B cobrem, todas presentes nos exemplos do Pi:
 ### Task 4: Pergunta única — `ask_question` absorve `question`
 
 **Arquivos:**
-- Modificar `src/core/tools/ask-question.ts`, `src/core/tools/renderers/conversation.ts` e `src/core/agent-session.ts` (`_conversationTools`).
+- Modificar `src/core/tools/ask-question.ts`, `src/core/tools/renderers/conversation.ts` e `src/core/session/agent-session.ts` (`_conversationTools`).
 - Remover `src/core/tools/question.ts`.
 - Testes: `test/suite/native-runtime-tools.test.ts` (trocar os casos de `question`) e o teste existente de `ask_question`.
 
@@ -192,7 +192,7 @@ Lacunas que nem A nem B cobrem, todas presentes nos exemplos do Pi:
 
 **Arquivos:**
 - Modificar `src/core/tools/conversation.ts` (remover `todosSchema`, `storedTodos`, `branchTodos`) e `src/core/tools/renderers/conversation.ts` (remover `formatTodos`/`showTodos`, manter o overlay com rolagem para tarefas).
-- Modificar `src/core/agent-session.ts`, `src/core/ciel-mode.ts` (`readerNames`) e `src/core/slash-commands.ts`.
+- Modificar `src/core/session/agent-session.ts`, `src/core/session/modes/ciel-mode.ts` (`readerNames`) e `src/core/terminal/slash-commands.ts`.
 - Modificar `internal/policy/policy.go` e `policy_test.go`, `internal/metrics/events.go`.
 - Remover `src/core/tools/todo.ts` e `test/suite/native-todo.test.ts`.
 - Testes: os de `tasklist` existentes, mais um novo `test/suite/tasklist-panel.test.ts`.
@@ -214,7 +214,7 @@ Lacunas que nem A nem B cobrem, todas presentes nos exemplos do Pi:
 ### Task 6: Planejamento único (A + rastreamento de B)
 
 **Arquivos:**
-- Modificar `src/core/plan-mode.ts` (classe `PlanMode` → `PlanTracker`), `src/core/ciel-mode.ts` (`planB` → `plan?: PlanTracker`, sem `previous`), `src/core/agent-session.ts`, `src/modes/interactive/interactive-mode.ts` (`/plano executar`, cartões) e `src/modes/print-mode.ts`.
+- Modificar `src/core/session/modes/plan-mode.ts` (classe `PlanMode` → `PlanTracker`), `src/core/session/modes/ciel-mode.ts` (`planB` → `plan?: PlanTracker`, sem `previous`), `src/core/session/agent-session.ts`, `src/modes/interactive/interactive-mode.ts` (`/plano executar`, cartões) e `src/modes/print-mode.ts`.
 - Modificar `prompts/modes/plan.md`. Remover `prompts/modes/plan-b.md`.
 - Testes: `test/suite/native-plan-mode.test.ts` → renomear para `plan-tracking.test.ts`; `test/suite/agent-session-plan-save.test.ts`.
 
@@ -243,7 +243,7 @@ Lacunas que nem A nem B cobrem, todas presentes nos exemplos do Pi:
 
 ### Task 7: Comandos diretos de modo
 
-**Arquivos:** `src/core/slash-commands.ts`, `src/core/agent-session.ts` (`_tryExecuteExtensionCommand`, `_throwIfExtensionCommand`), `src/core/ciel-mode.ts`, `test/suite/agent-session-modes.test.ts`.
+**Arquivos:** `src/core/terminal/slash-commands.ts`, `src/core/session/agent-session.ts` (`_tryExecuteExtensionCommand`, `_throwIfExtensionCommand`), `src/core/session/modes/ciel-mode.ts`, `test/suite/agent-session-modes.test.ts`.
 
 **Interfaces:**
 - `BUILTIN_SLASH_COMMANDS` ganha:
@@ -265,7 +265,7 @@ Lacunas que nem A nem B cobrem, todas presentes nos exemplos do Pi:
 
 ### Task 8: Subagent mais fluido na TUI
 
-**Arquivos:** `src/core/tools/renderers/ciel-delegate.ts`, `src/core/subagent.ts`, `src/core/ciel-delegate.ts` (`Progress` + `toolCalls`), `internal/metrics/events.go`, `test/suite/native-subagent.test.ts`.
+**Arquivos:** `src/core/tools/renderers/ciel-delegate.ts`, `src/core/delegation/subagent.ts`, `src/core/delegation/ciel-delegate.ts` (`Progress` + `toolCalls`), `internal/metrics/events.go`, `test/suite/native-subagent.test.ts`.
 
 **Interfaces:**
 - `Progress` ganha:

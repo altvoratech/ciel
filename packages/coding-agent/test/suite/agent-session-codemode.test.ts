@@ -17,7 +17,7 @@ import type { ToolResultMessage, Usage } from "@earendil-works/pi-ai/compat";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ExtensionAPI } from "../../src/core/extensions/types.ts";
-import type { CustomEntry } from "../../src/core/session-manager.ts";
+import type { CustomEntry } from "../../src/core/session/session-manager.ts";
 import {
 	createToolDefinitionFromAgentTool,
 	type TypeBoxAgentTool,

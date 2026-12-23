@@ -83,7 +83,7 @@ fi
 # Run the Go and Rust code of this checkout too: rebuild what changed (a no-op takes under a second) and stop on a
 # compile error instead of starting with stale binaries from bin.
 build_log="$(mktemp)"
-make -s -C "$ROOT" build-executor >"$build_log" 2>&1 &
+node "$ROOT/scripts/tasks.mjs" build:native >"$build_log" 2>&1 &
 build_pid=$!
 # Stay quiet for a no-op; announce a build that takes longer, so the wait does not look like a hang.
 for _ in 1 2 3 4 5 6 7 8 9 10; do

@@ -5,6 +5,7 @@ import { devNull, tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { plan } from "./tasks.mjs";
 
 const script = fileURLToPath(new URL("./git-hooks.mjs", import.meta.url));
 
@@ -33,12 +34,8 @@ test("only the main checkout sets a missing hooks path, and neither checkout rep
 	}
 });
 
-// The documented setup is `npm ci --ignore-scripts`, which skips `prepare`, and then one of these targets.
-// scripts/ciel-dev.sh runs build-executor.
+// The documented setup is `npm ci --ignore-scripts`, which skips `prepare`, and then one of these tasks.
+// scripts/ciel-dev.sh runs build:native.
 test("every documented build enables the hooks", () => {
-	const cwd = fileURLToPath(new URL("..", import.meta.url));
-	for (const target of ["ciel", "ciel-offline", "build-executor"]) {
-		const plan = execFileSync("make", ["--dry-run", target], { cwd, encoding: "utf8" });
-		assert.match(plan, /^node scripts\/git-hooks\.mjs$/m, target);
-	}
+	for (const task of ["build", "build:offline", "build:native"]) assert.ok(plan([task]).includes("hooks"), task);
 });

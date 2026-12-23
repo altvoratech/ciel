@@ -1,5 +1,5 @@
-// Refuses to build with a compiler, a runtime or npm modules other than the pinned ones. `make build` and the test
-// targets depend on it. It reads each version from the file that the tool itself reads, needs no network, and prints
+// Refuses to build with a compiler, a runtime or npm modules other than the pinned ones. The build and test tasks of
+// tasks.mjs depend on it. It reads each version from the file that the tool itself reads, needs no network, and prints
 // nothing when everything matches.
 // The pins also expire: `--fresh` (push and CI, no network) refuses a review older than REVIEW_DAYS, and `--review`
 // asks the official release lists and renews the date only when no pin is outdated.
@@ -74,7 +74,7 @@ export function reviewProblem(reviewed, today) {
 	const valid = !Number.isNaN(start) && new Date(start).toISOString().slice(0, 10) === reviewed;
 	const days = (Date.parse(today) - start) / 86_400_000;
 	if (valid && days >= 0 && days <= REVIEW_DAYS) return undefined;
-	return `a revisão das versões fixadas (${reviewed ?? "sem data"}) não vale em ${today}: o prazo é de ${REVIEW_DAYS} dias. Rode: make toolchain-review`;
+	return `a revisão das versões fixadas (${reviewed ?? "sem data"}) não vale em ${today}: o prazo é de ${REVIEW_DAYS} dias. Rode: npm run toolchain:review`;
 }
 
 /**
@@ -121,7 +121,7 @@ function output(command, ...args) {
 	return result.status === 0 ? result.stdout.trim() : undefined;
 }
 
-// Under make, go and rustup fetch the pinned version by themselves, so no answer can also mean a failed download.
+// Under tasks.mjs, go and rustup fetch the pinned version by themselves, so no answer can also mean a failed download.
 const missing = (tool) => (tool === "go" || tool === "rust" ? "não encontrado nem baixado" : "não encontrado");
 
 function problems(root) {
@@ -165,7 +165,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
 			found = [reviewProblem(reviewed, today)].filter(Boolean);
 			const nextWeek = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
 			if (found.length === 0 && reviewProblem(reviewed, nextWeek)) {
-				console.error("[toolchain] aviso: a revisão das versões vence em até 7 dias. Rode: make toolchain-review");
+				console.error("[toolchain] aviso: a revisão das versões vence em até 7 dias. Rode: npm run toolchain:review");
 			}
 		} else found = problems(root);
 	} catch (error) {

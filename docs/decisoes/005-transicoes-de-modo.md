@@ -10,7 +10,7 @@ Uma rejeição de alteração durante streaming escapava do callback assíncrono
 
 Separar intenção e modo ativo no runtime; tratar erros de submissão na TUI. Nem `turn_end` nem `agent_end` bastam. Antes de notificar `agent_settled`, tentar aplicar a última escolha válida. Esc conserva a intenção; saída ou troca de ramo a descarta. Não enfileirar comandos como texto do modelo.
 
-**Evidência:** 008, investigação da TUI; [editor](../../packages/coding-agent/src/modes/interactive/interactive-mode.ts), `submitBusyInput`; [sessão](../../packages/coding-agent/src/core/agent-session.ts), `_applyPendingMode`.
+**Evidência:** 008, investigação da TUI; [editor](../../packages/coding-agent/src/modes/interactive/interactive-mode.ts), `submitBusyInput`; [sessão](../../packages/coding-agent/src/core/session/agent-session.ts), `_applyPendingMode`.
 
 ## Verificação e limite
 

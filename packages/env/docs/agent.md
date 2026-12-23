@@ -242,6 +242,6 @@ this on every start, whether or not a service started it, so changes to the logi
 
 ## Development
 
-From the Ciel root, `make build-executor` places the local release binary at `bin/pi-env`.
-`make test-rust` runs the Rust tests and `make test-contract` checks the local executor.
+From the Ciel root, `npm run build:native` places the local release binary at `bin/pi-env`.
+`npm run test:rust` runs the Rust tests and `npm run test:contract` checks the local executor.
 Use the upstream Pi checkout for Radius relay and service integration tests.

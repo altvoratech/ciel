@@ -1,4 +1,4 @@
-// `npm install` (prepare) and `npm run build` enable the tracked hooks in the main checkout only. Linked worktrees
+// `npm install` (prepare) and the build tasks enable the tracked hooks in the main checkout only. Linked worktrees
 // share the clone's config. Never replace a configured path or fail a build outside a checkout or on a git error.
 import { spawnSync } from "node:child_process";
 

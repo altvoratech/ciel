@@ -6,7 +6,7 @@ import {
 	AgentSessionRuntime,
 	type AgentSessionServices,
 	type CreateAgentSessionRuntimeFactory,
-} from "../../../src/core/agent-session-runtime.ts";
+} from "../../../src/core/session/agent-session-runtime.ts";
 import { createHarness, type Harness } from "../harness.ts";
 
 describe("regression #9124: runtime disposal during tool execution", () => {

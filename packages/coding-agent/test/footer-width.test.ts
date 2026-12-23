@@ -1,9 +1,9 @@
 import { fauxAssistantMessage } from "@earendil-works/pi-ai";
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import type { AgentSession } from "../src/core/agent-session.ts";
-import type { ReadonlyFooterDataProvider } from "../src/core/footer-data-provider.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
+import type { AgentSession } from "../src/core/session/agent-session.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
+import type { ReadonlyFooterDataProvider } from "../src/core/terminal/footer-data-provider.ts";
 import { FooterComponent, formatContextMeter, formatCwdForFooter } from "../src/modes/interactive/components/footer.ts";
 import { LiveRun } from "../src/modes/interactive/live-run.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";

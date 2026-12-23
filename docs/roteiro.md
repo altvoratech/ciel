@@ -87,7 +87,7 @@ não entrega aprovada. O próximo ensaio continua sendo 7.3.
 - [x] Criar o módulo Go, os dois comandos e a estrutura de pacotes internos.
   As quatro reservas `doc.go` sem implementação saíram na redução da base.
 - [x] Unificar verificações, testes com detector de corridas, contratos,
-  integração e cobertura no [Makefile](../Makefile). Documentar no [guia de testes](testes.md).
+  integração e cobertura no [executor de tarefas](../scripts/tasks.mjs), antes um Makefile. Documentar no [guia de testes](testes.md).
 - [x] Testar o estado RPC com eventos intercalados, erros, cancelamento,
   separadores Unicode e dados privados do provedor. Comparar a sessão real
   do Go e do TS em [perfil temporário](../scripts/ciel-smoke.mjs).
@@ -113,7 +113,7 @@ não entrega aprovada. O próximo ensaio continua sendo 7.3.
 - [x] Permitir `write` e `edit` externos por diretório no ramo, com registro
   privado, retomada, `/ciel permissoes`, `/ciel revogar` e métricas. Reproduzir
   a sequência de 29 aprovações em `go/internal/approval/replay_test.go`.
-- [x] Integrar a mesma decisão ao [AgentSession](../packages/coding-agent/src/core/agent-session.ts)
+- [x] Integrar a mesma decisão ao [AgentSession](../packages/coding-agent/src/core/session/agent-session.ts)
   antes do retorno por ausência de extensões em `_beforeToolCall()`. Cobrir
   ferramentas aninhadas, MCP, CodeMode e `executeBash()` do RPC.
 - [x] Demonstrar ausência de efeitos após recusa, cancelamento, `ask` sem UI
@@ -215,7 +215,7 @@ em favor da base TypeScript. A antiga fase 13 de distribuição saiu do escopo.
 
 - [x] 0. Definir responsabilidades e escopo local.
 - [x] 1. [Build local](testes.md#build-local-da-cli) com oito pacotes e os
-  componentes nativos: `make ciel` e `make ciel-offline`.
+  componentes nativos: `npm run build` e `npm run build:offline`.
 - [x] 2. Validar [contratos](../contracts/README.md), cancelamento, retomada,
   consumo de memória e encerramento dos processos.
 - [x] 3. [Dez investigações simuladas](testes.md#investigação-em-implementação):

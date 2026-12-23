@@ -10,11 +10,15 @@ import {
 	type Model,
 } from "@earendil-works/pi-ai";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
-import { AuthStorage } from "../src/core/auth-storage.ts";
-import { ModelRuntime } from "../src/core/model-runtime.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
+import { ModelRuntime } from "../src/core/models/model-runtime.ts";
+import {
+	getBranchSelection,
+	type ModelRouteRequest,
+	type VirtualModelDefinition,
+} from "../src/core/models/virtual-models.ts";
 import { createAgentSession } from "../src/core/sdk.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
-import { getBranchSelection, type ModelRouteRequest, type VirtualModelDefinition } from "../src/core/virtual-models.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
 import { createTestResourceLoader } from "./utilities.ts";
 
 async function createRuntime(requests: ModelRouteRequest[] = []) {

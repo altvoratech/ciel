@@ -14,8 +14,8 @@ import {
 	type Model,
 } from "@earendil-works/pi-ai";
 import { afterEach, describe, expect, it } from "vitest";
-import { AuthStorage } from "../src/core/auth-storage.ts";
-import { ModelRuntime } from "../src/core/model-runtime.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
+import { ModelRuntime } from "../src/core/models/model-runtime.ts";
 
 function imageModel(provider: string, id: string): ImageModel<"test-images"> {
 	return {

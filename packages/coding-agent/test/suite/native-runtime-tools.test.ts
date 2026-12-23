@@ -3,7 +3,7 @@ import { stripTerminalSequences } from "@earendil-works/pi-tui";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { VirtualTerminal } from "../../../tui/test/virtual-terminal.ts";
 import type { ExtensionUIContext, ToolRenderContext } from "../../src/core/extensions/types.ts";
-import { KeybindingsManager } from "../../src/core/keybindings.ts";
+import { KeybindingsManager } from "../../src/core/terminal/keybindings.ts";
 import { askQuestion } from "../../src/core/tools/ask-question.ts";
 import { createInteractiveTui } from "../../src/modes/interactive/interactive-mode.ts";
 import { getThemeByName, initTheme } from "../../src/modes/interactive/theme/theme.ts";

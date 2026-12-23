@@ -1,6 +1,6 @@
 import * as buffer from "node:buffer";
 import { expect, it, vi } from "vitest";
-import { execCommand } from "../src/core/exec.ts";
+import { execCommand } from "../src/core/execution/exec.ts";
 
 vi.mock("node:buffer", async (importOriginal) => {
 	const actual = await importOriginal<typeof buffer>();

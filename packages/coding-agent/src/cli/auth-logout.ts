@@ -1,8 +1,8 @@
 import type { CredentialInfo } from "@earendil-works/pi-ai";
 import { replaceControlCharacters } from "@earendil-works/pi-tui";
 import { APP_NAME } from "../config.ts";
-import { CredentialSynchronizationError, type ModelRuntime } from "../core/model-runtime.ts";
-import { findMatchingProviders } from "../core/provider-matching.ts";
+import { CredentialSynchronizationError, type ModelRuntime } from "../core/models/model-runtime.ts";
+import { findMatchingProviders } from "../core/models/providers/provider-matching.ts";
 import type { AuthOutput } from "./auth-terminal.ts";
 
 /** Dependencies of `runAuthLogout`, injected so tests can capture the output. */

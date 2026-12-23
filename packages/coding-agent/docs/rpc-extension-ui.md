@@ -26,6 +26,26 @@ comportamento limitado no RPC:
 No RPC interativo, `ctx.mode` é `"rpc"` e `ctx.hasUI` é `true`. Verifique
 `ctx.mode === "tui"` antes de usar recursos exclusivos do terminal, como `custom()`.
 
+## Perguntas e tarefas do ramo
+
+No RPC interativo, `ask_question` usa `select` ou `input` com `kind: "question"`.
+Responda a cada solicitação com o `id` recebido. A resposta vai para a conversa:
+mesmo que o usuário escolha “Sim”, só um pedido separado de [aprovação](#approval)
+pode autorizar uma operação. A extensão `question` usa `custom()` e exige o terminal.
+
+Para consultar a lista de `tasklist` sem chamar o modelo, envie o comando local
+com a sessão ociosa:
+
+```json
+{"type":"prompt","id":"tarefas-1","message":"/tarefas"}
+```
+
+A [sessão](../src/core/session/agent-session.ts) emite `ciel_status` com o resumo
+em `text` e responde ao `prompt` com `handled`. Exiba o texto sem enviar
+`extension_ui_response`. Não espere um `setWidget`: o painel e a navegação por
+teclado são exclusivos do terminal. `/todos` pertence à extensão `todo` e não
+consulta a mesma lista.
+
 <a id="requests-from-pi"></a>
 
 ## Solicitações do Ciel

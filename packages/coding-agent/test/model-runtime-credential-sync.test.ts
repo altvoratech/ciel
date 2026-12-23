@@ -1,7 +1,7 @@
 import type { ApiKeyCredential, Credential, CredentialStore, Model, Provider } from "@earendil-works/pi-ai";
 import { describe, expect, it, vi } from "vitest";
-import { AuthStorage } from "../src/core/auth-storage.ts";
-import { CredentialSynchronizationError, ModelRuntime } from "../src/core/model-runtime.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
+import { CredentialSynchronizationError, ModelRuntime } from "../src/core/models/model-runtime.ts";
 
 function model(provider: string): Model<"openai-completions"> {
 	return {

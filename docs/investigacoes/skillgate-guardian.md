@@ -10,7 +10,7 @@ No desenho estudado, o hook anterior à ferramenta decidia; o posterior aceitava
 
 ## O que existe no Ciel
 
-A [busca de skills](../../packages/coding-agent/src/core/ciel-skills.ts) orienta descoberta. O [Guardian](../../packages/coding-agent/src/core/guardian.ts) mantém sinais em memória; o [modo](../../packages/coding-agent/src/core/ciel-mode.ts) os integra ao contexto. Uma negativa real chega pelo resultado da ferramenta, conforme a [governança](../arquitetura/governanca.md). Não há aqui um contrato que obrigue a leitura de uma skill por arquivo.
+A [busca de skills](../../packages/coding-agent/src/core/tools/ciel-skills.ts) orienta descoberta. O [Guardian](../../packages/coding-agent/src/core/governance/guardian.ts) mantém sinais em memória; o [modo](../../packages/coding-agent/src/core/session/modes/ciel-mode.ts) os integra ao contexto. Uma negativa real chega pelo resultado da ferramenta, conforme a [governança](../arquitetura/governanca.md). Não há aqui um contrato que obrigue a leitura de uma skill por arquivo.
 
 ## Hipótese para reabrir
 

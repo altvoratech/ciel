@@ -1,6 +1,6 @@
 import { type Context, createAssistantMessageEventStream } from "@earendil-works/pi-ai";
 import { afterEach, describe, expect, it } from "vitest";
-import type { SessionEntry } from "../../../src/core/session-manager.ts";
+import type { SessionEntry } from "../../../src/core/session/session-manager.ts";
 import { assistantMsg, userMsg } from "../../utilities.ts";
 import { createHarness, type Harness } from "../harness.ts";
 

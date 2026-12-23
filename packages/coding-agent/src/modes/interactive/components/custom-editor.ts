@@ -8,7 +8,7 @@ import {
 	type TuiMouseEventResult,
 	visibleWidth,
 } from "@earendil-works/pi-tui";
-import type { AppKeybinding, KeybindingsManager } from "../../../core/keybindings.ts";
+import type { AppKeybinding, KeybindingsManager } from "../../../core/terminal/keybindings.ts";
 import type { StatusIndicator } from "./status-indicator.ts";
 
 /** Columns taken by the box around the input: a rail and a space on each side. */

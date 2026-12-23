@@ -7,11 +7,11 @@ import {
 	type Usage,
 } from "@earendil-works/pi-ai/compat";
 import { describe, expect, it } from "vitest";
-import { AgentSession } from "../src/core/agent-session.ts";
-import { AuthStorage } from "../src/core/auth-storage.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
-import { SettingsManager } from "../src/core/settings-manager.ts";
-import { getUsageCostBreakdown } from "../src/core/usage-totals.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
+import { getUsageCostBreakdown } from "../src/core/diagnostics/usage-totals.ts";
+import { AgentSession } from "../src/core/session/agent-session.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
+import { SettingsManager } from "../src/core/settings/settings-manager.ts";
 import { createInMemoryModelRegistry, getModelRuntime } from "./model-runtime-test-utils.ts";
 import { createTestResourceLoader } from "./utilities.ts";
 

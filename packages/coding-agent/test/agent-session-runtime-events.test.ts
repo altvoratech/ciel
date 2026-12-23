@@ -3,15 +3,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fauxAssistantMessage, registerFauxProvider } from "@earendil-works/pi-ai/compat";
 import { afterEach, describe, expect, it } from "vitest";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
+import { ModelRuntime } from "../src/core/models/model-runtime.ts";
 import {
 	type CreateAgentSessionRuntimeFactory,
 	createAgentSessionFromServices,
 	createAgentSessionRuntime,
 	createAgentSessionServices,
-} from "../src/core/agent-session-runtime.ts";
-import { AuthStorage } from "../src/core/auth-storage.ts";
-import { ModelRuntime } from "../src/core/model-runtime.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
+} from "../src/core/session/agent-session-runtime.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
 import type {
 	ExtensionFactory,
 	SessionBeforeForkEvent,

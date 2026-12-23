@@ -15,9 +15,9 @@ import {
 	visibleWidth,
 } from "@earendil-works/pi-tui";
 import { CONFIG_DIR_NAME } from "../../../config.ts";
-import type { PathMetadata, ResolvedPaths, ResolvedResource } from "../../../core/package-manager.ts";
-import type { PackageSource, SettingsManager } from "../../../core/settings-manager.ts";
-import { BUILTIN_PATH_PREFIX, getResourcePathKey } from "../../../core/source-info.ts";
+import type { PathMetadata, ResolvedPaths, ResolvedResource } from "../../../core/resources/package-manager.ts";
+import { BUILTIN_PATH_PREFIX, getResourcePathKey } from "../../../core/resources/source-info.ts";
+import type { PackageSource, SettingsManager } from "../../../core/settings/settings-manager.ts";
 import { isLocalPath, resolvePath, shortenHomePath } from "../../../utils/paths.ts";
 import { theme } from "../theme/theme.ts";
 import { DynamicBorder } from "./dynamic-border.ts";

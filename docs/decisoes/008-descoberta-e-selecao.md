@@ -12,7 +12,7 @@ Usar busca compacta de skills quando disponível, conservar os modos `index` e `
 
 Para os [leitores Go](003-leitores-go.md), `CIEL_GO_READERS=1` solicita registro e seleção automática nas sessões persistentes com os padrões do Ciel. Isso não altera os padrões globais do Pi nem autoriza ferramentas adicionais.
 
-**Evidência:** [Seleção](../../packages/coding-agent/src/core/ciel-skills.ts), [contexto](../ciel.md#modos-e-contexto), 006 e 008.
+**Evidência:** [Seleção](../../packages/coding-agent/src/core/tools/ciel-skills.ts), [contexto](../ciel.md#modos-e-contexto), 006 e 008.
 
 ## Verificação e limite
 

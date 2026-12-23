@@ -94,7 +94,7 @@ completa. Excluir a nota do banco não altera cópias já salvas na sessão.
 
 `secure_sudo` exige seleção explícita, projeto confiável, terminal interativo
 local e chamada direta do modelo. Não funciona em Windows, RPC, impressão ou
-chamadas filhas. Requer `make build-executor`, `/usr/bin/sudo` com suporte a
+chamadas filhas. Requer `npm run build:native`, `/usr/bin/sudo` com suporte a
 `-A` e `SUDO_ASKPASS` apontando para um auxiliar de autenticação local.
 O auxiliar e o programa solicitado precisam ter caminhos absolutos, arquivos
 executáveis e, após resolver links, pertencer a root, sem escrita por grupo

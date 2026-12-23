@@ -3,7 +3,7 @@ import { type Api, clampThinkingLevel, type Model, type ModelThinkingLevel } fro
 import { streamSimple } from "@earendil-works/pi-ai/compat";
 import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
 import { describe, expect, it, vi } from "vitest";
-import { withRemoteCatalog } from "../src/core/remote-catalog-provider.ts";
+import { withRemoteCatalog } from "../src/core/models/providers/remote-catalog-provider.ts";
 
 async function payload(model: Model<Api>, level: ModelThinkingLevel) {
 	const reasoning = clampThinkingLevel(model, level);

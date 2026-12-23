@@ -31,7 +31,7 @@ import type {
 	ToolNamespace,
 	ToolRenderers,
 } from "../../core/extensions/types.ts";
-import { READ_MCP_RESOURCE_TOOL } from "../../core/mcp-servers.ts";
+import { READ_MCP_RESOURCE_TOOL } from "../../core/mcp/mcp-servers.ts";
 import { formatToolCallWithArgs, getTextOutput, replaceTabs, toolActivity } from "../../core/tools/render-utils.ts";
 import { keyHint } from "../../modes/interactive/components/keybinding-hints.ts";
 import { VisualLinePreview } from "../../modes/interactive/components/visual-truncate.ts";

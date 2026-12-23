@@ -15,15 +15,15 @@ Alternativas descartadas:
 
 ## Escolha e consequência
 
-Cada versão fica no arquivo que a própria ferramenta lê: `go/go.mod`, `rust/rust-toolchain.toml` e `devEngines` em `package.json`. `make toolchain` compara esses arquivos com a máquina e os módulos npm instalados com o lockfile. `make build` e os testes dependem dele.
+Cada versão fica no arquivo que a própria ferramenta lê: `go/go.mod`, `rust/rust-toolchain.toml` e `devEngines` em `package.json`. `npm run toolchain` compara esses arquivos com a máquina e os módulos npm instalados com o lockfile. `npm run build:native` e os testes dependem dele.
 
-- **Go e Rust.** O `Makefile` exporta `GOTOOLCHAIN` e `RUSTUP_TOOLCHAIN` com a versão exata. Se ela faltar, o `go` e o `rustup` a baixam.
+- **Go e Rust.** O [executor de tarefas](011-tarefas-em-node.md) define `GOTOOLCHAIN` e `RUSTUP_TOOLCHAIN` com a versão exata. Se ela faltar, o `go` e o `rustup` a baixam.
 - **Node e npm.** Não se trocam sozinhos: a compilação para e mostra o comando de correção.
 - **As versões vencem.** Uma versão exata também envelhece. A revisão vale 30 dias e bloqueia push e CI, mas não a compilação local nem um `git bisect`.
 - **Uso e compilação são diferentes.** `engines` continua com o mínimo para usar o Ciel. `devEngines` vale para quem compila.
 - **Pasta do Pi preservada.** `rust-toolchain.toml` não foi movido para a raiz, para não criar conflito nas sincronizações.
 
-**Evidência:** [Verificação](../../scripts/toolchain.mjs), [Makefile](../../Makefile).
+**Evidência:** [Verificação](../../scripts/toolchain.mjs), [tarefas](../../scripts/tasks.mjs).
 
 ## Verificação e limite
 

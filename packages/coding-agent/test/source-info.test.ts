@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { getResourcePathKey } from "../src/core/source-info.ts";
+import { getResourcePathKey } from "../src/core/resources/source-info.ts";
 
 describe("getResourcePathKey", () => {
 	const originalPlatform = Object.getOwnPropertyDescriptor(process, "platform");

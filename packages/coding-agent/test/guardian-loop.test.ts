@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { bashInspection } from "../src/core/guardian.ts";
-import { ThinkingLoopDetector } from "../src/core/thinking-loop.ts";
+import { bashInspection } from "../src/core/governance/guardian.ts";
+import { ThinkingLoopDetector } from "../src/core/governance/thinking-loop.ts";
 
 function detected(text: string, size = 19) {
 	const detector = new ThinkingLoopDetector();

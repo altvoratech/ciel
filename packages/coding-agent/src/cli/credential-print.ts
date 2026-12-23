@@ -1,6 +1,6 @@
 import type { Api, CredentialInfo, Model } from "@earendil-works/pi-ai";
-import { resolveCliModel, resolveModelReference } from "../core/model-resolver.ts";
-import type { ModelRuntime } from "../core/model-runtime.ts";
+import { resolveCliModel, resolveModelReference } from "../core/models/model-resolver.ts";
+import type { ModelRuntime } from "../core/models/model-runtime.ts";
 import type { Args } from "./args.ts";
 import { AuthCommandError, type AuthCommandKind, getAuthCredential, validateAuthCommandArgs } from "./auth-command.ts";
 

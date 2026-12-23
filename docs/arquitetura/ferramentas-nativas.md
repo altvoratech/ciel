@@ -13,7 +13,7 @@ CIEL_GO_READERS=1 bin/ciel
 
 Com a variável exportada no shell, use `ciel` ou `ciel --continue`. Reinicie ao mudar o ambiente. Sem `--session` explícito, a CLI normalmente persiste a conversa; `--no-session` não registra leitores. Com a seleção padrão e `read`, os dois entram automaticamente nos três modos. `--tools -ciel_metrics` exclui só as métricas; listas exatas, `--no-tools` e exclusões em `defaultTools` continuam valendo. Ao retomar, leitores nunca mencionados no ramo podem entrar; remoções anteriores não são desfeitas por `/reload`.
 
-- [Carregador TS](../../packages/coding-agent/src/core/ciel-readers.ts): consulta síncrona por sessão, não na importação (limite de 5 s). Se o binário estiver ausente ou o manifesto for inválido, a CLI avisa em `stderr` e continua sem os dois leitores. Confira `make ciel-offline` e reinicie.
+- [Carregador TS](../../packages/coding-agent/src/core/tools/ciel-readers.ts): consulta síncrona por sessão, não na importação (limite de 5 s). Se o binário estiver ausente ou o manifesto for inválido, a CLI avisa em `stderr` e continua sem os dois leitores. Confira `npm run build:offline` e reinicie.
 - [Binário Go](../../go/cmd/ciel-readers/main.go): `ciel_history` retorna metadados recentes do projeto, padrão 5, limite de 1 a 50. Passe um `sessionId` retornado para `ciel_metrics`; ele agrega **todos os ramos** da sessão. Para um ramo específico use a CLI com `--branch`.
 - [Ensaio local](../../scripts/ciel-readers.mjs): execute `node scripts/ciel-readers.mjs` na raiz. Usa perfil temporário, modelo de loopback e comparação entre seleção automática, `--tools` e `defaultTools`. Confirma os dois nomes em Análise sem Bash e escrita, e verifica que o texto privado de controle não aparece nos resultados. Metadados ainda podem ser sensíveis. Com tmux disponível, `--tui` acrescenta o terminal.
 
@@ -24,14 +24,15 @@ Testes TypeScript abaixo são relativos a `packages/coding-agent/test/`. Para pr
 | Capacidade e estado | Ativação ou condição | Como conferir |
 |---|---|---|
 | CodeMode, padrão de Implementação | `--tools -codemode` remove; Análise e Planejamento usam `ciel_consulta` de leitura quando disponível | `suite/agent-session-modes.test.ts`; desligar só o complemento do prompt não remove a ferramenta. |
-| Project Map, integrado | `ciel_map` consulta índice sob demanda, requer binários de `make build-executor` | Consultar símbolo e consumidores, seguir `nextOffset`; `make test-contract`. |
+| Project Map, integrado | `ciel_map` consulta índice sob demanda, requer binários de `npm run build:native` | Consultar símbolo e consumidores, seguir `nextOffset`; `npm run test:contract`. |
 | Skills, integrado | Recursos descobertos pelo runtime; `ciel_skill_search` busca quando selecionada | `suite/agent-session-modes.test.ts`; localizar não prova leitura. |
 | MCP, configurável | Servidores configurados e permitidos; descoberta via CodeMode ou `tool_search` conforme seleção | `suite/agent-session-mcp.test.ts`. Não é autorização universal. |
-| Perguntas e tarefas, integradas | Interface de diálogo disponível; `--tools -ask_question,-tasklist` exclui | `suite/agent-session-modes.test.ts`; conferir retomada de tarefas. |
+| `ask_question` e `tasklist`, integradas à sessão | Seleção padrão com diálogo. Sem interface, só `tasklist` por seleção explícita. | `suite/agent-session-modes.test.ts` e `suite/tasklist-panel.test.ts`; conferir `/tarefas` ao retomar o ramo. |
+| [`question`](../../packages/coding-agent/src/core/tools/question.ts) e [`todo`](../../packages/coding-agent/src/core/tools/todo.ts), extensões embutidas | [Registro](../../packages/coding-agent/src/extensions/index.ts) por `registerTool`. As [configurações](../../packages/coding-agent/docs/settings.md) aceitam `-builtin:question` e `-builtin:todo`. | No terminal, conferir `/tools` em Implementação. `/todos` consulta uma lista independente de `/tarefas`. |
 | Delegação, opcional | `--tools +ciel_delegate,+grep,+find,+ls` para investigação ou `--tools +subagent` em Implementação | [Limites distintos](../ciel.md#delegação); `suite/native-subagent.test.ts`. |
 | Guardian, integrado | Sinais no contexto; política Go independente | `suite/agent-session-guardian.test.ts` e `suite/agent-session-governance.test.ts`. |
-| Executor Rust, experimental | Node padrão; `CIEL_EXECUTOR=rust` ou lista, binários locais necessários | `make test-contract`; não ativa ferramentas excluídas. |
-| Operação privilegiada, opcional | `--tools +secure_sudo`, terminal local, projeto confiável e [autenticação externa](../../.github/SECURITY.md#operações-privilegiadas) | Conferir restrições em `src/core/agent-session.ts` do pacote, sem executar ação privilegiada. |
+| Executor Rust, experimental | Node padrão; `CIEL_EXECUTOR=rust` ou lista, binários locais necessários | `npm run test:contract`; não ativa ferramentas excluídas. |
+| Operação privilegiada, opcional | `--tools +secure_sudo`, terminal local, projeto confiável e [autenticação externa](../../.github/SECURITY.md#operações-privilegiadas) | Conferir restrições em `src/core/session/agent-session.ts` do pacote, sem executar ação privilegiada. |
 | Inventário Git, local | `/ciel mudancas`, projeto confiável, Implementação ociosa, Bash ativo e executor nativo | `suite/agent-session-executor.test.ts`. |
 | Notas Go, explícitas | `ciel prompt --memory <chave> "pedido"`, nota existente | `scripts/ciel-smoke.mjs` na raiz; não é leitor automático do modelo. |
 | Trace e payload | Trace de sessão persistida; payload só com `CIEL_TRACE_PAYLOAD=1` | [Observabilidade](observabilidade.md); `run-trace.test.ts`. |

@@ -3,7 +3,7 @@ import { type Static, Type } from "typebox";
 import { keyText } from "../../modes/interactive/components/keybinding-hints.ts";
 import { getEditorTheme, type Theme } from "../../modes/interactive/theme/theme.ts";
 import type { ExtensionUIContext, ToolDefinition } from "../extensions/types.ts";
-import type { KeybindingsManager } from "../keybindings.ts";
+import type { KeybindingsManager } from "../terminal/keybindings.ts";
 import { choiceLabel, orderedChoices, singleLine } from "./conversation.ts";
 import { otherAnswer, questionRenderers } from "./renderers/conversation.ts";
 import { toolIntent } from "./tool-definition-wrapper.ts";

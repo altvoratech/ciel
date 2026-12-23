@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CONFIG_DIR_NAME, ENV_AGENT_DIR } from "../../src/config.ts";
-import { SessionManager } from "../../src/core/session-manager.ts";
+import { SessionManager } from "../../src/core/session/session-manager.ts";
 import { createCodemodeExtension } from "../../src/extensions/codemode/index.ts";
 import { createMcpToolDefinition } from "../../src/extensions/mcp/tools.ts";
 import { createHarness, createTestUiContext, getToolResult, type Harness } from "./harness.ts";
@@ -54,7 +54,7 @@ describe("Ciel governance", () => {
 		vi.stubEnv("CIEL_PACKAGE_DIR", undefined);
 		const target = join(home, "would-run");
 		const blocked = await invoke("write", { path: target, content: "secret" });
-		expect(blocked.content).toMatchObject([{ text: expect.stringContaining("Run `make build`") }]);
+		expect(blocked.content).toMatchObject([{ text: expect.stringContaining("Run `npm run build:native`") }]);
 		expect(existsSync(target)).toBe(false);
 	});
 

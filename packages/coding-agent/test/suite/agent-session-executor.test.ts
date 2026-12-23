@@ -5,9 +5,9 @@ import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ENV_AGENT_DIR } from "../../src/config.ts";
-import { Executor, executorSelection } from "../../src/core/executor.ts";
-import { ExecutorConnection } from "../../src/core/executor-connection.ts";
-import { convertToLlm } from "../../src/core/messages.ts";
+import { Executor, executorSelection } from "../../src/core/execution/executor.ts";
+import { ExecutorConnection } from "../../src/core/execution/executor-connection.ts";
+import { convertToLlm } from "../../src/core/session/messages.ts";
 import { createAllTools } from "../../src/core/tools/index.ts";
 import * as shell from "../../src/utils/shell.ts";
 import { createHarness, createTestUiContext, getToolResult, type Harness } from "./harness.ts";
@@ -130,7 +130,7 @@ process.stdin.once("data", (chunk) => {
 			vi.stubEnv("CIEL_PACKAGE_DIR", join(cwd, "packages/coding-agent"));
 			const missing = new ExecutorConnection();
 			await expect(missing.request({ op: "lstat", path: cwd })).rejects.toThrow(
-				/^Cannot start ciel-executor \(ENOENT\)\. Run make build-executor\.$/,
+				/^Cannot start ciel-executor \(ENOENT\)\. Run npm run build:native\.$/,
 			);
 			mkdirSync(bin);
 			writeFileSync(program, "#!/usr/bin/env node\nprocess.stdin.resume();\n", { mode: 0o700 });

@@ -10,8 +10,8 @@
  */
 
 import type { ExtensionAPI, ExtensionFactory, PendingNamespace } from "../../core/extensions/types.ts";
-import { SETTINGS_DEFAULTS } from "../../core/settings-defaults.ts";
-import type { CodemodeMode } from "../../core/settings-manager.ts";
+import { SETTINGS_DEFAULTS } from "../../core/settings/settings-defaults.ts";
+import type { CodemodeMode } from "../../core/settings/settings-manager.ts";
 import { CODEMODE_TOOL_NAME, createCodemodeSection, createCodemodeToolDefinition } from "./tool.ts";
 
 export interface CodemodeExtensionOptions {

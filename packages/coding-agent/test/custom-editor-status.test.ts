@@ -2,7 +2,7 @@ import { setKeybindings, TuiMainScreen, visibleWidth } from "@earendil-works/pi-
 import { describe, expect, it, vi } from "vitest";
 import { defaultEditorTheme } from "../../tui/test/test-themes.ts";
 import { VirtualTerminal } from "../../tui/test/virtual-terminal.ts";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
+import { KeybindingsManager } from "../src/core/terminal/keybindings.ts";
 import { CustomEditor } from "../src/modes/interactive/components/custom-editor.ts";
 import { stripAnsi } from "../src/utils/ansi.ts";
 

@@ -8,9 +8,9 @@ import {
 } from "@earendil-works/pi-tui";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { VirtualTerminal } from "../../tui/test/virtual-terminal.ts";
-import type { AgentSession } from "../src/core/agent-session.ts";
-import { redactJsonValue, redactUrl } from "../src/core/bug-report.ts";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
+import { redactJsonValue, redactUrl } from "../src/core/diagnostics/bug-report.ts";
+import type { AgentSession } from "../src/core/session/agent-session.ts";
+import { KeybindingsManager } from "../src/core/terminal/keybindings.ts";
 import { reportBug } from "../src/modes/interactive/bug-report.ts";
 import { ExtensionEditorComponent } from "../src/modes/interactive/components/extension-editor.ts";
 import { ExtensionSelectorComponent } from "../src/modes/interactive/components/extension-selector.ts";

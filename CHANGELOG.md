@@ -8,6 +8,12 @@ versão do pacote interno, não uma versão publicada do fork.
 
 ### Breaking Changes
 
+- O `Makefile` saiu. As tarefas são scripts npm, executados por
+  [`scripts/tasks.mjs`](scripts/tasks.mjs): `make ciel` virou `npm run build`,
+  `make ciel-offline` virou `build:offline`, `make build` e `make build-executor`
+  viraram `build:native`, e `make test-go` virou `test:go`, como os demais testes.
+  `npm run build:offline` agora inclui Go e Rust; só o TypeScript é `build:ts`.
+  `make test` saiu; use `npm run verify`. [Decisão](docs/decisoes/011-tarefas-em-node.md).
 - Clientes RPC devem tratar `method: "approval"` pelo `id` e `toolName` e
   responder com `decision: "approve"` ou `"refuse"`. A seleção por texto não
   autoriza chamadas. Veja os [exemplos de diálogo](packages/coding-agent/docs/rpc-extension-ui.md#approval).
@@ -17,15 +23,15 @@ versão do pacote interno, não uma versão publicada do fork.
 
 ### Added
 
-- `make toolchain` bloqueia a compilação e os testes com Go, Rust, Node, npm ou módulos
+- `npm run toolchain` bloqueia a compilação e os testes com Go, Rust, Node, npm ou módulos
   fora das [versões fixadas](docs/testes.md#versões-fixadas).
-- `make toolchain-review` confere se as versões fixadas são as atuais. A revisão vale
+- `npm run toolchain:review` confere se as versões fixadas são as atuais. A revisão vale
   30 dias; depois disso, o push para. Exceções do `npm audit` também vencem.
-- `make lint` acrescenta staticcheck, Clippy e a ordem dos módulos Go às verificações.
-  `make verify-cli` o usa no lugar de `make check`.
+- `npm run lint` acrescenta staticcheck, Clippy e a ordem dos módulos Go às verificações.
+  `npm run verify:cli` o inclui.
 - `mise.toml` instala as versões fixadas de Go, Rust e Node com `mise install`.
-- `make test-dev` testa o modo de desenvolvimento: conversa, ferramentas, aprovações
-  e RPC no código-fonte, pelo `scripts/ciel-dev.sh`. `make verify-cli` o inclui.
+- `npm run test:dev` testa o modo de desenvolvimento: conversa, ferramentas, aprovações
+  e RPC no código-fonte, pelo `scripts/ciel-dev.sh`. `npm run verify:cli` o inclui.
 - `ciel-docguard`, o Guardião de Documentação, verifica raiz, links e segredos
   no conteúdo preparado para commit e exige o documento ligado ao código
   alterado, ou uma linha `Docs-Impact` com o motivo. Os hooks `pre-commit`,
@@ -94,14 +100,14 @@ versão do pacote interno, não uma versão publicada do fork.
   completa.
 - `ask_question` para oferecer opções, receber texto livre ou pular uma
   pergunta sem conceder aprovação. `tasklist` mostra o progresso no terminal
-  e `/ciel tarefas` consulta a lista do ramo, inclusive após compactação.
+  e `/tarefas` consulta a lista do ramo, inclusive após compactação.
 - Visualização do Bash em Rust com duração, códigos de saída por etapa e
-  acesso ao comando original com **Ctrl+O**. `make build` requer Cargo.
+  acesso ao comando original com **Ctrl+O**. `npm run build:native` requer Cargo.
 - `ciel_delegate` opcional em Implementação para investigar em até duas sessões de
   leitura simultâneas. O pai registra o lote, as respostas e o consumo.
 - `ciel_map` reconhece declarações de módulos Rust como `mod text;` e mostra
   os arquivos na ordem do caminho encontrado por `trace`.
-- `make verify-cli` verifica a CLI sem instalar a web. `npm run investigate`
+- `npm run verify:cli` verifica a CLI sem instalar a web. `npm run investigate`
   compara leituras, mapa e delegação em [14 sessões offline](docs/testes.md#ensaio-da-fase-7).
   O modo `--live` exige perfil temporário, modelo, esforço, prazo e limiar de custo verificado durante e entre sessões.
 
@@ -110,18 +116,21 @@ versão do pacote interno, não uma versão publicada do fork.
 
 ### Changed
 
+- `tasklist` numera as tarefas e resume cada atualização em português. O painel
+  destaca as pendências e atenua as concluídas. `/tarefas` abre a lista completa
+  do ramo; Ctrl+O expande a lista de uma chamada anterior.
 - As versões fixadas passam a Node 24.24.0 e npm 11.21.3. Rode `nvm install 24.24.0`
   ou `mise install` e depois `npm ci --ignore-scripts`.
 - O código Go fica em `go/` e o Rust em um único workspace, `rust/`. Os modelos da
   exportação HTML passam para `go/internal/exporthtml`, usados por Go e TypeScript.
 - Os executáveis saem em `bin/` e os intermediários em `build/`, no lugar de
-  `.artifacts/`. Após atualizar, rode `make ciel`, refaça o link global para
+  `.artifacts/`. Após atualizar, rode `npm run build`, refaça o link global para
   `bin/ciel` e reinicie as sessões abertas.
-- `make docs-guard` verifica o disco por padrão, bloqueia entradas não permitidas na
-  raiz e fontes `.go` ou `.rs` fora de `go/` e `rust/`. `ARGS="pre-commit"` verifica o índice.
+- `npm run docs-guard` verifica o disco por padrão, bloqueia entradas não permitidas na
+  raiz e fontes `.go` ou `.rs` fora de `go/` e `rust/`. `npm run docs-guard pre-commit` verifica o índice.
 - O `AGENTS.md` e o Guardian baseiam o staging no escopo autorizado pelo usuário, sem
   supor qual sessão alterou cada arquivo.
-- O CI não testa mais a web, que está pausada. `make test-web` continua disponível.
+- O CI não testa mais a web, que está pausada. `npm run test:web` continua disponível.
 - O CI só faz a [compilação final](docs/testes.md#bloqueio-no-ci) depois de testes, análise
   estática e auditorias passarem, com o catálogo de modelos que foi testado.
 - `AGENTS.md` declara o Ciel, seus protocolos e políticas e reúne as regras do Pi
@@ -133,7 +142,7 @@ versão do pacote interno, não uma versão publicada do fork.
   [segurança](.github/SECURITY.md) em `.github/`.
 - O README ficou restrito a apresentação, instalação e comandos essenciais. A
   referência completa de uso está em [docs/uso.md](docs/uso.md).
-- `make build` gera a entrada principal em `bin/ciel`. Sem argumentos,
+- `npm run build:native` gera a entrada principal em `bin/ciel`. Sem argumentos,
   ela abre a interface TypeScript. `--model`, `--continue` e `--resume` chegam
   ao terminal pelo mesmo executável.
 - O Ciel não fornece um canal de atualização. A integração Google AI
@@ -189,7 +198,7 @@ versão do pacote interno, não uma versão publicada do fork.
 - As skills do checkout ficam em `.ciel/skills`. `ciel_skill_search` entende
   `teste`, relaciona `test` a `testing` e descarta resultados só por descrição
   quando algum nome casa com o pedido.
-- `make build-executor` coloca o daemon Rust de produção em `bin/pi-env`.
+- `npm run build:native` coloca o daemon Rust de produção em `bin/pi-env`.
   O executor e o mapa usam esse binário local pelo comando `serve`.
 - A política exige uma aprovação por `git push` identificado, inclusive com
   `--force-with-lease`, e por `git commit --amend` ou `-a`. Um `git commit`
@@ -208,14 +217,18 @@ versão do pacote interno, não uma versão publicada do fork.
 
 - `semver` 7.8.6 corrige uma negação de serviço na leitura de intervalos de versão
   ([GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6)).
-- O CI remove o filtro Git LFS da máquina do GitHub antes de `make verify-cli`. Com
+- `npm run investigate` volta a passar: dois roteiros liam trechos do README e de
+  `state.go` que mudaram de linha.
+- O CI entrega o catálogo com o `.manifest.json` aos jobs de teste e compila dentro de
+  `go/` para o CodeQL, que não rastreia `go -C go build`.
+- O CI remove o filtro Git LFS da máquina do GitHub em todos os jobs que compilam. Com
   ele, `/ciel mudancas` não consulta o estado local e o smoke falhava.
 - Dois blocos de teste do OpenRouter foram removidos. Eles citavam `z-ai/glm-4.5v`,
   que saiu do catálogo e quebrava a verificação de tipos no CI.
 - `serde_json` 1.0.157 no visualizador Bash e no daemon corrige três falhas de
   segurança (RUSTSEC-2026-0649, 0650 e 0659). O daemon também deixa o `serde`
   1.0.229, retirado do registro, e passa ao 1.0.230.
-- `make ciel` e `scripts/ciel-dev.sh` ativam os hooks do Git. Antes, a instalação
+- `npm run build` e `scripts/ciel-dev.sh` ativam os hooks do Git. Antes, a instalação
   documentada, com `--ignore-scripts`, os deixava desligados.
 - O hook de commit não prepara mais trechos deixados fora do commit e aceita
   nomes de arquivo com espaços e acentos.
@@ -224,7 +237,7 @@ versão do pacote interno, não uma versão publicada do fork.
   `find -exec`, `rsync --delete` e extração de arquivos.
 - A política protege o perfil padrão `~/.ciel/agent/` mesmo quando a sessão
   usa outro perfil via `--agent-dir` ou `CIEL_CODING_AGENT_DIR`.
-- `make test-contract` funciona após o build da CLI sem `packages/env/dist`.
+- `npm run test:contract` funciona após o build da CLI sem `packages/env/dist`.
 - A consulta do catálogo informa `pi-version` explicitamente, preservando a
   identificação do Ciel e a seleção de modelos compatíveis.
 - O runtime rejeita colisões com seções internas do prompt e só indica vias de
@@ -241,7 +254,7 @@ versão do pacote interno, não uma versão publicada do fork.
 - A seção MCP ignora ferramentas ocultas, que o modelo não pode chamar.
 - `npm run investigate` encontra processos remanescentes pelo ambiente da
   execução e, com `--live`, interrompe a execução ao atingir o limite em USD.
-- Após atualizar, recompile com `make ciel`: um `ciel-policy` anterior a
+- Após atualizar, recompile com `npm run build`: um `ciel-policy` anterior a
   `reasonCode` bloqueia todas as chamadas em revisão.
 - O índice do mapa não cresce mais com espaço livre: os bancos SQLite usam
   `auto_vacuum` incremental e são convertidos uma vez ao abrir. O índice deste

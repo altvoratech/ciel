@@ -9,8 +9,8 @@ import {
 	type TranscriptContext,
 } from "@earendil-works/pi-ai";
 import { expect, it, vi } from "vitest";
-import type { RunSummary } from "../../src/core/run-trace.ts";
-import { findMostRecentSession, SessionManager } from "../../src/core/session-manager.ts";
+import type { RunSummary } from "../../src/core/diagnostics/run-trace.ts";
+import { findMostRecentSession, SessionManager } from "../../src/core/session/session-manager.ts";
 import { createHarness, type Harness } from "./harness.ts";
 
 function summaries(h: Harness): RunSummary[] {

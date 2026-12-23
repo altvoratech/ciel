@@ -59,7 +59,7 @@ vi.mock("child_process", () => ({
 	}),
 }));
 
-import { FooterDataProvider } from "../src/core/footer-data-provider.ts";
+import { FooterDataProvider } from "../src/core/terminal/footer-data-provider.ts";
 
 type WorktreeFixture = {
 	worktreeDir: string;

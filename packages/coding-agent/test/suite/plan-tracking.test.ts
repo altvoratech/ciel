@@ -5,12 +5,12 @@ import { fauxAssistantMessage, fauxToolCall, getCurrentSystemMessage, getCurrent
 import { visibleWidth } from "@earendil-works/pi-tui";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ENV_AGENT_DIR } from "../../src/config.ts";
-import { modeEntry } from "../../src/core/ciel-mode.ts";
-import { listPlans } from "../../src/core/ciel-plans.ts";
-import { createCustomMessage } from "../../src/core/messages.ts";
-import * as output from "../../src/core/output-guard.ts";
-import { planCompleteMarkdown, planStepsEntry } from "../../src/core/plan-mode.ts";
-import { SessionManager } from "../../src/core/session-manager.ts";
+import { createCustomMessage } from "../../src/core/session/messages.ts";
+import { modeEntry } from "../../src/core/session/modes/ciel-mode.ts";
+import { listPlans } from "../../src/core/session/modes/ciel-plans.ts";
+import { planCompleteMarkdown, planStepsEntry } from "../../src/core/session/modes/plan-mode.ts";
+import { SessionManager } from "../../src/core/session/session-manager.ts";
+import * as output from "../../src/core/terminal/output-guard.ts";
 import { CustomMessageComponent } from "../../src/modes/interactive/components/custom-message.ts";
 import { initTheme } from "../../src/modes/interactive/theme/theme.ts";
 import { runPrintMode } from "../../src/modes/print-mode.ts";

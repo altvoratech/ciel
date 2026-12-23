@@ -14,9 +14,9 @@ import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ENV_AGENT_DIR } from "../../src/config.ts";
 import { BuiltinPrompts } from "../../src/core/prompts/loader.ts";
-import { SessionManager } from "../../src/core/session-manager.ts";
-import { createSyntheticSourceInfo } from "../../src/core/source-info.ts";
-import { buildSystemPrompt } from "../../src/core/system-prompt.ts";
+import { buildSystemPrompt } from "../../src/core/prompts/system-prompt.ts";
+import { createSyntheticSourceInfo } from "../../src/core/resources/source-info.ts";
+import { SessionManager } from "../../src/core/session/session-manager.ts";
 import { createCodemodeExtension } from "../../src/extensions/codemode/index.ts";
 import { getThemeByName, type Theme } from "../../src/modes/interactive/theme/theme.ts";
 import { createTestResourceLoader } from "../utilities.ts";
@@ -285,7 +285,7 @@ describe("Ciel modes", () => {
 				.map((line) => stripTerminalSequences(line).trimEnd());
 		};
 		const live = widgetLines();
-		expect(live).toEqual(["Tasks: 1/2", "└─ ◉ Comparar"]);
+		expect(live).toEqual(["Tarefas 1/2", "└─ ◉ #2 Comparar"]);
 		// /tarefas opens an overlay in the terminal and publishes text everywhere else.
 		const taskText = async () => {
 			await h.session.bindExtensions({ mode: "rpc", uiContext: createTestUiContext() });
@@ -300,7 +300,7 @@ describe("Ciel modes", () => {
 		await invoke("tasklist", { revision: 1, tasks: [], cancel: [2] });
 		expect(reminder()).toBeFalsy();
 		expect(setWidget).toHaveBeenLastCalledWith("ciel-tarefas", undefined);
-		expect(await taskText()).toContain("No tasks");
+		expect(await taskText()).toContain("Nenhuma tarefa");
 		await h.session.navigateTree(branch);
 		expect(widgetLines()).toEqual(live);
 		await invoke("tasklist", { tasks: [{ content: " ", status: "pending" }] });
@@ -310,7 +310,7 @@ describe("Ciel modes", () => {
 		h = await createHarness({ sessionManager: SessionManager.open(manager.getSessionFile()!) });
 		await h.session.bindExtensions({ mode: "tui", uiContext: ui });
 		expect(widgetLines()).toEqual(live);
-		expect(await taskText()).toContain("Completed · Ler");
+		expect(await taskText()).toContain("Concluída · Ler");
 		expect((await invoke("tasklist", {})).result.details).toEqual(first.result.details);
 		expect(reminder()).toContain("#2 in_progress");
 		const done = identified.map((task) => ({ ...task, status: "completed" }));

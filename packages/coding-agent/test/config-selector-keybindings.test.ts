@@ -36,8 +36,8 @@ vi.mock("../src/modes/interactive/theme/theme.ts", () => ({
 }));
 
 import { selectConfig } from "../src/cli/config-selector.ts";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
-import type { SettingsManager } from "../src/core/settings-manager.ts";
+import type { SettingsManager } from "../src/core/settings/settings-manager.ts";
+import { KeybindingsManager } from "../src/core/terminal/keybindings.ts";
 
 describe("selectConfig keybindings", () => {
 	let agentDir: string | undefined;

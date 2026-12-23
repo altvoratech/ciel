@@ -1,8 +1,8 @@
 import { type Credential, InMemoryModelsStore } from "@earendil-works/pi-ai";
 import { describe, expect, test, vi } from "vitest";
 import { runAuthLogout } from "../src/cli/auth-logout.ts";
-import { AuthStorage } from "../src/core/auth-storage.ts";
-import { CredentialSynchronizationError, ModelRuntime } from "../src/core/model-runtime.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
+import { CredentialSynchronizationError, ModelRuntime } from "../src/core/models/model-runtime.ts";
 
 async function setup(data: Record<string, Credential>) {
 	const credentials = AuthStorage.inMemory(data);

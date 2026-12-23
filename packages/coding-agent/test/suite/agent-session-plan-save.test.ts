@@ -4,8 +4,8 @@ import { dirname, join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ENV_AGENT_DIR } from "../../src/config.ts";
-import { getPlansDir, listPlans } from "../../src/core/ciel-plans.ts";
-import { SessionManager } from "../../src/core/session-manager.ts";
+import { getPlansDir, listPlans } from "../../src/core/session/modes/ciel-plans.ts";
+import { SessionManager } from "../../src/core/session/session-manager.ts";
 import { createHarness, createTestUiContext, type Harness } from "./harness.ts";
 
 const plan = "# Plano local\n\n## Objetivo\nValidar.\n\n## Fase 1 — Testes\n\n1. Rodar os testes.";

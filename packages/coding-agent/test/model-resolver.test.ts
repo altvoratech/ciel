@@ -6,8 +6,7 @@ import type { Api, Model } from "@earendil-works/pi-ai";
 import { getModel, streamSimple } from "@earendil-works/pi-ai/compat";
 import { getBuiltinModels, getBuiltinProviders } from "@earendil-works/pi-ai/providers/all";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { AgentSession } from "../src/core/agent-session.ts";
-import { AuthStorage } from "../src/core/auth-storage.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
 import {
 	defaultModelPerProvider,
 	findInitialModel,
@@ -15,9 +14,10 @@ import {
 	resolveCliModel,
 	resolveModelReference,
 	resolveModelScopeWithDiagnostics,
-} from "../src/core/model-resolver.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
-import { SettingsManager } from "../src/core/settings-manager.ts";
+} from "../src/core/models/model-resolver.ts";
+import { AgentSession } from "../src/core/session/agent-session.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
+import { SettingsManager } from "../src/core/settings/settings-manager.ts";
 import { createModelRegistry, getModelRuntime } from "./model-runtime-test-utils.ts";
 import { createTestResourceLoader } from "./utilities.ts";
 

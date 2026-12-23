@@ -54,7 +54,7 @@ O consumidor é a interface do GitHub para abertura de issues. Os formulários n
 - `packages/telemetry/src/` [em uso] [build] [testes] — Contratos, armazenamento local em memória e renderização nativa. O Ciel consulta o recorder do Pi e usa `renderTrace()` (`packages/telemetry/src/render.ts:28`).
 - `packages/telemetry/test/` [em uso] [testes] — Conformidade, propagação, métricas, consultas e renderização. Não depende do logger do Ciel.
 - `packages/ai/src/telemetry.ts` [em uso condicional] [build] [testes] — Define a instrumentação `pi.ai.*` das requisições e blocos (`packages/ai/src/telemetry.ts:64,121`).
-- `packages/coding-agent/src/core/run-trace.ts` [em uso] [build] [testes] — Eventos de execução e persistência por sessão. O SDK ativa o gravador do Pi por opção (`packages/coding-agent/src/core/sdk.ts:436`).
+- `packages/coding-agent/src/core/diagnostics/run-trace.ts` [em uso] [build] [testes] — Eventos de execução e persistência por sessão. O SDK ativa o gravador do Pi por opção (`packages/coding-agent/src/core/sdk.ts:436`).
 - `scripts/ciel-trace.ts` [em uso] [manual] [testes] — Leitor de eventos e conteúdo autorizado, chamado por `npm run trace` e `npm run trace:live` (`package.json:25-27`).
 - `scripts/ciel-trace.test.ts` [em uso] [testes] — Exercita o leitor com arquivos temporários.
 - `scripts/ciel-trace-live.test.mjs` [em uso condicional] [manual] [testes] — Testa a CLI e o leitor com servidor local; requer `CIEL_TEST_DEV_TRACE=1`, e `CIEL_TEST_TRACE_TMUX=1` para a TUI.
@@ -64,7 +64,7 @@ O consumidor é a interface do GitHub para abertura de issues. Os formulários n
 
 - `cmd/` [em uso] — Pontos de entrada dos executáveis Go. Por exemplo, `cmd/ciel-server` inicia o servidor e `cmd/ciel-executor` inicia o executor (`cmd/ciel-server/main.go:16-19`, `cmd/ciel-executor/main.go:18-40`).
 - `internal/` [em uso] — Implementação Go usada por esses comandos, como `internal/server` e `internal/executor` (imports em `cmd/ciel-server/main.go:16` e `cmd/ciel-executor/main.go:18`).
-- O núcleo do agente continua em TypeScript: `AgentSession`, em `packages/coding-agent/src/core/agent-session.ts`, coordena sessões, turnos e ferramentas (`docs/ciel.md:15-29,60`).
+- O núcleo do agente continua em TypeScript: `AgentSession`, em `packages/coding-agent/src/core/session/agent-session.ts`, coordena sessões, turnos e ferramentas (`docs/ciel.md:15-29,60`).
 
 ## Interface web, automação e dados de teste da raiz
 

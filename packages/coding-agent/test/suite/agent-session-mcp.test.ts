@@ -6,7 +6,7 @@ import { createInMemoryTransportPair } from "@earendil-works/pi-mcp/testing";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI, ExtensionFactory } from "../../src/core/extensions/types.ts";
-import type { SessionManager } from "../../src/core/session-manager.ts";
+import type { SessionManager } from "../../src/core/session/session-manager.ts";
 import { createCodemodeExtension } from "../../src/extensions/codemode/index.ts";
 import type { CodemodeToolDetails } from "../../src/extensions/codemode/tool.ts";
 import type { McpExposure, McpServerEntry } from "../../src/extensions/mcp/config.ts";

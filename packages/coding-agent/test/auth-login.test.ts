@@ -5,8 +5,8 @@ import { InMemoryModelsStore, type Model, type Provider } from "@earendil-works/
 import { describe, expect, test, vi } from "vitest";
 import { runAuthLogin } from "../src/cli/auth-login.ts";
 import type { LoginTerminal } from "../src/cli/auth-terminal.ts";
-import { AuthStorage } from "../src/core/auth-storage.ts";
-import { CredentialSynchronizationError, ModelRuntime } from "../src/core/model-runtime.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
+import { CredentialSynchronizationError, ModelRuntime } from "../src/core/models/model-runtime.ts";
 
 const PROVIDER_ID = "login-test";
 

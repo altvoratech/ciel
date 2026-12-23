@@ -1,6 +1,6 @@
 import type { Usage } from "@earendil-works/pi-ai/compat";
 import { describe, expect, it } from "vitest";
-import { combineUsage } from "../src/core/usage-totals.ts";
+import { combineUsage } from "../src/core/diagnostics/usage-totals.ts";
 
 function usage(total: number, totalFromProvider?: boolean): Usage {
 	return {

@@ -7,8 +7,8 @@ import { DEFAULT_RADIUS_GATEWAY } from "@earendil-works/pi-ai/providers/radius-c
 import { type Container, type EditorComponent, hyperlink, type TUI } from "@earendil-works/pi-tui";
 import { getAuthCredential } from "../../cli/auth-command.ts";
 import { getShareViewerUrl } from "../../config.ts";
-import type { AgentSession } from "../../core/agent-session.ts";
-import { exportSessionToJsonl } from "../../core/session-export.ts";
+import type { AgentSession } from "../../core/session/agent-session.ts";
+import { exportSessionToJsonl } from "../../core/session/session-export.ts";
 import { BorderedLoader } from "./components/bordered-loader.ts";
 import { theme } from "./theme/theme.ts";
 

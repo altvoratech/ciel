@@ -14,13 +14,13 @@ import {
 	createBranchSummaryMessage,
 	createCompactionSummaryMessage,
 	createCustomMessage,
-} from "../messages.ts";
+} from "../session/messages.ts";
 import {
 	type ContextEditEntry,
 	projectContextEntry,
 	type ReadonlySessionManager,
 	type SessionEntry,
-} from "../session-manager.ts";
+} from "../session/session-manager.ts";
 import { completeSummarization, estimateTokens, getSummarizationFailure } from "./compaction.ts";
 import {
 	computeFileLists,

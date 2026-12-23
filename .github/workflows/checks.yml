@@ -23,7 +23,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           build: 'false'
-      - run: make toolchain-review
+      - run: npm run toolchain:review
 
   secrets:
     runs-on: ubuntu-latest

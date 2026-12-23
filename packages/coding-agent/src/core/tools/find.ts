@@ -4,7 +4,7 @@ import { Minimatch } from "minimatch";
 import path from "path";
 import { type Static, Type } from "typebox";
 import { ensureTool } from "../../utils/tools-manager.ts";
-import type { SearchSpawn } from "../executor.ts";
+import type { SearchSpawn } from "../execution/executor.ts";
 import type { ExtensionToolContext, ToolDefinition } from "../extensions/types.ts";
 import { existing, findExisting, localEntry, lookupFailure, pathExists, readCandidates } from "./path-utils.ts";
 import { findRenderers } from "./renderers/find.ts";

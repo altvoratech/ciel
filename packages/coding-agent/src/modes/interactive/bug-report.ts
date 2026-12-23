@@ -1,7 +1,6 @@
 import * as path from "node:path";
 import type { Container, EditorComponent, TUI } from "@earendil-works/pi-tui";
 import { getAuthCredential } from "../../cli/auth-command.ts";
-import type { AgentSession } from "../../core/agent-session.ts";
 import {
 	BUG_REPORT_CUSTOM_ENTRY_TYPE,
 	type BugReportBundle,
@@ -10,12 +9,13 @@ import {
 	collectBugReportDiagnostics,
 	collectBugReportMetadata,
 	writeBugReportArchive,
-} from "../../core/bug-report.ts";
-import { uploadBugReport } from "../../core/bug-report-upload.ts";
-import { clearCrashLog, readCrashLog } from "../../core/crash-log.ts";
-import type { KeybindingsManager } from "../../core/keybindings.ts";
-import { getRadiusGatewayUrl, RADIUS_PROVIDER_ID } from "../../core/radius.ts";
-import { serializeSessionBranch } from "../../core/session-export.ts";
+} from "../../core/diagnostics/bug-report.ts";
+import { uploadBugReport } from "../../core/diagnostics/bug-report-upload.ts";
+import { clearCrashLog, readCrashLog } from "../../core/diagnostics/crash-log.ts";
+import { getRadiusGatewayUrl, RADIUS_PROVIDER_ID } from "../../core/models/providers/radius.ts";
+import type { AgentSession } from "../../core/session/agent-session.ts";
+import { serializeSessionBranch } from "../../core/session/session-export.ts";
+import type { KeybindingsManager } from "../../core/terminal/keybindings.ts";
 import { BorderedLoader } from "./components/bordered-loader.ts";
 import { ExtensionEditorComponent } from "./components/extension-editor.ts";
 import { ExtensionSelectorComponent } from "./components/extension-selector.ts";

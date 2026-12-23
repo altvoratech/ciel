@@ -12,7 +12,7 @@ import (
 // The root holds only what tools run from there and what a reader opens first.
 var (
 	rootFiles = []string{
-		".gitattributes", ".gitignore", ".npmrc", "AGENTS.md", "CHANGELOG.md", "LICENSE", "Makefile", "README.md",
+		".gitattributes", ".gitignore", ".npmrc", "AGENTS.md", "CHANGELOG.md", "LICENSE", "README.md",
 		"biome.json", "mise.lock", "mise.toml", "package-lock.json", "package.json", "test.sh", "tsconfig.base.json",
 		"tsconfig.json", "vitest.base.ts", "vitest.config.ts", "vitest.shared-setup.ts", "vitest.support-hooks.ts",
 	}

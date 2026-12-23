@@ -18,7 +18,7 @@ import {
 	loadPromptTemplates,
 	parseCommandArgs,
 	substituteArgs,
-} from "../src/core/prompt-templates.ts";
+} from "../src/core/prompts/prompt-templates.ts";
 
 // ============================================================================
 // substituteArgs

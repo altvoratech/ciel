@@ -37,7 +37,7 @@ checkout compilado, sem servidor HTTP e sem instalar o Pi.
 
 ## Primeiros passos
 
-Você precisa de Go com CGO e compilador C, Node.js, npm, `rustup`, Git e GNU Make.
+Você precisa de Go com CGO e compilador C, Node.js, npm, `rustup` e Git.
 A compilação exige as [versões fixadas](docs/testes.md#versões-fixadas) e avisa quando a sua é outra.
 O primeiro build baixa os catálogos de modelos.
 
@@ -45,7 +45,7 @@ O primeiro build baixa os catálogos de modelos.
 git clone https://github.com/altvoratech/ciel.git
 cd ciel
 npm ci --ignore-scripts
-make ciel
+npm run build
 export PATH="$PWD/bin:$PATH"
 ciel
 ```
@@ -91,7 +91,7 @@ Para retomar a conversa, use `ciel --continue` no diretório do projeto.
 | Abrir o terminal interativo | `ciel` |
 | Retomar a última conversa do projeto | `ciel --continue` |
 | Escolher uma conversa anterior | `ciel --resume` |
-| Perguntar sem abrir o terminal interativo | `ciel prompt "Explique o Makefile"` |
+| Perguntar sem abrir o terminal interativo | `ciel prompt "Explique o package.json"` |
 | Só investigar | `/analise` |
 | Planejar antes de mudar | `/plan` |
 | Voltar a editar e executar | `/build` |
@@ -104,8 +104,9 @@ projeto, as aprovações e onde ficam os dados.
 Para descobrir o que já existe e o que exige ativação, veja o
 [catálogo de capacidades](docs/arquitetura/ferramentas-nativas.md). Por exemplo,
 `ciel history` é um comando local. Com `CIEL_GO_READERS=1 ciel`, a seleção padrão de uma sessão salva inclui `ciel_history` e `ciel_metrics` sem `--tools`.
-Veja também o [mapa da arquitetura](docs/arquitetura/README.md),
-as [decisões](docs/decisoes/README.md) e as [investigações](docs/investigacoes/README.md).
+Para localizar uma implementação, veja [onde fica cada função do núcleo](docs/arquitetura/runtime-pi.md#onde-fica-cada-função-do-núcleo).
+O [mapa da arquitetura](docs/arquitetura/README.md), as [decisões](docs/decisoes/README.md)
+e as [investigações](docs/investigacoes/README.md) explicam as escolhas do projeto.
 
 ## Como funciona hoje
 
@@ -122,11 +123,11 @@ ciel history, metrics e digest → leitura do histórico (Go)
 ```
 
 O [SDK](packages/coding-agent/src/core/sdk.ts) monta a sessão. Só a
-[AgentSession](packages/coding-agent/src/core/agent-session.ts) coordena a escrita
+[AgentSession](packages/coding-agent/src/core/session/agent-session.ts) coordena a escrita
 da árvore; [State](go/internal/session/state.go) é uma projeção de leitura. Política,
 mapa e executor podem ficar ativos entre chamadas. Já
 [ciel-bash-view](rust/crates/bash-view/src/main.rs) termina após analisar o script.
-O [Makefile](Makefile) compila os binários, incluindo o [daemon local](rust/crates/env/);
+O [executor de tarefas](scripts/tasks.mjs) compila os binários, incluindo o [daemon local](rust/crates/env/);
 o [manifesto](package.json) define os oito pacotes TypeScript do build.
 O webchat está pausado e é opcional. [Prioridade atual](docs/roteiro.md).
 
@@ -139,7 +140,7 @@ Depois dos primeiros passos, na raiz do checkout:
 
 ```sh
 npm --prefix web ci --ignore-scripts
-make build-web
+npm run build:web
 bin/ciel-server
 ```
 
@@ -150,32 +151,33 @@ do projeto. Finalize o turno antes de alternar de interface.
 
 ## Desenvolvimento
 
-Após mudanças locais, rode `make ciel-offline` para reutilizar os catálogos.
-Para recompilar só o TypeScript da CLI, use `npm run build:ciel:offline`.
-`make build` compila a CLI Go, a política e o visualizador Bash em Rust.
-`make build-executor` inclui também o daemon Rust necessário para `ciel_map`,
-`/ciel mudancas` e as ferramentas selecionadas por `CIEL_EXECUTOR`. Tanto
-`make ciel` quanto `make ciel-offline` já incluem o daemon.
-Para desenvolver, `make dev` roda o TypeScript do código-fonte sem gerar o
+Após mudanças locais, rode `npm run build:offline` para reutilizar os catálogos.
+Para recompilar só o TypeScript da CLI, use `npm run build:ts`.
+`npm run build:native` compila a CLI Go, a política, o visualizador Bash em Rust
+e o daemon Rust necessário para `ciel_map`, `/ciel mudancas` e as ferramentas selecionadas por `CIEL_EXECUTOR`. Tanto
+`npm run build` quanto `npm run build:offline` já incluem o daemon.
+Para desenvolver, `npm run dev` roda o TypeScript do código-fonte sem gerar o
 bundle. Ele chama `./scripts/ciel-dev.sh`, que recompila só o Go e o Rust que
-mudaram (`make build-executor`, menos de um segundo sem mudanças). Um erro de
+mudaram (`npm run build:native`, menos de um segundo sem mudanças). Um erro de
 compilação interrompe a abertura em vez de usar binários antigos de `bin/`.
 
 ```sh
-make dev                 # Abre a CLI a partir do código-fonte
-make dev ARGS='--no-session --no-tools'  # Passa opções para a CLI
+npm run dev               # Abre a CLI a partir do código-fonte
+npm run dev -- --no-session --no-tools  # Passa opções para a CLI
 npm run dev:trace         # Terminal 1: Ciel com captura privada e telemetria do Pi
 npm run trace:live        # Terminal 2: acompanha a sessão no mesmo diretório
 npm run trace:live -- --full  # Mostra o texto completo de cada item novo
 npm run trace             # Consulta eventos sem abrir o conteúdo privado
-make test-go test-rust   # Testa Go e Rust sem abrir a CLI nem gerar o bundle
-make ciel-offline        # Recompila a CLI com os catálogos locais
+npm run test:go           # Testa Go sem abrir a CLI nem gerar o bundle
+npm run test:rust         # Testa Rust
+node scripts/tasks.mjs test:go test:rust  # Várias tarefas, sem repetir o que têm em comum
+npm run build:offline     # Recompila a CLI com os catálogos locais
 npm run investigate      # Compara investigações offline com a CLI compilada
-make test-integration    # Compila Go e Rust e simula uma conversa com ferramentas
-make test-dev            # A mesma simulação no código-fonte, como em make dev
-make verify-cli          # Verificações da CLI, sem dependências da web
-make verify              # Inclui a web após npm --prefix web ci --ignore-scripts
-make coverage            # Mede testes Go e execução da CLI separadamente
+npm run test:integration  # Compila Go e Rust e simula uma conversa com ferramentas
+npm run test:dev          # A mesma simulação no código-fonte, como em npm run dev
+npm run verify:cli        # Verificações da CLI, sem dependências da web
+npm run verify            # Inclui a web após npm --prefix web ci --ignore-scripts
+npm run coverage          # Mede testes Go e execução da CLI separadamente
 ```
 
 Use `npm run dev:trace` somente para depuração: o conteúdo fica em disco junto

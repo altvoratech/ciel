@@ -19,10 +19,10 @@ Abra uma issue antes do primeiro PR para combinar o escopo.
    do fork e limite a mudança ao problema descrito.
 2. Escreva um teste que reproduza a falha ou demonstre o comportamento novo.
    Use perfis temporários e provedores simulados nos testes do Ciel.
-3. Na raiz, `npm ci --ignore-scripts` e `make ciel` preparam a CLI e os
-   catálogos; `make ciel-offline` reutiliza os dados locais. Rode `make verify-cli`
+3. Na raiz, `npm ci --ignore-scripts` e `npm run build` preparam a CLI e os
+   catálogos; `npm run build:offline` reutiliza os dados locais. Rode `npm run verify:cli`
    e `./test.sh` com `rg` e `fd` no PATH. Para a web, instale separadamente com
-   `npm --prefix web ci --ignore-scripts` e rode `make test-web`.
+   `npm --prefix web ci --ignore-scripts` e rode `npm run test:web`.
    Veja o [guia de testes](../docs/testes.md) para os pré-requisitos.
 4. Atualize no mesmo commit o documento ligado ao código alterado. Os hooks do Git
    e o CI [conferem isso](../docs/testes.md#guardião-de-documentação). Se nada muda

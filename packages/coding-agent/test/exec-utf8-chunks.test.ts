@@ -3,7 +3,7 @@ import { ChildProcess, spawn } from "node:child_process";
 import { PassThrough } from "node:stream";
 import { setImmediate } from "node:timers/promises";
 import { expect, it, vi } from "vitest";
-import { execCommand } from "../src/core/exec.ts";
+import { execCommand } from "../src/core/execution/exec.ts";
 
 vi.mock("node:child_process", async (importOriginal) => ({
 	...(await importOriginal<typeof ChildProcessModule>()),

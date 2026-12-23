@@ -1,6 +1,6 @@
 # Sessões e persistência
 
-O [SessionManager](../../packages/coding-agent/src/core/session-manager.ts) grava entradas com ID e referência ao pai sob controle de AgentSession. A ordem física é a de gravação; o caminho de uma folha aos ancestrais define o ramo. A [troca de sessão](../../packages/coding-agent/src/core/agent-session-runtime.ts) encerra o trabalho anterior antes da substituição. O índice Go é uma projeção para consulta, não um segundo gravador da conversa.
+O [SessionManager](../../packages/coding-agent/src/core/session/session-manager.ts) grava entradas com ID e referência ao pai sob controle de AgentSession. A ordem física é a de gravação; o caminho de uma folha aos ancestrais define o ramo. A [troca de sessão](../../packages/coding-agent/src/core/session/agent-session-runtime.ts) encerra o trabalho anterior antes da substituição. O índice Go é uma projeção para consulta, não um segundo gravador da conversa.
 
 | Pergunta | Fonte correta | Limite |
 |---|---|---|

@@ -10,13 +10,13 @@ import {
 	type SimpleStreamOptions,
 } from "@earendil-works/pi-ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AuthStorage } from "../src/core/auth-storage.ts";
-import { CacheWarmer } from "../src/core/cache-warmer.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
 import type { ExtensionFactory } from "../src/core/extensions/types.ts";
-import { DefaultResourceLoader } from "../src/core/resource-loader.ts";
+import { CacheWarmer } from "../src/core/models/cache-warmer.ts";
+import { DefaultResourceLoader } from "../src/core/resources/resource-loader.ts";
 import { createAgentSession } from "../src/core/sdk.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
-import { type Settings, SettingsManager } from "../src/core/settings-manager.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
+import { type Settings, SettingsManager } from "../src/core/settings/settings-manager.ts";
 import { createModelRegistry, getModelRuntime } from "./model-runtime-test-utils.ts";
 
 describe("createAgentSession stream options", () => {

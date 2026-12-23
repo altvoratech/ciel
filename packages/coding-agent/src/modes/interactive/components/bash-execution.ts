@@ -3,7 +3,7 @@
  */
 
 import { Container, Loader, Spacer, Text, type TUI } from "@earendil-works/pi-tui";
-import { bashTruncationNote } from "../../../core/messages.ts";
+import { bashTruncationNote } from "../../../core/session/messages.ts";
 import {
 	DEFAULT_MAX_BYTES,
 	DEFAULT_MAX_LINES,

@@ -10,7 +10,7 @@ O modelo pode ignorar orientações. Ao mesmo tempo, negar operações apenas po
 
 O Guardian orienta a próxima inferência e a política Go classifica chamadas. O bloqueio não depende da adesão ao prompt. Essa interpretação vem do fluxo atual, não de uma rejeição formal do SkillGate. Obrigações verificáveis permanecem proposta.
 
-**Evidência:** [Governança](../arquitetura/governanca.md), [Guardian](../../packages/coding-agent/src/core/guardian.ts); 008:5486.
+**Evidência:** [Governança](../arquitetura/governanca.md), [Guardian](../../packages/coding-agent/src/core/governance/guardian.ts); 008:5486.
 
 ## Verificação e limite
 

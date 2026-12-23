@@ -6,8 +6,8 @@ import { type Component, Container, type Focusable, type OverlayHandle, type TUI
 import { TuiMainScreen } from "../../tui/src/tui-main-screen.ts";
 import { VirtualTerminal } from "../../tui/test/virtual-terminal.ts";
 import type { AutocompleteProviderFactory } from "../src/core/extensions/types.ts";
-import type { QuietStartup } from "../src/core/settings-manager.ts";
-import type { SourceInfo } from "../src/core/source-info.ts";
+import type { SourceInfo } from "../src/core/resources/source-info.ts";
+import type { QuietStartup } from "../src/core/settings/settings-manager.ts";
 import { withBuiltInRenderers } from "../src/core/tools/renderers/index.ts";
 import type { AuthSelectorProvider } from "../src/modes/interactive/components/oauth-selector.ts";
 import { ToolExecutionComponent } from "../src/modes/interactive/components/tool-execution.ts";

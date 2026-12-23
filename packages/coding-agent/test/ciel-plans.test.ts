@@ -15,7 +15,7 @@ import {
 	resolveSavedPlan,
 	savePlan,
 	transformPlanMarkdown,
-} from "../src/core/ciel-plans.ts";
+} from "../src/core/session/modes/ciel-plans.ts";
 
 const plan = `# Organização da TUI
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { renderEnvironment, systemLanguage } from "../src/core/environment.ts";
-import { buildSystemPrompt } from "../src/core/system-prompt.ts";
+import { renderEnvironment, systemLanguage } from "../src/core/prompts/environment.ts";
+import { buildSystemPrompt } from "../src/core/prompts/system-prompt.ts";
 
 describe("systemLanguage", () => {
 	it.each([

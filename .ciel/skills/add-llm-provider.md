@@ -46,7 +46,7 @@ Most providers reuse an existing API such as `openai-completions`; skip this ste
 
 ## 6. Coding Agent (`packages/coding-agent/`)
 
-- `src/core/model-resolver.ts`: add default model ID to `defaultModelPerProvider`.
+- `src/core/models/model-resolver.ts`: add default model ID to `defaultModelPerProvider`.
 - `src/cli/args.ts`: add env var documentation.
 - `docs/providers.md`: add setup instructions, env var, and `auth.json` key.
 

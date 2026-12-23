@@ -12,19 +12,19 @@ import {
 } from "@earendil-works/pi-ai";
 import type { KeyId } from "@earendil-works/pi-tui";
 import { type Theme, theme } from "../../modes/interactive/theme/theme.ts";
-import type { CacheWarmingAction } from "../cache-warmer.ts";
-import type { ResourceDiagnostic } from "../diagnostics.ts";
-import type { KeybindingsConfig } from "../keybindings.ts";
-import type { ModelRegistry } from "../model-registry.ts";
-import type { ScopedModel } from "../model-resolver.ts";
-import type { SessionManager } from "../session-manager.ts";
+import type { CacheWarmingAction } from "../models/cache-warmer.ts";
+import type { ModelRegistry } from "../models/model-registry.ts";
+import type { ScopedModel } from "../models/model-resolver.ts";
+import type { VirtualModelDefinition } from "../models/virtual-models.ts";
 import {
 	type BuildSystemPromptOptions,
 	buildSystemPrompt,
 	type NormalizedBuildSystemPromptOptions,
 	normalizeBuildSystemPromptOptions,
-} from "../system-prompt.ts";
-import type { VirtualModelDefinition } from "../virtual-models.ts";
+} from "../prompts/system-prompt.ts";
+import type { ResourceDiagnostic } from "../resources/diagnostics.ts";
+import type { SessionManager } from "../session/session-manager.ts";
+import type { KeybindingsConfig } from "../terminal/keybindings.ts";
 import type {
 	AgentBeforeSettleEvent,
 	BeforeAgentStartCustomEvent,

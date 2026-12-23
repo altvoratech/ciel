@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { KEYBINDINGS, KeybindingsManager, useWindowsKeybindings } from "../src/core/keybindings.ts";
+import { KEYBINDINGS, KeybindingsManager, useWindowsKeybindings } from "../src/core/terminal/keybindings.ts";
 
 // WSL detection itself is covered by wsl.test.ts; here it is stubbed so the results do not depend on the host.
 const mocks = vi.hoisted(() => ({ isWSL: vi.fn<(platform?: NodeJS.Platform, env?: NodeJS.ProcessEnv) => boolean>() }));
@@ -39,7 +39,7 @@ describe("Windows keybinding defaults", () => {
 		mocks.isWSL.mockReturnValue(true);
 		vi.resetModules();
 		try {
-			const { KEYBINDINGS: wslKeybindings } = await import("../src/core/keybindings.ts");
+			const { KEYBINDINGS: wslKeybindings } = await import("../src/core/terminal/keybindings.ts");
 			expect(wslKeybindings["app.clipboard.pasteImage"].defaultKeys).toEqual(["alt+v", "ctrl+v"]);
 		} finally {
 			vi.resetModules();

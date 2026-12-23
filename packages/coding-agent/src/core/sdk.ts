@@ -4,29 +4,30 @@ import type { ModelsSimpleStreamOptions } from "@earendil-works/pi-ai";
 import { clampThinkingLevel, type Message, type Model, streamSimple } from "@earendil-works/pi-ai/compat";
 import { getAgentDir } from "../config.ts";
 import { resolvePath } from "../utils/paths.ts";
-import { AgentSession, markRuntimeStreamFunction } from "./agent-session.ts";
-import { formatNoModelsAvailableMessage } from "./auth-guidance.ts";
-import { CacheWarmer } from "./cache-warmer.ts";
-import { createDelegate } from "./ciel-delegate.ts";
-import { getClientIdentity } from "./client-identity.ts";
-import { DEFAULT_THINKING_LEVEL } from "./defaults.ts";
+import { formatNoModelsAvailableMessage } from "./auth/auth-guidance.ts";
+import { getClientIdentity } from "./auth/client-identity.ts";
+import { createDelegate } from "./delegation/ciel-delegate.ts";
+import { createSubagent } from "./delegation/subagent.ts";
+import { time } from "./diagnostics/timings.ts";
 import type { ExtensionRunner, LoadExtensionsResult, SessionStartEvent, ToolDefinition } from "./extensions/index.ts";
-import { createToolNameMatcher } from "./mcp-servers.ts";
-import { convertToLlm } from "./messages.ts";
-import { findInitialModel } from "./model-resolver.ts";
-import { ModelRuntime } from "./model-runtime.ts";
-import type { ResourceLoader } from "./resource-loader.ts";
-import { DefaultResourceLoader } from "./resource-loader.ts";
-import { getDefaultSessionDir, SessionManager } from "./session-manager.ts";
+import { createToolNameMatcher } from "./mcp/mcp-servers.ts";
+import { CacheWarmer } from "./models/cache-warmer.ts";
+import { DEFAULT_THINKING_LEVEL } from "./models/defaults.ts";
+import { findInitialModel } from "./models/model-resolver.ts";
+import { ModelRuntime } from "./models/model-runtime.ts";
+import { getBranchSelection } from "./models/virtual-models.ts";
+import type { ResourceLoader } from "./resources/resource-loader.ts";
+import { DefaultResourceLoader } from "./resources/resource-loader.ts";
+import { AgentSession, markRuntimeStreamFunction } from "./session/agent-session.ts";
+import { convertToLlm } from "./session/messages.ts";
+import { getDefaultSessionDir, SessionManager } from "./session/session-manager.ts";
 import {
 	applyToolModifiers,
 	DEFAULT_TOOL_NAMES,
 	getToolListError,
 	isToolModifier,
 	SettingsManager,
-} from "./settings-manager.ts";
-import { createSubagent } from "./subagent.ts";
-import { time } from "./timings.ts";
+} from "./settings/settings-manager.ts";
 import {
 	createBashTool,
 	createCodingTools,
@@ -40,7 +41,6 @@ import {
 	createWriteTool,
 	withFileMutationQueue,
 } from "./tools/index.ts";
-import { getBranchSelection } from "./virtual-models.ts";
 
 // Preserve the pre-0.81 fallback for extensions that construct Agent instances
 // or invoke low-level agent loops without supplying streamFn. Agent core remains
@@ -119,7 +119,6 @@ export interface CreateAgentSessionResult {
 
 // Re-exports
 
-export * from "./agent-session-runtime.ts";
 export type {
 	ExtensionAPI,
 	ExtensionCommandContext,
@@ -130,8 +129,9 @@ export type {
 	SlashCommandSource,
 	ToolDefinition,
 } from "./extensions/index.ts";
-export type { PromptTemplate } from "./prompt-templates.ts";
-export type { Skill } from "./skills.ts";
+export type { PromptTemplate } from "./prompts/prompt-templates.ts";
+export type { Skill } from "./resources/skills.ts";
+export * from "./session/agent-session-runtime.ts";
 export type { Tool } from "./tools/index.ts";
 
 export {

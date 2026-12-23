@@ -9,9 +9,9 @@ import {
 } from "@earendil-works/pi-ai";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CONFIG_DIR_NAME, ENV_AGENT_DIR } from "../../src/config.ts";
-import type { AgentSession } from "../../src/core/agent-session.ts";
 import { createAgentSession } from "../../src/core/sdk.ts";
-import { SessionManager } from "../../src/core/session-manager.ts";
+import type { AgentSession } from "../../src/core/session/agent-session.ts";
+import { SessionManager } from "../../src/core/session/session-manager.ts";
 import { createHarness, createTestUiContext, getMessageText, type Harness } from "./harness.ts";
 
 let h: Harness;

@@ -28,7 +28,7 @@ Query the project map before searching text or drawing a map by hand. It follows
 | How are two files connected? | `trace` |
 | Which documents must I update? | `docs` |
 
-In an agent without `ciel_map`, run `project-map scan .` at the root and then `project-map impact <file>`. The map is static: it misses calls from shell, `package.json`, Makefile and CI, and dynamic uses. Before removing a file, also run `git grep` for its name.
+In an agent without `ciel_map`, run `project-map scan .` at the root and then `project-map impact <file>`. The map is static: it misses calls from shell, `package.json` and CI, and dynamic uses. Before removing a file, also run `git grep` for its name.
 
 ## Protocols
 
@@ -91,9 +91,10 @@ Who starts each process and who decides: [protocols and data owners](docs/arquit
 
 - After code changes (not docs), and before every commit: `npm run check` at the repository root (full output, no tail). It runs Biome with --write, incremental TypeScript and the repository checks. Fix all findings before committing. Tests are separate.
 - Vitest files in coding-agent share worker processes. Leave nothing behind: use `vi.stubEnv`, `vi.stubGlobal` and `vi.spyOn`, never assign `process.env`. Read [the worker rules](docs/testes.md#workers-do-vitest) before writing a mock, a support module or a test that depends on module state.
-- Builds and tests use only the pinned versions: `make` fetches the exact Go and Rust, and refuses another Node or npm and npm modules that differ from the lockfile ([pinned versions](docs/testes.md#versões-fixadas)). Fix the machine with the command shown; never change a pin or the check to get past it.
-- Run `make ciel` for a first build; `make ciel-offline` reuses local catalogs. `npm run build:offline` updates TypeScript only. `./scripts/ciel-dev.sh` runs the TypeScript sources and first rebuilds the changed Go and Rust binaries (`make build-executor`; a no-op takes under a second); a compile error stops it. Outside it (tests, smoke runs with `CIEL_EXECUTOR=rust`), rebuild with `make build-executor` after changes to Go code (`go/cmd`, `go/internal`) or `rust/crates`, and bundles still need `make ciel-offline`. Use `make check` for Go formatting, vet and the root checks.
-- After identity, authentication, packaging or session changes, rebuild (`make ciel-offline`) and run `CIEL_EXECUTOR=rust node scripts/ciel-smoke.mjs bin/ciel` from the repository root. The script uses a local model fixture and a clean environment, and tests the bundle, not the source. Without the binary argument it skips every Go CLI check.
+- Builds and tests use only the pinned versions: `scripts/tasks.mjs` fetches the exact Go and Rust, and refuses another Node or npm and npm modules that differ from the lockfile ([pinned versions](docs/testes.md#versões-fixadas)). Fix the machine with the command shown; never change a pin or the check to get past it.
+- Builds, checks and tests are npm scripts; `scripts/tasks.mjs` holds their order and prerequisites. Add a task there and a script of the same name in `package.json`. Several at once: `node scripts/tasks.mjs test:go test:rust`.
+- Run `npm run build` for a first build; `npm run build:offline` reuses local catalogs. `npm run build:ts` updates TypeScript only. `./scripts/ciel-dev.sh` runs the TypeScript sources and first rebuilds the changed Go and Rust binaries (`npm run build:native`; a no-op takes under a second); a compile error stops it. Outside it (tests, smoke runs with `CIEL_EXECUTOR=rust`), rebuild with `npm run build:native` after changes to Go code (`go/cmd`, `go/internal`) or `rust/crates`, and bundles still need `npm run build:offline`. Use `npm run check:go` for Go formatting and vet.
+- After identity, authentication, packaging or session changes, rebuild (`npm run build:offline`) and run `CIEL_EXECUTOR=rust node scripts/ciel-smoke.mjs bin/ciel` from the repository root. The script uses a local model fixture and a clean environment, and tests the bundle, not the source. Without the binary argument it skips every Go CLI check.
 - Never run `npm test` unless requested by the user.
 - `./test.sh` needs `rg` (ripgrep) and `fd` on `PATH`. Its isolated home has no tools and coding-agent tests run offline. If Ciel already installed both, run `PATH="$PATH:$HOME/.ciel/agent/bin" ./test.sh`.
 - Never run the full vitest suite directly: it includes e2e tests that activate when endpoint/auth env vars are present. For all non-e2e tests, run `./test.sh` from the repo root. It runs workspace and script tests. Otherwise run specific tests from the package root:
@@ -112,7 +113,7 @@ Who starts each process and who decides: [protocols and data owners](docs/arquit
 - Hydrate/update locally with `npm install --ignore-scripts`; clean/CI-style with `npm ci --ignore-scripts`. Don't run lifecycle scripts unless the user asks.
 - If dep metadata changes, refresh `package-lock.json` with `npm install --package-lock-only --ignore-scripts`.
 - If `packages/coding-agent/install-lock/` needs regen, run `node scripts/generate-coding-agent-install-lock.mjs` (verify with `--check` or `npm run check`). New deps with lifecycle scripts require review and an explicit allowlist entry in that script; never add one silently.
-- Git hooks live in `.husky/` (tracked). In the main checkout, `npm install` (`prepare`), `npm run build` and the `make` build targets set `core.hooksPath` to `.husky` if unset (`scripts/git-hooks.mjs`). Linked worktrees share this setting and never change it during setup. To enable the hooks for one commit without changing shared config, use `git -c core.hooksPath=.husky commit`.
+- Git hooks live in `.husky/` (tracked). In the main checkout, `npm install` (`prepare`), `npm run build`, `build:offline` and `build:native` set `core.hooksPath` to `.husky` if unset (`scripts/git-hooks.mjs`). Linked worktrees share this setting and never change it during setup. To enable the hooks for one commit without changing shared config, use `git -c core.hooksPath=.husky commit`.
 - Pre-commit blocks lockfile commits unless `PI_ALLOW_LOCKFILE_CHANGE=1`. Don't bypass unless the user wants the lockfile change committed.
 
 ## Git
@@ -188,7 +189,7 @@ Attribution:
 
 Ciel is built on Pi, whose source lives in `packages/`. Nothing from `@earendil-works/*` comes from npm. [Why each package stays](docs/arquitetura/runtime-pi.md#pacotes-herdados).
 
-- `earendil-works/pi` (remote `upstream`) is a read-only sync source. Bring selected commits with `git cherry-pick -x`, as described in [Sincronizar com o Pi](docs/ciel.md#sincronizar-com-o-pi). Do not merge it whole. A cherry-pick skips the commit hooks: run `make docs-guard ARGS="range origin/main..HEAD"` before pushing.
+- `earendil-works/pi` (remote `upstream`) is a read-only sync source. Bring selected commits with `git cherry-pick -x`, as described in [Sincronizar com o Pi](docs/ciel.md#sincronizar-com-o-pi). Do not merge it whole. A cherry-pick skips the commit hooks: run `npm run docs-guard range origin/main..HEAD` before pushing.
 - Keep `@earendil-works/*` workspace imports and the `pi` extension manifest format: renaming them makes every sync conflict.
 - Extend Pi's TUI, agent loop, providers and SDK instead of writing a second one ([ADR-001](docs/decisoes/001-pi-como-base.md)).
 

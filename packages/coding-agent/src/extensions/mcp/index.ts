@@ -47,7 +47,7 @@ import type {
 	ToolDefinition,
 	ToolNamespace,
 } from "../../core/extensions/types.ts";
-import type { ModelRegistry } from "../../core/model-registry.ts";
+import type { ModelRegistry } from "../../core/models/model-registry.ts";
 import { sliceHead } from "../../core/tools/truncate.ts";
 import { openBrowser } from "../../utils/open-browser.ts";
 import { CODEMODE_TOOL_NAME } from "../codemode/tool.ts";

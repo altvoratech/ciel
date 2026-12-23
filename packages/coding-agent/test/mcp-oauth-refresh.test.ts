@@ -11,7 +11,7 @@ import {
 } from "@earendil-works/pi-mcp/oauth";
 import { afterEach, describe, expect, it } from "vitest";
 import { APP_NAME } from "../src/config.ts";
-import { InMemoryAuthStorageBackend } from "../src/core/auth-storage.ts";
+import { InMemoryAuthStorageBackend } from "../src/core/auth/auth-storage.ts";
 import {
 	createMcpAuthProvider,
 	McpOAuthCredentialStore,

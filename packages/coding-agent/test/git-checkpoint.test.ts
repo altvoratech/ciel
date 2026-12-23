@@ -17,9 +17,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ENV_AGENT_DIR } from "../src/config.ts";
-import type { Executor } from "../src/core/executor.ts";
-import { type CheckpointFiles, GitCheckpoints } from "../src/core/git-checkpoint.ts";
-import { createGitRunner, GitBlockedError } from "../src/core/git-runner.ts";
+import type { Executor } from "../src/core/execution/executor.ts";
+import { type CheckpointFiles, GitCheckpoints } from "../src/core/git/git-checkpoint.ts";
+import { createGitRunner, GitBlockedError } from "../src/core/git/git-runner.ts";
 import { createTestUiContext } from "./suite/harness.ts";
 
 let cwd: string;

@@ -306,7 +306,7 @@ try {
 	assert.equal(await run([...args, "--no-session", "/analise"]), "Modo Ciel: Análise");
 	assert.equal(await run([...args, "--no-session", "/plan"]), "Modo Ciel: Planejamento");
 	assert.equal(await run([...args, "--no-session", "/build"]), "Modo Ciel: Implementação");
-	assert.equal(await run([...args, "--continue", "/tarefas"]), "No tasks on this branch.");
+	assert.equal(await run([...args, "--continue", "/tarefas"]), "Nenhuma tarefa neste ramo.");
 	assert.equal(requests.length, beforeModes);
 	console.log("Ciel: direct /analise, /plan and /build print the target mode and /tarefas lists the branch tasks.");
 	const bashArgs = ["--model", "fixture/local", "--tools", "read,bash", "--no-extensions", "--no-session", "-p"];

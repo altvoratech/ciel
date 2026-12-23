@@ -21,7 +21,7 @@ func TestInventoryLosesDaemon(t *testing.T) {
 		bin += ".exe"
 	}
 	if _, err := os.Stat(bin); os.IsNotExist(err) {
-		t.Skip("requires make build-executor")
+		t.Skip("requires npm run build:native")
 	}
 	root := t.TempDir()
 	for _, name := range []string{"src", "dist", ".git"} {

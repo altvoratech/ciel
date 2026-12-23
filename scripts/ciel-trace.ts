@@ -20,8 +20,11 @@ import {
 	formatTraceRecord,
 	type RunTraceRecord,
 	type TraceContent,
-} from "../packages/coding-agent/src/core/run-trace.ts";
-import { findMostRecentSession, getDefaultSessionDir } from "../packages/coding-agent/src/core/session-manager.ts";
+} from "../packages/coding-agent/src/core/diagnostics/run-trace.ts";
+import {
+	findMostRecentSession,
+	getDefaultSessionDir,
+} from "../packages/coding-agent/src/core/session/session-manager.ts";
 
 const { values, positionals } = parseArgs({
 	allowPositionals: true,

@@ -7,12 +7,12 @@
 
 import type { AgentMessage, ThinkingLevel } from "@earendil-works/pi-agent-core";
 import type { ImageContent, Model } from "@earendil-works/pi-ai";
-import type { PromptDisposition, QueuedInputDisposition, SessionStats } from "../../core/agent-session.ts";
-import type { BashResult } from "../../core/bash-executor.ts";
-import type { CielMode } from "../../core/ciel-mode.ts";
 import type { CompactionResult } from "../../core/compaction/index.ts";
-import type { SessionEntry, SessionTreeNode } from "../../core/session-manager.ts";
-import type { SourceInfo } from "../../core/source-info.ts";
+import type { BashResult } from "../../core/execution/bash-executor.ts";
+import type { SourceInfo } from "../../core/resources/source-info.ts";
+import type { PromptDisposition, QueuedInputDisposition, SessionStats } from "../../core/session/agent-session.ts";
+import type { CielMode } from "../../core/session/modes/ciel-mode.ts";
+import type { SessionEntry, SessionTreeNode } from "../../core/session/session-manager.ts";
 
 // ============================================================================
 // RPC Commands (stdin)

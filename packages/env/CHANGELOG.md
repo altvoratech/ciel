@@ -21,7 +21,7 @@ The HTTP, Radius, terminal and Pi platform layout entries below describe upstrea
 - `piFoldersOn` puts the config family folder on Windows in `<home>\.config\pi`, as on macOS (`docs/paths.md`).
 - The folders below Pi's family folders are lower case on every system: `Pi/env` and `Pi/tools` on macOS, `Pi\env`, `Pi\tools`, `Pi\logs` and `Pi\cache` on Windows, as on Linux (`docs/paths.md`). macOS's and Windows' file systems ignore case by default, so existing folders keep working.
 
-- Ciel's `make build-executor` now places the release binary in `.artifacts/pi-env` at the repository root instead of `packages/env/daemon/target/debug/pi-env`. Protocol tests can override it with `PI_ENV_DAEMON`.
+- Ciel's `npm run build:native` now places the release binary in `bin/pi-env` at the repository root instead of `packages/env/daemon/target/debug/pi-env`. Protocol tests can override it with `PI_ENV_DAEMON`.
 
 ### Fixed
 

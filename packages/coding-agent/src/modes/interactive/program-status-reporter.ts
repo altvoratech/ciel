@@ -1,6 +1,6 @@
 import type { ProgramStatus, Terminal } from "@earendil-works/pi-tui";
 import { APP_NAME } from "../../config.ts";
-import type { AgentSessionEvent } from "../../core/agent-session.ts";
+import type { AgentSessionEvent } from "../../core/session/agent-session.ts";
 import { LiveRun } from "./live-run.ts";
 
 export type BlockedStatus = { kind: NonNullable<ProgramStatus["kind"]>; message: string };

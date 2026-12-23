@@ -6,5 +6,4 @@ printf '%s\n' "$refs" | grep -qvE '^(\(delete\) .*)?$' || exit 0
 printf '%s\n' "$refs" | go -C go run ./cmd/ciel-docguard pre-push
 # Git exports variables such as GIT_DIR, and tests that create repositories would use this one instead.
 unset $(git rev-parse --local-env-vars)
-make toolchain-fresh check build-executor test-go
-npm run test:scripts
+npm run verify:push

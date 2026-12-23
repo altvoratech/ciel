@@ -12,7 +12,11 @@ import {
 } from "@earendil-works/pi-ai";
 import { getBuiltinModel } from "@earendil-works/pi-ai/providers/all";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AuthStorage } from "../src/core/auth-storage.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
+import { createEventBus } from "../src/core/extensions/event-bus.ts";
+import { createExtensionRuntime, loadExtensionFromFactory } from "../src/core/extensions/loader.ts";
+import { ExtensionRunner } from "../src/core/extensions/runner.ts";
+import type { ExtensionFactory } from "../src/core/extensions/types.ts";
 import {
 	CacheWarmer,
 	type CacheWarmingAction,
@@ -21,13 +25,9 @@ import {
 	type CacheWarmRequest,
 	formatCacheWarmingStatus,
 	formatCacheWarmingUsage,
-} from "../src/core/cache-warmer.ts";
-import { createEventBus } from "../src/core/event-bus.ts";
-import { createExtensionRuntime, loadExtensionFromFactory } from "../src/core/extensions/loader.ts";
-import { ExtensionRunner } from "../src/core/extensions/runner.ts";
-import type { ExtensionFactory } from "../src/core/extensions/types.ts";
-import { type SessionEntry, SessionManager, type UsageEntry } from "../src/core/session-manager.ts";
-import type { CacheWarmingMode } from "../src/core/settings-manager.ts";
+} from "../src/core/models/cache-warmer.ts";
+import { type SessionEntry, SessionManager, type UsageEntry } from "../src/core/session/session-manager.ts";
+import type { CacheWarmingMode } from "../src/core/settings/settings-manager.ts";
 import { createInMemoryModelRegistry } from "./model-runtime-test-utils.ts";
 
 const adaptiveModel: Model<Api> = {

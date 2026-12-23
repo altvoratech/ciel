@@ -3,9 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall, getCurrentSystemMessage, getCurrentTools } from "@earendil-works/pi-ai";
 import { afterEach, expect, it, vi } from "vitest";
-import { modeEntry, modeLabels } from "../../src/core/ciel-mode.ts";
-import { Executor } from "../../src/core/executor.ts";
-import { SessionManager } from "../../src/core/session-manager.ts";
+import { Executor } from "../../src/core/execution/executor.ts";
+import { modeEntry, modeLabels } from "../../src/core/session/modes/ciel-mode.ts";
+import { SessionManager } from "../../src/core/session/session-manager.ts";
 import { InteractiveMode } from "../../src/modes/interactive/interactive-mode.ts";
 import { createHarness, createTestUiContext, getUserTexts, type Harness } from "./harness.ts";
 

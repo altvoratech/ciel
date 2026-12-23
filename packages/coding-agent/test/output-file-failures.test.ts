@@ -51,8 +51,8 @@ vi.mock("node:fs", async (importOriginal) => {
 	};
 });
 
-import { executeBashWithOperations } from "../src/core/bash-executor.ts";
-import { type BashExecutionMessage, bashExecutionToText } from "../src/core/messages.ts";
+import { executeBashWithOperations } from "../src/core/execution/bash-executor.ts";
+import { type BashExecutionMessage, bashExecutionToText } from "../src/core/session/messages.ts";
 import {
 	type BashOperations,
 	type BashToolDetails,

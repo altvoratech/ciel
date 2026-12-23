@@ -51,9 +51,9 @@ completo. O provedor Google via `GEMINI_API_KEY` é independente.
 
 ## Atualização
 
-Atualize o checkout do Ciel e execute `npm ci --ignore-scripts`, `npm run build`
-e `make build` na raiz. Se usa o mapa ou o executor nativo, substitua o último
-comando por `make build-executor`. Reabra `ciel` para carregar a nova versão.
+Atualize o checkout do Ciel e execute `npm ci --ignore-scripts` e
+`npm run build` na raiz. O build inclui a CLI Go, o mapa e o executor nativo.
+Reabra `ciel` para carregar a nova versão.
 
 Sem `CIEL_VERSION_URL`, não há consulta de versão e `ciel update --self`
 mostra as instruções de atualização. `ciel update --extensions` e

@@ -8,7 +8,7 @@ import { createReadToolDefinition } from "../packages/coding-agent/dist/core/too
 import { DEFAULT_MAX_BYTES } from "../packages/coding-agent/dist/core/tools/truncate.js";
 import { Connection } from "../packages/env/src/connection.ts";
 import { daemon } from "../packages/env/test/daemon.ts";
-import { Executor } from "../packages/coding-agent/dist/core/executor.js";
+import { Executor } from "../packages/coding-agent/dist/core/execution/executor.js";
 
 const cwd = mkdtempSync(join(tmpdir(), "ciel-read-"));
 const connection = new Connection({ command: [daemon] });

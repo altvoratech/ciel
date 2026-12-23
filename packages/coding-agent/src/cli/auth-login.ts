@@ -1,10 +1,10 @@
 import type { AuthInteraction, AuthPrompt, AuthType, Provider } from "@earendil-works/pi-ai";
 import { replaceControlCharacters } from "@earendil-works/pi-tui";
 import { APP_NAME, getAuthPath } from "../config.ts";
-import { CredentialSynchronizationError, type ModelRuntime } from "../core/model-runtime.ts";
-import { findMatchingProviders } from "../core/provider-matching.ts";
-import { RADIUS_PROVIDER_ID } from "../core/radius.ts";
-import { planRadiusMcpServer } from "../core/radius-mcp.ts";
+import { planRadiusMcpServer } from "../core/mcp/radius-mcp.ts";
+import { CredentialSynchronizationError, type ModelRuntime } from "../core/models/model-runtime.ts";
+import { findMatchingProviders } from "../core/models/providers/provider-matching.ts";
+import { RADIUS_PROVIDER_ID } from "../core/models/providers/radius.ts";
 import { addMcpServerConfig } from "../extensions/mcp/config.ts";
 import { displayUrl, webUrl } from "../utils/web-url.ts";
 

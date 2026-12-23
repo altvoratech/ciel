@@ -24,7 +24,8 @@ import type {
 	Usage,
 } from "@earendil-works/pi-ai/compat";
 import { completeSimple } from "@earendil-works/pi-ai/compat";
-import { convertToLlm } from "../messages.ts";
+import { combineUsage } from "../diagnostics/usage-totals.ts";
+import { convertToLlm } from "../session/messages.ts";
 import {
 	buildSessionProjection,
 	type CompactionEntry,
@@ -32,8 +33,7 @@ import {
 	type SessionEntry,
 	type SessionProjection,
 	sessionEntryToContextMessages,
-} from "../session-manager.ts";
-import { combineUsage } from "../usage-totals.ts";
+} from "../session/session-manager.ts";
 import {
 	computeFileLists,
 	createFileOps,

@@ -34,7 +34,7 @@ Referência dos comandos e recursos da CLI. Para instalar, comece pelos
 | Baixar o diálogo filtrado do ramo atual | `/digest` → abra o HTML e clique em **↓ Markdown** |
 | Listar as notas do projeto | `ciel memory list` |
 | Incluir uma nota no próximo pedido | `ciel prompt --memory <chave> "mensagem"` |
-| Fazer uma consulta sem salvar a conversa | `ciel prompt --no-session "Explique o Makefile"` |
+| Fazer uma consulta sem salvar a conversa | `ciel prompt --no-session "Explique o package.json"` |
 | Acompanhar eventos em JSONL | `ciel prompt --continue --json "Mostre os testes relevantes"` |
 | Consultar o modo do ramo | `/ciel modo status` |
 | Ligar ou desligar as instruções da família do modelo | `/ciel instrucoes on` ou `/ciel instrucoes off` |
@@ -49,7 +49,7 @@ Referência dos comandos e recursos da CLI. Para instalar, comece pelos
 | Exportar o plano para `plan/` do projeto | `/plano exportar` |
 | Listar e abrir planos salvos | `/planos` |
 | Revisar ou executar um plano | `/plano revisar` ou `/plano executar` |
-| Ver mudanças Git sem chamar o modelo | `/ciel mudancas` na raiz do projeto, após `make build-executor` |
+| Ver mudanças Git sem chamar o modelo | `/ciel mudancas` na raiz do projeto, após `npm run build:native` |
 | Ver TTFB, retries e travamentos do último run | `/ciel trace`, ou `npm run trace` no checkout |
 
 ## Acompanhar o trabalho no terminal
@@ -101,7 +101,7 @@ requisição fica em `<sessão>.trace.ndjson`, ao lado do arquivo da sessão.
 Para depurar, rode no mesmo diretório, em dois terminais:
 
 1. `npm run dev:trace` abre o Ciel a partir do código-fonte com captura e
-   telemetria. `make dev-trace` delega ao mesmo script.
+   telemetria.
 2. `npm run trace:live` mostra a sessão selecionada e acompanha os eventos.
    Pode iniciar primeiro: se não houver trace, aguarda a primeira execução.
    Havendo traces, abre o mais recentemente modificado. Enquanto o processo
@@ -147,13 +147,14 @@ quando disponível. Cada resposta final também recebe no transcript uma linha
 com duração, tokens, chamadas, erros e custo do pedido, inclusive ao retomar a
 sessão. Os totais de tokens e custo acumulam a sessão inteira.
 
-Em trabalhos com várias etapas, o modelo pode usar `tasklist`. O terminal
-mostra o histórico em árvore na conversa e um painel compacto acima do editor
-com as tarefas abertas, o andamento e o progresso. O painel fica oculto quando
-todas as tarefas terminam; o histórico permanece acessível. Use `/tarefas`
-para ver a lista completa, inclusive as bloqueadas, numa sobreposição rolável
-(setas e PageUp/PageDown). Cada ramo recupera a própria lista com `/tree` e
-`--continue`.
+Em trabalhos com várias etapas, `tasklist` mostra o progresso acima do editor.
+Cada tarefa tem um número, como `#3`. A conversa resume a atualização; **Ctrl+O**
+expande o resultado daquela chamada. O painel desaparece quando não há pendências.
+
+Use `/tarefas` para ver a lista atual do ramo, inclusive as concluídas. Navegue
+com as setas ou **PageUp/PageDown**. **Enter** mostra o motivo de um bloqueio e
+as tarefas das quais ele depende. **Esc** volta ou fecha. `/tree` e `--continue`
+recuperam a lista do ramo escolhido.
 
 Quando uma escolha depende de você, `ask_question` abre uma **Pergunta do modelo**.
 Escolha uma opção (cada uma pode trazer uma descrição), escreva outra resposta
@@ -162,6 +163,11 @@ num questionário com abas e uma revisão final. A resposta faz parte da convers
 Só o diálogo de aprovação autoriza uma operação.
 As duas ferramentas estão disponíveis na seleção padrão do terminal. Para
 desativá-las, use `ciel --tools -ask_question,-tasklist`.
+
+As extensões `question` e `todo` são independentes dessas duas ferramentas.
+`question` faz uma pergunta por vez no terminal. `/todos` mostra a lista simples
+de `todo`, não as etapas de `/tarefas`. Para desativar só essas extensões, inclua
+`"-builtin:question"` e `"-builtin:todo"` em [extensions](../packages/coding-agent/docs/settings.md).
 
 `codemode` também faz parte da seleção padrão. O modelo escreve um script que
 combina leituras e filtra resultados antes de devolvê-los; cada chamada do
@@ -238,8 +244,8 @@ grava em `plan/` no projeto. Salvar não chama o modelo nem inicia a execução.
 
 ## Mapa do projeto
 
-O `make ciel` dos primeiros passos já prepara o mapa. Se mudar o daemon Rust,
-rode `make build-executor` no checkout do Ciel.
+O `npm run build` dos primeiros passos já prepara o mapa. Se mudar o daemon Rust,
+rode `npm run build:native` no checkout do Ciel.
 Abra o Ciel na raiz do projeto e pergunte, por exemplo: “Quem depende de
 `src/parser.ts`? Mostre o caminho até os testes.” Nos três modos,
 o agente pode consultar `ciel_map` para localizar símbolos, seguir imports e
@@ -364,7 +370,7 @@ Cada diretório tem suas próprias notas, compartilhadas entre as conversas
 desse diretório. Para guardar uma decisão e usá-la em um pedido:
 
 ```sh
-printf '%s' 'Validar mudanças com make verify.' | ciel memory set testes
+printf '%s' 'Validar mudanças com npm run verify.' | ciel memory set testes
 ciel memory list
 ciel memory get testes
 ciel prompt --memory testes "Qual verificação devo executar?"
@@ -424,7 +430,7 @@ perguntam. Ao rodar um script com `bash arquivo.sh`, o Ciel lê o arquivo e
 mostra a linha que motivou a pergunta. Veja as [regras](ciel.md#evolução-por-componente).
 
 `ciel prompt` e `-p` podem reutilizar uma concessão válida, mas bloqueiam ações que ainda exigem aprovação. A política também
-vale com `--no-extensions`. Se o avaliador estiver ausente, rode `make build`
+vale com `--no-extensions`. Se o avaliador estiver ausente, rode `npm run build:native`
 na raiz do checkout. Consulte os [limites de confiança](../.github/SECURITY.md).
 
 ## Executor nativo experimental
@@ -433,7 +439,7 @@ Com [Rust e Cargo](testes.md) instalados, compile o executor e selecione as
 ferramentas que devem usá-lo:
 
 ```sh
-make build-executor
+npm run build:native
 CIEL_EXECUTOR=bash,grep,find ciel
 CIEL_EXECUTOR=rust ciel            # todas as oito ferramentas padrão disponíveis
 ```

@@ -10,8 +10,8 @@ import {
 } from "@earendil-works/pi-tui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { VirtualTerminal } from "../../tui/test/virtual-terminal.ts";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
-import type { FullscreenExitOutput, TuiMode } from "../src/core/settings-manager.ts";
+import type { FullscreenExitOutput, TuiMode } from "../src/core/settings/settings-manager.ts";
+import { KeybindingsManager } from "../src/core/terminal/keybindings.ts";
 import { createChatViewport } from "../src/modes/interactive/chat-viewport.ts";
 import {
 	BranchSummaryStatusIndicator,

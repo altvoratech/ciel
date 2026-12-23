@@ -280,7 +280,7 @@ resultados originais acessíveis, inclusive após retomada.
 - Preservar cursor, seleção e edição multilinha.
 
 **Arquivos:** `components/footer.ts`, `components/custom-editor.ts`, `live-run.ts`,
-`core/footer-data-provider.ts`, `packages/tui/src/components/editor.ts`.
+`core/terminal/footer-data-provider.ts`, `packages/tui/src/components/editor.ts`.
 
 **Aceite:** editor compacto e estável durante digitação, streaming e redimensionamento.
 
@@ -300,7 +300,7 @@ resultados originais acessíveis, inclusive após retomada.
 - Exibir orçamento e timeout quando registrados e preservar resultados parciais.
 - Recuperar a apresentação após `--continue`.
 
-**Referências:** `core/ciel-delegate.ts`, `core/tools/renderers/ciel-delegate.ts`.
+**Referências:** `core/delegation/ciel-delegate.ts`, `core/tools/renderers/ciel-delegate.ts`.
 
 **Aceite:** acompanhar investigações sem misturá-las às tarefas do plano principal.
 
@@ -321,7 +321,7 @@ resultados originais acessíveis, inclusive após retomada.
 - Respeitar `autocompleteMaxVisible` e preservar extensões, templates e mouse.
 
 **Arquivos:** `packages/tui/src/autocomplete.ts`,
-`components/select-list.ts`, `core/slash-commands.ts`.
+`components/select-list.ts`, `core/terminal/slash-commands.ts`.
 
 **Aceite:** digitar `/` apresenta um menu útil mesmo com centenas de skills.
 

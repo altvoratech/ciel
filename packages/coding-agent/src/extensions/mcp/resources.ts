@@ -28,7 +28,7 @@ import {
 	LIST_MCP_RESOURCE_TEMPLATES_TOOL,
 	LIST_MCP_RESOURCES_TOOL,
 	READ_MCP_RESOURCE_TOOL,
-} from "../../core/mcp-servers.ts";
+} from "../../core/mcp/mcp-servers.ts";
 import type { McpExposure } from "./config.ts";
 import { type McpToolDetails, saveToTempFile, toToolExposure } from "./tools.ts";
 

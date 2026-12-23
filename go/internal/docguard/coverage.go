@@ -14,7 +14,7 @@ import (
 )
 
 var (
-	codePath   = regexp.MustCompile(`^(?:(?:go/(?:cmd|internal)|rust/crates/[^/]+|scripts|\.husky|web/client)/|packages/[^/]+/(?:src|prompts)/|Makefile$)`)
+	codePath   = regexp.MustCompile(`^(?:(?:go/(?:cmd|internal)|rust/crates/[^/]+|scripts|\.husky|web/client)/|packages/[^/]+/(?:src|prompts)/)`)
 	promptPath = regexp.MustCompile(`^packages/[^/]+/prompts/`)
 	testPath   = regexp.MustCompile(`(?:^|/)(?:test|tests|testdata)/|_test\.go$|\.test\.[^/]+$`)
 	livingPath = regexp.MustCompile(`^(?:README\.md$|\.github/SECURITY\.md$|(?:contracts|docs)/|packages/[^/]+/(?:README\.md$|docs/))`)

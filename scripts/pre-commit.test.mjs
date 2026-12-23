@@ -9,8 +9,8 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const hooks = [".husky/pre-commit", ".husky/commit-msg", ".husky/pre-push"];
 
-/** A repository with the real hooks and one commit. Shell lines replace `npm` (`check`), `go` (`guard`) and `make`. */
-function repository(t, check, { guard = "exit 0", make = "exit 0" } = {}) {
+/** A repository with the real hooks and one commit. Shell lines replace `npm` and `go` (`guard`). */
+function repository(t, npm, { guard = "exit 0" } = {}) {
 	const cwd = mkdtempSync(join(tmpdir(), "ciel-pre-commit-"));
 	t.after(() => rmSync(cwd, { recursive: true, force: true }));
 	const bin = join(cwd, ".git", "test-bin");
@@ -31,7 +31,7 @@ function repository(t, check, { guard = "exit 0", make = "exit 0" } = {}) {
 	git("add", "--", ".");
 	git("commit", "--quiet", "-m", "base");
 	mkdirSync(bin);
-	for (const [name, lines] of Object.entries({ npm: check, go: guard, make })) {
+	for (const [name, lines] of Object.entries({ npm, go: guard })) {
 		writeFileSync(join(bin, name), `#!/bin/sh\n${lines}\n`);
 		chmodSync(join(bin, name), 0o755);
 	}
@@ -75,9 +75,8 @@ test("the guard receives the message file", (t) => {
 /** Records what a push runs: the refs that the guard reads, each command and the Git variables it inherits. */
 function pushing(t, options) {
 	const log = 'echo "$0 $* [$GIT_DIR]" | sed "s#.*/##" >> .git/log';
-	const repo = repository(t, log, {
+	const repo = repository(t, `${log}\n${options?.npm ?? "exit 0"}`, {
 		guard: `cat > .git/pushed\n${options?.guard ?? "exit 0"}`,
-		make: `${log}\n${options?.make ?? "exit 0"}`,
 	});
 	repo.git("init", "--quiet", "--bare", ".git/remote");
 	repo.git("remote", "add", "remote", ".git/remote");
@@ -90,14 +89,14 @@ test("a push runs the guard, the checks and the tests", (t) => {
 	const result = repo.push("HEAD:refs/heads/main");
 	assert.equal(result.status, 0, result.stderr);
 	assert.match(repo.read(".git/pushed"), /^HEAD [0-9a-f]{40} refs\/heads\/main 0{40}$/m);
-	assert.equal(repo.read(".git/log"), "make toolchain-fresh check build-executor test-go []\nnpm run test:scripts []\n");
+	assert.equal(repo.read(".git/log"), "npm run verify:push []\n");
 	// Deleting a branch sends no commit.
 	repo.write(".git/log", "");
 	assert.equal(repo.push("--delete", "main").status, 0);
 	assert.equal(repo.read(".git/log"), "");
 });
 
-for (const failing of ["guard", "make"]) {
+for (const failing of ["guard", "npm"]) {
 	test(`a failure of ${failing} stops the push`, (t) => {
 		const repo = pushing(t, { [failing]: "exit 1" });
 		assert.equal(repo.push("HEAD:refs/heads/main").status, 1);

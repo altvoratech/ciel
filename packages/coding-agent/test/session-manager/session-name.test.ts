@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { SessionManager } from "../../src/core/session-manager.ts";
+import { SessionManager } from "../../src/core/session/session-manager.ts";
 
 // #11567: the footer reads the session name on every frame; the lookup keeps its answer and walks only new entries.
 describe("SessionManager.getSessionName", () => {

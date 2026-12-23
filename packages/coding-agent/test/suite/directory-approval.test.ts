@@ -4,9 +4,9 @@ import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ENV_AGENT_DIR } from "../../src/config.ts";
-import { CielPreferences } from "../../src/core/ciel-mode.ts";
-import { Governance } from "../../src/core/governance.ts";
-import { SessionManager } from "../../src/core/session-manager.ts";
+import { Governance } from "../../src/core/governance/governance.ts";
+import { CielPreferences } from "../../src/core/session/modes/ciel-mode.ts";
+import { SessionManager } from "../../src/core/session/session-manager.ts";
 import { approvalAnswer } from "../../src/modes/rpc/rpc-mode.ts";
 import { createHarness, createTestUiContext, getToolResult } from "./harness.ts";
 

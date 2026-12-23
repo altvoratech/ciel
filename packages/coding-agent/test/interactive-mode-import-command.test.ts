@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { SessionImportFileNotFoundError } from "../src/core/agent-session-runtime.ts";
-import type { MissingSessionCwdChoice } from "../src/core/session-cwd.ts";
+import { SessionImportFileNotFoundError } from "../src/core/session/agent-session-runtime.ts";
+import type { MissingSessionCwdChoice } from "../src/core/session/session-cwd.ts";
 import { InteractiveMode } from "../src/modes/interactive/interactive-mode.ts";
 
 type PathCommand = "/export" | "/import";

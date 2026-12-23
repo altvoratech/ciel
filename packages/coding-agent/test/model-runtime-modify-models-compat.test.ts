@@ -10,9 +10,9 @@ import {
 	type Provider,
 } from "@earendil-works/pi-ai";
 import { describe, expect, it } from "vitest";
-import { AuthStorage } from "../src/core/auth-storage.ts";
-import { ModelRegistry } from "../src/core/model-registry.ts";
-import { ModelRuntime } from "../src/core/model-runtime.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
+import { ModelRegistry } from "../src/core/models/model-registry.ts";
+import { ModelRuntime } from "../src/core/models/model-runtime.ts";
 
 function model(id: string): Model<"openai-completions"> {
 	return {

@@ -33,7 +33,7 @@ async function applyTasks(
 	const binary = resolve(getPackageDir(), "../../bin/ciel-executor");
 	const output = await new Promise<string>((accept, reject) => {
 		const child = execFile(binary, ["--tasklist"], { signal, timeout: 5000 }, (error, stdout, stderr) => {
-			if (error) reject(new Error(stderr.trim() || `${error.message}. Run make build-executor.`, { cause: error }));
+			if (error) reject(new Error(stderr.trim() || `${error.message}. Run npm run build:native.`, { cause: error }));
 			else accept(stdout);
 		});
 		child.stdin?.on("error", reject);

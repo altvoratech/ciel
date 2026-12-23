@@ -120,9 +120,9 @@ test("stale or absent modules point at npm ci", (t) => {
 test("the review of the pins expires after 30 days, and a bad or future date counts as expired", () => {
 	assert.equal(reviewProblem("2026-12-21", "2026-12-21"), undefined);
 	assert.equal(reviewProblem("2026-12-21", "2027-01-20"), undefined);
-	assert.match(reviewProblem("2026-12-21", "2027-01-21"), /make toolchain-review/);
+	assert.match(reviewProblem("2026-12-21", "2027-01-21"), /npm run toolchain:review/);
 	for (const reviewed of ["2027-02-01", "ontem", undefined, "2026-12-1", "Dec 20 2026", "2026-12-20T10:00:00", "2026-11-31"]) {
-		assert.match(reviewProblem(reviewed, "2026-12-21"), /make toolchain-review/);
+		assert.match(reviewProblem(reviewed, "2026-12-21"), /npm run toolchain:review/);
 	}
 });
 
@@ -134,7 +134,7 @@ test("the push warns, without blocking, in the last week of the review", (t) => 
 	};
 	assert.deepEqual([fresh(20).status, fresh(20).stderr], [0, ""]);
 	assert.equal(fresh(25).status, 0);
-	assert.match(fresh(25).stderr, /aviso.*make toolchain-review/);
+	assert.match(fresh(25).stderr, /aviso.*npm run toolchain:review/);
 	assert.equal(fresh(32).status, 1);
 });
 

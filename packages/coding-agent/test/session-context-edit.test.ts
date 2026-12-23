@@ -5,7 +5,7 @@ import {
 	estimateProjectedContextTokens,
 	prepareCompaction,
 } from "../src/core/compaction/index.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
 
 function assistant(text: string): AssistantMessage {
 	return {

@@ -1,6 +1,6 @@
 import { type Static, Type } from "typebox";
 import { Compile } from "typebox/compile";
-import type { ReadonlySessionManager } from "../session-manager.ts";
+import type { ReadonlySessionManager } from "../session/session-manager.ts";
 
 export function singleLine(value: string): string {
 	const text = value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ").trim();

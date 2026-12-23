@@ -7,9 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createProjectTrustContext } from "../src/cli/project-trust.ts";
 import { showFirstTimeSetup, showStartupInput, showStartupSelector } from "../src/cli/startup-ui.ts";
 import { ENV_AGENT_DIR } from "../src/config.ts";
-import { resolveProjectTrusted } from "../src/core/project-trust.ts";
-import { SettingsManager } from "../src/core/settings-manager.ts";
-import { ProjectTrustStore } from "../src/core/trust-manager.ts";
+import { resolveProjectTrusted } from "../src/core/governance/project-trust.ts";
+import { ProjectTrustStore } from "../src/core/governance/trust-manager.ts";
+import { SettingsManager } from "../src/core/settings/settings-manager.ts";
 
 // Hoisted with vi.mock, which replaces the startup TUI's terminal.
 const { FakeTerminal } = vi.hoisted(() => {

@@ -2,9 +2,9 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { homedir } from "os";
 import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { DEFAULT_HTTP_IDLE_TIMEOUT_MS } from "../src/core/http-dispatcher.ts";
-import { SETTINGS_DEFAULTS } from "../src/core/settings-defaults.ts";
-import { type Settings, SettingsManager } from "../src/core/settings-manager.ts";
+import { DEFAULT_HTTP_IDLE_TIMEOUT_MS } from "../src/core/settings/http-dispatcher.ts";
+import { SETTINGS_DEFAULTS } from "../src/core/settings/settings-defaults.ts";
+import { type Settings, SettingsManager } from "../src/core/settings/settings-manager.ts";
 
 describe("SettingsManager", () => {
 	const testDir = join(process.cwd(), "test-settings-tmp");

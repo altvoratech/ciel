@@ -10,7 +10,7 @@ import {
 	RunTrace,
 	type RunTraceRecord,
 	thinkingMetrics,
-} from "../src/core/run-trace.ts";
+} from "../src/core/diagnostics/run-trace.ts";
 
 function setup(stallWarnMs = 0) {
 	const records: RunTraceRecord[] = [];

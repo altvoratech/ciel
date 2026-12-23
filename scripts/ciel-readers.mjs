@@ -1,4 +1,4 @@
-// Run after make ciel-offline. Add --tui to exercise a real terminal with tmux.
+// Run after npm run build:offline. Add --tui to exercise a real terminal with tmux.
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
 import { once } from "node:events";

@@ -1,7 +1,7 @@
 // Transient terminal progress. Keep counts, never streamed content, dialog titles or commands.
 import type { ProgramStatus } from "@earendil-works/pi-tui";
-import type { AgentSessionEvent } from "../../core/agent-session.ts";
-import { bashTimeoutSeconds } from "../../core/executor.ts";
+import { bashTimeoutSeconds } from "../../core/execution/executor.ts";
+import type { AgentSessionEvent } from "../../core/session/agent-session.ts";
 import { formatTokens } from "./components/footer.ts";
 
 interface ToolClock {

@@ -16,7 +16,7 @@ tmux send-keys -t pi-test Escape               # special keys (also C-o for ctrl
 tmux kill-session -t pi-test
 ```
 
-For a full smoke test, run `make ciel` first. Start tmux in a temporary project
+For a full smoke test, run `npm run build` first. Start tmux in a temporary project
 and launch the checkout's `bin/ciel --offline --no-extensions --model fixture/local`
 with a temporary `HOME` and `CIEL_CODING_AGENT_DIR` configured for a loopback model
 like the one in `scripts/ciel-smoke.mjs`. Submit a prompt and check the reply,

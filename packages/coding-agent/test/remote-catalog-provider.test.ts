@@ -16,7 +16,7 @@ import {
 	REMOTE_CATALOG_MODEL_TYPES,
 	withPersonalizedCatalog,
 	withRemoteCatalog,
-} from "../src/core/remote-catalog-provider.ts";
+} from "../src/core/models/providers/remote-catalog-provider.ts";
 
 const neverAbortedSignal = new AbortController().signal;
 

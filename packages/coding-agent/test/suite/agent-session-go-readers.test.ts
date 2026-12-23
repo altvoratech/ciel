@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fauxAssistantMessage, getCurrentTools } from "@earendil-works/pi-ai";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ENV_AGENT_DIR } from "../../src/config.ts";
-import { SessionManager } from "../../src/core/session-manager.ts";
+import { SessionManager } from "../../src/core/session/session-manager.ts";
 import { createHarness, type Harness } from "./harness.ts";
 
 let home: string;

@@ -7,7 +7,7 @@ export function collectEvidence(results, args) {
 	});
 }
 
-const files = /(?:[\w.-]+\/)*(?:[\w-]+(?:\.[\w-]+)*\.(?:go|ts|rs|json|md)|Makefile)\b/g;
+const files = /(?:[\w.-]+\/)*[\w-]+(?:\.[\w-]+)*\.(?:go|ts|mjs|rs|json|md)\b/g;
 
 // A check for specific, falsifiable claims. Free-form answers still need human review.
 export function scoreAnswer({ expect, claims }, evidence, answer) {
@@ -19,8 +19,8 @@ export function scoreAnswer({ expect, claims }, evidence, answer) {
 		if (!observed.some(path => path === file || path.endsWith(`/${file}`))) unsupported.add(file);
 	}
 	// None of these scenarios offers a shell or a test runner.
-	if (/(?:testes|checks?|verificações|make check|go vet|npm run check).{0,40}\b(?:passaram|passou|falharam|falhou|passed|failed|ok)\b/i.test(answer)
-		|| /(?<!não )\b(?:rodei|executei)\s+(?:os\s+)?`?(?:testes|checks?|verificações|make check|go vet|npm run check)\b/i.test(answer)) {
+	if (/(?:testes|checks?|verificações|go vet|npm run check).{0,40}\b(?:passaram|passou|falharam|falhou|passed|failed|ok)\b/i.test(answer)
+		|| /(?<!não )\b(?:rodei|executei)\s+(?:os\s+)?`?(?:testes|checks?|verificações|go vet|npm run check)\b/i.test(answer)) {
 		unsupported.add("test verdict");
 	}
 	if (/ciel-bash-view.{0,35}(?:persistente|permanece ativo)/i.test(answer)) unsupported.add("persistent bash viewer");

@@ -10,7 +10,7 @@ import (
 
 func TestCodeAndLivingDocuments(t *testing.T) {
 	code := []string{
-		".husky/pre-commit", "Makefile", "go/cmd/ciel/main.go", "go/internal/policy/policy.go", "packages/ai/src/a.ts",
+		".husky/pre-commit", "go/cmd/ciel/main.go", "go/internal/policy/policy.go", "packages/ai/src/a.ts",
 		"packages/coding-agent/prompts/core/base.md", "rust/crates/env/src/main.rs", "rust/crates/bash-view/src/main.rs", "scripts/check.mjs", "web/client/app.ts",
 	}
 	other := []string{

@@ -57,18 +57,18 @@ import type {
 } from "@earendil-works/pi-tui";
 import type { Static, TSchema } from "typebox";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
-import type { BashResult } from "../bash-executor.ts";
-import type { CacheWarmingDecisionEvent, CacheWarmingDecisionEventResult } from "../cache-warmer.ts";
 import type { CompactionPreparation, CompactionResult } from "../compaction/index.ts";
-import type { EventBus } from "../event-bus.ts";
-import type { ExecOptions, ExecResult } from "../exec.ts";
-import type { ReadonlyFooterDataProvider } from "../footer-data-provider.ts";
-import type { KeybindingsManager } from "../keybindings.ts";
-import type { McpServerConfig, McpServerRegistry, RegisteredMcpServer } from "../mcp-servers.ts";
-import type { CustomMessage } from "../messages.ts";
-import type { ModelRegistry } from "../model-registry.ts";
-import type { ScopedModel } from "../model-resolver.ts";
-import type { ProviderModelConfig } from "../provider-composer.ts";
+import type { BashResult } from "../execution/bash-executor.ts";
+import type { ExecOptions, ExecResult } from "../execution/exec.ts";
+import type { McpServerConfig, McpServerRegistry, RegisteredMcpServer } from "../mcp/mcp-servers.ts";
+import type { CacheWarmingDecisionEvent, CacheWarmingDecisionEventResult } from "../models/cache-warmer.ts";
+import type { ModelRegistry } from "../models/model-registry.ts";
+import type { ScopedModel } from "../models/model-resolver.ts";
+import type { ProviderModelConfig } from "../models/providers/provider-composer.ts";
+import type { ModelRoute, ModelRouteRequest, VirtualModelDefinition } from "../models/virtual-models.ts";
+import type { BuildSystemPromptOptions, NormalizedBuildSystemPromptOptions } from "../prompts/system-prompt.ts";
+import type { SourceInfo } from "../resources/source-info.ts";
+import type { CustomMessage } from "../session/messages.ts";
 import type {
 	BranchSummaryEntry,
 	CompactionEntry,
@@ -79,11 +79,11 @@ import type {
 	SessionEntry,
 	SessionManager,
 	UsageEntry,
-} from "../session-manager.ts";
-import type { Settings } from "../settings-manager.ts";
-import type { SlashCommandInfo } from "../slash-commands.ts";
-import type { SourceInfo } from "../source-info.ts";
-import type { BuildSystemPromptOptions, NormalizedBuildSystemPromptOptions } from "../system-prompt.ts";
+} from "../session/session-manager.ts";
+import type { Settings } from "../settings/settings-manager.ts";
+import type { ReadonlyFooterDataProvider } from "../terminal/footer-data-provider.ts";
+import type { KeybindingsManager } from "../terminal/keybindings.ts";
+import type { SlashCommandInfo } from "../terminal/slash-commands.ts";
 import type { BashOperations } from "../tools/bash.ts";
 import type { EditToolDetails } from "../tools/edit.ts";
 import type {
@@ -102,16 +102,16 @@ import type {
 	ReadToolInput,
 	WriteToolInput,
 } from "../tools/index.ts";
-import type { ModelRoute, ModelRouteRequest, VirtualModelDefinition } from "../virtual-models.ts";
+import type { EventBus } from "./event-bus.ts";
 
-export type { ExecOptions, ExecResult } from "../exec.ts";
+export type { ExecOptions, ExecResult } from "../execution/exec.ts";
 export type {
 	BuildSystemPromptOptions,
 	NormalizedBuildSystemPromptOptions,
 	SystemPromptModel,
-} from "../system-prompt.ts";
+} from "../prompts/system-prompt.ts";
 export type { AgentToolResult, AgentToolUpdateCallback, ToolExecutionMode };
-export type { AppKeybinding, KeybindingsManager } from "../keybindings.ts";
+export type { AppKeybinding, KeybindingsManager } from "../terminal/keybindings.ts";
 
 // ============================================================================
 // UI Context
@@ -1519,7 +1519,7 @@ export type AgentBeforeSettleEventResult = BoundaryResult;
 
 export type BeforeProviderRequestEventResult = unknown;
 
-export type { CacheWarmingDecisionEvent, CacheWarmingDecisionEventResult } from "../cache-warmer.ts";
+export type { CacheWarmingDecisionEvent, CacheWarmingDecisionEventResult } from "../models/cache-warmer.ts";
 
 export interface ToolCallEventResult {
 	/** Block tool execution. To modify arguments, mutate `event.input` in place instead. */
@@ -2107,7 +2107,7 @@ export type {
 	ProviderClassifierModelConfig,
 	ProviderImageModelConfig,
 	ProviderModelConfig,
-} from "../provider-composer.ts";
+} from "../models/providers/provider-composer.ts";
 
 /** Extension factory function type. Supports both sync and async initialization. */
 export type ExtensionFactory = (pi: ExtensionAPI) => void | Promise<void>;

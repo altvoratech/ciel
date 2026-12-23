@@ -7,7 +7,7 @@ import {
 	type AgentSessionServices,
 	type CreateAgentSessionRuntimeFactory,
 	createAgentSessionFromServices,
-} from "../../../src/core/agent-session-runtime.ts";
+} from "../../../src/core/session/agent-session-runtime.ts";
 import { createHarness } from "../harness.ts";
 
 describe("regression #8724: in-memory fork during an active tool turn", () => {
