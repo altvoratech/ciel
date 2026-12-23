@@ -4,8 +4,8 @@ set -eu
 cd "$(dirname "$0")/.."
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-mkdir -p "$stage/.artifacts" "$stage/packages/coding-agent"
-cp .artifacts/ciel-executor .artifacts/ciel-policy .artifacts/pi-env "$stage/.artifacts/"
+mkdir -p "$stage/bin" "$stage/packages/coding-agent"
+cp bin/ciel-executor bin/ciel-policy bin/pi-env "$stage/bin/"
 cp packages/coding-agent/package.json "$stage/packages/coding-agent/"
 cp "$(command -v node)" "$stage/node"
 node_modules/.bin/esbuild scripts/ciel-askpass.mjs --bundle --platform=node --format=esm \

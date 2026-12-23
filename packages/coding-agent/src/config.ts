@@ -449,15 +449,15 @@ export function getThemesDir(): string {
  * Get path to HTML export template directory (shipped with package)
  * - For Bun binary: export-html/ next to executable
  * - For Node.js (dist/): dist/core/export-html/
- * - For source (src/): src/core/export-html/
+ * - For source (src/): the assets embedded by the Go digest in the same checkout
  */
 export function getExportTemplateDir(): string {
 	if (isBunBinary) {
 		return join(getPackageDir(), "export-html");
 	}
 	const packageDir = getPackageDir();
-	const srcOrDist = existsSync(join(packageDir, "src")) ? "src" : "dist";
-	return join(packageDir, srcOrDist, "core", "export-html");
+	if (existsSync(join(packageDir, "src"))) return join(packageDir, "..", "..", "go", "internal", "exporthtml");
+	return join(packageDir, "dist", "core", "export-html");
 }
 
 /** Get path to package.json */

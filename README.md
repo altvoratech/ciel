@@ -46,11 +46,11 @@ git clone https://github.com/altvoratech/ciel.git
 cd ciel
 npm ci --ignore-scripts
 make ciel
-export PATH="$PWD/.artifacts:$PATH"
+export PATH="$PWD/bin:$PATH"
 ciel
 ```
 
-O `export` vale para o terminal atual. Para abrir direto da raiz, use `./.artifacts/ciel`.
+O `export` vale para o terminal atual. Para abrir direto da raiz, use `./bin/ciel`.
 
 Na primeira vez:
 
@@ -69,7 +69,7 @@ uma vez, na raiz do checkout:
 
 ```sh
 mkdir -p "$HOME/.local/bin"
-ln -s "$PWD/.artifacts/ciel" "$HOME/.local/bin/ciel"
+ln -s "$PWD/bin/ciel" "$HOME/.local/bin/ciel"
 ```
 
 Se o comando já existe, confira primeiro qual versão o terminal abre:
@@ -80,7 +80,8 @@ realpath "$(command -v ciel)"
 ```
 
 Se o segundo comando mostrar o caminho deste checkout seguido de
-`/.artifacts/ciel`, basta recompilar e reabrir `ciel`. O link continua válido.
+`/bin/ciel`, basta recompilar e reabrir `ciel`. O link continua válido.
+Se o link aponta para o diretório anterior deste checkout, atualize-o após a compilação com `ln -sfn "$PWD/bin/ciel" "$HOME/.local/bin/ciel"`. Os executáveis ficam em `bin/`; o catálogo gerado e os intermediários de `ciel-bash-view` ficam em `build/`.
 Para retomar a conversa, use `ciel --continue` no diretório do projeto.
 
 ## Comandos essenciais
@@ -122,10 +123,10 @@ ciel history, metrics e digest → leitura do histórico (Go)
 
 O [SDK](packages/coding-agent/src/core/sdk.ts) monta a sessão. Só a
 [AgentSession](packages/coding-agent/src/core/agent-session.ts) coordena a escrita
-da árvore; [State](internal/session/state.go) é uma projeção de leitura. Política,
+da árvore; [State](go/internal/session/state.go) é uma projeção de leitura. Política,
 mapa e executor podem ficar ativos entre chamadas. Já
-[ciel-bash-view](cmd/ciel-bash-view/src/main.rs) termina após analisar o script.
-O [Makefile](Makefile) compila os binários, incluindo o [daemon local](packages/env/daemon/);
+[ciel-bash-view](rust/crates/bash-view/src/main.rs) termina após analisar o script.
+O [Makefile](Makefile) compila os binários, incluindo o [daemon local](rust/crates/env/);
 o [manifesto](package.json) define os oito pacotes TypeScript do build.
 O webchat está pausado e é opcional. [Prioridade atual](docs/roteiro.md).
 
@@ -139,7 +140,7 @@ Depois dos primeiros passos, na raiz do checkout:
 ```sh
 npm --prefix web ci --ignore-scripts
 make build-web
-.artifacts/ciel-server
+bin/ciel-server
 ```
 
 Abra a URL `http://127.0.0.1:…` impressa no terminal. Use `-port 4179` para
@@ -158,7 +159,7 @@ Para recompilar só o TypeScript da CLI, use `npm run build:ciel:offline`.
 Para desenvolver, `make dev` roda o TypeScript do código-fonte sem gerar o
 bundle. Ele chama `./scripts/ciel-dev.sh`, que recompila só o Go e o Rust que
 mudaram (`make build-executor`, menos de um segundo sem mudanças). Um erro de
-compilação interrompe a abertura em vez de usar binários antigos de `.artifacts/`.
+compilação interrompe a abertura em vez de usar binários antigos de `bin/`.
 
 ```sh
 make dev                 # Abre a CLI a partir do código-fonte

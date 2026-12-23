@@ -1,6 +1,7 @@
 node_modules
 dist/
-.artifacts/
+/bin/
+/build/
 *.log
 .DS_Store
 *.tsbuildinfo
@@ -49,7 +50,7 @@ sessions/
 out.html
 packages/coding-agent/binaries/
 packages/env/bin/
-packages/env/daemon/target/
+rust/target/
 todo.md
 plans/
 collect.sh

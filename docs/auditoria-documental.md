@@ -38,8 +38,8 @@ Para reauditar: agrupar por cabeçalho e origem, reconstruir o caminho da folha 
 
 A avaliação do 010 (7 completos, 5 parciais, 6 não localizados) combinou dois repositórios. Não extrapolar os 38,9% para o Ciel. Aqui a unidade é uma pergunta com fonte verificável no checkout. O catálogo cobre recursos acionáveis; decisões e investigações cobrem motivação e alternativas.
 
-- Divergente na base, corrigido nesta revisão: aprovação única em `CHANGELOG.md` frente a `internal/approval/gate.go`; limiar apenas entre sessões em `TESTING.md` frente a `scripts/ciel-investigation.mjs`.
-- Disperso na base, consolidado nesta revisão: leitores Go descritos no plano de regressão e no ensaio, sem caminho pelo guia; replay em `internal/approval/replay_test.go`; causa da falha de submissão nos testes de modos.
+- Divergente na base, corrigido nesta revisão: aprovação única em `CHANGELOG.md` frente a `go/internal/approval/gate.go`; limiar apenas entre sessões em `TESTING.md` frente a `scripts/ciel-investigation.mjs`.
+- Disperso na base, consolidado nesta revisão: leitores Go descritos no plano de regressão e no ensaio, sem caminho pelo guia; replay em `go/internal/approval/replay_test.go`; causa da falha de submissão nos testes de modos.
 - Planejado: comparação autônoma 7.3 (`TODO.md`). Adiado: webchat. Fora do escopo: alterar configurações, corrigir o extrator, publicar documentos externos ou converter hipóteses em requisitos.
 
 ## Resultado e cobertura

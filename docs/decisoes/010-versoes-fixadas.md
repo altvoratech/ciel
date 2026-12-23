@@ -15,7 +15,7 @@ Alternativas descartadas:
 
 ## Escolha e consequência
 
-Cada versão fica no arquivo que a própria ferramenta lê: `go.mod`, `packages/env/daemon/rust-toolchain.toml` e `devEngines` em `package.json`. `make toolchain` compara esses arquivos com a máquina e os módulos npm instalados com o lockfile. `make build` e os testes dependem dele.
+Cada versão fica no arquivo que a própria ferramenta lê: `go/go.mod`, `rust/rust-toolchain.toml` e `devEngines` em `package.json`. `make toolchain` compara esses arquivos com a máquina e os módulos npm instalados com o lockfile. `make build` e os testes dependem dele.
 
 - **Go e Rust.** O `Makefile` exporta `GOTOOLCHAIN` e `RUSTUP_TOOLCHAIN` com a versão exata. Se ela faltar, o `go` e o `rustup` a baixam.
 - **Node e npm.** Não se trocam sozinhos: a compilação para e mostra o comando de correção.

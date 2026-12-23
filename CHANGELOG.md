@@ -30,6 +30,11 @@ versão do pacote interno, não uma versão publicada do fork.
   no conteúdo preparado para commit e exige o documento ligado ao código
   alterado, ou uma linha `Docs-Impact` com o motivo. Os hooks `pre-commit`,
   `commit-msg` e `pre-push` e o CI aplicam as regras. Veja as [regras](docs/testes.md#guardião-de-documentação).
+- `ciel map` e `ciel_map` ganharam diagnósticos da estrutura: `validate`, `changes`,
+  `migration`, `boundaries`, `broken-links`, `broken-imports`, `duplicates`, `cycles`,
+  `hotspots` e `coverage`. Eles apontam candidatos e não alteram arquivos.
+- `npm run stats:*`, `scan:cleanup` e `bench:edit` analisam sessões locais, procuram
+  código sem uso e medem a ferramenta de edição. Veja o [guia de testes](docs/testes.md).
 - `ciel_map` ganhou a ação `docs`, que lista os documentos ligados a um arquivo
   ou à sua pasta. `inspect` mostra os links diretos em `documentedBy`.
 - CLI Go com `ciel state` para consultar uma sessão em memória e `ciel state
@@ -105,6 +110,15 @@ versão do pacote interno, não uma versão publicada do fork.
 
 ### Changed
 
+- O código Go fica em `go/` e o Rust em um único workspace, `rust/`. Os modelos da
+  exportação HTML passam para `go/internal/exporthtml`, usados por Go e TypeScript.
+- Os executáveis saem em `bin/` e os intermediários em `build/`, no lugar de
+  `.artifacts/`. Após atualizar, rode `make ciel`, refaça o link global para
+  `bin/ciel` e reinicie as sessões abertas.
+- `make docs-guard` verifica o disco por padrão, bloqueia entradas não permitidas na
+  raiz e fontes `.go` ou `.rs` fora de `go/` e `rust/`. `ARGS="pre-commit"` verifica o índice.
+- O `AGENTS.md` e o Guardian baseiam o staging no escopo autorizado pelo usuário, sem
+  supor qual sessão alterou cada arquivo.
 - O CI não testa mais a web, que está pausada. `make test-web` continua disponível.
 - O CI só faz a [compilação final](docs/testes.md#bloqueio-no-ci) depois de testes, análise
   estática e auditorias passarem, com o catálogo de modelos que foi testado.
@@ -117,7 +131,7 @@ versão do pacote interno, não uma versão publicada do fork.
   [segurança](.github/SECURITY.md) em `.github/`.
 - O README ficou restrito a apresentação, instalação e comandos essenciais. A
   referência completa de uso está em [docs/uso.md](docs/uso.md).
-- `make build` gera a entrada principal em `.artifacts/ciel`. Sem argumentos,
+- `make build` gera a entrada principal em `bin/ciel`. Sem argumentos,
   ela abre a interface TypeScript. `--model`, `--continue` e `--resume` chegam
   ao terminal pelo mesmo executável.
 - O Ciel não fornece um canal de atualização. A integração Google AI
@@ -173,7 +187,7 @@ versão do pacote interno, não uma versão publicada do fork.
 - As skills do checkout ficam em `.ciel/skills`. `ciel_skill_search` entende
   `teste`, relaciona `test` a `testing` e descarta resultados só por descrição
   quando algum nome casa com o pedido.
-- `make build-executor` coloca o daemon Rust de produção em `.artifacts/pi-env`.
+- `make build-executor` coloca o daemon Rust de produção em `bin/pi-env`.
   O executor e o mapa usam esse binário local pelo comando `serve`.
 - A política exige uma aprovação por `git push` identificado, inclusive com
   `--force-with-lease`, e por `git commit --amend` ou `-a`. Um `git commit`

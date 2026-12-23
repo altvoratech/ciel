@@ -347,11 +347,11 @@ describe("Ciel modes", () => {
 	it("finds session.State beyond doc.go through paginated map and targeted Build searches", async () => {
 		vi.stubEnv("CIEL_OFFLINE", "1");
 		h = await createHarness({ initialActiveToolNames: ["read", "ciel_map", "find", "grep"] });
-		const path = "internal/session";
+		const path = "go/internal/session";
 		mkdirSync(join(h.tempDir, path), { recursive: true });
 		writeFileSync(join(h.tempDir, path, "doc.go"), "package session\n");
 		copyFileSync(
-			new URL("../../../../internal/session/state.go", import.meta.url),
+			new URL("../../../../go/internal/session/state.go", import.meta.url),
 			join(h.tempDir, path, "state.go"),
 		);
 		const query = { action: "files", path, limit: 1 };
@@ -453,6 +453,7 @@ describe("Ciel modes", () => {
 		expect(getCurrentSystemMessage(h.session.messages)?.sections?.["ciel-map"]).toBeFalsy();
 		writeFileSync(join(h.tempDir, "main.ts"), `import "./new.js"`);
 		expect(getMessageText((await invoke("ciel_map", { action: "diff" })).result)).toContain('"kind":"modified"');
+		expect(getMessageText((await invoke("ciel_map", { action: "broken-imports" })).result)).toContain("new.js");
 	});
 
 	it("respects explicit tool selection and rejects a same-name map extension in Plan", async () => {

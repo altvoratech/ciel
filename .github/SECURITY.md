@@ -2,7 +2,7 @@
 
 O Ciel executa ferramentas com as permissões do usuário que iniciou a CLI.
 O perfil `~/.ciel/agent/` separa credenciais e sessões das do Pi, mas não
-isola o processo do sistema operacional. O [avaliador Go](../internal/policy/)
+isola o processo do sistema operacional. O [avaliador Go](../go/internal/policy/)
 é obrigatório nas chamadas mediadas pela sessão, inclusive com `--no-extensions`.
 
 ## Alcance da política

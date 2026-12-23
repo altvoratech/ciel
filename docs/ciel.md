@@ -8,7 +8,7 @@ publicados pelo Pi instalam o Pi.
 ```sh
 npm ci --ignore-scripts
 make ciel
-.artifacts/ciel
+bin/ciel
 ```
 
 ```text
@@ -20,14 +20,14 @@ Go → terminal/print ou RPC → AgentSession → JSONL → histórico e métric
 
 O [manifesto](../package.json) lista os oito pacotes do runtime: `coding-agent`,
 `agent`, `ai`, `tui`, `schema`, `telemetry`, `mcp` e `codemode`. O [Makefile](../Makefile)
-também prepara o [daemon de Env](../packages/env/daemon/), que fornece inventário,
+também prepara o [daemon de Env](../rust/crates/env/), que fornece inventário,
 monitoramento e operações nativas. Env é privado; o suporte TypeScript testa o protocolo.
 Os exemplos `with-deps` e `custom-provider-anthropic` participam da verificação de tipos;
 `gondolin` fica fora dela e requer instalação separada.
 
 O [SDK](../packages/coding-agent/src/core/sdk.ts) monta a sessão. Só a
 [AgentSession](../packages/coding-agent/src/core/agent-session.ts) coordena a gravação
-do JSONL via `SessionManager`. [State](../internal/session/state.go) é a visão pública
+do JSONL via `SessionManager`. [State](../go/internal/session/state.go) é a visão pública
 para clientes Go. Política, mapa e executor iniciam sob demanda e podem sobreviver
 à chamada. [ciel-bash-view](../packages/coding-agent/src/core/bash-view.ts) termina
 após analisar o script. [Testes e medições](testes.md) · [Próxima tarefa](roteiro.md).
@@ -49,7 +49,7 @@ local. Veja [ativação e limites](arquitetura/ferramentas-nativas.md) e a
 
 ## Caminho de execução
 
-`cmd/ciel` é a entrada principal. Sem argumentos ou com opções como `--model`,
+`go/cmd/ciel` é a entrada principal. Sem argumentos ou com opções como `--model`,
 o binário Go inicia a CLI indicada por `bin.ciel` no manifesto do checkout,
 com o mesmo terminal, ambiente e diretório. `state` e `prompt` usam o cliente
 RPC em Go. `--help` e `--version` são tratados pelo próprio binário.
@@ -100,14 +100,14 @@ Hoje:
   React ── HTTP/SSE ──> ciel-server (Go) ── RPC JSONL ──> sessão TS
 ```
 
-O servidor HTTP é opcional. O [cliente Go](../internal/rpc/client.go) inicia
+O servidor HTTP é opcional. O [cliente Go](../go/internal/rpc/client.go) inicia
 um processo Node por sessão ativa. Comandos podem receber respostas fora de
 ordem. Como os eventos do agente não têm ID de comando, o cliente mantém
 apenas um prompt ativo por sessão e libera o próximo após `agent_settled`
 ou a confirmação de que o runtime tratou o pedido sem iniciar um turno.
 
 `AgentSession` continua escrevendo as sessões. Na primeira chamada de ferramenta,
-inicia `.artifacts/ciel-policy` por canais privados, sem depender de um processo
+inicia `bin/ciel-policy` por canais privados, sem depender de um processo
 Go pai ou do servidor HTTP. O mesmo [adaptador](../packages/coding-agent/src/core/governance.ts)
 atende terminal, impressão e RPC. O Go inspeciona o alvo, consulta as recusas do
 ramo e consome a resposta uma única vez. O TypeScript mantém a fila de diálogos,
@@ -237,7 +237,7 @@ seção só quando o texto muda, como na virada do dia. O conteúdo está em
 | [core](../packages/coding-agent/prompts/core/) | `tool-policy`: entrada direta, leituras agrupadas, sem exploração às cegas nem releitura. `delivery`: só o que foi observado, sem stubs, falha de verificação não é bloqueio. `communication`: respostas que começam pelo resultado, sem traduzir código, caminhos e citações. |
 | [modes](../packages/coding-agent/prompts/modes/) | Análise (`ask`) explica sem executar nada para confirmar; Planejamento (`plan`) entrega um plano na conversa; Implementação (`build`) segue as convenções, edita e verifica conforme o tipo de mudança: estática para mudanças sem efeito de comportamento, testes do que mudou e de quem consome, cada caso pedido depois da última edição. |
 | [models](../packages/coding-agent/prompts/models/) | Complemento por família quando habilitado e reconhecido. |
-| [policy](../packages/coding-agent/prompts/policy/) | Como reagir a bloqueios. A [política Go](../internal/policy/policy.go) decide se a chamada pode prosseguir. |
+| [policy](../packages/coding-agent/prompts/policy/) | Como reagir a bloqueios. A [política Go](../go/internal/policy/policy.go) decide se a chamada pode prosseguir. |
 | [tools](../packages/coding-agent/prompts/tools/) | Uso de scripts e exemplo do mapa quando disponíveis. Cada ferramenta define seu próprio esquema, descrição e orientações específicas. |
 
 O [carregador](../packages/coding-agent/src/core/prompts/loader.ts) lê cada recurso
@@ -319,7 +319,7 @@ recursos da sessão; mudanças no código compilado exigem novo build e reiníci
 (inicialmente 0) e `tasks` com até 30 itens. Mantenha os IDs existentes e omita
 `id` em novos itens. A remoção de pendências exige seus IDs em `cancel`, mesmo
 com `tasks: []`. `blocked` exige `blockReason` ou `blockedBy`. Para concluir,
-passe por `in_progress`. O [motor Go](../internal/tasklist/README.md) valida a
+passe por `in_progress`. O [motor Go](../go/internal/tasklist/README.md) valida a
 alteração via `ciel-executor --tasklist` sem iniciar o daemon Rust. Execute
 `make build-executor` antes de usar os fontes TypeScript diretamente.
 
@@ -550,7 +550,7 @@ que o modelo lê mantém apenas os campos do [contrato](../contracts/README.md#d
 
 ### Histórico e memória
 
-O [índice Go](../internal/history/) é atualizado sob demanda. Uma consulta
+O [índice Go](../go/internal/history/) é atualizado sob demanda. Uma consulta
 compara tamanho e data dos arquivos, remove entradas obsoletas e relê só as
 sessões novas ou alteradas. `--rebuild` força a releitura. A transação começa
 antes de listar os arquivos, para que duas atualizações simultâneas não
@@ -559,7 +559,7 @@ início; novas linhas entram na próxima consulta. O SQLite é compilado em Go.
 
 Cada entrada herda do pai o turno e a última tentativa de modelo. Se duas
 respostas partem da mesma pergunta, uma falha no primeiro ramo não conta
-como nova tentativa no segundo. A [projeção de métricas](../internal/metrics/)
+como nova tentativa no segundo. A [projeção de métricas](../go/internal/metrics/)
 guarda contadores e eventos junto às entradas, sem copiar as mensagens.
 `ciel metrics` inclui tempos em andamento e bloqueado, tentativas, turnos,
 chamadas, falhas e custos de tempo por modelo para cada tarefa do ramo.
@@ -572,7 +572,7 @@ trabalho. Esses sinais não provam abandono nem substituem a política.
 O [contrato](../contracts/README.md#histórico-local) define o que pode
 ser inferido de uma sessão salva.
 
-A [memória](../internal/memory/) é independente do índice. O caminho real do
+A [memória](../go/internal/memory/) é independente do índice. O caminho real do
 diretório determina o projeto. Isso distingue `a/b` de `a-b`, que produzem
 o mesmo nome de pasta de sessões. O Go confere também o `cwd` do cabeçalho
 ao indexar e ao anexar uma nota a uma conversa retomada. A nota selecionada
@@ -585,14 +585,14 @@ O HTML completo ainda contém a mensagem original.
 
 O `/export` gera a transcrição completa em HTML e **↓ JSONL**. O resumo
 para revisão é o `/digest`, que chama o mesmo
-[gerador Go](../internal/digest/session.go) que `ciel digest`, passando o
+[gerador Go](../go/internal/digest/session.go) que `ciel digest`, passando o
 diretório do arquivo, o ID da sessão e a entrada selecionada. O HTML fica em
 `exports/`, na pasta do projeto no perfil, com acesso só do usuário. Depois de
 navegar com `/tree`, essa entrada pode ser diferente da última gravada.
 
 ```sh
-.artifacts/ciel digest
-.artifacts/ciel digest --html --dir .
+bin/ciel digest
+bin/ciel digest --html --dir .
 ```
 
 O índice fornece o caminho até a raiz e as métricas. O Go relê o JSONL da
@@ -603,7 +603,7 @@ o resultado de cada turno e soma uso, custo, ferramentas, erros e decisões.
 O `--html` não usa uma tela separada: é o próprio visualizador do `/export`
 (mesmo `template.html`, CSS e scripts), com toda a árvore da sessão embutida
 e o relatório do ramo selecionado como uma camada extra
-([`digest.js`](../packages/coding-agent/src/core/export-html/digest.js)).
+([`digest.js`](../go/internal/exporthtml/digest.js)).
 A camada acrescenta um painel com as métricas, a lista de turnos com filtros
 de falhas e Guardian, marcadores de turno sobre as mensagens e os botões
 `↓ Markdown` e `↓ JSON`. Os dois documentos saem prontos do Go — o
@@ -634,10 +634,10 @@ sem filtros, como o `/export`. Revise antes de compartilhar ou importar.
 #### Export Markdown do OpenCode
 
 ```sh
-.artifacts/ciel digest export.md > digest.md
+bin/ciel digest export.md > digest.md
 ```
 
-O [extrator Go](../internal/digest/markdown.go) lê o Markdown exportado pelo
+O [extrator Go](../go/internal/digest/markdown.go) lê o Markdown exportado pelo
 OpenCode (`-` para entrada padrão). Funciona localmente, sem modelo, perfil ou
 conexão com o Recall. Cada pedido abre uma seção com o número do turno e a
 linha original. A última resposta antes do pedido seguinte aparece como
@@ -688,13 +688,17 @@ restaura esse histórico de `history` e `diff`. O SQLite usa `auto_vacuum`
 incremental: depois de cada consulta, se mais de um quarto das páginas estiver
 livre, o arquivo devolve esse espaço. Um índice antigo é convertido uma vez ao abrir.
 
+O [comando](../go/cmd/ciel/main.go) [local `ciel map`](../go/cmd/ciel/map.go) e o agente usam as [mesmas consultas](../go/internal/mapreport/). Na raiz Git, `ciel map changes` compara o conteúdo de arquivos regulares em duas etapas: HEAD → índice e índice → disco. A comparação lê os bytes, inclusive de assets, sem aplicar filtros Git nem comparar permissões. `ciel map migration --path go` mostra só pares removido/adicionado com conteúdo idêntico e correspondência única. Se o arquivo também mudou, revise as duas entradas em `changes`. Use `--offset` com o `nextOffset` recebido.
+
+`validate`, `boundaries` e `broken-links` verificam a estrutura do Ciel na raiz Git, nos caminhos visíveis ao mapa. Para conferir o commit, use o [Guardião](testes.md#guardião-de-documentação). Os [diagnósticos do grafo](../go/internal/projectmap/diagnostics.go) incluem grupos de imports cíclicos, imports não resolvidos, fontes idênticas analisadas, fontes com pelo menos 800 linhas e fontes sem documento no mapa. Não removem código.
+
 O [cliente da sessão](../packages/coding-agent/src/core/ciel-map.ts) enfileira
 consultas e inicia um processo persistente na primeira chamada. O Rust lista
-arquivos e monitora mudanças. O [índice Go](../internal/projectmap/) guarda
+arquivos e monitora mudanças. O [índice Go](../go/internal/projectmap/) guarda
 os dados sintáticos por arquivo, não uma cópia do código. Imagens, binários,
 lockfiles e dados grandes aparecem na listagem sem ser lidos. Até quatro
 analisadores trabalham em paralelo; só o dono da transação escreve no SQLite.
-Os [links dos documentos](../internal/projectmap/docs.go) também entram no índice,
+Os [links dos documentos](../go/internal/projectmap/docs.go) também entram no índice,
 separados dos imports: `docs` mostra o que revisar quando um arquivo muda.
 
 Por exemplo, mover `lib.ts` pode quebrar um import em `main.ts` sem que
@@ -706,7 +710,7 @@ confiável, volta a conferir o conteúdo. A sessão recebe só a página solicit
 Para um caminho conhecido, prefira `read` ou `grep`. Na
 [comparação local](testes.md#investigação-em-implementação), `trace` economizou
 uma chamada ao seguir imports, mas não reduziu o tempo total. Antes, o mapa
-listava `packages/env/daemon/src/text.rs` sem ligá-lo a `main.rs`. Agora o
+listava `rust/crates/env/src/text.rs` sem ligá-lo a `main.rs`. Agora o
 parser Rust reconhece `mod text;`, módulos declarados dentro de `mod a { … }`,
 caminhos `crate::` e `super::`, grupos `use crate::{a, b}` e as raízes de
 `src/bin`, `examples`, `tests` e `benches`. Caminhos para outros crates e
@@ -714,7 +718,7 @@ caminhos `crate::` e `super::`, grupos `use crate::{a, b}` e as raízes de
 
 ### Visualização do Bash
 
-`make build` compila o [analisador Rust](../cmd/ciel-bash-view/src/main.rs).
+`make build` compila o [analisador Rust](../rust/crates/bash-view/src/main.rs).
 A política Go avalia o script original com `shellCommandPrefix` antes da
 execução. A aprovação mostra esse mesmo texto com caracteres de controle
 escapados. O diálogo identifica o tipo de risco e o motivo de cada regra acionada,
@@ -748,7 +752,7 @@ geral do Bash. A ausência do analisador também usa essa apresentação.
 ### Executor nativo
 
 O [adaptador da sessão](../packages/coding-agent/src/core/executor.ts) inicia
-`.artifacts/ciel-executor` sob demanda. O [cliente Go](../internal/executor/client.go)
+`bin/ciel-executor` sob demanda. O [cliente Go](../go/internal/executor/client.go)
 negocia o protocolo do [daemon Rust](../packages/env/README.md) e correlaciona
 pedidos simultâneos por ID. Se a
 conexão cair após uma escrita, o cliente informa resultado desconhecido.

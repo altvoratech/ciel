@@ -20,7 +20,7 @@ const modified = new Set(names());
 const partial = new Map(staged.filter((path) => modified.has(path)).map((path) => [path, unstaged(path)]));
 
 run(process.execPath, [fileURLToPath(new URL("./check-lockfile-commit.mjs", import.meta.url))]);
-run("go", ["run", "./cmd/ciel-docguard", "pre-commit"]);
+run("go", ["-C", "go", "run", "./cmd/ciel-docguard", "pre-commit"]);
 run("npm", ["run", "check"]);
 
 const rewritten = [...partial].filter(([path, before]) => unstaged(path) !== before).map(([path]) => path);

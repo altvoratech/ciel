@@ -20,11 +20,11 @@ runs:
     - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       if: inputs.build == 'true'
       with:
-        go-version-file: go.mod
-    # rustup installs the channel pinned in packages/env/daemon/rust-toolchain.toml.
+        go-version-file: go/go.mod
+    # rustup installs the channel pinned in rust/rust-toolchain.toml.
     - if: inputs.build == 'true'
       shell: bash
-      working-directory: packages/env/daemon
+      working-directory: rust
       run: rustup toolchain install
     - if: inputs.build == 'true'
       shell: bash

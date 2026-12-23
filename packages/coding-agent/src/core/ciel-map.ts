@@ -24,6 +24,16 @@ const schema = Type.Object(
 				"orphans",
 				"history",
 				"diff",
+				"validate",
+				"changes",
+				"migration",
+				"boundaries",
+				"broken-links",
+				"broken-imports",
+				"cycles",
+				"hotspots",
+				"duplicates",
+				"coverage",
 			].map((name) => Type.Literal(name)),
 		),
 		path: Type.Optional(
@@ -56,7 +66,7 @@ export class CielMap {
 
 	available(cwd: string): boolean {
 		const daemon = process.platform === "win32" ? "pi-env.exe" : "pi-env";
-		if (!existsSync(resolve(getPackageDir(), "../../.artifacts", daemon))) return false;
+		if (!existsSync(resolve(getPackageDir(), "../../bin", daemon))) return false;
 		return [".git", "go.mod", "package.json", "pyproject.toml", "Cargo.toml"].some((name) =>
 			existsSync(join(cwd, name)),
 		);
@@ -66,7 +76,7 @@ export class CielMap {
 		name: "ciel_map",
 		label: "Índice interno do Ciel",
 		description:
-			"Query Ciel's internal index, refreshed on demand without generating Project Map reports. overview summarizes directories; files and symbols locate paths and exports; inspect summarizes one file or workspace; deps follows dependencies, impact follows consumers, trace finds a shortest import chain, docs lists the documents that link to a file (via file) or to its folder (via directory). orphans are candidates only. history and diff refer to local scans, not commits.",
+			"Query Ciel's internal index, refreshed on demand without generating Project Map reports. overview summarizes directories; files and symbols locate paths and exports; inspect summarizes one file or workspace; deps follows dependencies, impact follows consumers, trace finds a shortest import chain, docs lists the documents that link to a file (via file) or to its folder (via directory). orphans are candidates only. history and diff refer to local scans, not commits. changes compares HEAD, staging and disk; migration lists exact moves. validate checks Ciel root, boundaries and broken-links. Use broken-imports, cycles, hotspots, duplicates and coverage for structural review.",
 		promptSnippet: "Locate files and symbols and follow imports in Ciel's internal code index.",
 		promptGuidelines: [
 			"Use ciel_map when scope is unclear. Start with symbols and query, then follow impact or deps. Pass nextOffset as offset for subsequent pages.",

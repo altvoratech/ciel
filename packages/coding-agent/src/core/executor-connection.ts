@@ -49,7 +49,7 @@ export class ExecutorConnection {
 	constructor(map?: { cwd: string }) {
 		this.binary = map ? "ciel-map" : "ciel-executor";
 		const name = process.platform === "win32" ? `${this.binary}.exe` : this.binary;
-		const child = spawn(resolve(getPackageDir(), "../../.artifacts", name), [], {
+		const child = spawn(resolve(getPackageDir(), "../../bin", name), [], {
 			cwd: map?.cwd,
 			env: map ? { ...process.env, [ENV_AGENT_DIR]: resolve(getAgentDir()) } : process.env,
 			stdio: ["pipe", "pipe", "pipe"],

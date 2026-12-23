@@ -29,8 +29,8 @@ preparados, `make verify` reúne `verify-cli` e `test-web`.
 
 | Ferramenta | Arquivo | Se a sua versão for outra |
 | --- | --- | --- |
-| Go | [`go.mod`](../go.mod) | O `go` baixa a versão fixada. |
-| Rust | [`rust-toolchain.toml`](../packages/env/daemon/rust-toolchain.toml) | O `rustup` baixa a versão fixada. |
+| Go | [`go/go.mod`](../go/go.mod) | O `go` baixa a versão fixada. |
+| Rust | [`rust-toolchain.toml`](../rust/rust-toolchain.toml) | O `rustup` baixa a versão fixada. |
 | Node.js e npm | `devEngines` em [`package.json`](../package.json) | A compilação para e mostra o comando de correção. |
 | Módulos npm | `package-lock.json` | A compilação para: rode `npm ci --ignore-scripts`. |
 
@@ -57,8 +57,8 @@ Cada linguagem trava as dependências no próprio lockfile:
 
 | Linguagem | Lockfile | Trava |
 | --- | --- | --- |
-| Go | `go.sum` | `go mod verify` e `go mod tidy -diff` |
-| Rust | [`Cargo.lock` do daemon](../packages/env/daemon/Cargo.lock) e [do visualizador](../cmd/ciel-bash-view/Cargo.lock) | `--locked` em todo `cargo` |
+| Go | `go/go.sum` | `go -C go mod verify` e `go -C go mod tidy -diff` |
+| Rust | [Lock único do workspace](../rust/Cargo.lock) | `--locked` nos builds e testes dos dois crates |
 | Node.js | `package-lock.json` e [`install-lock/`](../packages/coding-agent/install-lock/package-lock.json) | `npm ci --ignore-scripts`; `make toolchain` confere o primeiro e `npm run check`, o segundo |
 | Bun, só em outros projetos | `bun.lock` | `bun install --frozen-lockfile` |
 
@@ -86,7 +86,7 @@ que acontece com o `build` quando um teste falha.
 
 A web está pausada e fora do CI. Hoje `make test-web` falha: enquanto uma
 aprovação está pendente, `/history` espera o fim do turno, porque
-[o servidor](../internal/server/web.go) usa a mesma trava para os dois, e a
+[o servidor](../go/internal/server/web.go) usa a mesma trava para os dois, e a
 consulta passa do limite de 20 segundos.
 
 A primeira instalação, a obtenção dos catálogos e a compilação do daemon podem
@@ -95,7 +95,7 @@ atualizar `dist/` com os dados locais. `make build` compila os binários Go e
 o visualizador Bash em Rust. `make build-executor` inclui também o daemon.
 `./scripts/ciel-dev.sh` roda `make build-executor` antes de abrir: testa o
 código Go e Rust atual junto com o TypeScript, sem bundle. Teste a lógica de
-cada linguagem com `go test ./internal/<pacote>` e `cargo test`; o lançador
+cada linguagem com `go -C go test ./internal/<pacote>` e `cargo test --manifest-path rust/Cargo.toml --locked`; o lançador
 dev cobre a integração; `make ciel-offline` e o smoke cobrem o bundle.
 
 ### Hooks do Git
@@ -124,22 +124,25 @@ O CI repete o Guardião em cada pull request e em cada push na `main`, porque
 
 ### Guardião de Documentação
 
-`make docs-guard` aplica as [regras](../internal/docguard/)
-ao conteúdo preparado no Git, não aos arquivos do disco. Outra sessão com um
-documento incompleto no mesmo checkout não bloqueia o seu commit.
+`make docs-guard` executa o [modo workspace](../go/cmd/ciel-docguard/main.go) e verifica raiz, limites e links no disco usando o [inventário nativo](../go/internal/projectmap/inventory.go). Não exige staging. Arquivos e pastas na raiz fora da lista permitida bloqueiam a verificação, mesmo quando não versionados. Uma falha do inventário interrompe a verificação.
+
+Se a política bloquear `GIT_INDEX_FILE`, o [Guardian](../packages/coding-agent/prompts/guardian/policy-rewrite.md) orienta a informar o que não foi validado. `-C` não resolve esse bloqueio. Validar o disco não valida o índice temporário nem autoriza alterar o índice real. Se o usuário optar pelo staging real, confira o [escopo autorizado](../AGENTS.md#git). Mostre os caminhos e peça confirmação se o escopo estiver indefinido ou tiver mudado. Preserve alterações alheias e trechos preparados em parte.
+
+`make docs-guard ARGS="pre-commit"` aplica as [regras](../go/internal/docguard/) ao índice Git, inclusive a busca de segredos no diff. Os hooks e o CI não iniciam o daemon. Um documento incompleto no disco não bloqueia um commit que não o inclui.
 
 | Regra | Bloqueia |
 | --- | --- |
-| `raiz` | Arquivo ou pasta versionada fora da lista aceita. Um `.md` ou `.html` solto, fora do Git, só gera aviso. |
+| `raiz` | Arquivo ou pasta fora da lista permitida na árvore verificada. No `pre-commit`, um `.md` ou `.html` fora do índice só gera aviso. |
 | `links` | Link local sem destino em `.md` da raiz, `docs/`, `contracts/`, `plan/`, `.github/` e `.ciel/`. |
+| `limite` | Fonte Go fora de `go/` ou Rust fora de `rust/`. |
 | `segredos` | Nome de arquivo sensível, chave privada, `AIza…` ou `sk-…` em linha acrescentada. URL de banco com senha só avisa. `gitleaks:allow` na linha libera um exemplo. |
 
-A mensagem mostra arquivo e linha, nunca o valor. Falha do Git também bloqueia.
+A mensagem mostra arquivo e linha, nunca o valor. Falha do Git também bloqueia. Antes de sair com código 1, o Guardião orienta a corrigir as pendências sem tentar burlar o bloqueio.
 
-`go run ./cmd/ciel-docguard commit-msg <arquivo>` exige o documento junto com o
+`go -C go run ./cmd/ciel-docguard commit-msg <arquivo>` exige o documento junto com o
 código. O [mapa do projeto](../contracts/README.md#mapa-do-projeto) indica quais
 documentos cobrem cada pasta alterada; ao menos um precisa estar no mesmo commit.
-Exemplo: mudar `internal/policy/policy.go` pede um documento que leva a esse
+Exemplo: mudar `go/internal/policy/policy.go` pede um documento que leva a esse
 arquivo ou à pasta dele. Se nenhum documento cobre a pasta, atualize o
 `CHANGELOG.md` da raiz ou do pacote.
 
@@ -183,7 +186,7 @@ e os mesmos catálogos. Meça com `time` e `du -sch packages/*/dist`.
 Uma execução por clone, sem contar a instalação nem a compilação nativa.
 No clone da CLI passaram também `make ciel` com catálogos remotos, os testes
 de ponta a ponta
-(`node scripts/ciel-smoke.mjs` e `node scripts/ciel-smoke.mjs .artifacts/ciel`)
+(`node scripts/ciel-smoke.mjs` e `node scripts/ciel-smoke.mjs bin/ciel`)
 e o ensaio do mapa. Chord, Durable, o cliente TS de Env, Evals, p2, p4 e web
 não foram necessários.
 
@@ -224,7 +227,7 @@ pedidos; pode contar páginas compartilhadas mais de uma vez.
 
 ## Mapa do projeto
 
-Após `make build-executor`, rode `go test -race -cover ./internal/projectmap ./cmd/ciel-map`.
+Após `make build-executor`, rode `go -C go test -race -cover ./internal/projectmap ./cmd/ciel-map`.
 Os testes comparam o grafo incremental com uma varredura limpa após edições,
 movimentações, exclusões e alterações de aliases, manifestos e arquivos gerados.
 Cobrem também concorrência, rollback, cancelamento e perda do daemon.
@@ -254,7 +257,7 @@ sem leitura.
 
 ### Investigação em Implementação
 
-No checkout de 17/12/2026, `internal/session` continha apenas `state.go`.
+No checkout de 17/12/2026, `go/internal/session` continha apenas `state.go`.
 O [teste de regressão](../packages/coding-agent/test/suite/agent-session-modes.test.ts)
 cria também `doc.go` em um diretório temporário. Com `limit: 1`, a primeira
 página de `files` traz só `doc.go`. A segunda usa `offset: nextOffset` e
@@ -263,8 +266,8 @@ encontra `state.go`. `find`, `grep` e `read` confirmam a definição de `State`.
 Antes do corte, sem provedor, `files` com índice frio levou 5,42 s para
 9.437 arquivos. `symbols` e `impact` levaram 501 e 348 ms. Com o caminho
 conhecido, `find` levou 15 ms e as duas buscas `grep` levaram 12 ms cada.
-Ambos os caminhos localizaram `State` e seus consumidores `internal/rpc/state.go`
-e `internal/server/chats.go`. A leitura direta confirmou os campos `sessionId`
+Ambos os caminhos localizaram `State` e seus consumidores `go/internal/rpc/state.go`
+e `go/internal/server/chats.go`. A leitura direta confirmou os campos `sessionId`
 e `messageCount`. Os tempos são de chamadas individuais, com caches distintos.
 
 O [ensaio atual](#ensaio-da-fase-7) inclui os dez casos da referência abaixo.
@@ -281,7 +284,7 @@ As dez sessões passaram sem erro de ferramenta nem evidência esperada ausente.
 As duas estratégias encontraram os dois consumidores Go e os seis imports
 de `ciel-mode.ts` em `src` (incluindo o novo `ciel-delegate.ts`). Antes da
 análise Rust, `trace` não encontrava a ligação declarada por `mod text;`.
-O [teste do parser](../internal/projectmap/rust_test.go) cobre essa ligação,
+O [teste do parser](../go/internal/projectmap/rust_test.go) cobre essa ligação,
 módulos aninhados, `#[path]` e a atualização de índices antigos sem edições fictícias.
 
 Tempos totais da amostra anterior, incluindo inicialização e instrumentação;
@@ -493,7 +496,7 @@ O smoke executa o bundle `packages/coding-agent/dist/bundle`, não o código-fon
 rode `make ciel-offline` antes, ou ele testa o build anterior. Sem argumento, o
 script cobre só a CLI TypeScript. Os passos da CLI Go acima, além de `history`,
 `metrics`, `digest` e `memory`, só rodam com o caminho do binário:
-`CIEL_EXECUTOR=rust node scripts/ciel-smoke.mjs .artifacts/ciel`, o mesmo que
+`CIEL_EXECUTOR=rust node scripts/ciel-smoke.mjs bin/ciel`, o mesmo que
 `make test-integration` executa.
 `make test-dev` roda a mesma conversa no código-fonte, sem bundle: usa a opção
 `--source` do script, que abre a CLI e o RPC pelo `./scripts/ciel-dev.sh`. Ele
@@ -550,7 +553,7 @@ resposta e a tarefa em andamento.
 `make test-integration` inclui os [testes com provedor simulado](../packages/coding-agent/test/suite/agent-session-delegate.test.ts).
 Eles verificam sessões concorrentes, diretórios e links, leitores, modelos
 permitidos, limite de fila, Planejamento, falha parcial, orçamento, prazo e cancelamento.
-O [teste Go](../internal/metrics/events_test.go) confere a correlação e a soma
+O [teste Go](../go/internal/metrics/events_test.go) confere a correlação e a soma
 única do consumo.
 
 No `tmux`, com perfil temporário, `CIEL_EXECUTOR=rust` e `--tools +ciel_delegate`,
@@ -583,27 +586,27 @@ TypeScript direcionados, incluindo retomada, árvore, clone, fork e compactaçã
 
 ### Governança e aprovações
 
-O [replay sanitizado](../internal/approval/replay_test.go) preserva a ordem, a
+O [replay sanitizado](../go/internal/approval/replay_test.go) preserva a ordem, a
 hierarquia dos alvos e as classes de risco, não executa comandos históricos.
-Execute na raiz `go test -race -count=1 -run TestReplayDirectoryReviews ./internal/approval`.
+Execute na raiz `go -C go test -race -count=1 -run TestReplayDirectoryReviews ./internal/approval`.
 Nesse cenário foram **29 → 11 diálogos (62,1% a menos)**: 5 concessões,
 18 reutilizações, 6 revisões Bash e 3 bloqueios mantidos. Não é uma estimativa
 para outras sessões.
 
 ```sh
 make build
-go test -race -cover ./internal/policy ./internal/approval ./cmd/ciel-policy
+go -C go test -race -cover ./internal/policy ./internal/approval ./cmd/ciel-policy
 cd packages/coding-agent
 node ../../node_modules/vitest/dist/cli.js --run test/suite/agent-session-governance.test.ts
 ```
 
-Os [casos de conformidade](../internal/policy/policy_test.go) usam índices Git
+Os [casos de conformidade](../go/internal/policy/policy_test.go) usam índices Git
 temporários, hooks, scripts npm e links simbólicos. Reproduzem os cenários
-de Bash e arquivos do `ciel-pi`. Os [testes de aprovação](../internal/approval/gate_test.go)
+de Bash e arquivos do `ciel-pi`. Os [testes de aprovação](../go/internal/approval/gate_test.go)
 disputam uma mesma autorização entre respostas concorrentes e mudam o destino
 de um link durante a espera.
 
-`go test ./internal/policy -run TestInvestigation` passa os 20 comandos da
+`go -C go test ./internal/policy -run TestInvestigation` passa os 20 comandos da
 investigação original a `Evaluate` como texto. No cenário sem índice Git,
 o resultado passou de 16 permissões, 3 pedidos de aprovação e 1 revisão para
 2 permissões, 17 pedidos e 1 revisão. Os dois casos permitidos são remover um
@@ -669,10 +672,10 @@ valida o pedido produzido pelo runtime, não a resposta do serviço remoto.
 ### Histórico, memória e métricas
 
 ```sh
-go test -race -cover ./internal/{history,metrics,memory,storage,digest} ./cmd/ciel
+go -C go test -race -cover ./internal/{history,metrics,memory,storage,digest} ./cmd/ciel
 ```
 
-Os [testes do índice](../internal/history/index_test.go) apagam o banco temporário
+Os [testes do índice](../go/internal/history/index_test.go) apagam o banco temporário
 e comparam a reconstrução com a árvore original, incluindo ramos, edição de
 contexto e compactação. Também interrompem uma linha maior que 64 KiB e
 disputam a atualização em conexões independentes. Para provocar `SQLITE_FULL`,
@@ -680,27 +683,27 @@ o teste limita `max_page_count` ao tamanho atual do banco. O índice anterior
 precisa permanecer legível e a consulta deve recuperar as 500 entradas depois
 de levantar o limite.
 
-Os [testes de métricas](../internal/metrics/events_test.go) usam marcadores em
+Os [testes de métricas](../go/internal/metrics/events_test.go) usam marcadores em
 mensagens, nomes de extensões, erros, identificadores e argumentos. Conferimos
 a ausência desses dados no relatório e no arquivo SQLite de histórico. Os
-[testes de memória](../internal/memory/memory_test.go) verificam isolamento entre
+[testes de memória](../go/internal/memory/memory_test.go) verificam isolamento entre
 perfis e caminhos com a mesma codificação de pasta, persistência, permissões
 e escritas concorrentes.
 
 A integração compara IDs, pais, chamadas e resultados do índice com o JSONL
 gravado pelo runtime. O provedor local recebe a nota somente com `--memory`.
 A nota sobrevive à reconstrução e uma nota ausente impede o envio.
-O [teste do digest](../internal/digest/note_test.go) exige que o texto filtrado
+O [teste do digest](../go/internal/digest/note_test.go) exige que o texto filtrado
 preserve o pedido e remova a nota com qualquer um dos dois prefixos conhecidos.
 
 ### Concorrência e falhas
 
-Os [testes do executor](../internal/executor/client_test.go) intercalam chamadas,
+Os [testes do executor](../go/internal/executor/client_test.go) intercalam chamadas,
 derrubam o daemon entre escrita e confirmação e simulam versões incompatíveis.
 O relógio virtual de `testing/synctest` verifica o prazo de 30 s de silêncio
 e o bloqueio da entrada sem esperar esses prazos em tempo real.
 
-Os [testes RPC](../internal/rpc/client_test.go) usam subprocessos controlados
+Os [testes RPC](../go/internal/rpc/client_test.go) usam subprocessos controlados
 para inverter respostas, antecipar `agent_settled`, simular novas tentativas,
 interromper um registro JSONL e travar o processo. Um cancelamento confirmado
 permite reutilizar o cliente. Sem confirmação, a conexão deve ser descartada.
@@ -710,12 +713,12 @@ cabeçalhos privados.
 Para reproduzir os casos críticos sem cache de testes:
 
 ```sh
-go test -race -count=1 -timeout 30s -v ./internal/rpc \
+go -C go test -race -count=1 -timeout 30s -v ./internal/rpc \
   -run 'Test(CancelAndReuse|UnconfirmedAbortStopsSession|LostProcess|IndependentSessions)$'
 ```
 
-O [servidor](../internal/server/http_test.go) é testado com `httptest`. O
-[teste do comando](../cmd/ciel-server/main_test.go) abre uma porta temporária,
+O [servidor](../go/internal/server/http_test.go) é testado com `httptest`. O
+[teste do comando](../go/cmd/ciel-server/main_test.go) abre uma porta temporária,
 faz uma requisição local e solicita o encerramento pelo contexto Go.
 
 O [smoke web](../web/smoke.mjs) usa um perfil temporário e um provedor local.
@@ -723,7 +726,7 @@ Exercita web → terminal → web, descoberta de uma sessão criada no terminal,
 modelo por conversa, troca de modo, projetos, perda do JSONL, HTTP 401 e
 recuperação após 503. Confere efeitos no disco, ordem das aprovações,
 replay de decisão, observador, desconexão e shutdown com um pedido aberto.
-Os [testes Go](../internal/server/web_test.go) isolam expiração, disputa de
+Os [testes Go](../go/internal/server/web_test.go) isolam expiração, disputa de
 32 decisões, falta de interface e normalização da compactação. O cliente
 reproduz as [17 capturas SSE](../web/contract/fixtures) nos três canais.
 
@@ -806,6 +809,48 @@ Confirme que o caso de disponibilidade comparou `Write-Output 'ciel'` com
 o executável real nos dois caminhos. Em Linux, esse caso verifica a recusa
 por plataforma e o teste com executável simulado cobre os argumentos.
 
+## Análise local de sessões e ferramentas
+
+Após `make ciel-offline`, execute na raiz os comandos do [package.json](../package.json).
+Os relatórios usam o `dist` compilado. Os analisadores em Python e os cenários de edição
+usam `python3` (3.10 ou superior, biblioteca padrão), não a CLI do Ciel.
+
+```sh
+npm run stats:audit -- --session-dir /caminho/das/sessoes
+npm run stats:reads -- --session-dir /caminho/das/sessoes --session ID --branch ENTRADA
+node --test scripts/session-stats.test.mjs
+```
+
+O [leitor](../scripts/session-stats/audit.ts) percorre os JSONL da pasta e subpastas.
+Sem `--session-dir`, usa `CIEL_CODING_AGENT_SESSION_DIR` ou a pasta de sessões do perfil.
+Sem `--branch`, segue os pais da última entrada de cada arquivo. Isso difere das métricas
+que agregam todos os ramos. Uma linha JSON incompleta é ignorada. Os comandos não
+reescrevem sessões, não criam outro índice e não enviam conversas a um modelo.
+Os [analisadores](../scripts/session-stats/) recebem o ramo em memória por um pipe local.
+
+| `npm run` | Resultado |
+| --- | --- |
+| `stats:audit` | Uso registrado pelo modelo, custo, pico de contexto, compactações, falhas e uso delegado separado. |
+| `stats:tools` | Chamadas e erros por ferramenta. `argToks` e `resultToks` estimam um token por quatro caracteres de texto. `residency` soma o tamanho dos resultados por pedido posterior até a compactação, não o custo faturado. |
+| `stats:edits` | Tentativas, falhas e pequenas correções identificadas pelo diff. |
+| `stats:reads` | Linhas entregues, distintas e repetidas no turno. Uma escrita ou edição bem-sucedida inicia nova contagem para o arquivo. Mudanças externas não são detectadas. |
+| `stats:search` | Até 30 chamadas seguintes no turno: leitura ou edição, paginação, nova busca ou nenhuma dessas ações. Uma busca sem leitura pode ter resolvido a pergunta. A extração de caminhos de comandos Bash é aproximada. |
+| `stats:bash` | Frequência de utilitários, opções sem valores e operadores. Não executa os comandos. |
+| `stats:optimize-read` | Simulações para diferentes limites em linhas, com teto em bytes, cobertura observada e 200 tokens estimados por chamada. Não altera os limites do Ciel. |
+| `stats:plot` | Gráfico de chamadas concluídas por dia UTC e ferramenta no terminal. |
+
+`npm run stats:prompts -- --tools read,edit --json` [mede](../scripts/tool-prompt-usage.ts)
+o prompt do sistema, as descrições e os schemas enviados ao provedor de teste local,
+sem extensões e em perfil temporário. São estimativas, não a tokenização do provedor real.
+`npm run bench:edit -- --format json` executa o [benchmark](../scripts/edit-bench/)
+com respostas programadas e casos diretos de edição; aceita também `table`, `md` e `csv`.
+Ele verifica a aplicação e a rejeição das edições, não a qualidade de um modelo comercial.
+
+Depois de `make build-executor`, `npm run scan:cleanup -- --pkg=agent,tui --top=5` executa o [scanner](../scripts/cleanup-scan.ts). Ele chama [`bin/ciel-map inventory`](../go/cmd/ciel-map/main.go) para obter o corpus TypeScript sem gravar um índice.
+Use `--pkg=all` para todos os pacotes e `--json` para dados estruturados. Os resultados
+são candidatos para inspeção, não autorização para apagar código. As adaptações acima
+preservam o [aviso de licença MIT](../scripts/session-stats/LICENSE).
+
 ## Cobertura e resultados
 
 ```sh
@@ -840,7 +885,7 @@ Na base reduzida, antes da revisão dos prompts, passaram:
   integração SSE, aprovações, cancelamento e ida e volta ao terminal.
 
 Antes do corte, em **17/12/2026**, no roteiro híbrido, passaram `make check`, Go com
-`-race -count=1` em `internal/...` e `cmd/...`, `make test-contract` (86
+`-race -count=1` em `go/internal/...` e `go/cmd/...`, `make test-contract` (86
 testes e comparação de leitura), `make test-integration` (98 testes e
 conversa local), `node scripts/ciel-smoke.mjs` e 59 testes de terminal e
 rodapé. Os sete casos de delegação passaram com os dois executores.

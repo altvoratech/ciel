@@ -11,7 +11,7 @@ export const goReaderNames: readonly string[] = ["ciel_history", "ciel_metrics"]
 
 export function loadGoReaders(): ToolDefinition[] {
 	if (process.env.CIEL_GO_READERS !== "1") return [];
-	const binary = resolve(getPackageDir(), "../../.artifacts/ciel-readers");
+	const binary = resolve(getPackageDir(), "../../bin/ciel-readers");
 	try {
 		const manifest: unknown = JSON.parse(
 			execFileSync(binary, ["--manifest"], { encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "pipe"] }),
@@ -19,7 +19,7 @@ export function loadGoReaders(): ToolDefinition[] {
 		return parseReaders(manifest, binary);
 	} catch {
 		process.stderr.write(
-			"Ciel: Leitores Go indisponíveis. Confira .artifacts/ciel-readers --manifest e recompile com make ciel-offline.\n",
+			"Ciel: Leitores Go indisponíveis. Confira bin/ciel-readers --manifest e recompile com make ciel-offline.\n",
 		);
 		return [];
 	}

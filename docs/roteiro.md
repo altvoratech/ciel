@@ -28,13 +28,13 @@ benefício concreto. Não há plano de distribuição.
 | --- | --- | --- |
 | TS/JS | Terminal interativo, ciclo do agente, filas, modos, sessões e escrita JSONL | `packages/{coding-agent,agent,tui}` |
 | TS/JS | SDK, catálogo, OAuth, provedores, MCP, CodeMode e extensões Pi | `packages/{coding-agent,ai,mcp,codemode}` |
-| Go | Entrada da CLI, comandos locais, cliente RPC e servidor HTTP/SSE opcional | `cmd/{ciel,ciel-server}`, `internal/{config,rpc,server}` |
-| Go | Política por modo, aprovações e cliente do executor Rust | `internal/{policy,approval,executor}` |
-| Go | Leitura do JSONL, índices SQLite, memória, métricas, digest e mapa do projeto | `internal/{history,storage,memory,metrics,digest,projectmap}` |
-| Rust | Arquivos, processos, monitoramento, busca, limites de saída e análise de Bash | `packages/env/daemon`, `cmd/ciel-bash-view` |
+| Go | Entrada da CLI, comandos locais, cliente RPC e servidor HTTP/SSE opcional | `go/cmd/{ciel,ciel-server}`, `go/internal/{config,rpc,server}` |
+| Go | Política por modo, aprovações e cliente do executor Rust | `go/internal/{policy,approval,executor}` |
+| Go | Leitura do JSONL, índices SQLite, memória, métricas, digest e mapa do projeto | `go/internal/{history,storage,memory,metrics,digest,projectmap}` |
+| Rust | Arquivos, processos, monitoramento, busca, limites de saída e análise de Bash | `rust/crates/env`, `rust/crates/bash-view` |
 | React + TS | Cliente web, histórico, modelos, aprovações e painel de execução | `web/` |
 
-`internal/session` descreve o estado que o cliente Go consulta. A TUI, os
+`go/internal/session` descreve o estado que o cliente Go consulta. A TUI, os
 provedores e a coordenação dos filhos permanecem em TypeScript.
 
 ## Conhecimento e pendências
@@ -112,7 +112,7 @@ não entrega aprovada. O próximo ensaio continua sendo 7.3.
   `deny`, aprovação de uso único, recusas por ramo e `/ciel reabrir`.
 - [x] Permitir `write` e `edit` externos por diretório no ramo, com registro
   privado, retomada, `/ciel permissoes`, `/ciel revogar` e métricas. Reproduzir
-  a sequência de 29 aprovações em `internal/approval/replay_test.go`.
+  a sequência de 29 aprovações em `go/internal/approval/replay_test.go`.
 - [x] Integrar a mesma decisão ao [AgentSession](../packages/coding-agent/src/core/agent-session.ts)
   antes do retorno por ausência de extensões em `_beforeToolCall()`. Cobrir
   ferramentas aninhadas, MCP, CodeMode e `executeBash()` do RPC.
@@ -196,8 +196,8 @@ não entrega aprovada. O próximo ensaio continua sendo 7.3.
 - [x] Mostrar finalidade, operação, estado, duração e resultados expansíveis.
   Resumir o último pedido por ramo e preservar a leitura após `--continue`.
   [Uso](uso.md#acompanhar-o-trabalho-no-terminal) e [testes](testes.md#terminal-interativo).
-- [x] Reproduzir a investigação de `internal/session` nas ferramentas: localizar
-  [`state.go`](../internal/session/state.go) e conferir paginação, busca e leitura
+- [x] Reproduzir a investigação de `go/internal/session` nas ferramentas: localizar
+  [`state.go`](../go/internal/session/state.go) e conferir paginação, busca e leitura
   direta. [Resultados e comparação em Implementação](testes.md#investigação-em-implementação).
 - [x] Oferecer `ask_question` com escolhas, resposta livre e cancelamento, e
   `tasklist` com progresso no terminal e `/tarefas` por ramo.
@@ -206,7 +206,7 @@ não entrega aprovada. O próximo ensaio continua sendo 7.3.
 - [ ] Comparar a escolha autônoma, respostas, cache e custo com o mesmo modelo
   real e esforço em perfil temporário antes de mudar as ferramentas padrão.
 - [x] Converter os 20 casos da análise estática de Bash em testes de
-  [policy.Evaluate](../internal/policy/policy_test.go), sem executar os comandos avaliados.
+  [policy.Evaluate](../go/internal/policy/policy_test.go), sem executar os comandos avaliados.
 
 ## Roteiro híbrido
 

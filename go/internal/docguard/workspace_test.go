@@ -1,0 +1,30 @@
+package docguard
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestWorkspace(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, ".ciel"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{"README.md": "[guide](.ciel/guide.md) [moved](go/x.go)", ".ciel/guide.md": "[gone](gone.md)"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	names := []string{"README.md", "go/x.go", "rust/x.rs", "notes.md", "scratch/ref.go", "packages/x.rs"}
+	tracked := []string{"README.md", ".ciel/guide.md", "cmd/x.go"}
+	got, err := Workspace(t.Context(), dir, names, tracked, nil)
+	if err != nil || len(got) != 4 || !got[0].Block || got[0].Path != "notes.md" ||
+		!got[1].Block || got[1].Path != "scratch" || got[2].Rule != "limite" || got[3].Path != ".ciel/guide.md" {
+		t.Fatalf("%+v %v", got, err)
+	}
+	got, err = Workspace(t.Context(), dir, names, tracked, func(name string) bool { return name != ".ciel/guide.md" })
+	if err != nil || len(got) != 3 {
+		t.Fatalf("%+v %v", got, err)
+	}
+}

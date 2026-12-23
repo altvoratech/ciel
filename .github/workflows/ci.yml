@@ -109,8 +109,8 @@ jobs:
           catalog: 'true'
       - run: make ciel-offline
       - run: |
-          .artifacts/ciel --version
-          { echo '```'; sha256sum .artifacts/ciel* .artifacts/pi-env; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          bin/ciel --version
+          { echo '```'; sha256sum bin/ciel* bin/pi-env; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   # GitHub accepts a skipped required check, and a failure above only skips `build`. So this job always runs and fails
   # unless every other job succeeded.

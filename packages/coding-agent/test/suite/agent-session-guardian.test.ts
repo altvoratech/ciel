@@ -188,6 +188,9 @@ it("asks for a rewrite when the policy could not check the command, and not when
 		h.setResponses([bash("$TOOL x"), reply, bash("sudo true"), reply, bash("$TOOL x; sudo true"), reply]);
 		for (const text of ["One", "Two", "Three"]) await h.session.prompt(text);
 		expect(hints[0]).toContain("could not check the last call as written");
+		expect(hints[0]).toContain("A validation request does not authorize staging");
+		expect(hints[0]).toContain("unless that exact scope is already authorized");
+		expect(hints[0]).not.toContain("git add .");
 		expect(hints[0]).not.toContain("policy denied");
 		for (const hint of hints.slice(1)) {
 			expect(hint).toContain("policy denied");

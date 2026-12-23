@@ -18,16 +18,12 @@ it("saves the digest in the private project folder of the profile, not in the wo
 	const cwd = join(root, "project");
 	const agentDir = join(root, "agent");
 	const packageDir = join(root, "checkout/packages/coding-agent");
-	const artifacts = join(root, "checkout/.artifacts");
-	for (const dir of [cwd, packageDir, artifacts]) mkdirSync(dir, { recursive: true });
+	const binDir = join(root, "checkout/bin");
+	for (const dir of [cwd, packageDir, binDir]) mkdirSync(dir, { recursive: true });
 	// Stands in for the Go CLI: records its arguments and prints the path that it would have written.
-	writeFileSync(
-		join(artifacts, "ciel"),
-		`#!/bin/sh\nprintf '%s\\n' "$@" > '${root}/args'\necho "$4/digest-1.html"\n`,
-		{
-			mode: 0o755,
-		},
-	);
+	writeFileSync(join(binDir, "ciel"), `#!/bin/sh\nprintf '%s\\n' "$@" > '${root}/args'\necho "$4/digest-1.html"\n`, {
+		mode: 0o755,
+	});
 	vi.stubEnv("CIEL_PACKAGE_DIR", packageDir);
 	vi.stubEnv("CIEL_CODING_AGENT_DIR", agentDir);
 	const session = SessionManager.create(cwd, join(root, "sessions"));

@@ -1,7 +1,7 @@
 # Ciel CLI
 
 Siga os [primeiros passos](../../README.md#primeiros-passos) e execute
-`./.artifacts/ciel` na raiz do checkout. Os exemplos abaixo usam o
+`./bin/ciel` na raiz do checkout. Os exemplos abaixo usam o
 [comando `ciel` no `PATH`](../../README.md#usar-ciel-de-qualquer-diretório).
 Para iniciar a interface TypeScript diretamente, use
 `node packages/coding-agent/dist/bundle/cli.js`.

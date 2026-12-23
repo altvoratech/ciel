@@ -16,8 +16,8 @@ function project(t, versions = want, files = {}) {
 	t.after(() => rmSync(root, { recursive: true, force: true }));
 	const packages = { "node_modules/x": { version: "1.1.0" } };
 	const all = {
-		"go.mod": `module example\n\ngo ${versions.go}\n`,
-		"packages/env/daemon/rust-toolchain.toml": `[toolchain]\nchannel = "${versions.rust}"\n`,
+		"go/go.mod": `module example\n\ngo ${versions.go}\n`,
+		"rust/rust-toolchain.toml": `[toolchain]\nchannel = "${versions.rust}"\n`,
 		"package.json": JSON.stringify({
 			devEngines: {
 				runtime: { name: "node", version: versions.node },

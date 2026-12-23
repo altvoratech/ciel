@@ -8,7 +8,7 @@ import type { Theme } from "../src/modes/interactive/theme/theme.ts";
 
 describe("export HTML tool output whitespace", () => {
 	it("preserves whitespace for plain-text tool output lines without preserving template whitespace", () => {
-		const css = readFileSync(new URL("../src/core/export-html/template.css", import.meta.url), "utf-8");
+		const css = readFileSync(new URL("../../../go/internal/exporthtml/template.css", import.meta.url), "utf-8");
 
 		expect(css).toMatch(
 			/\.output-preview > div:not\(\.expand-hint\),\s*\.output-full > div:not\(\.expand-hint\) \{[\s\S]*?white-space:\s*pre-wrap;/,

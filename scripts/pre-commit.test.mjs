@@ -55,17 +55,17 @@ test("the hooks are valid shell that Git can run", () => {
 
 for (const command of ["pre-commit", "commit-msg"]) {
 	test(`a finding of ${command} stops the commit`, (t) => {
-		const repo = repository(t, "exit 0", { guard: `echo "$*" >> .git/guard\n[ "$3" != ${command} ]` });
+		const repo = repository(t, "exit 0", { guard: `echo "$*" >> .git/guard\n[ "$5" != ${command} ]` });
 		repo.write("file.ts", "changed\n");
 		repo.git("add", "--", "file.ts");
 		assert.equal(repo.commit().status, 1);
 		assert.equal(repo.git("log", "--format=%s"), "base\n");
-		assert.match(repo.read(".git/guard"), new RegExp(`run ./cmd/ciel-docguard ${command}`));
+		assert.match(repo.read(".git/guard"), new RegExp(`-C go run ./cmd/ciel-docguard ${command}`));
 	});
 }
 
 test("the guard receives the message file", (t) => {
-	const repo = repository(t, "exit 0", { guard: '[ "$3" != commit-msg ] || cp "$4" .git/seen' });
+	const repo = repository(t, "exit 0", { guard: '[ "$5" != commit-msg ] || cp "$6" .git/seen' });
 	repo.write("file.ts", "changed\n");
 	repo.git("add", "--", "file.ts");
 	assert.equal(repo.commit().status, 0);

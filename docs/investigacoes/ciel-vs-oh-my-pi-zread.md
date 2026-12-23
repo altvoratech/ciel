@@ -52,7 +52,7 @@ O SDK TypeScript incorporado à aplicação e os clientes de `sdk/` do OMP não 
 
 | Pergunta | Evidência no OMP | Contraponto verificado no Ciel |
 |---|---|---|
-| Quem inicia o processo? | `Start` inicia o filho; `NewClient` usa canais fornecidos pelo chamador (S26; `sdk/go/omp-rpc/client.go:157–172`). | O [cliente Go existente](../../internal/rpc/client.go) já inicia e controla o runtime Node. Não seria necessário criar um cliente do zero. |
+| Quem inicia o processo? | `Start` inicia o filho; `NewClient` usa canais fornecidos pelo chamador (S26; `sdk/go/omp-rpc/client.go:157–172`). | O [cliente Go existente](../../go/internal/rpc/client.go) já inicia e controla o runtime Node. Não seria necessário criar um cliente do zero. |
 | Como obter o histórico? | `get_messages` ou `get_messages_page` com cursor. O cliente Go pode paginar sob protocolo v2 (S9, S14, S26). | O [contrato RPC](../../packages/coding-agent/src/modes/rpc/rpc-types.ts) declara `get_messages` e `export_html`. Mensagens, HTML e payload têm finalidades distintas. |
 | Quando o trabalho terminou? | Aceite, `prompt_result` por pedido e `session_settled` por sessão são sinais diferentes. Um trabalho assíncrono pode sobreviver à resposta (S12–13). | O [modo RPC](../../packages/coding-agent/src/modes/rpc/rpc-mode.ts) trata `agent_settled`. A diferença de nome não significa ausência de estabilização. Um comando local já tratado não promete outro evento. |
 | Onde roda uma ferramenta externa? | O hospedeiro anuncia `set_host_tools`, recebe `host_tool_call` e devolve `host_tool_update` e `host_tool_result` (S16; `sdk/go/omp-rpc/hosttools.go:49`). | Os [leitores Go](../decisoes/003-leitores-go.md) usam manifesto e execução local. Não implementam o canal bidirecional completo de Host Tools. |
@@ -64,7 +64,7 @@ O `tui.ts` do `ciel-export` ilustra a direção inversa: o OpenCode fornece uma 
 
 - **Ciel, C6:141–150.** A wiki generaliza o ramo ativo para toda exportação. O [JSONL](../../packages/coding-agent/src/core/session-export.ts) percorre `getBranch()`. O [HTML](../../packages/coding-agent/src/core/export-html/index.ts) recebe `getEntries()` e `getLeafId()`: pode incluir outros ramos. Antes de compartilhar, confira a árvore, não apenas a conversa visível.
 - **OMP, catálogo O.** A falta de uma página dedicada à exportação não significa que ela inexista. O clone contém `/export` em `packages/coding-agent/src/slash-commands/builtin-collaboration.ts:211–222` e `exportHtml` em `packages/coding-agent/src/modes/rpc/rpc-client.ts:1256`.
-- **Ciel, comparação original do SDK.** Procurar apenas em `packages/coding-agent` não bastava para encontrar `internal/rpc/client.go`. O escopo de uma wiki de pacote não é o monorepositório inteiro.
+- **Ciel, comparação original do SDK.** Procurar apenas em `packages/coding-agent` não bastava para encontrar `go/internal/rpc/client.go`. O escopo de uma wiki de pacote não é o monorepositório inteiro.
 
 ## Hipóteses para reabrir, não tarefas aprovadas
 

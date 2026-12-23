@@ -4,14 +4,16 @@
 
 Ciel is an open-source coding agent for the terminal: a personal Linux CLI, run from this checkout (`altvoratech/ciel`, remote `origin`). No distribution, installers, publishing, release feeds or automatic updates are planned. Target this repository for issues, PRs and pushes.
 
-| Language | Owns |
+The table describes the existing implementation. It does not assign a language to new components.
+
+| Language | Current responsibilities |
 | --- | --- |
 | TypeScript on Node.js | TUI, agent loop, providers, SDK. `AgentSession` owns turns, delegation and session writes. |
-| Go (`cmd/`, `internal/`) | Local commands, policy, approvals, indexes, project map, service bridges. |
-| Rust (`packages/env/daemon`, `cmd/ciel-bash-view`) | Files, processes, search and other native operations. |
+| Go (`go/cmd/`, `go/internal/`) | Local commands, policy, approvals, indexes, project map, service bridges. |
+| Rust (`rust/crates/env`, `rust/crates/bash-view`) | Files, processes, search and other native operations. |
 
 - Implement shared behavior in the session runtime so terminal, print, RPC and future web clients agree.
-- Keep the CLI independent of HTTP and Python. Require a demonstrated need and measurements before changing implementation languages or defaults.
+- Keep the CLI independent of HTTP and Python. For a new component, evaluate the task's requirements first, then account for reuse, integration and maintenance. Before migrating an existing implementation to another language or changing defaults, demonstrate the need with measurements.
 - Use `APP_NAME`, `APP_TITLE`, `CONFIG_DIR_NAME`, `ENV_AGENT_DIR`, `ENV_SESSION_DIR` and the path helpers in `packages/coding-agent/src/config.ts` for application identity and storage.
 - Read [the architecture guide](docs/ciel.md) before migrating a feature and [the decisions](docs/decisoes/README.md) before replacing a mechanism. `ciel-pi` and `ciel-omp` are external references, never runtime dependencies.
 
@@ -46,7 +48,7 @@ Who starts each process and who decides: [protocols and data owners](docs/arquit
 - Secrets: never commit credentials or print their values. Keep upstream credentials out of Ciel builds. `gitleaks:allow` on a line is only for fake examples.
 - Profiles: test against temporary profiles, never against a real Pi or Ciel home.
 - Documentation: a commit that changes code includes a document that the map links to it, or the changelog when there is none. If nothing changes for the reader, add the line `Docs-Impact: none - <reason>` (10 characters or more) to the commit message. Never use it to skip a document that is now wrong.
-- Root: only the files and folders accepted by `internal/docguard/rules.go`. Guides go to `docs/`, plans to `plan/`, exports to the profile.
+- Root: only the files and folders accepted by `go/internal/docguard/rules.go`. Guides go to `docs/`, plans to `plan/`, exports to the profile.
 
 `ciel-docguard`, the documentation guard, enforces secrets, documentation, root and local links in the hooks and in CI. See [the rules](docs/testes.md#guardião-de-documentação).
 
@@ -60,7 +62,7 @@ Who starts each process and who decides: [protocols and data owners](docs/arquit
 - Explain non-trivial designs and problems as: problem, concrete example or short trace, then solution. State why the solution is necessary and distinguish it from optional complexity.
 - Prefer concrete behavior and small illustrations over abstract summaries, dense terminology, or unexplained lists of changes.
 - When the user asks a question, answer it first before making edits or running implementation commands.
-- When responding to user feedback or an analysis, explicitly say whether you agree or disagree before saying what you changed.
+- Distinguish a preference from a requirement. If a different option better serves the user's goal, recommend it and explain the trade-off. Do not treat a preference as a veto or a recommendation as permission to disregard a requirement.
 
 ## Code Quality
 
@@ -90,8 +92,8 @@ Who starts each process and who decides: [protocols and data owners](docs/arquit
 - After code changes (not docs), and before every commit: `npm run check` at the repository root (full output, no tail). It runs Biome with --write, incremental TypeScript and the repository checks. Fix all findings before committing. Tests are separate.
 - Vitest files in coding-agent share worker processes. Leave nothing behind: use `vi.stubEnv`, `vi.stubGlobal` and `vi.spyOn`, never assign `process.env`. Read [the worker rules](docs/testes.md#workers-do-vitest) before writing a mock, a support module or a test that depends on module state.
 - Builds and tests use only the pinned versions: `make` fetches the exact Go and Rust, and refuses another Node or npm and npm modules that differ from the lockfile ([pinned versions](docs/testes.md#versões-fixadas)). Fix the machine with the command shown; never change a pin or the check to get past it.
-- Run `make ciel` for a first build; `make ciel-offline` reuses local catalogs. `npm run build:offline` updates TypeScript only. `./scripts/ciel-dev.sh` runs the TypeScript sources and first rebuilds the changed Go and Rust binaries (`make build-executor`; a no-op takes under a second); a compile error stops it. Outside it (tests, smoke runs with `CIEL_EXECUTOR=rust`), rebuild with `make build-executor` after changes to Go code (`cmd`, `internal`) or `packages/env/daemon`, and bundles still need `make ciel-offline`. Use `make check` for Go formatting, vet and the root checks.
-- After identity, authentication, packaging or session changes, rebuild (`make ciel-offline`) and run `CIEL_EXECUTOR=rust node scripts/ciel-smoke.mjs .artifacts/ciel` from the repository root. The script uses a local model fixture and a clean environment, and tests the bundle, not the source. Without the binary argument it skips every Go CLI check.
+- Run `make ciel` for a first build; `make ciel-offline` reuses local catalogs. `npm run build:offline` updates TypeScript only. `./scripts/ciel-dev.sh` runs the TypeScript sources and first rebuilds the changed Go and Rust binaries (`make build-executor`; a no-op takes under a second); a compile error stops it. Outside it (tests, smoke runs with `CIEL_EXECUTOR=rust`), rebuild with `make build-executor` after changes to Go code (`go/cmd`, `go/internal`) or `rust/crates`, and bundles still need `make ciel-offline`. Use `make check` for Go formatting, vet and the root checks.
+- After identity, authentication, packaging or session changes, rebuild (`make ciel-offline`) and run `CIEL_EXECUTOR=rust node scripts/ciel-smoke.mjs bin/ciel` from the repository root. The script uses a local model fixture and a clean environment, and tests the bundle, not the source. Without the binary argument it skips every Go CLI check.
 - Never run `npm test` unless requested by the user.
 - `./test.sh` needs `rg` (ripgrep) and `fd` on `PATH`. Its isolated home has no tools and coding-agent tests run offline. If Ciel already installed both, run `PATH="$PATH:$HOME/.ciel/agent/bin" ./test.sh`.
 - Never run the full vitest suite directly: it includes e2e tests that activate when endpoint/auth env vars are present. For all non-e2e tests, run `./test.sh` from the repo root. It runs workspace and script tests. Otherwise run specific tests from the package root:
@@ -115,20 +117,20 @@ Who starts each process and who decides: [protocols and data owners](docs/arquit
 
 ## Git
 
-Multiple agent sessions may be running in this cwd at the same time, each modifying different files. Git operations that touch unstaged, staged, or untracked files outside your own changes will stomp on other sessions' work. Follow these rules:
+Multiple sessions can share a checkout. Git shows changes, not which session made them. Use the scope the user authorized, not guessed authorship.
 
-Committing:
+Staging and committing:
 
-- Only commit files YOU changed in THIS session.
-- Stage explicit paths (`git add <path1> <path2>`); never `git add -A` / `git add .`.
-- Before committing, run `git status` and verify you are only staging your files.
+- Inspect `git status` and review staged and unstaged changes separately, including untracked files and partially staged paths. Preserve unrelated changes. If the requested scope is unclear, show the affected paths and ask before changing the index.
+- A request to validate is not permission to stage. Bulk staging requires explicit authorization covering the full set of changes. Do not ask again if the user already authorized that exact scope and it has not changed.
+- Commit only on request. Review `git diff --cached` against the requested scope before committing. If the index contains unrelated changes, stop and ask rather than silently committing or unstaging them. Staging does not authorize a commit; a commit does not authorize a push.
 - `packages/ai/src/models.generated.ts` may always be included alongside your files.
 - The hooks in `.husky/` run on commit and push ([what each one checks](docs/testes.md#hooks-do-git)). Fix what they report.
 - Message format: `{feat,fix,docs}[(ai,tui,agent,coding-agent)]: <commit message> (optionally multiple lines)`. Message is informative and concise.
 
 Never run (destroys other agents' work or bypasses checks):
 
-- `git reset --hard`, `git checkout .`, `git clean -fd`, `git stash`, `git add -A`, `git add .`, `git commit --no-verify`.
+- `git reset --hard`, `git checkout .`, `git clean -fd`, `git stash`, `git commit --no-verify`.
 
 If rebase conflicts occur:
 
@@ -192,4 +194,4 @@ Ciel is built on Pi, whose source lives in `packages/`. Nothing from `@earendil-
 
 ## User Override
 
-If the user's instructions conflict with any rule in this document, ask for explicit confirmation before overriding. Only then execute their instructions.
+If a request conflicts with a mandatory project rule, explain the conflict and get explicit confirmation before making an exception. A preference or description of the current implementation is not a mandatory rule. Confirmation does not override enforcement by the Go policy or authorize bypassing checks.

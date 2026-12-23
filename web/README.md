@@ -5,7 +5,7 @@ Após [compilar o Ciel](../README.md#primeiros-passos), rode na raiz:
 ```sh
 npm --prefix web ci --ignore-scripts
 make build-web
-.artifacts/ciel-server
+bin/ciel-server
 ```
 
 Abra diretamente a URL `http://127.0.0.1:…` impressa pelo servidor. Trocar

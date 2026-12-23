@@ -88,7 +88,7 @@ apenas em `.ciel/settings.json`, passe `--session-dir` explicitamente.
 
 ### Leitores Go do agente
 
-O [manifesto](../cmd/ciel-readers/main.go) de `ciel-readers --manifest` descreve
+O [manifesto](../go/cmd/ciel-readers/main.go) de `ciel-readers --manifest` descreve
 ferramentas, não comandos do canal RPC. Com `CIEL_GO_READERS=1`, sessões
 persistentes com ferramentas nativas registram os dois leitores e a seleção
 padrão com `read` os ativa. Listas exatas e exclusões prevalecem. Sem o binário
@@ -284,6 +284,9 @@ o diretório e o perfil. Não é necessário ligar `CIEL_EXECUTOR`.
 | `docs` | Documentos Markdown que cobrem o arquivo `path`, inclusive um já apagado. `via: "file"` indica link direto; `via: "directory"`, link para a pasta, para um arquivo vizinho ou para a pasta ligada mais próxima acima. Citar um arquivo em um documento não o torna consumidor em `impact` nem o retira de `orphans`. `inspect` lista os links diretos em `documentedBy`. |
 | `trace` | Caminho mínimo do arquivo `path` ao arquivo `to`, na direção dos imports. |
 | `history`, `diff` | Até dez estados distintos recentes, com `added`, `modified` e `deleted`, e alterações entre os dois últimos. Cada varredura guarda até 200 caminhos; `diff` termina com `{"omitted": n}` quando há mais. Uma movimentação aparece como exclusão e inclusão. Não consulta commits. |
+| `changes`, `migration` | Na raiz Git, compara HEAD → índice (`staged`) e índice → disco (`workspace`). Mostra caminhos e estados, nunca conteúdo. `migration` filtra movimentos exatos, sem tentar adivinhar renomeações ambíguas. |
+| `validate`, `broken-links`, `boundaries` | Diagnósticos de raiz, links locais e localização de fontes Go/Rust segundo as convenções do Ciel. Não substituem a validação de commits. |
+| `broken-imports`, `cycles`, `hotspots`, `duplicates`, `coverage` | Imports não resolvidos, grupos cíclicos, arquivos de código grandes, conteúdo idêntico em fontes analisadas e fontes sem documento associado no mapa. São indícios, não autorização de remoção. |
 
 Resposta: `items`, `count` e, se houver outra página, `nextOffset` para usar
 em `offset`. Só `overview` e `inspect` incluem `totals`. Imagens, fontes,
@@ -292,7 +295,7 @@ binários, arquivos compactados, lockfiles e dados JSON/JSONL/CSV acima de
 laboratório (`lab/catalog/*.json`) recebem esse papel em qualquer tamanho.
 `totals` os conta em `assets` e `assetBytes`, fora de `files`, `bytes` e `lines`.
 `limit` é 30 por padrão, até 100; cerca de 24 KB por página.
-Cada consulta atualiza o inventário. Uma lista truncada falha antes de atualizar
+Cada consulta atualiza o inventário. `changes` e `migration` comparam bytes de arquivos regulares, inclusive assets, sem aplicar filtros Git ou comparar permissões. Os diagnósticos de disco e Git não criam visitas no histórico. Uma lista truncada falha antes de atualizar
 `map.sqlite` no diretório de dados do projeto. Apagar esse índice com as sessões
 fechadas descarta o histórico de varreduras e permite reconstruir o mapa atual.
 
@@ -304,7 +307,7 @@ dois segundos, a sessão fecha a conexão; uma nova consulta abre outra.
 
 O daemon respeita exclusões Git e não segue links. O mapa exclui também o perfil,
 `.env*`, `.ciel`, `.pi`, dependências e saídas de build comuns. Binários e arquivos
-acima de 4 MiB entram apenas no inventário. Há análise de TS/JS, Python e Go,
+acima de 4 MiB entram apenas no inventário para análise de imports. Há análise de TS/JS, Python e Go,
 com suporte parcial a Astro, MDX e Rust. Em Rust, o mapa extrai nomes com
 visibilidade explícita, liga `mod x;` a `x.rs` ou `x/mod.rs` e considera o
 primeiro módulo de `use crate::x::…` quando declarado em `lib.rs` ou `main.rs`.
@@ -413,7 +416,7 @@ decide sobre cada chamada com os argumentos efetivos.
 `CIEL_EXECUTOR=rust` seleciona as oito implementações nativas. Uma lista
 separada por vírgulas seleciona ferramentas individuais e `node` mantém o
 padrão; um nome desconhecido impede o início da sessão. A seleção não altera a lista de ferramentas ativas. `make build-executor` compila Go e o daemon release
-em `.artifacts/pi-env`.
+em `bin/pi-env`.
 
 Uma conexão privada por sessão, com frames binários de até 16 MiB. O Go reserva
 o ID 1 para `hello`, exige protocolo 1, versão não vazia e recurso `process`.
@@ -447,7 +450,7 @@ sessão continua com cancelamento manual.
 | --- | --- |
 | `conformance`: arquivos, links, identificadores, paginação, nomes inválidos, inventário, limites, watch nativo e polling, Bash | [local.test.ts](../packages/env/test/local.test.ts), leitura tripla e cliente Go |
 | `differential`: sequências com semente | `local.test.ts`: 60 sequências de 25 passos, comparando bytes com Node após escrita, append, truncamento e renomeação |
-| Processo, argumentos literais, streams, saída parcial, bytes e linhas omitidos por janela, timeout e cancelamento | [process.test.ts](../packages/env/test/process.test.ts), `local.test.ts` e [ponte Go](../internal/executor/client_test.go) |
+| Processo, argumentos literais, streams, saída parcial, bytes e linhas omitidos por janela, timeout e cancelamento | [process.test.ts](../packages/env/test/process.test.ts), `local.test.ts` e [ponte Go](../go/internal/executor/client_test.go) |
 | Cancelamento antes e depois de `hello`, fechamento, silêncio e perda da conexão | [remote-abort.test.ts](../packages/env/test/remote-abort.test.ts), [connection.test.ts](../packages/env/test/connection.test.ts) e testes Go com `-race` |
 
 Os 86 testes anteriores incluíam comparações pela interface de Durable e pelo

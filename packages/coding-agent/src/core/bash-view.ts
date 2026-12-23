@@ -26,7 +26,7 @@ export interface BashRow {
 
 // This is a display helper, not a shell. Never put its output into argv, an approval, or BASH_ENV.
 async function parse(command: string, signal?: AbortSignal): Promise<Pipeline[] | undefined> {
-	const binary = resolve(getPackageDir(), "../../.artifacts/bash-view/release/ciel-bash-view");
+	const binary = resolve(getPackageDir(), "../../bin/ciel-bash-view");
 	const text = await new Promise<string>((done) => {
 		const child = execFile(binary, { timeout: 1000, signal, maxBuffer: 512 * 1024 }, (err, stdout) =>
 			done(err ? "" : stdout),

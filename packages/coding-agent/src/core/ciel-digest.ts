@@ -20,7 +20,7 @@ export async function exportDigest(session: ReadonlySessionManager, args: string
 		throw new Error("O digest requer uma conversa salva.");
 	}
 	const name = process.platform === "win32" ? `${APP_NAME}.exe` : APP_NAME;
-	const binary = resolve(getPackageDir(), "../../.artifacts", name);
+	const binary = resolve(getPackageDir(), "../../bin", name);
 	if (!existsSync(binary)) throw new Error("Compile a CLI do Ciel com make build para gerar o digest.");
 	const agentDir = resolve(getAgentDir());
 	const exports = join(getProjectDataDir(session.getCwd(), agentDir), "exports");

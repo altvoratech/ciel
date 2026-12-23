@@ -9,17 +9,17 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const RUST_FILE = "packages/env/daemon/rust-toolchain.toml";
+const RUST_FILE = "rust/rust-toolchain.toml";
 const REVIEW_FILE = "scripts/toolchain-review.json";
 export const REVIEW_DAYS = 30;
-const SOURCES = { go: "go.mod", rust: RUST_FILE, node: "package.json" };
+const SOURCES = { go: "go/go.mod", rust: RUST_FILE, node: "package.json" };
 
 /** The version each tool must have. mise.toml repeats go, rust and node; a difference is an error. */
 export function pins(root) {
 	const read = (name) => readFileSync(join(root, name), "utf8");
 	const { runtime, packageManager } = JSON.parse(read("package.json")).devEngines;
 	const pinned = {
-		go: read("go.mod").match(/^go (\S+)/m)[1],
+		go: read("go/go.mod").match(/^go (\S+)/m)[1],
 		rust: read(RUST_FILE).match(/^channel = "(.+)"/m)[1],
 		node: runtime.version,
 		npm: packageManager.version,

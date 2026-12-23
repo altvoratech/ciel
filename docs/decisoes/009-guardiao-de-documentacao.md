@@ -23,7 +23,7 @@ O `ciel-docguard`, em Go, aplica as regras nos hooks do Git e no CI.
 
 O nome completo é Guardião de Documentação. O [Guardian](007-guardian-e-politica.md) orienta a sessão do agente e não participa destas regras.
 
-**Evidência:** [Regras](../../internal/docguard/), [comando](../../cmd/ciel-docguard/main.go), [cobertura no mapa](../../internal/projectmap/docs.go).
+**Evidência:** [Regras](../../go/internal/docguard/), [comando](../../go/cmd/ciel-docguard/main.go), [cobertura no mapa](../../go/internal/projectmap/docs.go).
 
 ## Verificação e limite
 

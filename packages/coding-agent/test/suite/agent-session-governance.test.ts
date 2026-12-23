@@ -194,9 +194,9 @@ describe("Ciel governance", () => {
 		vi.stubEnv("CIEL_PACKAGE_DIR", join(home, "packages/coding-agent"));
 		const pidFile = join(home, "policy.pid");
 		vi.stubEnv("CIEL_TEST_POLICY_PID", pidFile);
-		mkdirSync(join(home, ".artifacts"));
+		mkdirSync(join(home, "bin"));
 		writeFileSync(
-			join(home, ".artifacts/ciel-policy"),
+			join(home, "bin/ciel-policy"),
 			[
 				"#!/bin/sh",
 				'echo "$$" > "$CIEL_TEST_POLICY_PID"',
@@ -281,14 +281,10 @@ describe("Ciel governance", () => {
 
 	it.skipIf(process.platform === "win32")("rejects an allow response for another request", async () => {
 		vi.stubEnv("CIEL_PACKAGE_DIR", join(home, "packages/coding-agent"));
-		mkdirSync(join(home, ".artifacts"));
-		writeFileSync(
-			join(home, ".artifacts/ciel-policy"),
-			`#!/bin/sh\nread -r line\necho '{"id":99,"status":"allow"}'\n`,
-			{
-				mode: 0o700,
-			},
-		);
+		mkdirSync(join(home, "bin"));
+		writeFileSync(join(home, "bin/ciel-policy"), `#!/bin/sh\nread -r line\necho '{"id":99,"status":"allow"}'\n`, {
+			mode: 0o700,
+		});
 		harness = await createHarness();
 		vi.stubEnv("CIEL_PACKAGE_DIR", undefined);
 		const path = join(home, "effect");

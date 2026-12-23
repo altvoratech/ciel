@@ -81,7 +81,7 @@ if [[ "$NO_ENV" == "true" ]]; then
 fi
 
 # Run the Go and Rust code of this checkout too: rebuild what changed (a no-op takes under a second) and stop on a
-# compile error instead of starting with stale binaries from .artifacts.
+# compile error instead of starting with stale binaries from bin.
 build_log="$(mktemp)"
 make -s -C "$ROOT" build-executor >"$build_log" 2>&1 &
 build_pid=$!

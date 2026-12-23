@@ -193,7 +193,7 @@ class Evaluator {
 
 	constructor(root: string) {
 		const binary = process.platform === "win32" ? "ciel-policy.exe" : "ciel-policy";
-		const child = spawn(join(root, ".artifacts", binary), [], {
+		const child = spawn(join(root, "bin", binary), [], {
 			stdio: ["pipe", "pipe", "ignore"],
 			windowsHide: true,
 		});
