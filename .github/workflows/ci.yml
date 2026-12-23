@@ -33,6 +33,8 @@ jobs:
         with:
           name: model-catalog
           path: packages/ai/src/providers/data
+          # The build refuses a catalog without its .manifest.json.
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
 
