@@ -33,6 +33,14 @@ runs:
         sudo apt-get install -y --no-install-recommends fd-find ripgrep
         ln -s "$(command -v fdfind)" "$RUNNER_TEMP/fd"
         echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+    # The runner's system Git config sets the LFS filter. `/ciel mudancas` skips the local status when an external
+    # filter is configured, and the tests expect that status.
+    - name: Remove the runner's system Git filters
+      if: inputs.build == 'true'
+      shell: bash
+      run: |
+        git config --system --get-regexp '^filter\.' || true
+        sudo git lfs uninstall --system
     - shell: bash
       run: npm ci --ignore-scripts --no-audit --no-fund
     - if: inputs.build == 'true'

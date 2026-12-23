@@ -83,12 +83,6 @@ jobs:
       - run: make ciel-offline
       - name: Verify Go readers with the local provider
         run: node scripts/ciel-readers.mjs
-      # The runner's system Git config sets the LFS filter. `/ciel mudancas` skips the local status when an external
-      # filter is configured, and ciel-smoke.mjs expects that status.
-      - name: Remove the runner's system Git filters
-        run: |
-          git config --system --get-regexp '^filter\.' || true
-          sudo git lfs uninstall --system
       - run: make test-contract test-integration test-dev
       - run: npm run test:mcp-conformance
 
