@@ -11,9 +11,10 @@ import { KeybindingsManager } from "../../src/core/terminal/keybindings.ts";
 import { BUILTIN_SLASH_COMMANDS } from "../../src/core/terminal/slash-commands.ts";
 import { showTasks } from "../../src/core/tools/renderers/conversation.ts";
 import { tasklist } from "../../src/core/tools/tasklist.ts";
+import { builtInExtensions } from "../../src/extensions/index.ts";
 import { createInteractiveTui } from "../../src/modes/interactive/interactive-mode.ts";
 import { getThemeByName } from "../../src/modes/interactive/theme/theme.ts";
-import { createHarness, createTestUiContext, getToolResult, type Harness } from "./harness.ts";
+import { createHarness, createTestUiContext, getMessageText, getToolResult, type Harness } from "./harness.ts";
 
 let home: string;
 let h: Harness;
@@ -34,13 +35,17 @@ type Task = {
 	blockedBy?: number[];
 };
 
-async function save(tasks: Task[]) {
+async function invoke(args: Parameters<typeof fauxToolCall>[1]) {
 	h.setResponses([
-		fauxAssistantMessage(fauxToolCall("tasklist", { tasks }), { stopReason: "toolUse" }),
+		fauxAssistantMessage(fauxToolCall("tasklist", args), { stopReason: "toolUse" }),
 		fauxAssistantMessage("done"),
 	]);
 	await h.session.prompt("tarefas");
 	return getToolResult(h, "tasklist");
+}
+
+async function save(tasks: Task[]) {
+	return invoke({ tasks });
 }
 
 const many: Task[] = [
@@ -86,6 +91,7 @@ async function openPanel(
 }
 
 it("registers only tasklist as the checklist tool and lists /tarefas instead of /todos", async () => {
+	expect(builtInExtensions.map((extension) => extension.name)).not.toContain("todo");
 	h = await createHarness({ initialActiveToolNames: ["todo", "tasklist"] });
 	expect(h.session.getToolDefinition("todo")).toBeUndefined();
 	expect(h.session.getActiveToolNames()).not.toContain("todo");
@@ -94,6 +100,45 @@ it("registers only tasklist as the checklist tool and lists /tarefas instead of 
 	expect(names).toContain("tarefas");
 	expect(names).not.toContain("todos");
 	expect(BUILTIN_SLASH_COMMANDS.find((command) => command.name === "ciel")?.argumentHint).not.toContain("tarefas");
+});
+
+it("returns only the edited task, keeps the branch and restarts IDs on explicit clear", async () => {
+	h = await createHarness({ initialActiveToolNames: ["tasklist"] });
+	const setWidget = vi.fn();
+	await h.session.bindExtensions({ mode: "tui", uiContext: createTestUiContext({ setWidget }) });
+	await save([many[0]]);
+	const added = await invoke({ i: "Adicionar comparação", revision: 1, action: "add", content: " Comparar " });
+	expect(JSON.parse(getMessageText(added))).toEqual({
+		revision: 2,
+		tasks: [{ id: 2, content: "Comparar", status: "pending" }],
+	});
+	const edited = await invoke({ revision: 2, action: "update", id: 2, status: "in_progress" });
+	expect(JSON.parse(getMessageText(edited))).toEqual({ revision: 3, tasks: [{ ...many[1], id: 2 }] });
+	expect(edited.details).toMatchObject({ revision: 3, lastId: 2, tasks: [many[0], { ...many[1], attempts: 1 }] });
+	const beforeClear = h.sessionManager.getLeafId()!;
+	const invalid: Parameters<typeof fauxToolCall>[1][] = [
+		{ action: "clear" },
+		{ action: "update", id: 2, content: "  " },
+		{ action: "update", id: 2, tasks: [] },
+		{ action: "add", content: "x", id: 3 },
+		{ action: "toggle", id: 2 },
+		{ id: 2, status: "completed" },
+	];
+	for (const args of invalid) {
+		expect((await invoke({ revision: 3, ...args })).isError).toBe(true);
+	}
+	expect((await invoke({ i: "Consultar tarefas" })).details).toEqual(edited.details);
+	const cleared = await invoke({ action: "clear", revision: 3, cancel: [2] });
+	expect(cleared.details).toEqual({ revision: 4, lastId: 0, tasks: [] });
+	expect(setWidget).toHaveBeenLastCalledWith("ciel-tarefas", undefined);
+	expect(h.session.systemPrompt).not.toContain("#2 in_progress");
+	const fresh = await invoke({ action: "add", revision: 4, content: "Outro trabalho", status: "in_progress" });
+	expect(fresh.details).toMatchObject({ revision: 5, lastId: 1, tasks: [{ id: 1, content: "Outro trabalho" }] });
+	expect((await invoke({ action: "update", revision: 1, id: 1, status: "completed" })).isError).toBe(true);
+	await invoke({ action: "update", revision: 5, id: 1, status: "completed" });
+	expect((await invoke({ action: "clear", revision: 6 })).details).toEqual({ revision: 7, lastId: 0, tasks: [] });
+	await h.session.navigateTree(beforeClear);
+	expect((await invoke({})).details).toEqual(edited.details);
 });
 
 it("refuses arguments to /tarefas like the mode commands do", async () => {
@@ -327,6 +372,10 @@ it("shows in the conversation only the tasks an update touched, and the whole li
 	expect(render({ tasks, cancel: [3] })[0]).toBe("├─ – #3 cancelada");
 	expect(render({ tasks }, tasks, true)).toEqual(["├─ ✓ #1 Ler", "├─ ◉ #2 Comparar", "└─ ○ #4 Testar"]);
 	expect(render({ tasks: [], cancel: [1] }, [])).toEqual(["└─ – #1 cancelada"]);
+	expect(render({ action: "update", id: 2 })).toEqual(["└─ ◉ #2 Comparar"]);
+	expect(render({ action: "add" })).toEqual(["└─ ○ #4 Testar"]);
+	expect(render({ action: "update", id: 2 }, tasks, true)).toEqual(render({ tasks }, tasks, true));
+	expect(render({ action: "clear" }, [])).toEqual(["Lista limpa."]);
 	// Reading the list changes nothing.
 	expect(render({})).toEqual(["Tarefas 1/3"]);
 	expect(render({}, [])).toEqual(["Nenhuma tarefa neste ramo."]);

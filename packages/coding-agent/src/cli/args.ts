@@ -6,6 +6,7 @@ import type { ThinkingLevel } from "@earendil-works/pi-agent-core";
 import chalk from "chalk";
 import { APP_NAME, CONFIG_DIR_NAME, ENV_AGENT_DIR, ENV_SESSION_DIR } from "../config.ts";
 import type { ExtensionFlag } from "../core/extensions/types.ts";
+import { DEFAULT_TOOL_NAMES } from "../core/settings/settings-defaults.ts";
 import { getToolListError, type TuiMode } from "../core/settings/settings-manager.ts";
 
 export type Mode = "text" | "json" | "rpc";
@@ -331,7 +332,7 @@ export function printHelp(extensionFlags?: ExtensionFlag[]): void {
 					})
 					.join("\n")}\n`
 			: "";
-	console.log(`${chalk.bold(APP_NAME)} - AI coding assistant with read, bash, edit, write tools
+	console.log(`${chalk.bold(APP_NAME)} - AI coding assistant
 
 ${chalk.bold("Usage:")}
   ${APP_NAME} [options] [--] [@files...] [messages...]
@@ -516,6 +517,7 @@ ${chalk.bold("Environment Variables:")}
   ${ENV_SESSION_DIR.padEnd(32)} - Session storage directory (overridden by --session-dir)
   CIEL_PACKAGE_DIR                 - Override package directory (for Nix/Guix store paths)
   CIEL_OFFLINE                     - Disable startup network operations when set to 1/true/yes
+  CIEL_SKILLS_MODE                 - Skill catalog in the prompt: index (default), compact, native
   CIEL_VERSION_URL                 - URL of a trusted Ciel release manifest (no default)
   CIEL_SKIP_VERSION_CHECK          - Skip automatic release checks
   CIEL_SELF_UPDATE_COMMAND          - Custom update command ({packageName}, {version}, {installSpec})
@@ -523,14 +525,14 @@ ${chalk.bold("Environment Variables:")}
   CIEL_GOOGLE_AI_ULTRA_CLIENT_ID   - Google AI Ultra desktop OAuth client ID
   CIEL_GOOGLE_AI_ULTRA_CLIENT_SECRET - Matching desktop OAuth client secret
 
-${chalk.bold("Built-in Tool Names:")}
+${chalk.bold("Built-in Tool Names:")} (default: ${DEFAULT_TOOL_NAMES.join(", ")})
   read       - Read file contents
   bash       - Execute bash commands
   powershell - Execute PowerShell commands on Windows
   edit       - Edit files with find/replace
   write      - Write files (creates/overwrites)
-  grep       - Search file contents (read-only, off by default)
-  find       - Find files by glob pattern (read-only, off by default)
-  ls         - List directory contents (read-only, off by default)
+  grep       - Search file contents (read-only)
+  find       - Find files by glob pattern (read-only)
+  ls         - List directory contents (read-only)
 `);
 }

@@ -1,6 +1,6 @@
 # Catálogo de capacidades do Ciel
 
-Referência do checkout, não do perfil pessoal. Uma implementação compilada não implica ferramenta registrada. Registro não implica seleção e seleção não supera modo, confiança ou política. O [SDK](../../packages/coding-agent/src/core/sdk.ts) parte de `defaultTools` ou dos padrões e aplica modificadores. Uma lista apenas com `+nome` e `-nome` ajusta a seleção; nomes sem prefixo definem uma lista explícita. Confira as declarações recebidas pelo provedor, não o relato do modelo.
+Referência do checkout, não do perfil pessoal. Uma implementação compilada não implica ferramenta registrada. Registro não implica seleção e seleção não supera modo, confiança ou política. O [SDK](../../packages/coding-agent/src/core/sdk.ts) parte de `defaultTools` ou dos [padrões](../../packages/coding-agent/src/core/settings/settings-defaults.ts) (`read`, `bash`, `edit`, `write`, `grep`, `find`, `ls`) e aplica modificadores. Uma lista apenas com `+nome` e `-nome` ajusta a seleção; nomes sem prefixo definem uma lista explícita. Confira as declarações recebidas pelo provedor, não o relato do modelo.
 
 ## Histórico e métricas como ferramentas
 
@@ -25,11 +25,11 @@ Testes TypeScript abaixo são relativos a `packages/coding-agent/test/`. Para pr
 |---|---|---|
 | CodeMode, padrão de Implementação | `--tools -codemode` remove; Análise e Planejamento usam `ciel_consulta` de leitura quando disponível | `suite/agent-session-modes.test.ts`; desligar só o complemento do prompt não remove a ferramenta. |
 | Project Map, integrado | `ciel_map` consulta índice sob demanda, requer binários de `npm run build:native` | Consultar símbolo e consumidores, seguir `nextOffset`; `npm run test:contract`. |
-| Skills, integrado | Recursos descobertos pelo runtime; `ciel_skill_search` busca quando selecionada | `suite/agent-session-modes.test.ts`; localizar não prova leitura. |
+| Skills, integrado | Índice de nomes e descrições por padrão; `ciel_skill_search` localiza os arquivos | `suite/agent-session-modes.test.ts`; localizar não prova leitura. |
 | MCP, configurável | Servidores configurados e permitidos; descoberta via CodeMode ou `tool_search` conforme seleção | `suite/agent-session-mcp.test.ts`. Não é autorização universal. |
-| `ask_question` e `tasklist`, integradas à sessão | Seleção padrão com diálogo. Sem interface, só `tasklist` por seleção explícita. | `suite/agent-session-modes.test.ts` e `suite/tasklist-panel.test.ts`; conferir `/tarefas` ao retomar o ramo. |
-| [`question`](../../packages/coding-agent/src/core/tools/question.ts) e [`todo`](../../packages/coding-agent/src/core/tools/todo.ts), extensões embutidas | [Registro](../../packages/coding-agent/src/extensions/index.ts) por `registerTool`. As [configurações](../../packages/coding-agent/docs/settings.md) aceitam `-builtin:question` e `-builtin:todo`. | No terminal, conferir `/tools` em Implementação. `/todos` consulta uma lista independente de `/tarefas`. |
-| Delegação, opcional | `--tools +ciel_delegate,+grep,+find,+ls` para investigação ou `--tools +subagent` em Implementação | [Limites distintos](../ciel.md#delegação); `suite/native-subagent.test.ts`. |
+| `ask_question` e [`tasklist`](../../packages/coding-agent/src/core/tools/tasklist.ts), integradas à sessão | Seleção padrão com diálogo. Sem interface, só `tasklist` por seleção explícita. `add`, `update`, `clear` e a substituição em lote usam o [mesmo motor](../../go/internal/tasklist/tasklist.go). | `suite/agent-session-modes.test.ts` e [teste do painel](../../packages/coding-agent/test/suite/tasklist-panel.test.ts); conferir `/tarefas` ao retomar o ramo. |
+| [`question`](../../packages/coding-agent/src/core/tools/question.ts), extensão embutida | [Registro](../../packages/coding-agent/src/extensions/index.ts) por `registerTool`. As [configurações](../../packages/coding-agent/docs/settings.md) aceitam `-builtin:question`. | No terminal, conferir `/tools` em Implementação. |
+| Delegação, opcional | `--tools +ciel_delegate` para investigação ou `--tools +subagent` em Implementação | [Limites distintos](../ciel.md#delegação); `suite/native-subagent.test.ts`. |
 | Guardian, integrado | Sinais no contexto; política Go independente | `suite/agent-session-guardian.test.ts` e `suite/agent-session-governance.test.ts`. |
 | Executor Rust, experimental | Node padrão; `CIEL_EXECUTOR=rust` ou lista, binários locais necessários | `npm run test:contract`; não ativa ferramentas excluídas. |
 | Operação privilegiada, opcional | `--tools +secure_sudo`, terminal local, projeto confiável e [autenticação externa](../../.github/SECURITY.md#operações-privilegiadas) | Conferir restrições em `src/core/session/agent-session.ts` do pacote, sem executar ação privilegiada. |

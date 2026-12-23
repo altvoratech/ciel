@@ -1,6 +1,6 @@
 # ADR-008 — Descobrir recursos sob demanda
 
-**Estado:** Implementada; eficácia em avaliação. Registro retrospectivo em `a79eba956`.
+**Estado:** Implementada em `a79eba956`. A [ADR-012](012-ferramentas-e-indice-de-skills.md) substitui o padrão de busca compacta por um índice de nomes e descrições. Os caminhos e o conteúdo continuam sob demanda.
 
 ## Problema e alternativa
 

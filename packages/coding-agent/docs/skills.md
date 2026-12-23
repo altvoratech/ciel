@@ -40,7 +40,9 @@ Use relative paths from the skill directory when referring to bundled files. Pi 
 
 ## Understand how skills load
 
-At startup, Ciel scans configured skill locations. The terminal lists discovered skills. The default system prompt shows eligible names and descriptions, not the full instructions. With more than 12 eligible skills and direct access to `ciel_skill_search`, the model can look up file paths by name or task instead of receiving every path upfront.
+At startup, Ciel scans configured skill locations. With `read` or `bash` active and direct access to `ciel_skill_search`, the default prompt shows an index of all eligible names and descriptions. The model looks up paths by name or task. The index does not include paths or full instructions.
+
+`CIEL_SKILLS_MODE=index` is the default regardless of catalog size. Set `CIEL_SKILLS_MODE=compact` to show the search hint and up to three skills mentioned by their full name in the request. Set `CIEL_SKILLS_MODE=native` to include every eligible path. With a reader active, the native format also applies when direct skill search is unavailable.
 
 Descriptions guide selection. A keyword match alone does not require loading a skill. If the model chooses a skill, it reads the file before applying it. Use `/skill:name` to include the instructions explicitly.
 

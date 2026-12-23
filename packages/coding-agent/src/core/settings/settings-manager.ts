@@ -9,7 +9,7 @@ import { CONFIG_DIR_NAME, getAgentDir } from "../../config.ts";
 import { normalizePath, resolvePath } from "../../utils/paths.ts";
 import { stripBom } from "../../utils/text.ts";
 import { DEFAULT_HTTP_IDLE_TIMEOUT_MS, parseHttpIdleTimeoutMs } from "./http-dispatcher.ts";
-import { SETTINGS_DEFAULTS } from "./settings-defaults.ts";
+import { DEFAULT_TOOL_NAMES, SETTINGS_DEFAULTS } from "./settings-defaults.ts";
 import type {
 	CacheWarmingMode,
 	CompactionModelOverride,
@@ -82,9 +82,6 @@ function deepMergeObjects(base: Record<string, unknown>, overrides: Record<strin
 
 	return result;
 }
-
-/** Tools enabled at startup when `defaultTools` does not change them. */
-export const DEFAULT_TOOL_NAMES: readonly string[] = ["read", "bash", "edit", "write"];
 
 /** Whether a tool selection entry is a `+name` or `-name` modifier. */
 export function isToolModifier(entry: unknown): boolean {

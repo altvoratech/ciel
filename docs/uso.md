@@ -55,8 +55,10 @@ Referência dos comandos e recursos da CLI. Para instalar, comece pelos
 ## Acompanhar o trabalho no terminal
 
 Na inicialização, `[Skills] 78 · on demand` indica quantas skills foram
-descobertas. **Ctrl+O** abre a lista. O modelo pode buscar uma skill pela
-tarefa ou pelo nome. No menu `/`, as skills ficam agrupadas em `skill:` com a
+descobertas. **Ctrl+O** abre a lista. Por padrão, `ciel` e `ciel --continue`
+mostram ao modelo o índice de nomes e descrições das skills elegíveis. Os
+caminhos e as instruções são buscados sob demanda. Veja os [modos de descoberta](ciel.md#modos-e-contexto).
+No menu `/`, as skills ficam agrupadas em `skill:` com a
 quantidade disponível; selecione essa entrada e continue digitando para
 percorrer o catálogo. Digitar o nome de uma skill também funciona, e
 `/skill:nome` escolhe uma diretamente.
@@ -154,7 +156,10 @@ expande o resultado daquela chamada. O painel desaparece quando não há pendên
 Use `/tarefas` para ver a lista atual do ramo, inclusive as concluídas. Navegue
 com as setas ou **PageUp/PageDown**. **Enter** mostra o motivo de um bloqueio e
 as tarefas das quais ele depende. **Esc** volta ou fecha. `/tree` e `--continue`
-recuperam a lista do ramo escolhido.
+recuperam a lista do ramo escolhido. O agente pode adicionar ou atualizar uma tarefa
+sem reenviar as demais. Ao terminar um trabalho, peça para limpar a lista: a
+próxima tarefa começa em `#1` e o histórico continua disponível. Para descartar
+pendências, indique quais tarefas cancelar.
 
 Quando uma escolha depende de você, `ask_question` abre uma **Pergunta do modelo**.
 Escolha uma opção (cada uma pode trazer uma descrição), escreva outra resposta
@@ -164,10 +169,14 @@ Só o diálogo de aprovação autoriza uma operação.
 As duas ferramentas estão disponíveis na seleção padrão do terminal. Para
 desativá-las, use `ciel --tools -ask_question,-tasklist`.
 
-As extensões `question` e `todo` são independentes dessas duas ferramentas.
-`question` faz uma pergunta por vez no terminal. `/todos` mostra a lista simples
-de `todo`, não as etapas de `/tarefas`. Para desativar só essas extensões, inclua
-`"-builtin:question"` e `"-builtin:todo"` em [extensions](../packages/coding-agent/docs/settings.md).
+A extensão `question` faz uma pergunta por vez no terminal, independentemente de
+`ask_question`. Para desativar só essa extensão, inclua `"-builtin:question"` em
+[extensions](../packages/coding-agent/docs/settings.md).
+
+Em Implementação, novas conversas já começam com `grep` para pesquisar texto,
+`find` para localizar arquivos e `ls` para listar pastas. Se `ciel --continue`
+recuperar uma seleção antiga, abra `/tools`, use Enter para ativar cada uma
+que faltar e Esc para sair. A escolha fica salva naquele ramo.
 
 `codemode` também faz parte da seleção padrão. O modelo escreve um script que
 combina leituras e filtra resultados antes de devolvê-los; cada chamada do
@@ -264,7 +273,7 @@ sem consumidores conhecidos. Veja as [consultas e os limites](../contracts/READM
 
 ## Investigações em paralelo
 
-Em Implementação, abra `ciel --tools +ciel_delegate,+grep,+find,+ls` e peça, por
+Em Implementação, abra `ciel --tools +ciel_delegate` e peça, por
 exemplo: “Delegue duas investigações: quem grava a sessão e quem lê o histórico?
 Traga os arquivos que confirmam cada resposta.”
 

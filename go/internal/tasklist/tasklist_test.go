@@ -115,6 +115,84 @@ func TestBranchReplayAndReplacement(t *testing.T) {
 	}
 }
 
+func TestPointChanges(t *testing.T) {
+	start := apply(t, Snapshot{}, Item{Content: "build", Status: InProgress})
+	added, err := start.Apply(Change{Revision: 1, Action: "add", Item: &Item{Content: " test "}}, epoch.Add(time.Minute))
+	if err != nil || added.Revision != 2 || added.LastID != 2 || len(added.Tasks) != 2 ||
+		added.Tasks[1].Content != "test" || added.Tasks[1].Status != Pending || !reflect.DeepEqual(start.Tasks[0], added.Tasks[0]) {
+		t.Fatal(added, err)
+	}
+	block := Change{Revision: 2, Action: "update", Item: &Item{ID: 2, Status: Blocked, BlockedBy: []int{1}, BlockReason: "wait"}}
+	blocked, err := added.Apply(block, epoch.Add(2*time.Minute))
+	if err != nil || blocked.Tasks[1].Content != "test" || added.Tasks[1].Status != Pending {
+		t.Fatal(blocked, err)
+	}
+	rename := Change{Revision: 3, Action: "update", Item: &Item{ID: 2, Content: "verify"}}
+	renamed, err := blocked.Apply(rename, epoch.Add(3*time.Minute))
+	if err != nil || renamed.Tasks[1].Content != "verify" || renamed.Tasks[1].Status != Blocked ||
+		renamed.Tasks[1].BlockReason != "wait" || !slices.Equal(renamed.Tasks[1].BlockedBy, []int{1}) {
+		t.Fatal(renamed, err)
+	}
+	rename.Revision = 4
+	if same, err := renamed.Apply(rename, epoch.Add(time.Hour)); err != nil || !reflect.DeepEqual(same, renamed) {
+		t.Fatal("identical update advanced the revision", same, err)
+	}
+	resume := Change{Action: "update", Revision: 4, Item: &Item{ID: 2, Status: InProgress}}
+	reject(t, renamed, resume)
+	done, err := renamed.Apply(Change{Action: "update", Revision: 4, Item: &Item{ID: 1, Status: Completed}}, epoch.Add(4*time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resume.Revision = 5
+	next, err := done.Apply(resume, epoch.Add(5*time.Minute))
+	if err != nil || next.Tasks[1].BlockReason != "" || len(next.Tasks[1].BlockedBy) != 0 || next.Tasks[1].Attempts != 1 ||
+		next.Tasks[1].CreatedAt != added.Tasks[1].CreatedAt || next.Tasks[0].CompletedAt == nil {
+		t.Fatal(next, err)
+	}
+}
+
+func TestClearRestartsIDsButNotRevisions(t *testing.T) {
+	s := apply(t, Snapshot{}, Item{Content: "done", Status: Completed}, Item{Content: "wait", Status: Blocked, BlockReason: "review"})
+	reject(t, s, Change{Revision: 1, Action: "clear"})
+	reject(t, s, Change{Revision: 1, Action: "clear", Cancel: []int{1, 2}})
+	cleared, err := s.Apply(Change{Revision: 1, Action: "clear", Cancel: []int{2}}, epoch.Add(time.Minute))
+	if err != nil || cleared.Revision != 2 || cleared.LastID != 0 || cleared.Tasks == nil || len(cleared.Tasks) != 0 || len(s.Tasks) != 2 {
+		t.Fatal(cleared, err)
+	}
+	if again, err := cleared.Apply(Change{Revision: 2, Action: "clear"}, epoch); err != nil || !reflect.DeepEqual(again, cleared) {
+		t.Fatal(again, err)
+	}
+	fresh := apply(t, cleared, Item{Content: "new", Status: InProgress})
+	if fresh.Tasks[0].ID != 1 || fresh.Revision != 3 || fresh.Tasks[0].Attempts != 1 {
+		t.Fatal(fresh)
+	}
+	reject(t, fresh, Change{Revision: 1, Action: "update", Item: &Item{ID: 1, Content: "old"}})
+	oldEmpty := Snapshot{Revision: 7, LastID: 31, Tasks: []Task{}}
+	if reset, err := oldEmpty.Apply(Change{Revision: 7, Action: "clear"}, epoch); err != nil || reset.LastID != 0 || reset.Revision != 8 {
+		t.Fatal(reset, err)
+	}
+}
+
+func TestInvalidPointChanges(t *testing.T) {
+	s := apply(t, Snapshot{}, Item{Content: "build", Status: Pending})
+	for _, change := range []Change{
+		{Action: "other"}, {Action: "add"}, {Action: "add", Item: &Item{ID: 1, Content: "clone"}},
+		{Action: "add", Item: &Item{Content: "test"}, Cancel: []int{1}},
+		{Action: "add", Item: &Item{Content: "test"}, Tasks: []Item{}},
+		{Action: "add", Item: &Item{Content: "test", Status: Blocked, BlockedBy: []int{2}}},
+		{Action: "update", Item: &Item{ID: 1}}, {Action: "update", Item: &Item{Content: "no id"}},
+		{Action: "update", Item: &Item{ID: 2, Content: "unknown"}},
+		{Action: "update", Item: &Item{ID: 1, Status: Completed}},
+		{Action: "clear", Item: &Item{ID: 1}, Cancel: []int{1}},
+		{Tasks: []Item{}, Item: &Item{Content: "missing action"}, Cancel: []int{1}},
+	} {
+		change.Revision = 1
+		reject(t, s, change)
+	}
+	full := apply(t, Snapshot{}, slices.Repeat([]Item{{Content: "item", Status: Pending}}, 30)...)
+	reject(t, full, Change{Revision: 1, Action: "add", Item: &Item{Content: "one too many"}})
+}
+
 func TestDependencies(t *testing.T) {
 	a := Item{Content: "build", Status: InProgress}
 	b := Item{Content: "test", Status: Blocked, BlockedBy: []int{1}}

@@ -50,29 +50,32 @@ function selector(query: string) {
 	});
 }
 
-it("applies /tools immediately, restores choices on reload, cold resume and branch navigation", async () => {
-	const manager = SessionManager.create(home, join(home, "sessions"));
-	h = await createHarness({ sessionManager: manager });
-	await h.session.bindExtensions({ mode: "tui", uiContext: selector("bash") });
-	h.setResponses([fauxAssistantMessage("initial")]);
-	await h.session.prompt("begin");
-	const previous = manager.getLeafId()!;
-	expect(h.session.getActiveToolNames()).toContain("bash");
-	await h.session.prompt("/tools");
-	expect(h.session.getActiveToolNames()).not.toContain("bash");
-	await h.session.reload();
-	expect(h.session.getActiveToolNames()).not.toContain("bash");
-	await h.session.flushRunTrace();
-	h.cleanup();
-	h = await createHarness({ sessionManager: SessionManager.open(manager.getSessionFile()!) });
-	await h.session.bindExtensions({ mode: "tui", uiContext: selector("bash") });
-	expect(h.session.getActiveToolNames()).not.toContain("bash");
-	h.setResponses([fauxAssistantMessage("new")]);
-	await h.session.prompt("after selection");
-	expect(getCurrentTools(h.session.messages).map((t) => t.name)).not.toContain("bash");
-	await h.session.navigateTree(previous);
-	expect(h.session.getActiveToolNames()).toContain("bash");
-});
+it.each(["bash", "ls"])(
+	"applies /tools for %s immediately and restores choices on reload, cold resume and branch navigation",
+	async (name) => {
+		const manager = SessionManager.create(home, join(home, "sessions"));
+		h = await createHarness({ sessionManager: manager });
+		await h.session.bindExtensions({ mode: "tui", uiContext: selector(name) });
+		h.setResponses([fauxAssistantMessage("initial")]);
+		await h.session.prompt("begin");
+		const previous = manager.getLeafId()!;
+		expect(h.session.getActiveToolNames()).toContain(name);
+		await h.session.prompt("/tools");
+		expect(h.session.getActiveToolNames()).not.toContain(name);
+		await h.session.reload();
+		expect(h.session.getActiveToolNames()).not.toContain(name);
+		await h.session.flushRunTrace();
+		h.cleanup();
+		h = await createHarness({ sessionManager: SessionManager.open(manager.getSessionFile()!) });
+		await h.session.bindExtensions({ mode: "tui", uiContext: selector(name) });
+		expect(h.session.getActiveToolNames()).not.toContain(name);
+		h.setResponses([fauxAssistantMessage("new")]);
+		await h.session.prompt("after selection");
+		expect(getCurrentTools(h.session.messages).map((t) => t.name)).not.toContain(name);
+		await h.session.navigateTree(previous);
+		expect(h.session.getActiveToolNames()).toContain(name);
+	},
+);
 
 it("enables a model-only tool, respects exclusions and lists tools without calling a model over RPC", async () => {
 	h = await createHarness({ excludedToolNames: ["write"] });

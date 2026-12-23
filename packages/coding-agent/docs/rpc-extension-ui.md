@@ -43,8 +43,8 @@ com a sessão ociosa:
 A [sessão](../src/core/session/agent-session.ts) emite `ciel_status` com o resumo
 em `text` e responde ao `prompt` com `handled`. Exiba o texto sem enviar
 `extension_ui_response`. Não espere um `setWidget`: o painel e a navegação por
-teclado são exclusivos do terminal. `/todos` pertence à extensão `todo` e não
-consulta a mesma lista.
+teclado são exclusivos do terminal. `/tarefas` sempre consulta a lista completa
+do ramo, mesmo quando `add` ou `update` devolve só uma tarefa ao modelo.
 
 <a id="requests-from-pi"></a>
 

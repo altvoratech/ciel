@@ -21,13 +21,8 @@ import { DefaultResourceLoader } from "./resources/resource-loader.ts";
 import { AgentSession, markRuntimeStreamFunction } from "./session/agent-session.ts";
 import { convertToLlm } from "./session/messages.ts";
 import { getDefaultSessionDir, SessionManager } from "./session/session-manager.ts";
-import {
-	applyToolModifiers,
-	DEFAULT_TOOL_NAMES,
-	getToolListError,
-	isToolModifier,
-	SettingsManager,
-} from "./settings/settings-manager.ts";
+import { DEFAULT_TOOL_NAMES } from "./settings/settings-defaults.ts";
+import { applyToolModifiers, getToolListError, isToolModifier, SettingsManager } from "./settings/settings-manager.ts";
 import {
 	createBashTool,
 	createCodingTools,
@@ -67,16 +62,15 @@ export interface CreateAgentSessionOptions {
 	 * Optional default tool suppression mode when no explicit allowlist is provided.
 	 *
 	 * - "all": start with no tools enabled
-	 * - "builtin": disable the default built-in tools (read, bash, edit, write)
-	 *   but keep extension/custom tools enabled
+	 * - "builtin": disable the default built-in tools but keep extension/custom tools enabled
 	 */
 	noTools?: "all" | "builtin";
 	/**
 	 * Optional allowlist of tool names or patterns, where `*` matches any characters.
 	 *
-	 * When omitted, pi uses the resolved `defaultTools` setting for the initial
-	 * selection when configured. Otherwise it enables the default built-in tools
-	 * (read, bash, edit, write). Extension/custom tools remain enabled unless
+	 * When omitted, Ciel uses the resolved `defaultTools` setting or the built-in
+	 * defaults (read, bash, edit, write, grep, find, ls) for the initial selection.
+	 * Extension/custom tools remain enabled unless
 	 * `noTools` changes that default. When provided, only matching tools are
 	 * enabled. MCP tools stay registered for codemode and tool search unless an
 	 * entry starts with `mcp__`; then only matching MCP tools are kept. An empty

@@ -171,6 +171,13 @@ variáveis, continua valendo a política original.
 
 ### Comandos e controles opcionais da sessão
 
+Em uma conversa nova, a [seleção inicial](../packages/coding-agent/src/core/settings/settings-defaults.ts)
+inclui `read`, `bash`, `edit`, `write`, `grep`, `find` e `ls`. Para retirar as
+três últimas em Implementação sem substituir o restante da seleção, use
+`"defaultTools": ["-grep", "-find", "-ls"]` nas [configurações](../packages/coding-agent/docs/settings.md#tools).
+`--continue` restaura as ferramentas já declaradas no ramo. Em conversas
+anteriores à mudança, ative as que faltarem em `/tools`.
+
 `/tools` abre a lista pesquisável de ferramentas em Implementação no terminal.
 Enter alterna o item, Esc fecha. A escolha entra no ramo como `ciel-tools`,
 vale para o próximo turno e é recuperada ao reabrir ou navegar na árvore.
@@ -315,11 +322,22 @@ recarga antes dos próximos prompts pendentes. `/reload-runtime` aciona o mesmo
 fluxo manualmente. `/reload` continua disponível no terminal. A recarga atualiza
 recursos da sessão; mudanças no código compilado exigem novo build e reinício.
 
-`tasklist` sem argumentos consulta o ramo. Para atualizar, envie `revision`
-(inicialmente 0) e `tasks` com até 30 itens. Mantenha os IDs existentes e omita
-`id` em novos itens. A remoção de pendências exige seus IDs em `cancel`, mesmo
-com `tasks: []`. `blocked` exige `blockReason` ou `blockedBy`. Para concluir,
-passe por `in_progress`. O [motor Go](../go/internal/tasklist/README.md) valida a
+`tasklist` sem argumentos consulta o ramo. Para alterar uma tarefa, envie a
+`revision` atual (inicialmente 0) e uma ação. Exemplo para uma lista nova:
+
+```jsonl
+{"revision":0,"action":"add","content":"Conferir os links"}
+{"revision":1,"action":"update","id":1,"status":"in_progress"}
+{"revision":2,"action":"update","id":1,"status":"completed"}
+{"revision":3,"action":"clear"}
+```
+
+`add` e `update` devolvem ao modelo só a tarefa afetada. `clear` reinicia os IDs
+em 1, não a revisão. Para substituir ou reordenar a lista, envie `tasks` sem
+`action`, mantendo os IDs existentes e omitindo `id` em novos itens. O limite é
+30 tarefas por lista. Remover pendências exige seus IDs em `cancel`, inclusive
+em `clear` e `tasks: []`. `blocked` exige `blockReason` ou `blockedBy`.
+Para concluir, passe por `in_progress`. O [motor Go](../go/internal/tasklist/README.md) valida a
 alteração via `ciel-executor --tasklist` sem iniciar o daemon Rust. Execute
 `npm run build:native` antes de usar os fontes TypeScript diretamente.
 
@@ -328,7 +346,7 @@ mesmo antes de uma compactação. Listas antigas recebem IDs pela ordem original
 Com a ferramenta ativa, a seção `ciel-tasks` do prompt padrão mostra revisão,
 progresso, IDs, estados e dependências abertas, sem incorporar o texto das
 tarefas. A seção desaparece ao encerrar o trabalho. Na conversa, o renderizador
-mostra a contagem de concluídas. Ao atualizar, exibe os cancelamentos e até três
+mostra a tarefa incluída ou editada. Em lote, exibe os cancelamentos e até três
 tarefas com o horário de atualização mais recente. Ctrl+O expande a lista gravada
 naquela chamada. `/tarefas` consulta o estado atual do ramo sem chamar o modelo:
 abre uma lista rolável no terminal e publica o resumo em impressão e RPC.
@@ -401,15 +419,18 @@ continua enquanto a ferramenta estiver ativa.
 
 O terminal resume as skills descobertas em uma linha. Expanda com **Ctrl+O**
 ou use `--verbose` para ver os caminhos. Com `ciel_skill_search` disponível
-diretamente e `read` ou `bash` ativo, o prompt padrão inclui a orientação de
-busca e até três skills mencionadas pelo nome no pedido, mesmo em catálogos
-pequenos. A busca ignora acentos, reconhece termos como “segurança” e devolve
-até cinco resultados com descrição e caminho. A escolha depende da tarefa.
+diretamente e `read` ou `bash` ativo, o [padrão](../packages/coding-agent/src/core/tools/ciel-skills.ts)
+é `index`: o modelo recebe nomes e descrições de todas as skills elegíveis,
+sem caminhos nem instruções completas. Não é preciso definir `CIEL_SKILLS_MODE`.
+A busca ignora acentos, reconhece termos como “segurança” e devolve até cinco
+resultados com descrição e caminho. A escolha depende da tarefa.
 `disable-model-invocation: true` reserva a skill para uso explícito com `/skill:nome`.
 
-`CIEL_SKILLS_MODE=index` inclui nomes e descrições das skills elegíveis no
-prompt. `CIEL_SKILLS_MODE=native` inclui também os caminhos. O catálogo nativo
-é usado quando a busca direta não está disponível no prompt padrão.
+Para reduzir o texto do catálogo, `CIEL_SKILLS_MODE=compact ciel` mantém a
+orientação de busca e inclui até três skills citadas pelo nome completo no
+pedido. `CIEL_SKILLS_MODE=native ciel` inclui também os caminhos de todas as
+skills elegíveis. Com um leitor ativo, o catálogo nativo também é usado quando
+a busca direta não está disponível no prompt padrão.
 
 Nos quatro provedores Qwen Token Plan, o runtime [ajusta os níveis](../packages/coding-agent/src/core/models/providers/qwen-levels.ts)
 após combinar os catálogos e antes dos ajustes do usuário. O Qwen 3.8 recebe

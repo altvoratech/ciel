@@ -12,6 +12,7 @@ import {
 } from "../src/core/session/agent-session-services.ts";
 import { SessionManager } from "../src/core/session/session-manager.ts";
 import { SettingsManager } from "../src/core/settings/settings-manager.ts";
+import { createCodingToolDefinitions, createCodingTools } from "../src/core/tools/index.ts";
 
 type ToolOptions = Pick<CreateAgentSessionOptions, "tools" | "excludeTools" | "noTools" | "customTools">;
 
@@ -32,7 +33,7 @@ describe("defaultTools setting", () => {
 	});
 
 	async function createSession(
-		defaultTools: string[],
+		defaultTools: string[] | undefined,
 		options: ToolOptions = {},
 		extensionFactories: InlineExtension[] = [],
 	) {
@@ -57,6 +58,21 @@ describe("defaultTools setting", () => {
 			})
 		).session;
 	}
+
+	it("enables the same seven built-ins in new sessions and the coding tool factories", async () => {
+		const expected = ["read", "bash", "edit", "write", "grep", "find", "ls"];
+		const session = await createSession(undefined);
+		expect(session.getActiveToolNames()).toEqual(expected);
+		expect(createCodingTools(tempDir).map((tool) => tool.name)).toEqual(expected);
+		expect(createCodingToolDefinitions(tempDir).map((tool) => tool.name)).toEqual(expected);
+		session.dispose();
+	});
+
+	it("respects settings and CLI opt-outs for the default search tools", async () => {
+		const session = await createSession(["-grep"], { tools: ["-ls"], excludeTools: ["find"] });
+		expect(session.getActiveToolNames()).toEqual(["read", "bash", "edit", "write"]);
+		session.dispose();
+	});
 
 	it("uses the configured list as the initial built-in selection", async () => {
 		const session = await createSession(["grep", "find"]);
@@ -96,7 +112,15 @@ describe("defaultTools setting", () => {
 			},
 		]);
 
-		expect(session.getActiveToolNames().sort()).toEqual(["bash", "edit", "inactive_tool", "read"]);
+		expect(session.getActiveToolNames().sort()).toEqual([
+			"bash",
+			"edit",
+			"find",
+			"grep",
+			"inactive_tool",
+			"ls",
+			"read",
+		]);
 		session.dispose();
 	});
 
@@ -183,8 +207,10 @@ describe("defaultTools setting", () => {
 			"active_tool",
 			"bash",
 			"edit",
+			"find",
 			"grep",
 			"inactive_tool",
+			"ls",
 			"read",
 		]);
 		session.dispose();
@@ -242,13 +268,14 @@ describe("defaultTools setting", () => {
 
 		// #10245
 		it("activates only tools newly added to defaultTools", async () => {
+			writeSettings({ defaultTools: ["-grep"] });
 			const session = await createFileSession();
-			expect(session.getActiveToolNames()).toEqual(["read", "bash", "edit", "write"]);
+			expect(session.getActiveToolNames()).toEqual(["read", "bash", "edit", "write", "find", "ls"]);
 			session.setActiveToolsByName(["read", "edit", "write"]);
 
 			writeSettings({ defaultTools: ["+inactive_tool", "+grep"] });
 			await session.reload();
-			// bash was disabled during the session and is not newly added, so it stays off.
+			// bash, find and ls were disabled during the session and are not newly added, so they stay off.
 			expect(session.getActiveToolNames().sort()).toEqual(["edit", "grep", "inactive_tool", "read", "write"]);
 
 			// Removing tools from the setting does not disable them.
@@ -287,7 +314,15 @@ describe("defaultTools setting", () => {
 			const excluded = await createFileSession({ excludeTools: ["grep"] });
 			writeSettings({ defaultTools: ["+grep", "+inactive_tool"] });
 			await excluded.reload();
-			expect(excluded.getActiveToolNames().sort()).toEqual(["bash", "edit", "inactive_tool", "read", "write"]);
+			expect(excluded.getActiveToolNames().sort()).toEqual([
+				"bash",
+				"edit",
+				"find",
+				"inactive_tool",
+				"ls",
+				"read",
+				"write",
+			]);
 			excluded.dispose();
 		});
 	});
@@ -453,7 +488,16 @@ describe("defaultTools setting", () => {
 			const sessionManager = SessionManager.inMemory(tempDir);
 			sessionManager.appendMessage({ role: "user", content: "hi", timestamp: Date.now() });
 			const session = await resume(sessionManager);
-			expect(session.getActiveToolNames().sort()).toEqual(["active_tool", "bash", "edit", "read", "write"]);
+			expect(session.getActiveToolNames().sort()).toEqual([
+				"active_tool",
+				"bash",
+				"edit",
+				"find",
+				"grep",
+				"ls",
+				"read",
+				"write",
+			]);
 			session.dispose();
 		});
 	});

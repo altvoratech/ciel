@@ -50,8 +50,11 @@ apenas em `.ciel/settings.json`, passe `--session-dir` explicitamente.
   `other`, use `history --rebuild`.
 - `metrics.tasks` resume a linhagem da entrada selecionada (por padrão, da
   última gravada). Os totais gerais e `events` continuam cobrindo a árvore
-  inteira sem `--branch`. Eventos `task.*` carregam o ID numérico em `task`,
-  sem conteúdo ou motivo. Só snapshots com revisão e IDs entram na projeção.
+  inteira sem `--branch`. Eventos individuais `task.*` carregam o ID numérico em
+  `task`, sem conteúdo ou motivo. `task.cleared` delimita uma nova lista depois
+  dos cancelamentos. Em `metrics.tasks`, `list` começa em 1 e avança nessa
+  fronteira: duas tarefas com o mesmo `id` em listas diferentes têm totais separados.
+  Só snapshots com revisão e IDs entram na projeção.
   A primeira atualização do índice antigo reprocessa os JSONL na transação.
   `elapsedMs` soma os intervalos em aberto, incluindo espera e excluindo o
   período entre conclusão e reabertura. `activeMs` e `blockedMs` medem os
@@ -159,12 +162,25 @@ aplicam. Sem interface, só `tasklist` pode ser selecionada explicitamente.
   `questions`, o resultado é `{"answers":[{id, answer?, index?, wasCustom?}, …]}`.
   `details` repete esses campos. Abortar o turno cancela a espera. A resposta não
   decide uma aprovação.
-- `tasklist` recebe `revision` e `tasks` com até 30 objetos `{id?, content,
-  status, blockedBy?, blockReason?}`. Estados: `pending`, `in_progress`,
-  `blocked` e `completed`. A lista substitui a anterior; remover trabalho
-  aberto exige os IDs em `cancel`. Omitir os argumentos consulta o último
-  `toolResult` válido no ramo, inclusive antes da compactação. O resultado é
-  texto JSON `{"revision":1,"tasks":[…]}`; `details` inclui horários e `lastId`.
+- `tasklist` sem argumentos de alteração consulta o último `toolResult` válido
+  no ramo, inclusive antes da compactação. Toda alteração usa a `revision`
+  atual (inicialmente 0) e escolhe **uma** forma:
+  - `action: "add"` com `content` e sem `id` acrescenta uma tarefa. O estado
+    padrão é `pending`.
+  - `action: "update"` com `id` altera só os campos enviados: `content`,
+    `status`, `blockedBy`, `blockReason`. Ao sair de `blocked`, o motor retira
+    os campos de bloqueio. As dependências precisam estar concluídas para retomar.
+  - `action: "clear"` esvazia a lista e reinicia a numeração em 1, sem zerar a
+    revisão nem apagar o histórico. Inclua em `cancel` os IDs de todas as tarefas abertas.
+  - `tasks` sem `action` substitui a lista por até 30 objetos `{id?, content,
+    status, blockedBy?, blockReason?}`. Remover trabalho aberto exige os IDs
+    em `cancel`. Uma substituição vazia não reinicia a numeração.
+
+  O limite de 30 tarefas e os estados `pending`, `in_progress`, `blocked` e
+  `completed` valem em todas as formas. O resultado é texto JSON
+  `{"revision":1,"tasks":[…]}`. `add` e `update` retornam apenas a tarefa
+  afetada em `tasks`; consulta, substituição e limpeza retornam a lista inteira.
+  `details` sempre contém a lista completa com horários, `revision` e `lastId`.
   `details.tasks[].attempts` conta entradas observadas em `in_progress` pelo
   motor Go, incluindo retomadas e reaberturas. Não é exigido em dados antigos.
   `/tarefas` mostra as tarefas do ramo: na TUI, uma sobreposição rolável (setas e

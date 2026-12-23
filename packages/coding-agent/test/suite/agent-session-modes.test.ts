@@ -80,7 +80,15 @@ describe("Ciel modes", () => {
 		expect(modified).not.toContain("codemode");
 		expect(modified).toEqual(expect.arrayContaining(["ask_question", "tasklist"]));
 		// An exact list is what the user chose: Ciel adds nothing to it (the SDK, not this harness, applies the list).
-		expect(await tools({ defaultTools: ["read", "bash"] })).toEqual(["read", "bash", "edit", "write"]);
+		expect(await tools({ defaultTools: ["read", "bash"] })).toEqual([
+			"read",
+			"bash",
+			"edit",
+			"write",
+			"grep",
+			"find",
+			"ls",
+		]);
 
 		await tools();
 		await h.session.prompt("/ciel modo analise");
@@ -392,7 +400,7 @@ describe("Ciel modes", () => {
 			expect(h.session.messages).toEqual([]);
 			const path = join(h.tempDir, "file");
 			const { tools, result } = await invoke("write", { path, content: "no" });
-			expect(tools).toEqual(["read", "ask_question", "tasklist", "ls", "find", "grep"]);
+			expect(tools).toEqual(["read", "grep", "find", "ls", "ask_question", "tasklist"]);
 			const readOnly = getCurrentSystemMessage(h.session.messages)?.sections;
 			expect(readOnly?.tools).toContain("- read:");
 			expect(readOnly?.tools).toContain("- grep:");
@@ -419,7 +427,17 @@ describe("Ciel modes", () => {
 			);
 			await h.session.prompt("/ciel modo build");
 			const build = await invoke("write", { path, content: "yes" });
-			expect(build.tools).toEqual(["read", "bash", "edit", "write", "ask_question", "tasklist"]);
+			expect(build.tools).toEqual([
+				"read",
+				"bash",
+				"edit",
+				"write",
+				"grep",
+				"find",
+				"ls",
+				"ask_question",
+				"tasklist",
+			]);
 			const restored = getCurrentSystemMessage(h.session.messages)?.sections;
 			expect(restored?.tools).toContain("- write:");
 			expect(restored?.ciel).toContain("Approval covers one call unless the user explicitly grants");
@@ -572,7 +590,7 @@ describe("Ciel modes", () => {
 		expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("Modo Ciel: Implementação");
 		expect(modeEntries()).toHaveLength(3);
 		expect(modeEntries()[2]).toMatchObject({ data: { mode: "build" } });
-		// The listers a read-only mode added leave again on the way back to Implementação.
+		// Search tools already active in Implementação stay active when we return.
 		expect(h.session.getActiveToolNames()).toEqual(before);
 		expect(h.session.messages).toEqual([]);
 	});
@@ -695,7 +713,7 @@ describe("Ciel modes", () => {
 		});
 		const { tools, result } = await invoke("read", {});
 		// The overridden read is hidden; the native listers stay available.
-		expect(tools).toEqual(["ls", "find", "grep"]);
+		expect(tools).toEqual(["grep", "find", "ls"]);
 		expect(getCurrentSystemMessage(h.session.messages)?.sections?.tools).not.toContain("- read:");
 		expect(result.isError).toBe(true);
 		expect(execute).not.toHaveBeenCalled();
@@ -857,7 +875,7 @@ describe("Ciel modes", () => {
 		expect(observed[2]).toBe(observed[0]);
 	});
 
-	it.each([7, 15])("resolves paths on demand with a catalog of %i skills", async (size) => {
+	it.each([7, 15])("indexes %i skills by default and resolves paths on demand", async (size) => {
 		vi.stubEnv("CIEL_SKILLS_MODE", undefined);
 		const loader = createTestResourceLoader();
 		const skills = Array.from({ length: size }, (_, i) => ({
@@ -872,26 +890,13 @@ describe("Ciel modes", () => {
 		h = await createHarness({ resourceLoader: loader });
 		await h.session.prompt("/ciel modo plan");
 		const { result, tools } = await invoke("ciel_skill_search", { query: "segurança" });
-		expect(tools).toEqual(["read", "ciel_skill_search", "ls", "find", "grep"]);
+		expect(tools).toEqual(["read", "grep", "find", "ls", "ciel_skill_search"]);
 		// The name match leaves out skills that only mention the word in their description.
 		const found = JSON.parse(getMessageText(result));
 		expect(found).toEqual([expect.objectContaining({ name: "security", path: skills[1].filePath })]);
 		const broad = JSON.parse(getMessageText((await invoke("ciel_skill_search", { query: "guidelines" })).result));
 		expect(broad).toHaveLength(5);
 		expect(getMessageText(result)).not.toContain("private");
-		const compact = getCurrentSystemMessage(h.session.messages)?.sections;
-		expect(compact?.skills).toBeFalsy();
-		expect(compact?.["ciel-skills"]).toContain("ciel_skill_search");
-		expect(compact?.["ciel-skills"]).not.toContain("guide-3");
-		h.setResponses([fauxAssistantMessage("done")]);
-		await h.session.prompt("guide-2");
-		const mentioned = getCurrentSystemMessage(h.session.messages)?.sections;
-		expect(mentioned?.skills).toContain("guide-2");
-		expect(mentioned?.skills).not.toContain("guide-3");
-
-		vi.stubEnv("CIEL_SKILLS_MODE", "index");
-		h.setResponses([fauxAssistantMessage("done")]);
-		await h.session.prompt("go");
 		const sections = getCurrentSystemMessage(h.session.messages)?.sections;
 		const index = sections?.["ciel-skills"];
 		expect(index).toContain("not requirements");
@@ -901,9 +906,22 @@ describe("Ciel modes", () => {
 		expect(index).not.toContain(home);
 		expect(sections?.skills).toBeFalsy();
 		expect(sections?.tools).toContain("- ciel_skill_search:");
+		vi.stubEnv("CIEL_SKILLS_MODE", "index");
 		h.setResponses([fauxAssistantMessage("done")]);
 		await h.session.prompt("guide-2");
 		expect(getCurrentSystemMessage(h.session.messages)?.sections?.["ciel-skills"]).toBe(index);
+
+		vi.stubEnv("CIEL_SKILLS_MODE", "compact");
+		h.setResponses([fauxAssistantMessage("done"), fauxAssistantMessage("done")]);
+		await h.session.prompt("go");
+		const compact = getCurrentSystemMessage(h.session.messages)?.sections;
+		expect(compact?.skills).toBeFalsy();
+		expect(compact?.["ciel-skills"]).toContain("ciel_skill_search");
+		expect(compact?.["ciel-skills"]).not.toContain("guide-3");
+		await h.session.prompt("guide-2");
+		const mentioned = getCurrentSystemMessage(h.session.messages)?.sections;
+		expect(mentioned?.skills).toContain("guide-2");
+		expect(mentioned?.skills).not.toContain("guide-3");
 
 		vi.stubEnv("CIEL_SKILLS_MODE", "native");
 		h.setResponses([fauxAssistantMessage("done")]);

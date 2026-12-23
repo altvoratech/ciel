@@ -33,6 +33,7 @@
 - Added `gpt-6.3-astra-fast` to `/model` for OpenAI and OpenAI Codex. It requests priority processing with the same reasoning levels as GPT-6.3 Astra.
 - The system prompt has an `environment` section with the system language (`LC_ALL`, `LC_MESSAGES`, `LANG`), the local date, the operating system and the shell the `bash` tool runs.
 - Run traces record `codeEdits` and `uncheckedEdit`: whether a check command ran after the last code edit. This only measures; the model gets no warning.
+- `tasklist` accepts `add`, `update` and `clear` alongside full-list replacements. Individual edits return only the affected task to the model and keep the full snapshot in `details`. Clearing restarts task IDs without resetting the revision or erasing history.
 
 ### Changed
 
@@ -45,7 +46,7 @@
 - Extension and resource paths (settings, `--extension`, package manifests) no longer have their Unicode spaces replaced with ASCII spaces, so `my　extension.ts` (U+3000) loads; leading and trailing whitespace is still trimmed as before. The `normalizeUnicodeSpaces` option of the internal path helpers is removed
 - While `codemode` is active, the model's direct call of a tool only scripts reach (an MCP tool behind code mode, a `codemode` or `deferred` tool not loaded) fails with "Tool X is not available as a direct tool call: call it from a codemode script, as `await tools.X(args)`" instead of "Tool X not found"
 - pi's `User-Agent`, to providers and in its own requests, ends in `pi-coding-agent`: `pi/<version> (<platform>; <runtime>; <arch>) pi-coding-agent`
-- Ciel shows a skill count at startup and defaults to on-demand discovery when search and a reader are available. Set `CIEL_SKILLS_MODE=index` for descriptions or `native` for descriptions and paths
+- Ciel defaults to `CIEL_SKILLS_MODE=index` when direct skill search and a reader are available. The model sees eligible names and descriptions and looks up paths on demand. Set `compact` for the previous mention-based selection or `native` to include paths.
 - The native `read` adapter can select lines at the source while sharing formatting and truncation with the Node adapter
 - The digest HTML is the `/export` viewer itself, embedding the whole session tree plus the branch report as a digest layer, instead of a separate screen
 - O Ciel compõe [instruções internas em inglês](prompts/) por turno, modo, família e ferramentas disponíveis. Os diálogos locais usam português e as perguntas e tarefas seguem o idioma do usuário.
@@ -64,11 +65,12 @@
 - `CIEL_GIT_MERGE_AND_RESOLVE=1` now runs `git fetch` and `git merge` through the Go policy (reviewed like a Bash call) and the executor instead of Node `execFile`, with hooks and fsmonitor disabled and `GIT_SSH_COMMAND=ssh -o BatchMode=yes` unless the repository sets `core.sshCommand` or `GIT_SSH_COMMAND` is already set; a fast-forward uses `git merge --ff-only` with its own confirmation text, aborting no longer kills a started merge, and a failed merge runs `git merge --abort`.
 - `CIEL_GIT_CHECKPOINT=1` now reads through the executor and writes restores through the policy and executor, works from any subdirectory (resolving the repository root), recreates files whose directory was removed, warns once when a capture fails and lets the restore offer be aborted, reporting how many files were already restored.
 - `CIEL_PERMISSION_GATE=1` now gates world-writable permission changes (`chmod` `777`/`0777` and symbolic `a+w`/`o+w`/`+w`, plus `install -m`/`mkdir -m`) and no longer triggers on `chown`. A delegated decision key uses `projectCwd`, so a refusal in the parent also covers the same command rerun by a subagent in another `cwd`.
-- Consolidated the A/B tool variants into one implementation each: `ask_question` absorbs `question`, `tasklist` absorbs `todo`, and planning is a single mode.
+- `tasklist` replaces the separate `todo` list. Planning is a single mode. The built-in `question` extension remains available alongside `ask_question`.
 - The reply language comes from the system locale in the `environment` section instead of an instruction to infer it from the request.
 - With `CIEL_GO_READERS=1`, persisted Ciel sessions select `ciel_history` and `ciel_metrics` with the default readers. An unavailable or invalid manifest no longer prevents startup.
 - Claude 5+ and GPT 6+ use the combined GPT and Astra instructions. Unversioned aliases keep their previous family rules. The footer shows the active profile, not the model identity.
 - The default `<tools>` section now lists all directly declared tools, including Go readers and MCP tools without a `promptSnippet`. Hidden tools remain unlisted.
+- New sessions and the SDK's coding tool factories include `grep`, `find` and `ls` by default. Resumed branches retain their recorded selection.
 
 ### Fixed
 
@@ -101,7 +103,7 @@
 
 ### Removed
 
-- The `question` and `todo` tools (use `ask_question` and `tasklist`), the `/todos` and `/ciel tarefas` commands (use `/tarefas`), the second planning variant (plan B, its ` B` suffix and `plan-b.md`), and `/plan status` and `/plan executar` (use `/plano status` and `/plano executar`).
+- The built-in `todo` tool (use `tasklist`), the `/todos` and `/ciel tarefas` commands (use `/tarefas`), the second planning variant (plan B, its ` B` suffix and `plan-b.md`), and `/plan status` and `/plan executar` (use `/plano status` and `/plano executar`).
 
 ## [1.10.0] - 2026-12-11
 

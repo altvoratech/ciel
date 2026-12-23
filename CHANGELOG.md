@@ -68,7 +68,7 @@ versão do pacote interno, não uma versão publicada do fork.
   A [troca de modo](docs/decisoes/005-transicoes-de-modo.md) aguarda o fim do pedido;
   erros de submissão durante streaming são exibidos sem encerrar a TUI.
 - `ciel_consulta` para combinar leituras em JavaScript e `ciel_skill_search`
-  para localizar skills sem enviar o catálogo inteiro a cada pedido.
+  para localizar os arquivos das skills pelo nome ou pela tarefa.
 - `ciel history` e `ciel metrics` para consultar a árvore e o consumo por
   ramo em um índice SQLite reconstruível a partir das conversas.
 - `ciel memory` para guardar notas locais por projeto e `ciel prompt --memory`
@@ -113,6 +113,9 @@ versão do pacote interno, não uma versão publicada do fork.
 
 - `/model` oferece `gpt-6.3-astra-fast` em OpenAI e OpenAI Codex. A opção
   solicita processamento prioritário com os níveis de raciocínio do Astra.
+- `tasklist` ganhou `add` e `update` para alterar uma tarefa por vez. `clear`
+  reinicia a numeração em `#1` sem apagar o histórico. `ciel metrics` separa
+  as tarefas de listas diferentes mesmo quando têm o mesmo número.
 
 ### Changed
 
@@ -162,9 +165,9 @@ versão do pacote interno, não uma versão publicada do fork.
 - O executor Go/Rust conta e seleciona texto no daemon com `readText`. No
   [ensaio de 8 MiB](docs/testes.md#leitura-e-executor-rust), a mediana caiu de
   25,3 ms para 2,7–3,5 ms. Node continua sendo o padrão.
-- O terminal resume as skills em uma linha e o modelo pode buscá-las sob
-  demanda por padrão. `CIEL_SKILLS_MODE=index` inclui nomes e descrições;
-  `native` também inclui os caminhos.
+- O [índice de skills](docs/decisoes/012-ferramentas-e-indice-de-skills.md) mostra
+  ao modelo nomes e descrições por padrão. `CIEL_SKILLS_MODE=compact` recupera
+  a busca anterior por menção; `native` inclui também os caminhos.
 - `ciel metrics` identifica `ciel_map`, `ask_question` e `tasklist` pelo nome
   sem incluir argumentos ou respostas.
 - A TUI mostra o turno, a fase da resposta, o tempo, a estimativa de tokens,
@@ -212,6 +215,8 @@ versão do pacote interno, não uma versão publicada do fork.
 - O HTML do digest usa a paleta `ciel`. Na exportação HTML, ferramentas com
   fundo transparente no terminal recebem um fundo visível.
 - `CIEL_GO_READERS=1` ativa `ciel_history` e `ciel_metrics` na seleção padrão de sessões persistentes. Se o manifesto falhar, a CLI avisa e continua sem os leitores.
+- Conversas novas já começam com `grep`, `find` e `ls` em Implementação.
+  `--continue` mantém a seleção do ramo; use `/tools` para ajustá-la.
 
 ### Fixed
 
@@ -285,3 +290,5 @@ versão do pacote interno, não uma versão publicada do fork.
   o encaminhamento de portas, o modo HTTP nem os pseudoterminais comuns ou
   persistentes. A operação `process` continua disponível para programas que
   se comunicam por entrada e saída padrão.
+- A extensão embutida `todo` e o comando `/todos` saíram. Use `tasklist` e
+  `/tarefas` para trabalhar com uma única lista por ramo.

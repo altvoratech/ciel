@@ -30,6 +30,12 @@ const fields = {
 	]),
 };
 const blockers = { blockedBy: Type.Optional(taskIds), blockReason: Type.Optional(line) };
+export const taskEditFields = {
+	id: Type.Optional(id),
+	content: Type.Optional(fields.content),
+	status: Type.Optional(fields.status),
+	...blockers,
+};
 const limits = { maxItems: 30 };
 const strict = { additionalProperties: false };
 export const tasksSchema = Type.Array(Type.Object({ ...fields, ...blockers, id: Type.Optional(id) }, strict), limits);

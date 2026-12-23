@@ -122,6 +122,9 @@ describe("buildSystemPrompt", () => {
 					bash: "Execute bash commands",
 					edit: "Make surgical edits",
 					write: "Create or overwrite files",
+					grep: "Search file contents",
+					find: "Find paths",
+					ls: "List a directory",
 				},
 				contextFiles: [],
 				skills: [],
@@ -132,6 +135,10 @@ describe("buildSystemPrompt", () => {
 			expect(prompt).toContain("- bash:");
 			expect(prompt).toContain("- edit:");
 			expect(prompt).toContain("- write:");
+			expect(prompt).toContain("- grep:");
+			expect(prompt).toContain("- find:");
+			expect(prompt).toContain("- ls:");
+			expect(prompt).not.toContain("Search file names and contents through bash");
 		});
 
 		test.each([

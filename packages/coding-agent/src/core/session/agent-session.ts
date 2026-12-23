@@ -155,10 +155,10 @@ import {
 	isSyntheticPath,
 	type SourceInfo,
 } from "../resources/source-info.ts";
+import { DEFAULT_TOOL_NAMES } from "../settings/settings-defaults.ts";
 import {
 	applyToolModifiers,
 	type CacheWarmingMode,
-	DEFAULT_TOOL_NAMES,
 	isToolModifier,
 	type SettingsManager,
 } from "../settings/settings-manager.ts";
@@ -332,7 +332,7 @@ export interface AgentSessionConfig {
 	modelRuntime: ModelRuntime;
 	/** Keeps the prompt cache entry of the last session request warm. */
 	cacheWarmer?: Pick<CacheWarmer, "cancel" | "status" | "onAgentSettled" | "onModeChanged" | "onWarmed">;
-	/** Initial active built-in tool names. Default: [read, bash, edit, write] */
+	/** Initial active built-in tool names. Defaults to the base tools override or DEFAULT_TOOL_NAMES. */
 	initialActiveToolNames?: string[];
 	/**
 	 * Whether the initial tools come from the `defaultTools` setting. When true, a resumed session
@@ -5075,7 +5075,7 @@ export class AgentSession {
 
 		const defaultActiveToolNames = this._baseToolsOverride
 			? Object.keys(this._baseToolsOverride)
-			: ["read", "bash", "edit", "write"];
+			: DEFAULT_TOOL_NAMES;
 		const baseActiveToolNames = [...(options.activeToolNames ?? defaultActiveToolNames)];
 		this._registerConversationTools();
 		if (!this._extensionsBound) {

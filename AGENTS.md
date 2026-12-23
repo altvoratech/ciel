@@ -127,6 +127,7 @@ Staging and committing:
 - Commit only on request. Review `git diff --cached` against the requested scope before committing. If the index contains unrelated changes, stop and ask rather than silently committing or unstaging them. Staging does not authorize a commit; a commit does not authorize a push.
 - `packages/ai/src/models.generated.ts` may always be included alongside your files.
 - The hooks in `.husky/` run on commit and push ([what each one checks](docs/testes.md#hooks-do-git)). Fix what they report.
+- After each push, compare local and `origin` branches with the current `origin/main` and report pending Ciel merges and open PRs. Distinguish branches inherited from Pi from Ciel work. Do not merge or delete branches without an explicit request.
 - Message format: `{feat,fix,docs}[(ai,tui,agent,coding-agent)]: <commit message> (optionally multiple lines)`. Message is informative and concise.
 
 Never run (destroys other agents' work or bypasses checks):

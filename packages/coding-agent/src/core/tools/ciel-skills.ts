@@ -92,16 +92,17 @@ export class CielSkills {
 	compact(options: NormalizedBuildSystemPromptOptions, prompt?: string): void {
 		const catalog = options.skills.filter((skill) => !skill.disableModelInvocation);
 		if (prompt !== undefined) this.catalog = catalog;
+		const mode = process.env.CIEL_SKILLS_MODE ?? "index";
 		if (
 			catalog.length === 0 ||
-			process.env.CIEL_SKILLS_MODE === "native" ||
+			mode === "native" ||
 			options.customPrompt ||
 			!options.selectedTools.includes(this.tool.name) ||
 			options.hiddenTools.includes(this.tool.name) ||
 			!options.selectedTools.some((name) => name === "read" || name === "bash")
 		)
 			return;
-		if (process.env.CIEL_SKILLS_MODE === "index") {
+		if (mode !== "compact") {
 			options.skills = [];
 			options.sections["ciel-skills"] = formatSkillIndex(catalog);
 			return;

@@ -45,12 +45,79 @@ type Snapshot struct {
 	Tasks    []Task `json:"tasks"`
 }
 
-// Change proposes the complete next list. Removing open work requires naming
-// each cancelled task, even when clearing or replacing the entire plan.
+// Change accepts either a full list or a single action. The embedded Item
+// is present only when the request supplies individual task fields.
 type Change struct {
 	Revision int    `json:"revision"`
-	Tasks    []Item `json:"tasks"`
-	Cancel   []int  `json:"cancel,omitempty"`
+	Action   string `json:"action,omitempty"`
+	*Item
+	Tasks  []Item `json:"tasks"`
+	Cancel []int  `json:"cancel,omitempty"`
+}
+
+// Expand a point edit before applying the same lifecycle and dependency checks
+// as a full replacement. Never write into the parent branch's snapshot.
+func (s Snapshot) proposed(change Change) ([]Item, error) {
+	if change.Action == "" {
+		if change.Item != nil || change.Tasks == nil {
+			return nil, errors.New("provide tasks or an action")
+		}
+		return change.Tasks, nil
+	}
+	if change.Tasks != nil {
+		return nil, errors.New("do not combine tasks with an action")
+	}
+	if change.Action == "clear" {
+		if change.Item != nil {
+			return nil, errors.New("clear accepts only revision and cancel")
+		}
+		return []Item{}, nil
+	}
+	if change.Action != "add" && change.Action != "update" {
+		return nil, errors.New("unknown task action")
+	}
+	if change.Cancel != nil || change.Item == nil {
+		return nil, errors.New("add and update require task fields and do not accept cancel")
+	}
+	items := make([]Item, len(s.Tasks), len(s.Tasks)+1)
+	for i, task := range s.Tasks {
+		items[i] = task.Item
+	}
+	item := *change.Item
+	if change.Action == "add" {
+		if item.ID != 0 {
+			return nil, errors.New("omit id when adding a task")
+		}
+		if item.Status == "" {
+			item.Status = Pending
+		}
+		return append(items, item), nil
+	}
+	if item.ID == 0 || item.Content == "" && item.Status == "" && item.BlockReason == "" && item.BlockedBy == nil {
+		return nil, errors.New("update requires id and at least one changed field")
+	}
+	for i, old := range items {
+		if old.ID != item.ID {
+			continue
+		}
+		if item.Content == "" {
+			item.Content = old.Content
+		}
+		if item.Status == "" {
+			item.Status = old.Status
+		}
+		if item.Status == Blocked {
+			if item.BlockReason == "" {
+				item.BlockReason = old.BlockReason
+			}
+			if item.BlockedBy == nil {
+				item.BlockedBy = old.BlockedBy
+			}
+		}
+		items[i] = item
+		return items, nil
+	}
+	return nil, fmt.Errorf("unknown task %d", item.ID)
 }
 
 // Apply returns the original snapshot unchanged on error or an identical update.
@@ -58,7 +125,11 @@ func (s Snapshot) Apply(change Change, now time.Time) (Snapshot, error) {
 	if change.Revision != s.Revision {
 		return s, fmt.Errorf("stale task revision: expected %d", s.Revision)
 	}
-	if change.Tasks == nil || len(change.Tasks) > 30 {
+	items, err := s.proposed(change)
+	if err != nil {
+		return s, err
+	}
+	if len(items) > 30 {
 		return s, errors.New("provide a list of at most 30 tasks")
 	}
 	previous := make(map[int]Task, len(s.Tasks))
@@ -73,9 +144,12 @@ func (s Snapshot) Apply(change Change, now time.Time) (Snapshot, error) {
 		delete(previous, id)
 	}
 	now = now.UTC()
-	next := Snapshot{Revision: s.Revision + 1, LastID: s.LastID, Tasks: make([]Task, len(change.Tasks))}
-	changed := len(s.Tasks) != len(change.Tasks)
-	for i, item := range change.Tasks {
+	next := Snapshot{Revision: s.Revision + 1, LastID: s.LastID, Tasks: make([]Task, len(items))}
+	if change.Action == "clear" {
+		next.LastID = 0
+	}
+	changed := len(s.Tasks) != len(items) || next.LastID != s.LastID
+	for i, item := range items {
 		item.Content = strings.TrimSpace(item.Content)
 		item.BlockReason = strings.TrimSpace(item.BlockReason)
 		if err := item.validate(); err != nil {

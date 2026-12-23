@@ -291,6 +291,12 @@ export const taskRenderers = {
 		if (!tasks) return textResult(getTextOutput(result, context.showImages), options.expanded, theme, context);
 		if (options.expanded && tasks.length) return taskTree(taskRows(tasks), theme, false);
 		// The panel above the editor already lists the open tasks: show only what this call did.
+		const action = field(context.args, "action");
+		if (action === "clear") return new Text(theme.fg("dim", "Lista limpa."), 0, 0);
+		if (action === "add" || action === "update") {
+			const id = action === "add" ? tasks.at(-1)?.id : field(context.args, "id");
+			return taskTree(taskRows(tasks.filter((task) => task.id === id)), theme, true);
+		}
 		if (!Array.isArray(field(context.args, "tasks")))
 			return new Text(theme.fg("dim", tasks.length ? progress(tasks) : formatTasks(tasks)), 0, 0);
 		const rows = [...cancelledRows(context.args), ...taskRows(changedTasks(tasks), 3)];

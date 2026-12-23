@@ -9,6 +9,7 @@ import {
 	revisionSchema,
 	singleLine,
 	type TaskSnapshot,
+	taskEditFields,
 	taskIds,
 	tasksSchema,
 } from "./conversation.ts";
@@ -18,8 +19,10 @@ import { toolIntent } from "./tool-definition-wrapper.ts";
 const taskSchema = Type.Object(
 	{
 		i: toolIntent,
-		tasks: Type.Optional(tasksSchema),
 		revision: Type.Optional(revisionSchema),
+		action: Type.Optional(Type.Union([Type.Literal("add"), Type.Literal("update"), Type.Literal("clear")])),
+		...taskEditFields,
+		tasks: Type.Optional(tasksSchema),
 		cancel: Type.Optional(taskIds),
 	},
 	{ additionalProperties: false },
@@ -27,7 +30,7 @@ const taskSchema = Type.Object(
 
 async function applyTasks(
 	state: TaskSnapshot,
-	change: Pick<Static<typeof taskSchema>, "tasks" | "revision" | "cancel">,
+	change: Omit<Static<typeof taskSchema>, "i">,
 	signal?: AbortSignal,
 ): Promise<TaskSnapshot> {
 	const binary = resolve(getPackageDir(), "../../bin/ciel-executor");
@@ -50,34 +53,42 @@ export const tasklist = {
 	exposure: "model-only",
 	executionMode: "sequential",
 	description:
-		"Omit tasks to read this branch. To update, send the current revision (initially 0) and full list. Keep existing IDs, omit id for new tasks. Name removed open IDs in cancel. Blocked tasks need blockReason or blockedBy IDs. Start or resume before completing.",
+		"Read the branch list with no arguments. Changes need the current revision (initially 0). Actions: add with content (default pending), update with id and changed fields, clear to restart IDs at 1. Add/update return only that task. For bulk changes send tasks instead, keeping existing IDs and omitting id for new items. Include removed open IDs in cancel, even on clear. Blocked needs blockReason or blockedBy. Start or resume before completing.",
 	promptSnippet: "Track meaningful steps for nontrivial multi-step work",
 	promptGuidelines: [
-		"Keep tasks short and update them as work changes. Show blocked dependencies and mark outcomes completed only after verification. Send an update together with the next real tool call; it never takes a turn of its own.",
+		"Track agreed work, not suggestions. Keep tasks short. Prefer add and update for one task. Clear a finished list before starting unrelated work. Keep open tasks unless explicitly cancelled. Show blocked dependencies and verify before completing. Pair updates with the next real tool call.",
 	],
 	parameters: taskSchema,
 	...taskRenderers,
-	async execute(_id, args, signal, _update, ctx) {
+	async execute(_id, { i: _intent, ...change }, signal, _update, ctx) {
 		signal?.throwIfAborted();
 		let state = branchSnapshot(ctx.sessionManager);
-		if (args.tasks) {
-			const tasks = args.tasks.map((task) => ({
-				...task,
-				content: singleLine(task.content),
-				...(task.blockReason !== undefined ? { blockReason: singleLine(task.blockReason) } : {}),
-			}));
-			state = await applyTasks(state, { tasks, revision: args.revision ?? 0, cancel: args.cancel }, signal);
+		if (Object.keys(change).length) {
+			if (change.content !== undefined) change.content = singleLine(change.content);
+			if (change.blockReason !== undefined) change.blockReason = singleLine(change.blockReason);
+			if (change.tasks) {
+				change.tasks = change.tasks.map((task) => ({
+					...task,
+					content: singleLine(task.content),
+					...(task.blockReason !== undefined ? { blockReason: singleLine(task.blockReason) } : {}),
+				}));
+			}
+			state = await applyTasks(state, change, signal);
 			signal?.throwIfAborted();
-		} else if (args.cancel !== undefined || args.revision !== undefined) {
-			throw new Error("Provide the complete task list with revision or cancel.");
 		}
-		const tasks = state.tasks.map(({ id, content, status, blockedBy, blockReason }) => ({
-			id,
-			content,
-			status,
-			blockedBy,
-			blockReason,
-		}));
-		return { content: [{ type: "text", text: JSON.stringify({ revision: state.revision, tasks }) }], details: state };
+		// Keep the complete snapshot for replay, but do not echo unrelated tasks to the model.
+		const target = change.action === "add" ? state.lastId : change.id;
+		const tasks = target === undefined ? state.tasks : state.tasks.filter((task) => task.id === target);
+		const result = {
+			revision: state.revision,
+			tasks: tasks.map(({ id, content, status, blockedBy, blockReason }) => ({
+				id,
+				content,
+				status,
+				blockedBy,
+				blockReason,
+			})),
+		};
+		return { content: [{ type: "text", text: JSON.stringify(result) }], details: state };
 	},
 } satisfies ToolDefinition<typeof taskSchema>;

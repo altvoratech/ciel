@@ -79,6 +79,40 @@ func TestTaskTimeline(t *testing.T) {
 	}
 }
 
+func TestClearSeparatesReusedTaskIDs(t *testing.T) {
+	var state State
+	var events []Event
+	stamps := map[int]int64{}
+	for i, details := range []string{
+		`{"revision":1,"lastId":1,"tasks":[{"id":1,"status":"in_progress","updatedAt":"2026-01-01T00:00:01Z"}]}`,
+		"", `{"revision":2,"lastId":0,"tasks":[]}`, `{"revision":2,"lastId":0,"tasks":[]}`,
+		`{"revision":3,"lastId":1,"tasks":[{"id":1,"status":"in_progress","updatedAt":"2026-01-01T00:00:05Z"}]}`,
+		"", `{"revision":4,"lastId":1,"tasks":[{"id":1,"status":"completed","updatedAt":"2026-01-01T00:00:07Z"}]}`,
+	} {
+		var in Input
+		in.Type = "message"
+		if details == "" {
+			in.Message.Role = "assistant"
+		} else {
+			in.Message.Role, in.Message.ToolName = "toolResult", "tasklist"
+			in.Message.Details = json.RawMessage(details)
+		}
+		stamps[i+1] = int64(i+1) * 1000
+		var batch []Event
+		state, batch = state.Project("session", i+1, &in)
+		events = append(events, batch...)
+	}
+	stats := TaskStatsFor(events, stamps, 7000)
+	if len(stats) != 2 || stats[0].Status != "cancelled" || stats[1].Status != "completed" {
+		t.Fatal(stats)
+	}
+	for i, task := range stats {
+		if task.ID != 1 || task.List != i+1 || task.Attempts != 1 || task.Requests != 1 || task.ActiveMs != 2000 {
+			t.Fatal(stats)
+		}
+	}
+}
+
 func TestTaskProjectionRejectsInvalidOrFailedSnapshots(t *testing.T) {
 	var input Input
 	input.Type = "message"

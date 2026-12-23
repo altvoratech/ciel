@@ -11,6 +11,7 @@
 - [009 — Exigir o documento ligado ao código](009-guardiao-de-documentacao.md)
 - [010 — Compilar só com as versões fixadas](010-versoes-fixadas.md)
 - [011 — Um executor de tarefas em Node](011-tarefas-em-node.md)
+- [012 — Ferramentas de busca e índice de skills por padrão](012-ferramentas-e-indice-de-skills.md)
 
 Um registro explica uma escolha do Ciel, não uma opção disponível em outro agente. Registre estado, problema, mecanismo do Pi, alternativas, motivo, consequência, implementação, teste e pendência. Quando faltar evidência da motivação original, indique isso. Não atribua aprovação a uma proposta por aparecer numa conversa.
 

@@ -83,6 +83,9 @@ func (s State) observePlan(e Event, raw json.RawMessage) (*planState, []Event) {
 			}
 		}
 	}
+	if snapshot.LastID == 0 && len(snapshot.Tasks) == 0 {
+		events = append(events, Event{Entry: e.Entry, Turn: e.Turn, Request: e.Request, Kind: "task.cleared"})
+	}
 	return next, events
 }
 
@@ -119,6 +122,7 @@ type Work struct {
 }
 
 type TaskStats struct {
+	List      int              `json:"list"`
 	ID        int              `json:"id"`
 	Status    string           `json:"status"`
 	Attempts  int              `json:"attempts"`
@@ -148,14 +152,14 @@ func (w *Work) count(e Event, nested bool) {
 	}
 }
 
-// TaskStatsFor follows one lineage. IDs are branch-local; combining sibling
-// timelines would charge a task for work that happened on another branch.
+// TaskStatsFor follows one lineage. IDs are local to each list on that branch.
 func TaskStatsFor(events []Event, stamps map[int]int64, end int64) []TaskStats {
 	type tracker struct {
 		index int
 		since int64
 	}
 	var result []TaskStats
+	list := 1
 	open := map[int]tracker{}
 	indices := map[int]int{}
 	lastTurn := map[int]int{}
@@ -178,12 +182,17 @@ func TaskStatsFor(events []Event, stamps map[int]int64, end int64) []TaskStats {
 			continue
 		}
 		switch e.Kind {
+		case "task.cleared":
+			// Cancellations precede this boundary and have closed the old timers.
+			list++
+			clear(indices)
+			clear(lastTurn)
 		case "task.started", "task.created", "task.blocked", "task.resumed", "task.completed", "task.reopened", "task.cancelled", "task.updated":
 			index, seen := indices[e.Task]
 			if !seen {
 				index = len(result)
 				indices[e.Task] = index
-				result = append(result, TaskStats{ID: e.Task})
+				result = append(result, TaskStats{List: list, ID: e.Task})
 			}
 			t, running := open[e.Task]
 			if running {
