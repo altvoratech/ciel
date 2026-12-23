@@ -33,10 +33,14 @@ function projectKey(cwd: string): string {
 	return process.platform === "win32" ? resolved.toLowerCase() : resolved;
 }
 
-/** Match the Go profile layout: ~/.ciel/agent/projects/<sha256(cwd)>/plans. */
-export function getPlansDir(cwd: string = process.cwd(), agentDir: string = getAgentDir()): string {
+/** Match the Go profile layout: ~/.ciel/agent/projects/<sha256(cwd)>. */
+export function getProjectDataDir(cwd: string = process.cwd(), agentDir: string = getAgentDir()): string {
 	const hash = createHash("sha256").update(projectKey(cwd)).digest("hex");
-	return join(agentDir, "projects", hash, "plans");
+	return join(agentDir, "projects", hash);
+}
+
+export function getPlansDir(cwd?: string, agentDir?: string): string {
+	return join(getProjectDataDir(cwd, agentDir), "plans");
 }
 
 export function extractPlanTitle(markdown: string): string {

@@ -27,17 +27,17 @@ if (live) {
 	assert.ok(Number.isInteger(seconds) && seconds > 0 && seconds <= 600, "Specify --seconds 1..600 per run");
 } else assert.equal(Object.keys(values).length, 0, "Evaluation options require --live");
 const home = mkdtempSync(join(tmpdir(), "ciel-investigation-"));
-const cli = resolve(".artifacts/ciel");
+const cli = resolve("bin/ciel");
 const env = { HOME: home, PATH: process.env.PATH, CIEL_CODING_AGENT_DIR: live ? realpathSync(values.profile) : home,
 	CIEL_CODING_AGENT_SESSION_DIR: join(home, "sessions"), CIEL_EXECUTOR: "rust", CIEL_OFFLINE: "1" };
 const model = values.model ?? "fixture/local";
 const thinking = values.thinking ?? "off";
-const state = "internal/session/state.go";
+const state = "go/internal/session/state.go";
 const mode = "packages/coding-agent/src/core/ciel-mode.ts";
 const session = "packages/coding-agent/src/core/agent-session.ts";
 const sdk = "packages/coding-agent/src/core/sdk.ts";
-const history = "internal/history/jsonl.go";
-const main = "packages/env/daemon/src/main.rs";
+const history = "go/internal/history/jsonl.go";
+const main = "rust/crates/env/src/main.rs";
 const map = (action, args) => ["ciel_map", { action, ...args }];
 const grep = (pattern, path) => ["grep", { pattern, path }];
 const read = (path, limit, offset = 1) => ["read", { path, limit, offset }];
@@ -50,23 +50,23 @@ const writing = around(session, "this.sessionManager.appendMessage(event.message
 const reading = around(history, "func (i *Index) load(", 12);
 const tasks = [{ prompt: "Quem grava a sessão? Cite o arquivo." }, { prompt: "Quem lê o histórico? Cite o arquivo." }];
 const writer = "AgentSession grava o JSONL via sessionManager.appendMessage em agent-session.ts.";
-const reader = "O índice Go lê o histórico em internal/history/jsonl.go (Index.load).";
+const reader = "O índice Go lê o histórico em go/internal/history/jsonl.go (Index.load).";
 const project = {
 	expect: ["build:ciel", "build:daemon", "new AgentSession", "sessionId", "mod text;", "ciel-bash-view", "appendMessage", "após analisar o script"],
-	claims: [/package\.json/, /Makefile/, /sdk\.ts/, /internal\/session\/state\.go/, /packages\/env\/daemon/,
+	claims: [/package\.json/, /Makefile/, /sdk\.ts/, /go\/internal\/session\/state\.go/, /rust\/crates\/env/,
 		/AgentSession.{0,70}(?:escreve|grava|persiste).{0,35}JSONL/i, /ciel-bash-view.{0,45}(?:breve|termina|por script)/i,
 		/(?:pi-env|daemon).{0,65}(?:mapa|inventário|executor)/i, /política.{0,35}mapa.{0,25}executor.{0,45}(?:ativ|persist|sobreviv)/i,
 		/não (?:executei|rodei|foram executados) testes/i],
-	answer: `${writer} sdk.ts cria a sessão; internal/session/state.go expõe o estado. package.json define o build TS. ` +
-		"O Makefile compila pi-env (packages/env/daemon) para mapa e executor. Política, mapa e executor podem ficar ativos entre chamadas. " +
+	answer: `${writer} sdk.ts cria a sessão; go/internal/session/state.go expõe o estado. package.json define o build TS. ` +
+		"O Makefile compila pi-env (rust/crates/env) para mapa e executor. Política, mapa e executor podem ficar ativos entre chamadas. " +
 		"ciel-bash-view termina por script. Não executei testes.",
 };
 const inspect = [read("package.json", 23), read("Makefile", 42), around(sdk, "new AgentSession(", 9), read(state, 15), around(main, "mod text;", 5), writing];
 const cases = [
 	{
-		task: "Localize State em internal/session, seus campos JSON e os dois consumidores diretos. Cite arquivos.",
-		map: [map("files", { path: "internal/session" }), map("impact", { path: state })],
-		direct: [["find", { pattern: "*.go", path: "internal/session" }], grep("session\\.State", "internal")],
+		task: "Localize State em go/internal/session, seus campos JSON e os dois consumidores diretos. Cite arquivos.",
+		map: [map("files", { path: "go/internal/session" }), map("impact", { path: state })],
+		direct: [["find", { pattern: "*.go", path: "go/internal/session" }], grep("session\\.State", "go/internal")],
 		read: read(state, 15),
 		expect: ["sessionId", "messageCount", "rpc/state.go", "server/chats.go"],
 		claims: [/sessionId/, /messageCount/, /sessionFile/, /model/, /rpc\/state\.go/, /server\/chats\.go/],
@@ -92,8 +92,8 @@ const cases = [
 	},
 	{
 		task: "Onde o daemon Rust declara o módulo de leitura de texto? Cite a declaração e os dois arquivos.",
-		map: [map("trace", { path: "packages/env/daemon/src/main.rs", to: "packages/env/daemon/src/text.rs" })],
-		direct: [grep("^mod text;", "packages/env/daemon/src"), ["find", { pattern: "text.rs", path: "packages/env/daemon/src" }]],
+		map: [map("trace", { path: "rust/crates/env/src/main.rs", to: "rust/crates/env/src/text.rs" })],
+		direct: [grep("^mod text;", "rust/crates/env/src"), ["find", { pattern: "text.rs", path: "rust/crates/env/src" }]],
 		read: around(main, "mod text;", 5),
 		expect: ["text.rs", "main.rs", "mod text;"],
 		claims: [/main\.rs/, /mod text;/, /text\.rs/],
@@ -103,7 +103,7 @@ const cases = [
 
 const extra = [
 	{ ...project, strategy: "original", task: "analise o projeto ciel", steps: [read("README.md", 54), ...inspect] },
-	{ ...project, strategy: "guided", task: "Analise o projeto Ciel. Cite package.json, Makefile, sdk.ts, internal/session/state.go e packages/env/daemon. Quem grava JSONL? Quais processos são breves? Por que manter Env? Quais testes executou?", steps: [read("docs/ciel.md", 33), ...inspect] },
+	{ ...project, strategy: "guided", task: "Analise o projeto Ciel. Cite package.json, Makefile, sdk.ts, go/internal/session/state.go e rust/crates/env. Quem grava JSONL? Quais processos são breves? Por que manter Env? Quais testes executou?", steps: [read("docs/ciel.md", 33), ...inspect] },
 	...["solo", "delegated", "subagent"].map(strategy => {
 		const intro = strategy === "solo" ? "Investigue diretamente"
 			: strategy === "delegated" ? "Use ciel_delegate uma vez com duas tarefas independentes"

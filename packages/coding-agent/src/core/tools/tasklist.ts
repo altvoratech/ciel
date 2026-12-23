@@ -30,7 +30,7 @@ async function applyTasks(
 	change: Pick<Static<typeof taskSchema>, "tasks" | "revision" | "cancel">,
 	signal?: AbortSignal,
 ): Promise<TaskSnapshot> {
-	const binary = resolve(getPackageDir(), "../../.artifacts/ciel-executor");
+	const binary = resolve(getPackageDir(), "../../bin/ciel-executor");
 	const output = await new Promise<string>((accept, reject) => {
 		const child = execFile(binary, ["--tasklist"], { signal, timeout: 5000 }, (error, stdout, stderr) => {
 			if (error) reject(new Error(stderr.trim() || `${error.message}. Run make build-executor.`, { cause: error }));

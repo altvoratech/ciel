@@ -122,7 +122,7 @@ export class ExtensionSelectorComponent extends Container {
 				opts.timeout,
 				opts.tui,
 				(s) => this.titleText.setText(theme.fg("accent", theme.bold(`${this.baseTitle} (${s}s)`))),
-				() => this.onCancelCallback(),
+				approval ? undefined : () => this.onCancelCallback(),
 			);
 		}
 

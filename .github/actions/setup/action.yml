@@ -1,0 +1,53 @@
+name: Setup
+description: Installs the pinned toolchain and the npm modules. No version is written here; each comes from the file that pins it.
+inputs:
+  build:
+    description: Also install Go, Rust, fd and ripgrep, and check every version.
+    default: 'true'
+  catalog:
+    description: Also download the model catalog that the prepare job published.
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - id: pins
+      shell: bash
+      run: echo "node=$(node -p 'require("./package.json").devEngines.runtime.version')" >> "$GITHUB_OUTPUT"
+    - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      with:
+        node-version: ${{ steps.pins.outputs.node }}
+        cache: npm
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      if: inputs.build == 'true'
+      with:
+        go-version-file: go/go.mod
+    # rustup installs the channel pinned in rust/rust-toolchain.toml.
+    - if: inputs.build == 'true'
+      shell: bash
+      working-directory: rust
+      run: rustup toolchain install
+    - if: inputs.build == 'true'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends fd-find ripgrep
+        ln -s "$(command -v fdfind)" "$RUNNER_TEMP/fd"
+        echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+    # The runner's system Git config sets the LFS filter. `/ciel mudancas` skips the local status when an external
+    # filter is configured, and the tests expect that status.
+    - name: Remove the runner's system Git filters
+      if: inputs.build == 'true'
+      shell: bash
+      run: |
+        git config --system --get-regexp '^filter\.' || true
+        sudo git lfs uninstall --system
+    - shell: bash
+      run: npm ci --ignore-scripts --no-audit --no-fund
+    - if: inputs.build == 'true'
+      shell: bash
+      run: make toolchain
+    - if: inputs.catalog == 'true'
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: model-catalog
+        path: packages/ai/src/providers/data

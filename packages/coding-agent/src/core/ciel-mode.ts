@@ -44,15 +44,20 @@ const modeAliases = new Map<string, CielMode>([
 ]);
 
 function modelProfile(id: string): { family?: string; variant?: string; files: ModelPrompt[] } {
-	const name = id.slice(id.lastIndexOf("/") + 1).toLowerCase();
+	const name = id
+		.slice(id.lastIndexOf("/") + 1)
+		.toLowerCase()
+		.replace(/^(?:[a-z]+\.)?anthropic\.claude-/, "claude-");
 	const family = /^(qwen|glm|deepseek|gpt|claude|kimi)(?=$|[\d.-])/.exec(name)?.[1];
 	switch (family) {
 		case "gpt":
-			return /[.-]astra(?:$|[.:-])/.test(name)
-				? { family, variant: "astra", files: ["models/gpt", "models/gpt-astra"] }
-				: { family, files: ["models/gpt"] };
-		case "claude":
-			return { family, files: ["models/claude"] };
+		case "claude": {
+			const variant = family === "gpt" && /[.-]astra(?:$|[.:-])/.test(name) ? "astra" : undefined;
+			// Only the major version selects the profile, never a minor, release date or provider suffix.
+			const major = /^(?:gpt|claude(?:-[a-z]+)?)[.-]?(\d{1,2})(?=$|[.:-])/.exec(name)?.[1];
+			const useAstra = major ? Number(major) >= (family === "claude" ? 5 : 6) : variant === "astra";
+			return { family, variant, files: useAstra ? ["models/gpt", "models/gpt-astra"] : [`models/${family}`] };
+		}
 		case "qwen":
 		case "glm":
 		case "deepseek":
@@ -79,11 +84,12 @@ export class CielPreferences {
 	}
 
 	status(model: string, customPrompt?: string, pending?: CielMode): string {
-		const { family, variant, files } = modelProfile(model);
+		const { family, files } = modelProfile(model);
 		const plan = this.mode === "build" && this.plan && !this.plan.complete ? this.plan : undefined;
 		const mode = `modo: ${modeLabels[this.mode]}${pending ? ` → ${modeLabels[pending]} (pendente)` : ""}${plan ? ` · plano ${plan.done.size}/${plan.steps.length}` : ""}`;
 		if (!files.length) return mode;
-		const profile = this.enabled && !customPrompt ? [family, variant].filter(Boolean).join("-") : "desativadas";
+		const profile =
+			this.enabled && !customPrompt ? (files.includes("models/gpt-astra") ? "gpt-astra" : family) : "desativadas";
 		return `${mode} · instruções: ${profile}`;
 	}
 

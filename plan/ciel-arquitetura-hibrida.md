@@ -4,7 +4,7 @@
 
 **Registro do plano original.** As fases 0–6 foram concluídas. A fase 7
 continua no [plano da base reduzida](ciel-base-enxuta-fase-7.md). Consulte o
-[roteiro ativo](../TODO.md#roteiro-híbrido) para o andamento de cada entrega.
+[roteiro ativo](../docs/roteiro.md#roteiro-híbrido) para o andamento de cada entrega.
 
 ## Objetivo e escopo
 

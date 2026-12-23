@@ -1,6 +1,7 @@
 node_modules
 dist/
-.artifacts/
+/bin/
+/build/
 *.log
 .DS_Store
 *.tsbuildinfo
@@ -40,6 +41,7 @@ digest-*.html
 digest-*.md
 /session-*.html
 /session-transcripts/
+/analise-sessions/
 sessions/
 .ciel/settings.json
 /.ciel/agents
@@ -48,13 +50,9 @@ sessions/
 out.html
 packages/coding-agent/binaries/
 packages/env/bin/
-packages/env/daemon/target/
+rust/target/
 todo.md
-!/TODO.md
 plans/
-.pi/hf-sessions/
-.pi/hf-sessions-backup/
-.pi/settings.json
 collect.sh
 packages/agent/docs/extensions/pi-server-artifact/index.md
 

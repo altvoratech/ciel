@@ -1440,6 +1440,7 @@ export class ExtensionRunner {
 	async emitBeforeAgentStart(
 		trigger: BeforeAgentStartTrigger,
 		systemPromptOptions: BuildSystemPromptOptions,
+		onPromptOverride?: (path: string, text: string) => void,
 	): Promise<BeforeAgentStartCombinedResult> {
 		const currentOptions = normalizeBuildSystemPromptOptions(systemPromptOptions);
 		const renderCurrentSystemPrompt = (): string => buildSystemPrompt(currentOptions);
@@ -1470,6 +1471,15 @@ export class ExtensionRunner {
 						const result = handlerResult as BeforeAgentStartEventResult;
 						if (result.message) messages.push(result.message);
 						if (result.systemPrompt !== undefined) {
+							if (onPromptOverride) {
+								const before = renderCurrentSystemPrompt();
+								const after = result.systemPrompt;
+								if (after !== before)
+									onPromptOverride(
+										ext.path,
+										after.startsWith(before) ? after.slice(before.length).trimStart() : after,
+									);
+							}
 							currentOptions.forceSystemPrompt = result.systemPrompt;
 						}
 					}

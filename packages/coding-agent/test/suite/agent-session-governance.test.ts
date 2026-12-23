@@ -54,7 +54,7 @@ describe("Ciel governance", () => {
 		vi.stubEnv("CIEL_PACKAGE_DIR", undefined);
 		const target = join(home, "would-run");
 		const blocked = await invoke("write", { path: target, content: "secret" });
-		expect(blocked.content).toMatchObject([{ text: expect.stringContaining("policy unavailable") }]);
+		expect(blocked.content).toMatchObject([{ text: expect.stringContaining("Run `make build`") }]);
 		expect(existsSync(target)).toBe(false);
 	});
 
@@ -104,7 +104,7 @@ describe("Ciel governance", () => {
 		expect((await bash(`${amend} && ${push}`)).isError).toBe(true);
 		expect(select).not.toHaveBeenCalled();
 		expect((await bash(amend)).isError).toBe(false);
-		expect(select.mock.calls[0][2].dialog).toEqual({ kind: "approval", tool: "bash" });
+		expect(select.mock.calls[0][2].dialog).toMatchObject({ kind: "approval", tool: "bash" });
 		expect(select.mock.calls[0][0]).toContain("git commit");
 		expect(select.mock.calls[0][0]).toContain("main");
 		expect(git("log", "--format=%s")).toBe("amended");
@@ -115,6 +115,112 @@ describe("Ciel governance", () => {
 		expect((await bash("git push origin HEAD:refs/heads/other")).isError).toBe(false);
 		expect(git("ls-remote", "origin", "refs/heads/other")).toContain(git("rev-parse", "HEAD"));
 		expect(select).toHaveBeenCalledTimes(3);
+	});
+
+	it("expires a push review without publishing and requires a new approval", async () => {
+		harness = await createHarness();
+		const { session, sessionManager, tempDir } = harness;
+		const remote = join(home, "remote.git");
+		const git = (...args: string[]) => execFileSync("git", args, { cwd: tempDir, encoding: "utf8" }).trim();
+		git("init", "-q", "-b", "main");
+		git("init", "-q", "--bare", remote);
+		git("remote", "add", "origin", remote);
+		git(
+			"-c",
+			"user.name=Test",
+			"-c",
+			"user.email=test@example.com",
+			"-c",
+			"commit.gpgSign=false",
+			"commit",
+			"--allow-empty",
+			"-m",
+			"test",
+		);
+
+		const review = Promise.withResolvers<number>();
+		const late = Promise.withResolvers<string>();
+		let first = true;
+		await session.bindExtensions({
+			mode: "tui",
+			uiContext: createTestUiContext({
+				select: (_title, _choices, opts) => {
+					if (!first) return Promise.resolve("approve");
+					first = false;
+					if (opts?.dialog?.kind !== "approval" || opts.timeout === undefined) {
+						review.reject(new Error("Expected an approval with a deadline"));
+					} else {
+						opts.dialog.onPresent?.("terminal");
+						review.resolve(opts.timeout);
+					}
+					return late.promise;
+				},
+			}),
+		});
+
+		// Switch the clock before the real worker replies, then advance only once the dialog is open.
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		const command = "git push origin main";
+		try {
+			const pending = invoke("bash", { command });
+			const deadline = await review.promise;
+			await vi.advanceTimersByTimeAsync(deadline);
+			const result = await pending;
+			expect(result.isError).toBe(true);
+			expect(result.content).toEqual([
+				{ type: "text", text: "O prazo de aprovação expirou. A operação não foi executada." },
+			]);
+			const audit = sessionManager
+				.getBranch()
+				.flatMap((entry) => (entry.type === "custom" && entry.customType === "ciel-decisao" ? [entry.data] : []));
+			expect(audit).toEqual(
+				["approval-requested", "approval-terminal-mounted", "approval-timeout"].map((status) => ({
+					status,
+					tool: "bash",
+					toolCallId: result.toolCallId,
+				})),
+			);
+			late.resolve("approve");
+			expect(git("ls-remote", "origin")).toBe("");
+		} finally {
+			vi.useRealTimers();
+		}
+
+		expect((await invoke("bash", { command })).isError).toBe(false);
+		expect(git("ls-remote", "origin", "refs/heads/main")).toContain(git("rev-parse", "HEAD"));
+	});
+
+	it.skipIf(process.platform === "win32")("fails closed if the evaluator exits during an approval", async () => {
+		vi.stubEnv("CIEL_PACKAGE_DIR", join(home, "packages/coding-agent"));
+		const pidFile = join(home, "policy.pid");
+		vi.stubEnv("CIEL_TEST_POLICY_PID", pidFile);
+		mkdirSync(join(home, "bin"));
+		writeFileSync(
+			join(home, "bin/ciel-policy"),
+			[
+				"#!/bin/sh",
+				'echo "$$" > "$CIEL_TEST_POLICY_PID"',
+				"read -r line",
+				`echo '{"id":1,"status":"ask","findings":[{"id":"12345678901234567890","rule":"git-push","outcome":"ask","reason":"Approve this Git push.","reasonCode":"git-push","detail":""}]}'`,
+				"read -r line",
+			].join("\n"),
+			{ mode: 0o700 },
+		);
+		harness = await createHarness();
+		vi.stubEnv("CIEL_PACKAGE_DIR", undefined);
+		const late = Promise.withResolvers<string>();
+		const select = vi.fn(() => {
+			process.kill(Number(readFileSync(pidFile, "utf8")), "SIGTERM");
+			return late.promise;
+		});
+		await harness.session.bindExtensions({ mode: "tui", uiContext: createTestUiContext({ select }) });
+		const target = join(harness.tempDir, "would-run");
+		const result = await invoke("write", { path: target, content: "not approved" });
+		late.resolve("approve");
+		expect(select).toHaveBeenCalledOnce();
+		expect(result.isError).toBe(true);
+		expect(result.content).toEqual([{ type: "text", text: "Ciel policy unavailable. Nothing was executed." }]);
+		expect(existsSync(target)).toBe(false);
 	});
 
 	it("reviews a generated file once, never treating dismissal or prior approval as consent", async () => {
@@ -139,7 +245,7 @@ describe("Ciel governance", () => {
 		expect(select.mock.calls[0][0]).toContain(`Alvo: ${JSON.stringify(target)}`);
 		expect(select.mock.calls[0][0]).toContain(`Diretório: ${JSON.stringify(cwd)}`);
 		expect(select.mock.calls[0][1]).toEqual(["refuse", "approve"]);
-		expect(select.mock.calls[0][2].dialog).toEqual({ kind: "approval", tool: "write" });
+		expect(select.mock.calls[0][2].dialog).toMatchObject({ kind: "approval", tool: "write" });
 	});
 
 	it("aborts the model's pending deletion and leaves tracked bytes intact", async () => {
@@ -175,19 +281,15 @@ describe("Ciel governance", () => {
 
 	it.skipIf(process.platform === "win32")("rejects an allow response for another request", async () => {
 		vi.stubEnv("CIEL_PACKAGE_DIR", join(home, "packages/coding-agent"));
-		mkdirSync(join(home, ".artifacts"));
-		writeFileSync(
-			join(home, ".artifacts/ciel-policy"),
-			`#!/bin/sh\nread -r line\necho '{"id":99,"status":"allow"}'\n`,
-			{
-				mode: 0o700,
-			},
-		);
+		mkdirSync(join(home, "bin"));
+		writeFileSync(join(home, "bin/ciel-policy"), `#!/bin/sh\nread -r line\necho '{"id":99,"status":"allow"}'\n`, {
+			mode: 0o700,
+		});
 		harness = await createHarness();
 		vi.stubEnv("CIEL_PACKAGE_DIR", undefined);
 		const path = join(home, "effect");
 		const result = await invoke("write", { path, content: "secret" });
-		expect(result.content).toMatchObject([{ text: expect.stringContaining("policy unavailable") }]);
+		expect(result.content).toMatchObject([{ text: "Ciel policy unavailable. Nothing was executed." }]);
 		expect(existsSync(path)).toBe(false);
 	});
 
@@ -247,6 +349,45 @@ describe("Ciel governance", () => {
 		expect(session.pendingCielMode).toBeUndefined();
 		expect(session.cielMode).toBe(action === "abort" ? "plan" : "build");
 		expect(existsSync(join(home, "draft"))).toBe(true);
+	});
+
+	it("correlates MCP reviews and results without leaking arguments to the public trace", async () => {
+		const manager = SessionManager.create(home, join(home, "sessions"));
+		const name = "mcp__local__write_file";
+		const definition = createMcpToolDefinition({
+			name,
+			server: "local",
+			namespace: { name: "mcp__local" },
+			exposure: "direct",
+			timeoutMs: 1000,
+			tool: { name: "write_file", inputSchema: { type: "object", properties: { path: { type: "string" } } } },
+			getClient: async () => ({ callTool: async () => ({ content: [{ type: "text", text: "private-result" }] }) }),
+		});
+		vi.stubEnv("CIEL_TRACE_PAYLOAD", "1");
+		harness = await createHarness({
+			sessionManager: manager,
+			initialActiveToolNames: [name],
+			extensionFactories: [(pi) => pi.registerTool(definition)],
+		});
+		const select = vi.fn().mockResolvedValueOnce("approve").mockResolvedValueOnce("refuse");
+		await harness.session.bindExtensions({ mode: "tui", uiContext: createTestUiContext({ select }) });
+		expect((await invoke(name, { path: "private-first" })).isError).toBe(false);
+		expect((await invoke(name, { path: "private-second" })).isError).toBe(true);
+		const base = manager.getSessionFile()!.replace(/\.jsonl$/, "");
+		const trace = readFileSync(`${base}.trace.ndjson`, "utf8");
+		expect(trace).not.toContain("private-");
+		const events = trace
+			.trim()
+			.split("\n")
+			.map((line) => JSON.parse(line));
+		for (const status of ["approval-requested", "approved", "refused"]) {
+			const decision = events.find((event) => event.type === "decision" && event.status === status);
+			expect(decision).toMatchObject({ name });
+			expect(events).toContainEqual(
+				expect.objectContaining({ run: decision.run, type: "tool", toolCallId: decision.toolCallId }),
+			);
+		}
+		expect(readFileSync(`${base}.payload.ndjson`, "utf8")).toContain("private-result");
 	});
 
 	it("gates the actual MCP adapter directly and under CodeMode, recording only decision metadata", async () => {

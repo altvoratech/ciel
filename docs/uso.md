@@ -98,10 +98,48 @@ requisições, retries (do provedor e da sessão), tempo até a primeira respost
 (TTFB), maior intervalo do stream, travamentos, ferramentas, tamanho do
 raciocínio e edições de código sem verificação posterior. O detalhe por
 requisição fica em `<sessão>.trace.ndjson`, ao lado do arquivo da sessão.
-`/ciel trace` mostra o último run, e `npm run trace -- [--follow] [--run <id>]
-[--json] [sessão]` lê o detalhe da sessão mais recente do diretório.
-`CIEL_TRACE_PAYLOAD=1` grava também o payload enviado ao provedor em
-`<sessão>.payload.ndjson`.
+Para depurar, rode no mesmo diretório, em dois terminais:
+
+1. `npm run dev:trace` abre o Ciel a partir do código-fonte com captura e
+   telemetria. `make dev-trace` delega ao mesmo script.
+2. `npm run trace:live` mostra a sessão selecionada e acompanha os eventos.
+   Pode iniciar primeiro: se não houver trace, aguarda a primeira execução.
+   Havendo traces, abre o mais recentemente modificado. Enquanto o processo
+   identificado no início da execução estiver vivo, mantém a sessão escolhida.
+
+Se houver mais de uma sessão, use `npm run trace:live -- 01a29995`, com espaço
+depois de `--` e pelo menos seis caracteres do ID de `/session`. Um prefixo
+ambíguo exige mais caracteres. Um caminho explícito também fixa a sessão.
+`npm run trace:live -- --full` remove o limite de 160 caracteres por item.
+O leitor mostra instruções alteradas e mensagens novas, sem repetir todo o
+histórico. Distingue a entrada original, substituições explícitas de
+`systemPrompt` por extensão e o conteúdo enviado ao provedor. Exibe os blocos
+que o provedor devolveu, não raciocínio interno indisponível na resposta.
+
+`/ciel trace` resume a última execução. `npm run trace` lê os eventos da sessão
+mais recente, sem abrir o arquivo privado. Para filtrar, use
+`npm run trace -- --run <id-da-execução> [sessão]`. `--json` emite as linhas
+do trace sem formatação e não aceita `--content`.
+
+- **Telemetria:** `CIEL_TRACE_TELEMETRY=1 npm run dev` ativa só a instrumentação
+  das chamadas da conversa. O SDK usa o contexto em memória do Pi por chamada.
+  Após o encerramento dos spans, o Ciel grava eventos, métricas e estado sem o
+  texto livre do erro. O leitor usa `renderTrace()` do Pi para exibir duração,
+  primeiro evento, blocos, tokens, cache e custo. As decisões de política,
+  ferramentas e limites de compactação são eventos do Ciel.
+- **Conteúdo privado:** `CIEL_TRACE_PAYLOAD=1` grava entrada, instruções,
+  payload, resposta, argumentos e resultados em `<sessão>.payload.ndjson`.
+  O arquivo é criado com modo `0600`. Pode conter segredos. Não o compartilhe.
+  Cada linha privada é escrita antes do evento que a referencia por `contentId`
+  e execução; retomar a sessão pode repetir o número da requisição.
+- **Diagnóstico:** se aparecer “sem payload capturado”, confira a sessão e o
+  estado da captura no início da execução. O provedor também pode não ter
+  informado o payload. O leitor não ativa captura retroativa. Sem
+  `--content`, nenhum conteúdo privado é lido. Com `--no-session`, não há
+  gravação de trace nem de payload.
+
+Teste local com perfil temporário, provedor HTTP de loopback e dois painéis:
+`CIEL_TEST_DEV_TRACE=1 CIEL_TEST_TRACE_TMUX=1 node --test scripts/ciel-trace-live.test.mjs`.
 
 **Pedido** conta as chamadas com resultado no ramo atual desde a última
 mensagem do usuário. Mostra erros, duração ao terminar e custo estimado
@@ -214,6 +252,7 @@ com mudanças. Recriar o índice não recupera esse histórico.
 
 Se você já sabe o caminho, peça uma leitura ou busca direta. Para descobrir
 consumidores ou seguir uma cadeia de imports, peça `impact` ou `trace`.
+Para saber quais documentos atualizar depois de mudar um arquivo, peça `docs`.
 O mapa é estático: confirme as relações no código antes de remover um arquivo
 sem consumidores conhecidos. Veja as [consultas e os limites](../contracts/README.md#mapa-do-projeto).
 
@@ -262,7 +301,7 @@ reconstruídos pelos ancestrais disponíveis. Uma intenção de modo pendente n�
 é copiada. Na mesma sessão, voltar para antes de uma concessão a torna inativa;
 retomar um descendente ou compactar não a revoga. Outra sessão ou arquivo não
 herda a autoridade do registro privado, mesmo com mensagens idênticas. Consulte
-[os limites de segurança](../SECURITY.md#confiança-perguntas-e-aprovações).
+[os limites de segurança](../.github/SECURITY.md#confiança-perguntas-e-aprovações).
 
 **O que não muda:** os comandos não isolam o diretório nem desfazem edições.
 Com `CIEL_GIT_CHECKPOINT=1`, um fork anterior à mensagem pode oferecer uma
@@ -338,8 +377,10 @@ a nota não apaga mensagens já enviadas. Veja o [contrato das consultas](../con
 
 ## Digest da sessão
 
-No terminal interativo, `/digest` cria `digest-*.html` na raiz do projeto
-(o diretório de trabalho da sessão, não a pasta das sessões) e mostra o caminho. O arquivo é o mesmo visualizador do `/export` — conversa
+No terminal interativo, `/digest` cria `digest-*.html` na pasta privada do
+projeto no perfil, `~/.ciel/agent/projects/<hash>/exports/`, e mostra o caminho.
+Nada é gravado no diretório de trabalho. Para escolher outra pasta, use
+`ciel digest --html --dir <pasta>`. O arquivo é o mesmo visualizador do `/export` — conversa
 completa, árvore de ramos e busca — com a camada digest: métricas do ramo,
 turnos com resultado, alertas do Guardian e botões que baixam o diálogo
 filtrado em Markdown ou o relatório em JSON.
@@ -384,11 +425,11 @@ mostra a linha que motivou a pergunta. Veja as [regras](ciel.md#evolução-por-c
 
 `ciel prompt` e `-p` podem reutilizar uma concessão válida, mas bloqueiam ações que ainda exigem aprovação. A política também
 vale com `--no-extensions`. Se o avaliador estiver ausente, rode `make build`
-na raiz do checkout. Consulte os [limites de confiança](../SECURITY.md).
+na raiz do checkout. Consulte os [limites de confiança](../.github/SECURITY.md).
 
 ## Executor nativo experimental
 
-Com [Rust e Cargo](../TESTING.md) instalados, compile o executor e selecione as
+Com [Rust e Cargo](testes.md) instalados, compile o executor e selecione as
 ferramentas que devem usá-lo:
 
 ```sh
@@ -405,7 +446,7 @@ sendo Node.js. O Bash do modelo tem prazo de 600 segundos; ajuste com
 estado local e compara commits com a consulta anterior no mesmo ramo. Requer
 uma sessão ociosa em Implementação, projeto confiável e Bash ativo.
 Para habilitar a ferramenta privilegiada no terminal local, configure
-[a autenticação do sistema](../SECURITY.md#operações-privilegiadas) e use
+[a autenticação do sistema](../.github/SECURITY.md#operações-privilegiadas) e use
 `ciel --tools +secure_sudo`.
 
 ## Onde ficam os dados
@@ -420,4 +461,4 @@ Para habilitar a ferramenta privilegiada no terminal local, configure
 
 O perfil é próprio. O Ciel não importa automaticamente as credenciais do Pi.
 Veja [configuração e provedores](../packages/coding-agent/README.md) e
-[permissões de execução](../SECURITY.md).
+[permissões de execução](../.github/SECURITY.md).

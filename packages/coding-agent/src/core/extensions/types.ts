@@ -121,7 +121,7 @@ export type { AppKeybinding, KeybindingsManager } from "../keybindings.ts";
 export interface ExtensionUIDialogOptions {
 	/** AbortSignal to programmatically dismiss the dialog. */
 	signal?: AbortSignal;
-	/** Timeout in milliseconds. Dialog auto-dismisses with live countdown display. */
+	/** Timeout in milliseconds. For approvals this is display metadata; governance dismisses via signal. */
 	timeout?: number;
 	/**
 	 * What the dialog waits for, reported as blocked program status (OSC 7501) with the first line of the title.
@@ -130,7 +130,7 @@ export interface ExtensionUIDialogOptions {
 	blockedKind?: NonNullable<ProgramStatus["kind"]>;
 	/** Dialog purpose is independent of its translated title and choices. */
 	dialog?:
-		| { kind: "approval"; tool: string; directory?: string }
+		| { kind: "approval"; tool: string; directory?: string; onPresent?: (surface: "terminal" | "rpc") => void }
 		| { kind: "project_trust"; labels: string[] }
 		| { kind: "question" };
 }
@@ -639,7 +639,7 @@ export interface ToolDefinition<TParams extends TSchema = TSchema, TDetails = un
 	label: string;
 	/** Description for LLM */
 	description: string;
-	/** Optional one-line snippet for the Available tools section in the default system prompt. Custom tools are omitted from that section when this is not provided. */
+	/** Optional one-line summary in <tools>. Without it, the default prompt lists only the tool name. */
 	promptSnippet?: string;
 	/** Optional guideline bullets appended to the default system prompt Guidelines section when this tool is active. */
 	promptGuidelines?: string[];

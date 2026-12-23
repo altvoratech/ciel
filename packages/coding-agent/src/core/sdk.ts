@@ -432,6 +432,15 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 					},
 					cacheContextIsCurrent(model),
 				);
+				if (
+					process.env.CIEL_TRACE_TELEMETRY === "1" &&
+					!requestOptions.telemetry &&
+					sessionManager.getSessionFile()
+				) {
+					return session.traceModelRequest(`${model.provider}/${model.id}`, (telemetry) =>
+						modelRuntime.streamSimple(model, context, { ...requestOptions, telemetry }),
+					);
+				}
 			}
 			return modelRuntime.streamSimple(model, context, requestOptions);
 		},

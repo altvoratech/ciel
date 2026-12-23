@@ -1,10 +1,8 @@
 name: Security and docs
 
+# ci.yml calls this workflow on each push and pull request.
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
   schedule:
     - cron: '17 8 * * 2'
@@ -13,6 +11,20 @@ permissions:
   contents: read
 
 jobs:
+  # Warns about outdated pins before their review expires. The renewed date stays in the runner.
+  pins:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          build: 'false'
+      - run: make toolchain-review
+
   secrets:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -43,17 +55,14 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
+          go-version-file: go/go.mod
       - run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
       - run: govulncheck ./...
+        working-directory: go
 
   rust:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        project: [cmd/ciel-bash-view, packages/env/daemon]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,7 +72,26 @@ jobs:
           curl -fsSL https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv0.23.0/cargo-audit-x86_64-unknown-linux-musl-v0.23.0.tgz -o "$RUNNER_TEMP/audit.tgz"
           echo "4f01c74ed84b2dffd0b1d37012a62cdf2a92c96e25bdf8eec7fcc0d4d3eb7811  $RUNNER_TEMP/audit.tgz" | sha256sum -c -
           tar xzf "$RUNNER_TEMP/audit.tgz" -C "$RUNNER_TEMP" --strip-components=1 cargo-audit-x86_64-unknown-linux-musl-v0.23.0/cargo-audit
-          "$RUNNER_TEMP/cargo-audit" audit --file "${{ matrix.project }}/Cargo.lock"
+          "$RUNNER_TEMP/cargo-audit" audit --file "rust/Cargo.lock"
+
+  docguard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go/go.mod
+      - name: Check root, links, secrets and mandatory documentation
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # Without a known base (schedule, manual run) only the current tree is checked.
+          if [[ -z "$BASE" ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then BASE=HEAD; fi
+          go -C go run ./cmd/ciel-docguard range "$BASE..HEAD"
 
   links:
     runs-on: ubuntu-latest
@@ -77,4 +105,4 @@ jobs:
           curl -fsSL https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-musl.tar.gz -o "$RUNNER_TEMP/links.tgz"
           echo "73657a111819a30c47c08352896796f23d64e4eb2b3ed39b6d32149241566fc5  $RUNNER_TEMP/links.tgz" | sha256sum -c -
           tar xzf "$RUNNER_TEMP/links.tgz" -C "$RUNNER_TEMP" --strip-components=1 lychee-x86_64-unknown-linux-musl/lychee
-          "$RUNNER_TEMP/lychee" --offline --no-progress --include-fragments README.md SECURITY.md TODO.md TESTING.md docs contracts/README.md
+          "$RUNNER_TEMP/lychee" --offline --no-progress --include-fragments README.md .github/CONTRIBUTING.md .github/SECURITY.md docs contracts/README.md

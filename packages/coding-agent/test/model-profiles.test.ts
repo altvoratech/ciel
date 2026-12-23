@@ -4,13 +4,29 @@ import { BuiltinPrompts, type ModelPrompt } from "../src/core/prompts/loader.ts"
 import { normalizeBuildSystemPromptOptions } from "../src/core/system-prompt.ts";
 
 const cases: [string, string, ModelPrompt[]][] = [
-	["gpt-6-luna", "gpt", ["models/gpt"]],
+	["gpt-6-luna", "gpt", ["models/gpt", "models/gpt-astra"]],
 	["gateway/openai/GPT-6.3-ASTRA-fast", "gpt-astra", ["models/gpt", "models/gpt-astra"]],
 	["gpt-6-astra", "gpt-astra", ["models/gpt", "models/gpt-astra"]],
 	["gpt-astra:fast", "gpt-astra", ["models/gpt", "models/gpt-astra"]],
-	["gpt-6-astral", "gpt", ["models/gpt"]],
-	["astra/gpt-6", "gpt", ["models/gpt"]],
-	["anthropic/claude-opus-5-5", "claude", ["models/claude"]],
+	["gpt-6-astral", "gpt", ["models/gpt", "models/gpt-astra"]],
+	["astra/gpt-6", "gpt", ["models/gpt", "models/gpt-astra"]],
+	["gpt-5.5", "gpt", ["models/gpt"]],
+	["gpt-5-astra", "gpt-astra", ["models/gpt"]],
+	["~openai/gpt-sol-latest", "gpt", ["models/gpt"]],
+	["~openai/gpt-astra-latest", "gpt-astra", ["models/gpt", "models/gpt-astra"]],
+	["gpt-6.2-sol", "gpt", ["models/gpt", "models/gpt-astra"]],
+	["gpt-10", "gpt", ["models/gpt", "models/gpt-astra"]],
+	["anthropic/claude-opus-5-5", "claude", ["models/gpt", "models/gpt-astra"]],
+	["claude-opus-4-8", "claude", ["models/claude"]],
+	["claude-4.5-sonnet", "claude", ["models/claude"]],
+	["claude-sonnet-4-5-20250929", "claude", ["models/claude"]],
+	["claude-5", "claude", ["models/gpt", "models/gpt-astra"]],
+	["claude-fable-5.2-fast", "claude", ["models/gpt", "models/gpt-astra"]],
+	["claude-haiku-5-5", "claude", ["models/gpt", "models/gpt-astra"]],
+	["us.anthropic.claude-sonnet-5-5", "claude", ["models/gpt", "models/gpt-astra"]],
+	["claude-opus-6", "claude", ["models/gpt", "models/gpt-astra"]],
+	["~anthropic/claude-opus-latest", "claude", ["models/claude"]],
+	["qwen3.8-max", "qwen", ["models/open-reasoning"]],
 	["claude-sonnet", "claude", ["models/claude"]],
 	["qwen/qwen3.7-max", "qwen", ["models/open-reasoning"]],
 	["gateway/glm-5", "glm", ["models/open-reasoning"]],
@@ -60,7 +76,8 @@ for (const mode of modes) {
 				);
 				expect(status).toContain(`Perfis ativos: ${active.map((file) => `${file}.md`).join(", ") || "nenhum"}`);
 				const footer = prefs.status(id, options.customPrompt);
-				if (files.length) expect(footer).toContain(`instruções: ${active.length ? label : "desativadas"}`);
+				const profile = files.includes("models/gpt-astra") ? "gpt-astra" : label.split("-")[0];
+				if (files.length) expect(footer).toContain(`instruções: ${active.length ? profile : "desativadas"}`);
 				else expect(footer).not.toContain("instruções:");
 			}
 			expect(save).not.toHaveBeenCalled();

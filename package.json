@@ -22,7 +22,9 @@
 		"build": "node scripts/git-hooks.mjs && npm run build:ciel",
 		"build:offline": "npm run build:ciel:offline",
 		"dev": "./scripts/ciel-dev.sh",
+		"dev:trace": "CIEL_TRACE_PAYLOAD=1 CIEL_TRACE_TELEMETRY=1 ./scripts/ciel-dev.sh",
 		"trace": "node scripts/ciel-trace.ts",
+		"trace:live": "node scripts/ciel-trace.ts --follow --content",
 		"check": "node scripts/check.mjs",
 		"check:all": "node scripts/check.mjs --all",
 		"check:browser-smoke": "node scripts/check-browser-smoke.mjs",
@@ -36,7 +38,7 @@
 		"check:model-data": "npm --prefix packages/ai run check:model-data",
 		"generate:model-catalog": "npm --prefix packages/ai run generate-model-catalog",
 		"diff:model-catalog": "node scripts/diff-model-catalog.mjs",
-		"check:model-catalog": "node scripts/check-model-catalog.mjs --input .artifacts/model-catalog",
+		"check:model-catalog": "node scripts/check-model-catalog.mjs --input build/model-catalog",
 		"profile:tui": "node scripts/profile-coding-agent-node.mjs --mode tui",
 		"profile:rpc": "node scripts/profile-coding-agent-node.mjs --mode rpc",
 		"test": "node scripts/test-all.mjs",
@@ -44,7 +46,18 @@
 		"test:mcp-conformance": "node packages/coding-agent/test/mcp-conformance/run.ts",
 		"install-lock:coding-agent": "node scripts/generate-coding-agent-install-lock.mjs",
 		"prepare": "node scripts/git-hooks.mjs",
-		"investigate": "node scripts/ciel-investigation.mjs"
+		"investigate": "node scripts/ciel-investigation.mjs",
+		"stats:audit": "node scripts/session-stats/audit.ts audit",
+		"stats:tools": "node scripts/session-stats/audit.ts tools",
+		"stats:edits": "node scripts/session-stats/audit.ts edits",
+		"stats:reads": "node scripts/session-stats/audit.ts reads",
+		"stats:search": "node scripts/session-stats/audit.ts search",
+		"stats:bash": "node scripts/session-stats/audit.ts bash",
+		"stats:optimize-read": "node scripts/session-stats/audit.ts optimize-read",
+		"stats:plot": "node scripts/session-stats/audit.ts plot",
+		"stats:prompts": "node scripts/tool-prompt-usage.ts",
+		"scan:cleanup": "node scripts/cleanup-scan.ts",
+		"bench:edit": "node scripts/edit-bench/benchmark.ts"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.3.5",
@@ -55,6 +68,18 @@
 	},
 	"engines": {
 		"node": ">=22.19.0"
+	},
+	"devEngines": {
+		"runtime": {
+			"name": "node",
+			"version": "24.24.0",
+			"onFail": "error"
+		},
+		"packageManager": {
+			"name": "npm",
+			"version": "11.21.3",
+			"onFail": "error"
+		}
 	},
 	"version": "0.0.3",
 	"overrides": {

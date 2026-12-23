@@ -8,7 +8,7 @@ import {
 	fauxToolCall,
 	type TranscriptContext,
 } from "@earendil-works/pi-ai";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import type { RunSummary } from "../../src/core/run-trace.ts";
 import { findMostRecentSession, SessionManager } from "../../src/core/session-manager.ts";
 import { createHarness, type Harness } from "./harness.ts";
@@ -104,6 +104,36 @@ it("writes the request detail next to a file-backed session", async () => {
 			.map((line) => JSON.parse(line).type);
 		expect(types).toEqual(["run_start", "request_start", "request_end", "run_summary"]);
 	} finally {
+		g.cleanup();
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+it("pairs each captured payload with its response", async () => {
+	const dir = mkdtempSync(join(tmpdir(), "ciel-trace-response-"));
+	const manager = SessionManager.create(dir, join(dir, "sessions"));
+	const g = await createHarness({ sessionManager: manager });
+	try {
+		vi.stubEnv("CIEL_TRACE_PAYLOAD", "1");
+		g.setResponses([
+			async (_ctx, options, _state, model) => {
+				await options?.onPayload?.({ input: "sent" }, model);
+				return fauxAssistantMessage("answer");
+			},
+		]);
+		await g.session.prompt("hi");
+		const file = manager.getSessionFile()!.replace(/\.jsonl$/, ".payload.ndjson");
+		const entries = readFileSync(file, "utf8")
+			.trim()
+			.split("\n")
+			.map((line) => JSON.parse(line));
+		expect(entries).toMatchObject([
+			{ run: expect.any(String), kind: "input", prompt: "hi" },
+			{ run: entries[0].run, contentId: expect.any(String), kind: "payload", payload: { input: "sent" } },
+			{ run: entries[0].run, kind: "response", response: { content: [{ type: "text", text: "answer" }] } },
+		]);
+	} finally {
+		vi.unstubAllEnvs();
 		g.cleanup();
 		rmSync(dir, { recursive: true, force: true });
 	}

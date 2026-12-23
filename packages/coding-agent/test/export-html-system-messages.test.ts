@@ -10,7 +10,7 @@ interface SystemHelpers {
 	describeSystemUpdate(message: SystemMessage): string;
 }
 
-const templateJs = readFileSync(new URL("../src/core/export-html/template.js", import.meta.url), "utf-8");
+const templateJs = readFileSync(new URL("../../../go/internal/exporthtml/template.js", import.meta.url), "utf-8");
 
 function loadSystemHelpers(entries: unknown[]): SystemHelpers {
 	const start = templateJs.indexOf("function systemContentText(content)");

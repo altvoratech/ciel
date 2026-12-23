@@ -10,9 +10,9 @@
 <p align="center">
   <a href="#primeiros-passos">Primeiros passos</a> ·
   <a href="docs/uso.md">Guia de uso</a> ·
-  <a href="TESTING.md">Testes</a> ·
+  <a href="docs/testes.md">Testes</a> ·
   <a href="docs/ciel.md">Arquitetura</a> ·
-  <a href="TODO.md">Roadmap</a> ·
+  <a href="docs/roteiro.md">Roadmap</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
@@ -28,7 +28,7 @@ checkout compilado, sem servidor HTTP e sem instalar o Pi.
 - **Três modos:** Análise e Planejamento só leem; Implementação edita e executa.
 - **Aprovações:** uma política em Go avalia as operações do agente e pede
   confirmação nas que podem causar perda. Ela não isola o processo: veja os
-  [limites de segurança](SECURITY.md).
+  [limites de segurança](.github/SECURITY.md).
 - **Planos:** salve, revise e execute um plano por etapas, com acompanhamento.
 - **Mapa do projeto:** descubra quem usa um arquivo e o que uma mudança afeta.
 - **Histórico local:** navegue pelos ramos da conversa, consulte o consumo e
@@ -37,8 +37,8 @@ checkout compilado, sem servidor HTTP e sem instalar o Pi.
 
 ## Primeiros passos
 
-Você precisa de **Go 1.27.5+** com CGO e compilador C, **Node.js 22.19+**,
-[Rust e Cargo](TESTING.md#preparar-o-checkout), Git, npm e GNU Make.
+Você precisa de Go com CGO e compilador C, Node.js, npm, `rustup`, Git e GNU Make.
+A compilação exige as [versões fixadas](docs/testes.md#versões-fixadas) e avisa quando a sua é outra.
 O primeiro build baixa os catálogos de modelos.
 
 ```sh
@@ -46,11 +46,11 @@ git clone https://github.com/altvoratech/ciel.git
 cd ciel
 npm ci --ignore-scripts
 make ciel
-export PATH="$PWD/.artifacts:$PATH"
+export PATH="$PWD/bin:$PATH"
 ciel
 ```
 
-O `export` vale para o terminal atual. Para abrir direto da raiz, use `./.artifacts/ciel`.
+O `export` vale para o terminal atual. Para abrir direto da raiz, use `./bin/ciel`.
 
 Na primeira vez:
 
@@ -69,7 +69,7 @@ uma vez, na raiz do checkout:
 
 ```sh
 mkdir -p "$HOME/.local/bin"
-ln -s "$PWD/.artifacts/ciel" "$HOME/.local/bin/ciel"
+ln -s "$PWD/bin/ciel" "$HOME/.local/bin/ciel"
 ```
 
 Se o comando já existe, confira primeiro qual versão o terminal abre:
@@ -80,7 +80,8 @@ realpath "$(command -v ciel)"
 ```
 
 Se o segundo comando mostrar o caminho deste checkout seguido de
-`/.artifacts/ciel`, basta recompilar e reabrir `ciel`. O link continua válido.
+`/bin/ciel`, basta recompilar e reabrir `ciel`. O link continua válido.
+Se o link aponta para o diretório anterior deste checkout, atualize-o após a compilação com `ln -sfn "$PWD/bin/ciel" "$HOME/.local/bin/ciel"`. Os executáveis ficam em `bin/`; o catálogo gerado e os intermediários de `ciel-bash-view` ficam em `build/`.
 Para retomar a conversa, use `ciel --continue` no diretório do projeto.
 
 ## Comandos essenciais
@@ -122,24 +123,24 @@ ciel history, metrics e digest → leitura do histórico (Go)
 
 O [SDK](packages/coding-agent/src/core/sdk.ts) monta a sessão. Só a
 [AgentSession](packages/coding-agent/src/core/agent-session.ts) coordena a escrita
-da árvore; [State](internal/session/state.go) é uma projeção de leitura. Política,
+da árvore; [State](go/internal/session/state.go) é uma projeção de leitura. Política,
 mapa e executor podem ficar ativos entre chamadas. Já
-[ciel-bash-view](cmd/ciel-bash-view/src/main.rs) termina após analisar o script.
-O [Makefile](Makefile) compila os binários, incluindo o [daemon local](packages/env/daemon/);
+[ciel-bash-view](rust/crates/bash-view/src/main.rs) termina após analisar o script.
+O [Makefile](Makefile) compila os binários, incluindo o [daemon local](rust/crates/env/);
 o [manifesto](package.json) define os oito pacotes TypeScript do build.
-O webchat está pausado e é opcional. [Prioridade atual](TODO.md).
+O webchat está pausado e é opcional. [Prioridade atual](docs/roteiro.md).
 
 ## Webchat local
 
 O desenvolvimento da interface web está pausado. A autenticação do cliente
-local continua pendente. Veja os [limites atuais](SECURITY.md#servidor-local).
+local continua pendente. Veja os [limites atuais](.github/SECURITY.md#servidor-local).
 
 Depois dos primeiros passos, na raiz do checkout:
 
 ```sh
 npm --prefix web ci --ignore-scripts
 make build-web
-.artifacts/ciel-server
+bin/ciel-server
 ```
 
 Abra a URL `http://127.0.0.1:…` impressa no terminal. Use `-port 4179` para
@@ -155,25 +156,39 @@ Para recompilar só o TypeScript da CLI, use `npm run build:ciel:offline`.
 `make build-executor` inclui também o daemon Rust necessário para `ciel_map`,
 `/ciel mudancas` e as ferramentas selecionadas por `CIEL_EXECUTOR`. Tanto
 `make ciel` quanto `make ciel-offline` já incluem o daemon.
-Para desenvolver, `./scripts/ciel-dev.sh` roda o TypeScript do código-fonte e,
-antes de abrir, recompila só o Go e o Rust que mudaram (`make build-executor`,
-menos de um segundo sem mudanças). Um erro de compilação interrompe a abertura,
-em vez de rodar binários antigos de `.artifacts/`.
+Para desenvolver, `make dev` roda o TypeScript do código-fonte sem gerar o
+bundle. Ele chama `./scripts/ciel-dev.sh`, que recompila só o Go e o Rust que
+mudaram (`make build-executor`, menos de um segundo sem mudanças). Um erro de
+compilação interrompe a abertura em vez de usar binários antigos de `bin/`.
 
 ```sh
+make dev                 # Abre a CLI a partir do código-fonte
+make dev ARGS='--no-session --no-tools'  # Passa opções para a CLI
+npm run dev:trace         # Terminal 1: Ciel com captura privada e telemetria do Pi
+npm run trace:live        # Terminal 2: acompanha a sessão no mesmo diretório
+npm run trace:live -- --full  # Mostra o texto completo de cada item novo
+npm run trace             # Consulta eventos sem abrir o conteúdo privado
+make test-go test-rust   # Testa Go e Rust sem abrir a CLI nem gerar o bundle
 make ciel-offline        # Recompila a CLI com os catálogos locais
 npm run investigate      # Compara investigações offline com a CLI compilada
 make test-integration    # Compila Go e Rust e simula uma conversa com ferramentas
+make test-dev            # A mesma simulação no código-fonte, como em make dev
 make verify-cli          # Verificações da CLI, sem dependências da web
 make verify              # Inclui a web após npm --prefix web ci --ignore-scripts
 make coverage            # Mede testes Go e execução da CLI separadamente
 ```
 
-O teste de integração e o [ensaio de investigação](TESTING.md#ensaio-da-fase-7)
+Use `npm run dev:trace` somente para depuração: o conteúdo fica em disco junto
+da sessão, inclusive argumentos e resultados de ferramentas. Não compartilhe o
+`.payload.ndjson`. A captura exige uma sessão salva. Veja [seleção de sessão,
+privacidade e diagnóstico](docs/uso.md#acompanhar-o-trabalho-no-terminal).
+
+O teste de integração e o [ensaio de investigação](docs/testes.md#ensaio-da-fase-7)
 usam um provedor local e perfis temporários. O ensaio compara leituras, mapa e
 delegação em 14 sessões com chamadas e respostas prescritas. Veja também as
-[medições do checkout antes e depois da redução](TESTING.md#base-reduzida).
+[medições do checkout antes e depois da redução](docs/testes.md#base-reduzida).
 Para preparar o ambiente Rust, reproduzir falhas ou ler os relatórios,
-consulte o [guia de testes](TESTING.md).
+consulte o [guia de testes](docs/testes.md). Os [hooks do Git](docs/testes.md#hooks-do-git)
+barram commits e pushes com erro ou sem o documento correspondente.
 
-[Contribuição](CONTRIBUTING.md) · [Contratos](contracts/README.md) · [Licença MIT](LICENSE)
+[Contribuição](.github/CONTRIBUTING.md) · [Contratos](contracts/README.md) · [Licença MIT](LICENSE)

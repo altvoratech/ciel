@@ -97,7 +97,7 @@ describe("Ciel native executor", () => {
 	it.skipIf(process.platform === "win32")(
 		"never retries an unacknowledged write and reconnects for a new operation",
 		async () => {
-			const bin = join(cwd, ".artifacts");
+			const bin = join(cwd, "bin");
 			mkdirSync(bin);
 			writeFileSync(
 				join(bin, "ciel-executor"),
@@ -125,7 +125,7 @@ process.stdin.once("data", (chunk) => {
 	it.skipIf(process.platform === "win32")(
 		"distinguishes a missing binary, a stalled bridge and a startup failure from a lost operation",
 		async () => {
-			const bin = join(cwd, ".artifacts");
+			const bin = join(cwd, "bin");
 			const program = join(bin, "ciel-executor");
 			vi.stubEnv("CIEL_PACKAGE_DIR", join(cwd, "packages/coding-agent"));
 			const missing = new ExecutorConnection();

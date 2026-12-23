@@ -154,7 +154,7 @@ import { NestedToolCallRunner } from "./nested-tool-calls.ts";
 import { extractPlanSteps, PlanTracker, planStepsEntry } from "./plan-mode.ts";
 import { expandPromptTemplate, type PromptTemplate } from "./prompt-templates.ts";
 import type { ResourceExtensionPaths, ResourceLoader } from "./resource-loader.ts";
-import { createTraceFile, RunTrace } from "./run-trace.ts";
+import { createTraceFile, RunTrace, type TraceInput } from "./run-trace.ts";
 import { secureSudo } from "./secure-sudo.ts";
 import { exportSessionToJsonl } from "./session-export.ts";
 import {
@@ -373,7 +373,7 @@ export interface ExtensionBindings {
 
 /** Executes the approved steps in Implementação; a saved plan's path is named in the request. */
 type PlanExecution = { messageType: "executePlan"; steps: readonly string[]; path?: string };
-type RunTrigger = BeforeAgentStartTrigger | PlanExecution;
+type RunTrigger = (BeforeAgentStartTrigger & { originalInput?: string }) | PlanExecution;
 
 export type QueuedInputDisposition = "handled" | "queued";
 export type PromptDisposition = QueuedInputDisposition | "started";
@@ -588,9 +588,10 @@ export class AgentSession {
 	private _extensionUIContext?: ExtensionUIContext;
 	private _extensionMode: ExtensionMode = "print";
 	private readonly _governance: Governance;
+	private _traceInput?: TraceInput;
 	private readonly _traceFile = createTraceFile(() => this.sessionManager.getSessionFile());
 	private readonly _trace = new RunTrace({
-		write: (record) => this._traceFile.write(record),
+		write: this._traceFile.write,
 		stallWarnMs: Number(process.env.CIEL_STALL_WARN_MS ?? 45_000),
 	});
 	private readonly _ciel = new CielPreferences();
@@ -631,6 +632,7 @@ export class AgentSession {
 		this.sessionManager = config.sessionManager;
 		this._ciel.restore(this.sessionManager);
 		this._governance = new Governance(this.sessionManager, this._ciel, config.cwd, (type, data) => {
+			if (data.tool && data.toolCallId && data.status) this._trace.decision(data.tool, data.toolCallId, data.status);
 			const entry = this.sessionManager.getEntry(this.sessionManager.appendCustomEntry(type, data));
 			if (entry) this._emit({ type: "entry_appended", entry });
 		});
@@ -840,8 +842,7 @@ export class AgentSession {
 		const onResponse = this.agent.onResponse;
 		this.agent.onPayload = async (payload, model) => {
 			const sent = (await onPayload?.(payload, model)) ?? payload;
-			const n = this._trace.requestStart(`${model.provider}/${model.id}`);
-			if (n !== undefined) this._traceFile.writePayload(n, sent);
+			this._trace.requestStart(`${model.provider}/${model.id}`, sent);
 			return sent;
 		};
 		this.agent.onResponse = async (response, model) => {
@@ -1446,9 +1447,16 @@ export class AgentSession {
 		switch (event.type) {
 			case "agent_start": {
 				const model = this.agent.state.model;
-				this._trace.startRun(`${model.provider}/${model.id}`);
+				this._trace.startRun(`${model.provider}/${model.id}`, this._traceInput);
+				this._traceInput = undefined;
 				break;
 			}
+			case "compaction_start":
+				this._trace.compaction(event.reason, "start");
+				break;
+			case "compaction_end":
+				this._trace.compaction(event.reason, event.aborted ? "aborted" : event.errorMessage ? "error" : "end");
+				break;
 			case "turn_start":
 				this._trace.turn();
 				break;
@@ -1462,7 +1470,9 @@ export class AgentSession {
 				this._trace.chunk();
 				break;
 			case "message_end":
-				if (event.message.role === "assistant") this._trace.requestEnd(event.message);
+				if (event.message.role === "assistant") {
+					this._trace.requestEnd(event.message);
+				}
 				break;
 			case "tool_execution_start":
 				this._trace.toolStart(event.toolCallId, event.toolName, event.args);
@@ -1474,6 +1484,7 @@ export class AgentSession {
 					event.isError,
 					event.parentToolCallId,
 					event.durationMs !== undefined,
+					event.result,
 				);
 				break;
 		}
@@ -1487,9 +1498,14 @@ export class AgentSession {
 		if (entry) this._emit({ type: "entry_appended", entry });
 	}
 
+	traceModelRequest(...args: Parameters<RunTrace["traceModelRequest"]>): ReturnType<RunTrace["traceModelRequest"]> {
+		return this._trace.traceModelRequest(...args);
+	}
+
 	/** Resolves once queued trace lines are written. */
-	flushRunTrace(): Promise<void> {
-		return this._traceFile.flush();
+	async flushRunTrace(): Promise<void> {
+		await this._trace.flushTelemetry();
+		await this._traceFile.flush();
 	}
 
 	private _emitQueueUpdate(): void {
@@ -1600,7 +1616,9 @@ export class AgentSession {
 
 		// Emit to extensions first, then notify public listeners.
 		await this._emitExtensionEvent(event);
+		if (event.type === "agent_end") await this._trace.flushTelemetry();
 		this._emit(event.type === "agent_end" ? { ...event, willRetry: this._willRetryAfterAgentEnd(event) } : event);
+		if (event.type === "agent_end") await this._traceFile.flush();
 		if (event.type === "agent_start" || event.type === "agent_end") this._showTasks(event.type === "agent_start");
 
 		// Handle session persistence
@@ -2629,7 +2647,10 @@ export class AgentSession {
 	 */
 	private async _prepareRun(request: RunTrigger): Promise<AgentMessage[]> {
 		if (request.messageType === "user") this._beginPlanRevision();
-		if (request.messageType !== "executePlan") return this._prepareMessages(request);
+		if (request.messageType !== "executePlan") {
+			const { originalInput, ...trigger } = request;
+			return this._prepareMessages(trigger, undefined, originalInput);
+		}
 		const { steps, path } = request;
 		const tools = this.getActiveToolNames();
 		let id: string;
@@ -2655,6 +2676,7 @@ export class AgentSession {
 	private async _prepareMessages(
 		trigger: BeforeAgentStartTrigger,
 		approved?: readonly string[],
+		originalInput?: string,
 	): Promise<AgentMessage[]> {
 		// Check if we need to compact before sending (catches aborted responses).
 		// The starting message is sent below, so do not call agent.continue() here.
@@ -2665,7 +2687,13 @@ export class AgentSession {
 
 		this._ciel.beginRun();
 		const selectedToolsBefore = this._baseSystemPromptOptions.selectedTools;
-		const result = await this._extensionRunner.emitBeforeAgentStart(trigger, this._currentBaseSystemPromptOptions());
+		const extensions: TraceInput["extensions"] = [];
+		const captureInput = process.env.CIEL_TRACE_PAYLOAD === "1" && !!this.sessionManager.getSessionFile();
+		const result = await this._extensionRunner.emitBeforeAgentStart(
+			trigger,
+			this._currentBaseSystemPromptOptions(),
+			captureInput ? (path, text) => extensions.push({ path, text }) : undefined,
+		);
 		for (const name of Object.keys(result.systemPromptOptions.sections)) {
 			if (name === "ciel" || name.startsWith("ciel-")) throw new Error(`Reserved system prompt section: ${name}`);
 		}
@@ -2722,6 +2750,10 @@ export class AgentSession {
 			this.agent.state.messages,
 			trigger.messageType === "user" ? trigger.prompt : "",
 		);
+		this._traceInput =
+			trigger.messageType === "user" && captureInput
+				? { kind: "input", prompt: originalInput ?? trigger.prompt, extensions }
+				: undefined;
 		this._runSystemPromptOptions = result.systemPromptOptions;
 		if (updateMessage) messages.unshift(updateMessage);
 		return messages;
@@ -2964,8 +2996,9 @@ export class AgentSession {
 			await this._queuePrompt(prepared.text, prepared.images, options);
 			return;
 		}
-		await this._startRun({ messageType: "user", prompt: prepared.text, images: prepared.images }, () =>
-			preflightResult?.("started"),
+		await this._startRun(
+			{ messageType: "user", originalInput: text, prompt: prepared.text, images: prepared.images },
+			() => preflightResult?.("started"),
 		);
 	}
 

@@ -14,7 +14,7 @@ const home = mkdtempSync(join(tmpdir(), "ciel-web-"));
 const cwd = join(home, "project");
 const profile = join(home, ".ciel", "agent");
 const env = { HOME: home, USERPROFILE: home, PATH: process.env.PATH, CIEL_OFFLINE: "1", SystemRoot: process.env.SystemRoot };
-const bin = resolve(import.meta.dirname, "../.artifacts");
+const bin = resolve(import.meta.dirname, "../bin");
 const requests = [];
 let retry = true;
 const provider = createServer(async (req, res) => {

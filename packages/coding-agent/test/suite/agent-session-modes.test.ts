@@ -347,11 +347,11 @@ describe("Ciel modes", () => {
 	it("finds session.State beyond doc.go through paginated map and targeted Build searches", async () => {
 		vi.stubEnv("CIEL_OFFLINE", "1");
 		h = await createHarness({ initialActiveToolNames: ["read", "ciel_map", "find", "grep"] });
-		const path = "internal/session";
+		const path = "go/internal/session";
 		mkdirSync(join(h.tempDir, path), { recursive: true });
 		writeFileSync(join(h.tempDir, path, "doc.go"), "package session\n");
 		copyFileSync(
-			new URL("../../../../internal/session/state.go", import.meta.url),
+			new URL("../../../../go/internal/session/state.go", import.meta.url),
 			join(h.tempDir, path, "state.go"),
 		);
 		const query = { action: "files", path, limit: 1 };
@@ -453,6 +453,7 @@ describe("Ciel modes", () => {
 		expect(getCurrentSystemMessage(h.session.messages)?.sections?.["ciel-map"]).toBeFalsy();
 		writeFileSync(join(h.tempDir, "main.ts"), `import "./new.js"`);
 		expect(getMessageText((await invoke("ciel_map", { action: "diff" })).result)).toContain('"kind":"modified"');
+		expect(getMessageText((await invoke("ciel_map", { action: "broken-imports" })).result)).toContain("new.js");
 	});
 
 	it("respects explicit tool selection and rejects a same-name map extension in Plan", async () => {
@@ -792,7 +793,9 @@ describe("Ciel modes", () => {
 
 	it("replaces the composed Astra profile on the wire across switches, compaction and cold resume", async () => {
 		const sessions = join(home, "sessions");
-		const models = ["gateway/gpt-6.3-astra-fast", "gpt-6", "claude-opus-5-5", "other"].map((id) => ({ id }));
+		const models = ["gateway/gpt-6.3-astra-fast", "gpt-6", "claude-opus-5-5", "claude-opus-4-8", "other"].map(
+			(id) => ({ id }),
+		);
 		h = await createHarness({
 			sessionManager: SessionManager.create(home, sessions),
 			models,
@@ -813,15 +816,13 @@ describe("Ciel modes", () => {
 		expect(h.eventsOfType("ciel_status").at(-1)?.text).toContain("Perfis ativos: models/gpt.md, models/gpt-astra.md");
 		const astra = await capture();
 		expect(astra).toMatch(/trace a concrete case[\s\S]+Distinguish requests to act/);
-		await h.session.setModel(h.models[1]);
-		const gpt = await capture();
-		expect(gpt).toContain("trace a concrete case");
-		expect(gpt).not.toContain("Distinguish requests to act");
-		await h.session.setModel(h.models[2]);
-		const claude = await capture();
-		expect(claude).toContain("surrounding code");
-		expect(claude).not.toContain("trace a concrete case");
+		for (const model of h.models.slice(1, 3)) {
+			await h.session.setModel(model);
+			expect(await capture()).toBe(astra);
+		}
 		await h.session.setModel(h.models[3]);
+		expect(await capture()).toContain("surrounding code");
+		await h.session.setModel(h.models[4]);
 		expect(await capture()).toBeFalsy();
 		await h.session.setModel(h.models[0]);
 		expect(await capture()).toBe(astra);

@@ -1,6 +1,6 @@
 # Semântica local do pi-env
 
-O [protocolo](protocol.md) descreve os frames. O [cliente Go](../../../internal/executor/client.go)
+O [protocolo](protocol.md) descreve os frames. O [cliente Go](../../../go/internal/executor/client.go)
 abre o daemon localmente. A [suíte de Env](../test/local.test.ts) usa uma
 segunda conexão, independente do cliente Go, para comparar o comportamento
 com o Node no Linux.

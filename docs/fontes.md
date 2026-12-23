@@ -5,9 +5,9 @@
 ## Ordem de consulta
 
 1. **Comportamento observado:** seguir a chamada no código atual e reproduzir com um teste, indicando versão, configuração, escopo e resultado. Um teste de contrato não demonstra a qualidade de respostas de um modelo real.
-2. **Comportamento esperado:** [contratos](../contracts/README.md) e [segurança](../SECURITY.md). Se o código divergir, registrar a diferença e o cenário. Não enfraquecer o contrato só para fazê-lo coincidir com um erro.
+2. **Comportamento esperado:** [contratos](../contracts/README.md) e [segurança](../.github/SECURITY.md). Se o código divergir, registrar a diferença e o cenário. Não enfraquecer o contrato só para fazê-lo coincidir com um erro.
 3. **Motivo e limites:** [decisões](decisoes/README.md) e [investigações](investigacoes/README.md). Distinguir o que foi adotado da alternativa examinada. Uma explicação reconstruída não substitui uma decisão explícita.
-4. **Uso e operação:** [guia](uso.md), [componentes](arquitetura/README.md), [testes](../TESTING.md) e [pendências](../TODO.md). O guia explica como operar, não redefine formatos.
+4. **Uso e operação:** [guia](uso.md), [componentes](arquitetura/README.md), [testes](testes.md) e [pendências](roteiro.md). O guia explica como operar, não redefine formatos.
 5. **Recuperação:** no Recall, localizar a fonte e a seção, conferir a revisão e reabrir o arquivo atual. Exemplo de busca: `Ciel Go readers manifest defaultTools`. Se faltar um trecho, procurar a fonte local; a ausência no índice não prova que a funcionalidade não existe.
 6. **Histórico privado:** transcrições, digests e JSONL ajudam a reconstruir contexto. Verificar ancestralidade, escopo da exportação e data antes de atribuir autoria ou contar resultados. Ver [auditoria](auditoria-documental.md). Não interpretar um plano citado como entrega.
 

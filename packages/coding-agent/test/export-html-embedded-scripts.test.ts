@@ -6,7 +6,7 @@ import { exportFromFile } from "../src/core/export-html/index.ts";
 import { CURRENT_SESSION_VERSION, type SessionHeader } from "../src/core/session-manager.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 
-const templateDir = new URL("../src/core/export-html/", import.meta.url);
+const templateDir = new URL("../../../go/internal/exporthtml/", import.meta.url);
 const readTemplateFile = (path: string) => readFileSync(new URL(path, templateDir), "utf-8");
 
 // #12608

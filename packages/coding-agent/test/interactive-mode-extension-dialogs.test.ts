@@ -1,5 +1,6 @@
 import { type Component, Container, Text } from "@earendil-works/pi-tui";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import type { ExtensionUIDialogOptions } from "../src/core/extensions/types.ts";
 import { InteractiveMode } from "../src/modes/interactive/interactive-mode.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 
@@ -27,7 +28,7 @@ type DialogMethods = {
 	showExtensionSelector(
 		title: string,
 		options: string[],
-		opts?: { blockedKind?: "permission" | "question" | "auth" },
+		opts?: ExtensionUIDialogOptions,
 	): Promise<string | undefined>;
 	showExtensionConfirm(title: string, message: string, opts?: { signal?: AbortSignal }): Promise<boolean>;
 	showExtensionEditor(title: string, prefill?: string, opts?: { signal?: AbortSignal }): Promise<string | undefined>;
@@ -123,6 +124,30 @@ describe("InteractiveMode extension dialogs", () => {
 		await expect(first).resolves.toBe(true);
 		expect(context.focused).toBe(context.editor);
 		expect(context.programStatus.setBlocked).toHaveBeenLastCalledWith("extension-dialog", undefined);
+	});
+
+	it("keeps the approval mounted until governance aborts, even after the countdown", async () => {
+		vi.useFakeTimers();
+		try {
+			const context = createContext();
+			const controller = new AbortController();
+			const onPresent = vi.fn(() => expect(visible(context)).toContain("Aprovação necessária"));
+			const choice = context.showExtensionSelector("Aprovação necessária", ["refuse", "approve"], {
+				dialog: { kind: "approval", tool: "bash", onPresent },
+				signal: controller.signal,
+				timeout: 1_000,
+			});
+			expect(onPresent).toHaveBeenCalledExactlyOnceWith("terminal");
+			expect(visible(context)).toContain("(1s)");
+			await vi.advanceTimersByTimeAsync(1_000);
+			expect(visible(context)).toContain("(0s)");
+			controller.abort();
+			await expect(choice).resolves.toBeUndefined();
+			expect(context.extensionDialogs).toEqual([]);
+			expect(context.focused).toBe(context.editor);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("closes the extension editor when its signal aborts and resolves without text", async () => {

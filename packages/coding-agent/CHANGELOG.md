@@ -67,6 +67,8 @@
 - Consolidated the A/B tool variants into one implementation each: `ask_question` absorbs `question`, `tasklist` absorbs `todo`, and planning is a single mode.
 - The reply language comes from the system locale in the `environment` section instead of an instruction to infer it from the request.
 - With `CIEL_GO_READERS=1`, persisted Ciel sessions select `ciel_history` and `ciel_metrics` with the default readers. An unavailable or invalid manifest no longer prevents startup.
+- Claude 5+ and GPT 6+ use the combined GPT and Astra instructions. Unversioned aliases keep their previous family rules. The footer shows the active profile, not the model identity.
+- The default `<tools>` section now lists all directly declared tools, including Go readers and MCP tools without a `promptSnippet`. Hidden tools remain unlisted.
 
 ### Fixed
 
@@ -95,6 +97,7 @@
 - Fixed `ciel_consulta` and the map example omitting the `tools.read({ path })` call form and how to pass `nextOffset`
 - Fixed the HTML export showing `codemode` and `ciel_consulta` scripts as an escaped JSON string; they now show as highlighted JavaScript, and their output without the `Script completed` header. The codemode guidance tells the model to emit excerpts as plain text instead of arrays, which `text()` serializes as escaped JSON
 - Fixed switching back to Build silently removing the read-only mode section. The system prompt now names the active mode on every switch.
+- Approval timeout is reported separately from an unavailable policy evaluator. Session decisions distinguish requests, terminal dialogs, RPC emissions and timeouts without repeating the command.
 
 ### Removed
 

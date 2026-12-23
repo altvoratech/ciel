@@ -48,7 +48,7 @@ const envCode = /\.(?:[cm]?[jt]sx?|go|py|rs|rb|java|kt|php|cs|swift|sh)$/;
 
 /**
  * Whether a component of `path` names Git metadata, dependencies or an environment file. The same rule as the
- * Go policy (`protectedPath` in internal/policy/project.go): per component, ignoring case.
+ * Go policy (`protectedPath` in go/internal/policy/project.go): per component, ignoring case.
  */
 export function isProtectedPath(path: string): boolean {
 	return path.split("/").some((component) => {

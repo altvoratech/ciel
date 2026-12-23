@@ -1,9 +1,10 @@
 // Export the exact saved branch selected by the runtime through the local Go CLI.
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { existsSync, mkdirSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { APP_NAME, ENV_AGENT_DIR, getAgentDir, getPackageDir } from "../config.ts";
+import { getProjectDataDir } from "./ciel-plans.ts";
 import type { ReadonlySessionManager } from "./session-manager.ts";
 
 export async function exportDigest(session: ReadonlySessionManager, args: string): Promise<string> {
@@ -19,15 +20,18 @@ export async function exportDigest(session: ReadonlySessionManager, args: string
 		throw new Error("O digest requer uma conversa salva.");
 	}
 	const name = process.platform === "win32" ? `${APP_NAME}.exe` : APP_NAME;
-	const binary = resolve(getPackageDir(), "../../.artifacts", name);
+	const binary = resolve(getPackageDir(), "../../bin", name);
 	if (!existsSync(binary)) throw new Error("Compile a CLI do Ciel com make build para gerar o digest.");
+	const agentDir = resolve(getAgentDir());
+	const exports = join(getProjectDataDir(session.getCwd(), agentDir), "exports");
+	mkdirSync(exports, { recursive: true, mode: 0o700 });
 	const { stdout } = await promisify(execFile)(
 		binary,
 		[
 			"digest",
 			"--html",
 			"--dir",
-			".",
+			exports,
 			"--session-dir",
 			dirname(resolve(file)),
 			"--branch",
@@ -37,7 +41,7 @@ export async function exportDigest(session: ReadonlySessionManager, args: string
 		],
 		{
 			cwd: session.getCwd(),
-			env: { ...process.env, [ENV_AGENT_DIR]: resolve(getAgentDir()) },
+			env: { ...process.env, [ENV_AGENT_DIR]: agentDir },
 			windowsHide: true,
 		},
 	);

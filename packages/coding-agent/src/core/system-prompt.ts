@@ -194,12 +194,14 @@ export function buildSystemPromptSections(input: BuildSystemPromptOptions): Syst
 	} else {
 		// An OAuth provider may put its own product line first; it names the connection, not this assistant.
 		promptSections.preamble = `You are ${APP_TITLE}'s coding assistant, running in the ${APP_TITLE} harness on the model named below; a provider identity line before this text describes only the connection. Follow the active mode and the declared tools.`;
-		const visibleTools = declaredTools.filter((name) => !!toolSnippets[name]);
-		const tools = visibleTools.map((name) => `- ${name}: ${toolSnippets[name]}`);
 		if (declaredTools.length === 0) {
 			promptSections.tools = "(none)\n\nNo direct tools are available. Answer from the supplied context.";
 		} else {
-			tools.push("Use the current tool declarations for exact parameters and tools without a summary.");
+			const tools = declaredTools.map((name) => {
+				const snippet = toolSnippets[name];
+				return snippet ? `- ${name}: ${snippet}` : `- ${name}`;
+			});
+			tools.push("Use the tool declarations for descriptions and exact parameters.");
 			promptSections.tools = tools.join("\n");
 		}
 		promptSections.rules = buildRules(declaredTools, toolGuidelines, promptGuidelines);

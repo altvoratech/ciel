@@ -115,12 +115,12 @@ it("lists and revokes one or all grants across restarts without model calls", as
 	expect(await gate.permissions(id)).toContain("revogadas: 1");
 	const projection = manager.buildSessionProjection();
 	expect(projection.messages.map((m) => m.role)).toEqual(["user"]);
-	expect(
-		manager
-			.getBranch()
-			.filter((e) => e.type === "custom")
-			.map((e) => (e.type === "custom" ? e.customType : "")),
-	).toEqual(["ciel-aprovacao", "ciel-decisao", "ciel-aprovacao"]);
+	expect(manager.getBranch().filter((entry) => entry.type === "custom")).toMatchObject([
+		{ customType: "ciel-decisao", data: { status: "approval-requested" } },
+		{ customType: "ciel-aprovacao", data: { status: "granted" } },
+		{ customType: "ciel-decisao", data: { status: "reused" } },
+		{ customType: "ciel-aprovacao", data: { status: "revoked" } },
+	]);
 	expect(await check()).toContain("interactive approval");
 	open(SessionManager.open(manager.getSessionFile()!));
 	expect(await check()).toContain("interactive approval");

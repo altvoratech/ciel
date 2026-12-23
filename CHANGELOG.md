@@ -17,6 +17,26 @@ versão do pacote interno, não uma versão publicada do fork.
 
 ### Added
 
+- `make toolchain` bloqueia a compilação e os testes com Go, Rust, Node, npm ou módulos
+  fora das [versões fixadas](docs/testes.md#versões-fixadas).
+- `make toolchain-review` confere se as versões fixadas são as atuais. A revisão vale
+  30 dias; depois disso, o push para. Exceções do `npm audit` também vencem.
+- `make lint` acrescenta staticcheck, Clippy e a ordem dos módulos Go às verificações.
+  `make verify-cli` o usa no lugar de `make check`.
+- `mise.toml` instala as versões fixadas de Go, Rust e Node com `mise install`.
+- `make test-dev` testa o modo de desenvolvimento: conversa, ferramentas, aprovações
+  e RPC no código-fonte, pelo `scripts/ciel-dev.sh`. `make verify-cli` o inclui.
+- `ciel-docguard`, o Guardião de Documentação, verifica raiz, links e segredos
+  no conteúdo preparado para commit e exige o documento ligado ao código
+  alterado, ou uma linha `Docs-Impact` com o motivo. Os hooks `pre-commit`,
+  `commit-msg` e `pre-push` e o CI aplicam as regras. Veja as [regras](docs/testes.md#guardião-de-documentação).
+- `ciel map` e `ciel_map` ganharam diagnósticos da estrutura: `validate`, `changes`,
+  `migration`, `boundaries`, `broken-links`, `broken-imports`, `duplicates`, `cycles`,
+  `hotspots` e `coverage`. Eles apontam candidatos e não alteram arquivos.
+- `npm run stats:*`, `scan:cleanup` e `bench:edit` analisam sessões locais, procuram
+  código sem uso e medem a ferramenta de edição. Veja o [guia de testes](docs/testes.md).
+- `ciel_map` ganhou a ação `docs`, que lista os documentos ligados a um arquivo
+  ou à sua pasta. `inspect` mostra os links diretos em `documentedBy`.
 - CLI Go com `ciel state` para consultar uma sessão em memória e `ciel state
   --continue` para inspecionar a última conversa sem chamar o provedor.
 - `ciel prompt` envia vários turnos pelo mesmo processo RPC, permite selecionar
@@ -25,10 +45,10 @@ versão do pacote interno, não uma versão publicada do fork.
   o cliente encerra a conexão sem reenviar a mensagem.
 - `ciel-server` com `GET /healthz` em endereço local e encerramento controlado.
 - Avaliador Go por sessão para terminal, impressão e RPC, inclusive sem extensões.
-  A aprovação comum vale uma vez; [concessões de diretório](SECURITY.md#confiança-perguntas-e-aprovações)
+  A aprovação comum vale uma vez; [concessões de diretório](.github/SECURITY.md#confiança-perguntas-e-aprovações)
   podem ser reutilizadas por `write` e `edit` elegíveis no ramo. Recusas acompanham o ramo e podem ser reabertas
   com `/ciel reabrir <id>`.
-- [Verificação integrada](TESTING.md) com provedor simulado, testes de concorrência
+- [Verificação integrada](docs/testes.md) com provedor simulado, testes de concorrência
   e falhas, cobertura Go e comparação da leitura TypeScript com o daemon Rust.
 - [Fundação do fork](https://github.com/altvoratech/ciel/commit/3d0a68f3d081326c164abd6a34c57adc5e55d5d7):
   identidade Ciel, perfil `~/.ciel/agent/`, configuração `.ciel` por projeto
@@ -82,7 +102,7 @@ versão do pacote interno, não uma versão publicada do fork.
 - `ciel_map` reconhece declarações de módulos Rust como `mod text;` e mostra
   os arquivos na ordem do caminho encontrado por `trace`.
 - `make verify-cli` verifica a CLI sem instalar a web. `npm run investigate`
-  compara leituras, mapa e delegação em [14 sessões offline](TESTING.md#ensaio-da-fase-7).
+  compara leituras, mapa e delegação em [14 sessões offline](docs/testes.md#ensaio-da-fase-7).
   O modo `--live` exige perfil temporário, modelo, esforço, prazo e limiar de custo verificado durante e entre sessões.
 
 - `/model` oferece `gpt-6.3-astra-fast` em OpenAI e OpenAI Codex. A opção
@@ -90,9 +110,30 @@ versão do pacote interno, não uma versão publicada do fork.
 
 ### Changed
 
+- As versões fixadas passam a Node 24.24.0 e npm 11.21.3. Rode `nvm install 24.24.0`
+  ou `mise install` e depois `npm ci --ignore-scripts`.
+- O código Go fica em `go/` e o Rust em um único workspace, `rust/`. Os modelos da
+  exportação HTML passam para `go/internal/exporthtml`, usados por Go e TypeScript.
+- Os executáveis saem em `bin/` e os intermediários em `build/`, no lugar de
+  `.artifacts/`. Após atualizar, rode `make ciel`, refaça o link global para
+  `bin/ciel` e reinicie as sessões abertas.
+- `make docs-guard` verifica o disco por padrão, bloqueia entradas não permitidas na
+  raiz e fontes `.go` ou `.rs` fora de `go/` e `rust/`. `ARGS="pre-commit"` verifica o índice.
+- O `AGENTS.md` e o Guardian baseiam o staging no escopo autorizado pelo usuário, sem
+  supor qual sessão alterou cada arquivo.
+- O CI não testa mais a web, que está pausada. `make test-web` continua disponível.
+- O CI só faz a [compilação final](docs/testes.md#bloqueio-no-ci) depois de testes, análise
+  estática e auditorias passarem, com o catálogo de modelos que foi testado.
+- `AGENTS.md` declara o Ciel, seus protocolos e políticas e reúne as regras do Pi
+  em uma seção. As regras dos workers do Vitest passaram para o [guia de testes](docs/testes.md#workers-do-vitest).
+- `/digest` salva o HTML na pasta do projeto no perfil, e não mais no diretório
+  de trabalho. `ciel digest --dir` e `/export` não mudam.
+- Os guias saíram da raiz: [testes](docs/testes.md) e [roteiro](docs/roteiro.md)
+  em `docs/`; [contribuição](.github/CONTRIBUTING.md) e
+  [segurança](.github/SECURITY.md) em `.github/`.
 - O README ficou restrito a apresentação, instalação e comandos essenciais. A
   referência completa de uso está em [docs/uso.md](docs/uso.md).
-- `make build` gera a entrada principal em `.artifacts/ciel`. Sem argumentos,
+- `make build` gera a entrada principal em `bin/ciel`. Sem argumentos,
   ela abre a interface TypeScript. `--model`, `--continue` e `--resume` chegam
   ao terminal pelo mesmo executável.
 - O Ciel não fornece um canal de atualização. A integração Google AI
@@ -106,11 +147,11 @@ versão do pacote interno, não uma versão publicada do fork.
 - O Ciel monta as [instruções internas](docs/ciel.md#modos-e-contexto) em inglês
   por modo, família e ferramentas disponíveis. Os diálogos locais usam português
   e o modelo recebe a orientação de seguir o idioma do usuário. Nos [18 cenários
-  offline](TESTING.md#prompts-de-sistema), o total de caracteres caiu 20,7%.
+  offline](docs/testes.md#prompts-de-sistema), o total de caracteres caiu 20,7%.
 - Análise e Planejamento ativam `ls`, `find` e `grep`. Antes, sem o shell, o agente
   ficava só com `read` e não conseguia listar pastas nem buscar no projeto.
 - O executor Go/Rust conta e seleciona texto no daemon com `readText`. No
-  [ensaio de 8 MiB](TESTING.md#leitura-e-executor-rust), a mediana caiu de
+  [ensaio de 8 MiB](docs/testes.md#leitura-e-executor-rust), a mediana caiu de
   25,3 ms para 2,7–3,5 ms. Node continua sendo o padrão.
 - O terminal resume as skills em uma linha e o modelo pode buscá-las sob
   demanda por padrão. `CIEL_SKILLS_MODE=index` inclui nomes e descrições;
@@ -148,7 +189,7 @@ versão do pacote interno, não uma versão publicada do fork.
 - As skills do checkout ficam em `.ciel/skills`. `ciel_skill_search` entende
   `teste`, relaciona `test` a `testing` e descarta resultados só por descrição
   quando algum nome casa com o pedido.
-- `make build-executor` coloca o daemon Rust de produção em `.artifacts/pi-env`.
+- `make build-executor` coloca o daemon Rust de produção em `bin/pi-env`.
   O executor e o mapa usam esse binário local pelo comando `serve`.
 - A política exige uma aprovação por `git push` identificado, inclusive com
   `--force-with-lease`, e por `git commit --amend` ou `-a`. Um `git commit`
@@ -165,6 +206,19 @@ versão do pacote interno, não uma versão publicada do fork.
 
 ### Fixed
 
+- `semver` 7.8.6 corrige uma negação de serviço na leitura de intervalos de versão
+  ([GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6)).
+- O CI remove o filtro Git LFS da máquina do GitHub antes de `make verify-cli`. Com
+  ele, `/ciel mudancas` não consulta o estado local e o smoke falhava.
+- Dois blocos de teste do OpenRouter foram removidos. Eles citavam `z-ai/glm-4.5v`,
+  que saiu do catálogo e quebrava a verificação de tipos no CI.
+- `serde_json` 1.0.157 no visualizador Bash e no daemon corrige três falhas de
+  segurança (RUSTSEC-2026-0649, 0650 e 0659). O daemon também deixa o `serde`
+  1.0.229, retirado do registro, e passa ao 1.0.230.
+- `make ciel` e `scripts/ciel-dev.sh` ativam os hooks do Git. Antes, a instalação
+  documentada, com `--ignore-scripts`, os deixava desligados.
+- O hook de commit não prepara mais trechos deixados fora do commit e aceita
+  nomes de arquivo com espaços e acentos.
 - A política Bash agora pede aprovação em 14 casos antes liberados, incluindo
   execução indireta, alterações em árvores de trabalho Git e operações com
   `find -exec`, `rsync --delete` e extração de arquivos.
@@ -204,6 +258,10 @@ versão do pacote interno, não uma versão publicada do fork.
 
 ### Removed
 
+- Scripts de estatística, migração e reprodução herdados do Pi, sem uso no
+  Ciel, e a pasta `.pi/`. Os prompts `/is`, `/pr`, `/wr`, `/dup`, `/deslop` e
+  `/sa` agora ficam em `.ciel/prompts/` e são carregados neste repositório.
+  Os [nove pacotes herdados](docs/arquitetura/runtime-pi.md#pacotes-herdados) continuam necessários.
 - Aplicativos p2, p2-mac, p4, p4-mac e p4-windows; Chord, Durable, Evals,
   cliente remoto de Env, reservas Go `agent`, `provider`, `subagent` e `tui`
   e automações de distribuição, publicação e releases herdadas.

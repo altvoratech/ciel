@@ -5,12 +5,12 @@ Após [compilar o Ciel](../README.md#primeiros-passos), rode na raiz:
 ```sh
 npm --prefix web ci --ignore-scripts
 make build-web
-.artifacts/ciel-server
+bin/ciel-server
 ```
 
 Abra diretamente a URL `http://127.0.0.1:…` impressa pelo servidor. Trocar
 `127.0.0.1` por `localhost` ou seguir um link de outro site pode resultar em
-`403 origem inválida`. Consulte os [limites de acesso local](../SECURITY.md#servidor-local).
+`403 origem inválida`. Consulte os [limites de acesso local](../.github/SECURITY.md#servidor-local).
 
 O servidor Go serve o React e a [API HTTP/SSE](contract/routes.md) na mesma
 origem. Para desenvolver, rode `npm --prefix web run build -- --watch`

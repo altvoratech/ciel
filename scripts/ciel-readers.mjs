@@ -12,7 +12,7 @@ import { promisify } from "node:util";
 const home = mkdtempSync(join(tmpdir(), "ciel-readers-"));
 const cwd = join(home, "project");
 const profile = join(home, "profile");
-const cli = resolve(".artifacts/ciel");
+const cli = resolve("bin/ciel");
 const env = { HOME: home, PATH: process.env.PATH, CIEL_CODING_AGENT_DIR: profile, CIEL_OFFLINE: "1", CIEL_GO_READERS: "1" };
 const run = async (...args) => (await promisify(execFile)(cli, args, { cwd, env, timeout: 30000 })).stdout.trim();
 const requests = [];
@@ -103,10 +103,10 @@ try {
 	const packageDir = join(home, "packages/coding-agent");
 	mkdirSync(join(home, "packages"));
 	symlinkSync(resolve("packages/coding-agent"), packageDir, "dir");
-	const artifacts = join(home, ".artifacts");
-	mkdirSync(artifacts);
+	const binDir = join(home, "bin");
+	mkdirSync(binDir);
 	for (const missing of [true, false]) {
-		if (!missing) writeFileSync(join(artifacts, "ciel-readers"), "#!/bin/sh\necho '{}'\n", { mode: 0o700 });
+		if (!missing) writeFileSync(join(binDir, "ciel-readers"), "#!/bin/sh\necho '{}'\n", { mode: 0o700 });
 		stage = 0;
 		const result = promisify(execFile)(cli, ["--offline", "--no-extensions", "--model", "fixture/local", "-p", "probe"], {
 			cwd, env: { ...env, CIEL_PACKAGE_DIR: packageDir, CIEL_CODING_AGENT_SESSION_DIR: join(home, "probes") }, timeout: 30000,

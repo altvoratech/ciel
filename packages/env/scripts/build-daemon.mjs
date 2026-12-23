@@ -1,8 +1,8 @@
-// `npm run build:daemon`: builds the local pi-env daemon (`cargo build --locked --release` in `daemon/`), reusing a
+// `npm run build:daemon`: builds the local pi-env daemon (`cargo build --locked --release` in `rust/crates/env/`), reusing a
 // build of the same sources. Each checkout or worktree would otherwise compile the daemon from scratch although it
 // rarely changes. A build is kept in the user's cache folder under a hash of everything it is built from (the crate's
 // sources and manifests, the toolchain file, the package version build.rs reads, the platform, the profile); a checkout
-// whose daemon hashes the same gets a copy at `<repo>/.artifacts/pi-env`.
+// whose daemon hashes the same gets a copy at `<repo>/bin/pi-env`.
 // Usage: node scripts/build-daemon.mjs
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -12,10 +12,11 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const PACKAGE = join(dirname(fileURLToPath(import.meta.url)), "..");
-const DAEMON = join(PACKAGE, "daemon");
+const WORKSPACE = join(PACKAGE, "..", "..", "rust");
+const DAEMON = join(WORKSPACE, "crates", "env");
 const BINARY = process.platform === "win32" ? "pi-env.exe" : "pi-env";
-const BUILT = join(DAEMON, "target", "release", BINARY);
-const ARTIFACT = join(PACKAGE, "..", "..", ".artifacts", BINARY);
+const BUILT = join(WORKSPACE, "target", "release", BINARY);
+const ARTIFACT = join(PACKAGE, "..", "..", "bin", BINARY);
 
 const cached = join(cacheFolder(), sourceHash(), BINARY);
 if (existsSync(cached)) {
@@ -41,8 +42,9 @@ function sourceHash() {
 	hash.update("release\n");
 	const files = [
 		"Cargo.toml",
-		"Cargo.lock",
-		"rust-toolchain.toml",
+		relative(DAEMON, join(WORKSPACE, "Cargo.toml")),
+		relative(DAEMON, join(WORKSPACE, "Cargo.lock")),
+		relative(DAEMON, join(WORKSPACE, "rust-toolchain.toml")),
 		"build.rs",
 		...listed(join(DAEMON, "src")).map((file) => relative(DAEMON, file)),
 	].sort();

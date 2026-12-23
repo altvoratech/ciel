@@ -3088,6 +3088,7 @@ export class InteractiveMode {
 				},
 			);
 			this.pushExtensionDialog(selector, dialogBlockedStatus(opts?.blockedKind ?? "question", title));
+			if (opts?.dialog?.kind === "approval") opts.dialog.onPresent?.("terminal");
 		});
 	}
 

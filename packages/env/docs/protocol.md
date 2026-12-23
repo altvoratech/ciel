@@ -1,6 +1,6 @@
 # pi-env wire protocol
 
-Version 1. Ciel's [Go client](../../../internal/executor/client.go) starts `pi-env serve --token <hex>` locally and
+Version 1. Ciel's [Go client](../../../go/internal/executor/client.go) starts `pi-env serve --token <hex>` locally and
 talks to it over the process's stdin and stdout. stderr is diagnostic text for logs only. See the
 [local semantics](semantics.md).
 

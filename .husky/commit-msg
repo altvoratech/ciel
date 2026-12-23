@@ -1,0 +1,2 @@
+#!/bin/sh
+exec go -C go run ./cmd/ciel-docguard commit-msg "$(realpath "$1")"

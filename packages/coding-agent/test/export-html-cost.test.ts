@@ -20,7 +20,7 @@ type ExportStats = {
 
 /** Run the exported page's computeStats on session entries. */
 function computeExportStats(entries: unknown[]): ExportStats | undefined {
-	const templateJs = readFileSync(new URL("../src/core/export-html/template.js", import.meta.url), "utf-8");
+	const templateJs = readFileSync(new URL("../../../go/internal/exporthtml/template.js", import.meta.url), "utf-8");
 	const functionStart = templateJs.indexOf("function computeStats(entryList)");
 	const functionEnd = templateJs.indexOf("const globalStats = computeStats(entries);");
 	expect(functionStart).toBeGreaterThanOrEqual(0);

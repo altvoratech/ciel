@@ -6,7 +6,8 @@ junto aos [comandos](rpc-commands.md) e [eventos da sessão](json.md).
 - **Diálogos** (`approval`, `select`, `confirm`, `input`, `editor`): emitem `extension_ui_request` em stdout e aguardam `extension_ui_response` em stdin com o mesmo `id`.
 - **Notificações** (`notify`, `setStatus`, `setWidget`, `setTitle`, `set_editor_text`): emitem `extension_ui_request` em stdout sem aguardar resposta. O cliente pode exibir ou ignorar a informação.
 
-O agente controla o prazo `timeout` e usa o valor padrão quando ele expira.
+Os diálogos comuns usam o valor padrão quando o prazo `timeout` expira.
+Para `approval`, o prazo é decidido pela governança.
 
 ## Limitações
 
@@ -63,7 +64,11 @@ O alvo é determinado pelo avaliador, nunca pelo cliente. Sem oferta de
 terceira opção podem continuar usando as decisões individuais.
 
 Use `decision: "refuse"` para negar ou `cancelled: true` para fechar sem
-decisão. Texto livre, `value` e `confirmed` não autorizam a operação. O Go
+decisão. Ao expirar, a governança encerra a espera e ignora respostas tardias.
+O campo `timeout` permite ao cliente mostrar a contagem regressiva; não envie
+`cancelled: true` só porque a contagem chegou a zero. O evento de envio do
+pedido não confirma que o cliente o exibiu. Texto livre, `value` e `confirmed`
+não autorizam a operação. O Go
 reavalia a chamada antes da execução. Consulte o
 [contrato de aprovação](../../../contracts/README.md#governança-e-aprovações).
 
