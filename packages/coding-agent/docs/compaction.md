@@ -40,6 +40,14 @@ A provider context-overflow error or an early final `stopReason: "length"` can s
 
 You can also trigger manually with `/compact [instructions]`, where optional instructions focus the summary. Automatic compaction and `/compact` never wait for review.
 
+### Session summary
+
+The [session summary extension](../src/extensions/session-summary.ts) provides `/summarize [focus]` in the Ciel terminal. It is not a compaction. The [generator](../src/core/compaction/session-summary.ts) uses the conversation model, the current branch task list and the shared summarization rules, with an 8192-character budget and no file appendix. It includes recent messages even when the whole conversation fits the context window.
+
+A `ciel-session-summary` custom entry holds Markdown outside the model transcript. Its position on the active path marks the last refresh. Ordinary updates reuse that text and summarize only later messages. After compaction the next refresh starts from the projected checkpoint and retained messages. A context edit invalidates older summaries so omitted text cannot return via an old summary. Generation records usage as `session_summary`.
+
+The [read-only viewer](../src/modes/interactive/components/session-summary.ts) opens at the beginning. `/summarize show` reads the saved text; `/summarize status` reports whether it is current. Neither calls the model. `/summarize inject` queues the saved text for the next user request, including tool continuations. It changes the provider's copy only, not the stored messages. Navigation and shutdown clear the queue. A new summary replaces any pending selection. `--no-extensions` disables these commands.
+
 ### Ciel review and limits
 
 The [built-in extension](../src/extensions/compaction.ts) adds `/compact-review [instructions]` in the terminal. It uses the same prepared cut and [summary generator](../src/core/compaction/compaction.ts) as `/compact`, not a second summary of the raw branch. Submit the edited draft and confirm to apply it. Cancelling leaves the model context alone and records the preview usage. A failed review cannot fall back to an unreviewed checkpoint.
@@ -47,7 +55,7 @@ The [built-in extension](../src/extensions/compaction.ts) adds `/compact-review 
 - `--compaction-limit 4096` sets the maximum summary size in characters (minimum 1024, default 8192), including file lists. This does not change the token threshold or recent history budget. If the generated text is too long, one rewrite is allowed. Neither a truncated provider response nor a second oversized summary is saved.
 - `--compaction-model provider/model` explicitly routes summarization to another model, which receives the history being summarized. The chat model remains selected. An invalid selection cancels compaction rather than sending the request to another provider.
 
-These flags apply to manual and automatic compaction for this run, not tree navigation. `--no-extensions` disables the flags and `/compact-review`, not the default compactor.
+These flags apply to manual and automatic compaction for this run, not tree navigation or `/summarize`. `--no-extensions` disables the flags and `/compact-review`, not the default compactor.
 
 ### How It Works
 

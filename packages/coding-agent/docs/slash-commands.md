@@ -28,6 +28,10 @@ Extensions, prompt templates, and skills can add commands. The command menu in P
 | `/fork` | Create a new session from an earlier user message |
 | `/clone` | Duplicate the current session at its current position |
 | `/compact [instructions]` | Compact the current context, optionally with custom instructions |
+| `/summarize [focus]` | Read or update the current branch summary without compacting (Ciel terminal) |
+| `/summarize show` | Read the last saved summary without calling the model |
+| `/summarize status` | Check freshness and pending injection |
+| `/summarize inject` | Include the saved summary as context for the next user request only |
 | `/compact-review [instructions]` | Review and edit a draft before applying compaction in the Ciel terminal |
 | `/import <path>` | Import a JSONL session, preserving its ID and working directory |
 

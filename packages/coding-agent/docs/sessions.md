@@ -57,6 +57,8 @@ The footer shows current context usage. When the active context approaches the m
 
 Run `/compact` to compact manually. To review the draft first in the Ciel terminal, use `/compact-review` instead. Edit and confirm to apply it, or cancel to keep the current context. Generating a draft still costs tokens. Both commands accept instructions after the command name. Configure automatic compaction and retained history through [Settings](settings.md#compaction).
 
+To read the state of the whole active branch, including recent messages, use [`/summarize`](compaction.md#session-summary). This saves a separate Markdown summary, not a compaction.
+
 Compaction can fail if the provider is unavailable or cannot accept the summarization request. Correct the provider problem and run `/compact` again. Disabling automatic compaction does not disable the manual command.
 
 See [Compaction Reference](compaction.md) for thresholds, retained boundaries, branch-summary behavior, and extension hooks.

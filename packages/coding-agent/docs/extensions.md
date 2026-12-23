@@ -3335,7 +3335,7 @@ All examples in [examples/extensions/](../examples/extensions/).
 | `minimal-mode.ts` | Collapsed display for built-in tools | Built-in tool overrides, `renderResult` |
 | **Commands** |||
 | `pirate.ts` | Modify system prompt per-turn | `registerCommand`, `before_agent_start` |
-| `summarize.ts` | Conversation summary command | `registerCommand`, `ui.custom` |
+| `summarize.ts` | Standalone preview example. Loading it replaces Ciel's built-in [session summary](compaction.md#session-summary), not `/compact-review` or the compaction flags. | `registerCommand`, `ui.custom` |
 | `handoff.ts` | Cross-provider model handoff | `registerCommand`, `ui.editor`, `ui.custom` |
 | `qna.ts` | Q&A with custom UI | `registerCommand`, `ui.custom`, `setEditorText` |
 | `send-user-message.ts` | Inject user messages | `registerCommand`, `sendUserMessage` |

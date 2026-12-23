@@ -99,6 +99,8 @@ Para retomar a conversa, use `ciel --continue` no diretório do projeto.
 | Consultar o modo atual e a troca pendente | `/mode` |
 | Abrir a lista de planos salvos | `/plans` |
 | Ver as tarefas em andamento | `/tasks` |
+| Consultar o trabalho atual sem compactar | [`/summarize`](docs/uso.md#resumo-do-trabalho-atual) |
+| Reler o resumo salvo sem chamar o modelo | `/summarize show` |
 | Reduzir o contexto antigo | `/compact` ou [`/compact-review`](docs/uso.md#revisar-a-compactação) para revisar antes |
 | Exportar o relatório da conversa em HTML | `/digest` |
 

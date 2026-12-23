@@ -10,6 +10,7 @@ Referência dos comandos e recursos da CLI. Para instalar, comece pelos
 - [Mapa do projeto](#mapa-do-projeto)
 - [Investigações em paralelo](#investigações-em-paralelo)
 - [Ramos e cópias](#ramos-e-cópias)
+  - [Resumo do trabalho atual](#resumo-do-trabalho-atual)
   - [Revisar a compactação](#revisar-a-compactação)
 - [Uma conversa em vários comandos](#uma-conversa-em-vários-comandos)
 - [Histórico e memória do projeto](#histórico-e-memória-do-projeto)
@@ -29,6 +30,7 @@ Referência dos comandos e recursos da CLI. Para instalar, comece pelos
 | Listar sessões do projeto e seus IDs | `ciel history` |
 | Ver a árvore de uma conversa | `ciel history <id-da-sessão>` |
 | Consultar consumo e decisões da última conversa | `ciel metrics` |
+| Consultar o trabalho atual sem compactar | `/summarize` no terminal |
 | Reduzir o contexto antigo | `/compact` ou `/compact-review` para revisar antes |
 | Consultar o relatório local da última conversa | `ciel digest` |
 | Salvar o relatório do ramo aberto em HTML | `/digest` |
@@ -301,6 +303,7 @@ Escolha pelo que deve acontecer com o histórico, não pelo tamanho da conversa.
 | Comparar alternativas a partir do estado atual | `/clone` | Cria outra sessão com o ramo até a folha inclusive, sem os ramos irmãos. Exige uma folha e deixa o editor vazio. |
 | Separar uma tarefa anterior | `/fork` | Escolha uma mensagem sua. A nova sessão recebe o caminho até **antes** dela e o texto volta ao editor. Edite e envie para iniciar a alternativa. |
 | Reduzir o histórico enviado ao modelo | `/compact` | Resume o contexto antigo e conserva mensagens recentes na mesma sessão. Não apaga as entradas anteriores nem cria uma cópia. |
+| Consultar o trabalho atual | `/summarize` | Mostra o resumo do ramo, incluindo a conversa recente, sem compactar. |
 | Revisar antes de compactar | `/compact-review` | Abre o trecho a compactar no editor e pede confirmação antes de aplicá-lo. |
 
 **Exemplo:** termine um diagnóstico em Análise. Use `/tree` para voltar à
@@ -315,6 +318,38 @@ Ao sair de um ramo pelo `/tree`, é possível anexar um resumo ao destino.
 Esse resumo traz informação do caminho abandonado, não mescla as duas árvores.
 `/compact Preserve as decisões e os testes pendentes` orienta a síntese do
 ramo atual. A compactação automática e `/compact` não pedem revisão.
+
+### Resumo do trabalho atual
+
+No terminal, com a sessão livre, `/summarize` mostra o resumo em Markdown
+desde o início. Use as setas ou Page Up e Page Down para rolar e Enter ou Esc
+para fechar. Não abre o editor, não compacta e não envia o resumo à conversa.
+Funciona mesmo com uma conversa curta.
+
+| Comando | Resultado |
+|---|---|
+| `/summarize` | Gera ou atualiza o resumo. Se estiver atual, só o exibe. |
+| `/summarize Destaque os testes` | Pede uma nova síntese com esse foco. |
+| `/summarize show` | Exibe o último texto salvo, sinalizando se estiver desatualizado. |
+| `/summarize status` | Informa se o resumo existe, está atualizado ou aguarda envio. |
+| `/summarize inject` | Inclui o resumo salvo como referência apenas no próximo pedido. |
+
+**Para retomar depois:** gere o resumo com `/summarize` antes de sair. Na pasta
+do projeto, reabra a conversa com `ciel --continue` ou escolha a sessão com
+`ciel --resume`. Use `/summarize show` para reler o texto. Uma sessão nova
+não herda o resumo de outra. Para guardar uma informação entre sessões, use
+uma [nota do projeto](#histórico-e-memória-do-projeto).
+
+A geração usa o modelo da conversa, considera as tarefas do ramo e limita o
+texto a 8.192 caracteres. Normalmente, a atualização usa o resumo anterior e
+as mensagens novas. Após uma compactação, parte do trecho compactado e das
+mensagens preservadas. Uma edição de contexto invalida o resumo anterior.
+
+`show`, `status` e `inject` não chamam o modelo. Se o resumo estiver
+desatualizado, `inject` avisa, mas ainda agenda o texto salvo. Ele ocupa
+contexto no próximo pedido, inclusive nas chamadas após ferramentas, sem virar
+mensagem permanente. Gerar outro resumo, mudar de ramo ou reabrir a sessão
+cancela o envio pendente. Para exportar em HTML sem chamar o modelo, use `/digest`.
 
 ### Revisar a compactação
 
@@ -342,8 +377,8 @@ As opções valem para a execução atual e podem ser combinadas. O limite míni
 é 1.024 caracteres. O modelo da conversa é o padrão. **Outro provedor receberá
 o histórico a resumir** se você o escolher. O modelo da conversa não muda.
 O [módulo de compactação](../packages/coding-agent/src/extensions/compaction.ts)
-fornece as duas opções e `/compact-review`.
-`--no-extensions` desativa as opções e o comando da extensão, mas
+fornece as duas opções e `/compact-review`. As opções não afetam `/summarize`.
+`--no-extensions` desativa as opções e os dois comandos das extensões, mas
 mantém `/compact` e a compactação automática.
 
 **O que acompanha o ramo:** modo efetivado, tarefas e escolhas registradas são

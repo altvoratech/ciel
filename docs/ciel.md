@@ -604,6 +604,22 @@ O diálogo filtrado do digest omite a nota tanto com o prefixo atual
 `Project note (context):` quanto com o anterior `Nota do projeto (contexto):`.
 O HTML completo ainda contém a mensagem original.
 
+### Resumo do ramo e compactação
+
+A [extensão `/summarize`](../packages/coding-agent/src/extensions/session-summary.ts)
+grava o Markdown em uma entrada `custom` do tipo `ciel-session-summary` e o
+consumo em `usage` com `kind: session_summary`. O [gerador](../packages/coding-agent/src/core/compaction/session-summary.ts)
+segue os ancestrais da entrada ativa até o último resumo válido. Não usa o
+último registro do arquivo, que pode pertencer a outro ramo. A posição da
+entrada delimita as mensagens novas, sem contador ou arquivo auxiliar.
+
+O resumo não substitui mensagens. `/summarize inject` o inclui apenas na
+cópia enviada ao provedor para o próximo pedido. Já `/compact` e
+[`/compact-review`](../packages/coding-agent/src/extensions/compaction.ts)
+substituem o trecho antigo no contexto do modelo e mantêm as mensagens
+recentes na íntegra. O segundo permite editar e confirmar antes de aplicar.
+Veja [como retomar a conversa](uso.md#resumo-do-trabalho-atual).
+
 ### Session Digest: export para revisão
 
 O `/export` gera a transcrição completa em HTML e **↓ JSONL**. O resumo
