@@ -138,11 +138,13 @@ O CI repete o Guardião em cada pull request e em cada push na `main`, porque
 
 Se a política bloquear `GIT_INDEX_FILE`, o [Guardian](../packages/coding-agent/prompts/guardian/policy-rewrite.md) orienta a informar o que não foi validado. `-C` não resolve esse bloqueio. Validar o disco não valida o índice temporário nem autoriza alterar o índice real. Se o usuário optar pelo staging real, confira o [escopo autorizado](../AGENTS.md#git). Mostre os caminhos e peça confirmação se o escopo estiver indefinido ou tiver mudado. Preserve alterações alheias e trechos preparados em parte.
 
-`npm run docs-guard pre-commit` aplica as [regras](../go/internal/docguard/) ao índice Git, inclusive a busca de segredos no diff. Os hooks e o CI não iniciam o daemon. Um documento incompleto no disco não bloqueia um commit que não o inclui.
+`npm run docs-guard pre-commit` aplica as [regras](../go/internal/docguard/) ao índice Git, inclusive a busca de segredos no diff. Os hooks e o CI não iniciam o daemon. Links e segredos de alterações não preparadas ficam fora dessa verificação.
+
+Tanto `workspace` quanto `pre-commit` também conferem os nomes dos `.md` e `.html` na raiz, mesmo que o Git os ignore. Um `session-*.html` solto bloqueia o commit sem que o Guardião abra a exportação. Para liberar, mova exportações pessoais para fora do repositório e guias para `docs/`. O `pre-push` e o CI verificam os commits, não os arquivos locais.
 
 | Regra | Bloqueia |
 | --- | --- |
-| `raiz` | Arquivo ou pasta fora da lista permitida na árvore verificada. No `pre-commit`, um `.md` ou `.html` fora do índice só gera aviso. |
+| `raiz` | Arquivo ou pasta fora da lista permitida na árvore verificada, incluindo `.md` e `.html` soltos na raiz em `workspace` e `pre-commit`. |
 | `links` | Link local sem destino em `.md` da raiz, `docs/`, `contracts/`, `plan/`, `.github/` e `.ciel/`. |
 | `limite` | Fonte Go fora de `go/` ou Rust fora de `rust/`. |
 | `segredos` | Nome de arquivo sensível, chave privada, `AIza…` ou `sk-…` em linha acrescentada. URL de banco com senha só avisa. `gitleaks:allow` na linha libera um exemplo. |

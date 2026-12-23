@@ -1,4 +1,4 @@
-// Local workspace diagnostics and the Git-only guard used by hooks and CI.
+// Local workspace diagnostics and the documentation guard used by hooks and CI.
 package main
 
 import (
@@ -100,18 +100,12 @@ func inside(dir, name string) string {
 }
 
 func preCommit(ctx context.Context, git docguard.Git) ([]docguard.Finding, error) {
-	entries, err := os.ReadDir(git.Dir)
+	index := docguard.Tree{Git: git}
+	files, err := index.Files(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var disk []string
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			disk = append(disk, entry.Name())
-		}
-	}
-	index := docguard.Tree{Git: git}
-	files, err := index.Files(ctx)
+	loose, err := docguard.Loose(git.Dir, files, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +117,7 @@ func preCommit(ctx context.Context, git docguard.Git) ([]docguard.Finding, error
 	if err != nil {
 		return nil, err
 	}
-	return append(append(findings, docguard.Loose(files, disk)...), docguard.Secrets(diff)...), nil
+	return append(append(findings, loose...), docguard.Secrets(diff)...), nil
 }
 
 // tree applies the rules about the whole content of one tree.

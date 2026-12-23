@@ -3,8 +3,33 @@ package docguard
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
+
+func TestWorkspaceChecksRootDocumentsMissingFromInventory(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"session-1.html", "digest-1.md", "visible.md", ".env.md"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("[private](gone.md)"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	visible := func(name string) bool { return name != ".env.md" }
+	got, err := Workspace(t.Context(), dir, []string{"visible.md"}, nil, visible)
+	if want := []string{"digest-1.md", "session-1.html", "visible.md"}; err != nil || len(got) != len(want) || !slices.Equal(paths(got, true), want) {
+		t.Fatalf("%+v %v", got, err)
+	}
+	outside := t.TempDir()
+	for _, f := range got {
+		if err := os.Rename(filepath.Join(dir, f.Path), filepath.Join(outside, f.Path)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err = Workspace(t.Context(), dir, nil, nil, visible)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("%+v %v", got, err)
+	}
+}
 
 func TestWorkspace(t *testing.T) {
 	dir := t.TempDir()

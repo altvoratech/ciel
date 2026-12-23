@@ -17,7 +17,8 @@ Alternativas descartadas:
 O `ciel-docguard`, em Go, aplica as regras nos hooks do Git e no CI.
 
 - **Mapa como fonte.** Um documento cobre um arquivo quando tem um link para ele, para um arquivo vizinho ou para a pasta. A mesma lógica responde à ação `docs` de `ciel_map`. Para cobrir uma pasta nova, basta criar o link no documento certo.
-- **Conteúdo do Git, não do disco.** Várias sessões usam o mesmo checkout. O Guardião lê o índice no commit e a árvore de cada commit no push. O trabalho incompleto de outra sessão não interfere, e um commit antigo não é julgado por um link criado depois.
+- **Conteúdo do Git.** O Guardião lê o índice no commit e a árvore de cada commit no push. Um link alterado apenas no disco não interfere no commit de outra sessão.
+- **Documentos soltos na raiz.** O `pre-commit` e a validação local também conferem os nomes dos `.md` e `.html` na raiz. Um nome fora da lista permitida bloqueia mesmo quando o Git o ignora ou outra sessão criou o arquivo. O aviso anterior deixava exportações pessoais na raiz. A checagem não lê o conteúdo desses arquivos nem os adiciona ao Git.
 - **Exceção escrita.** `Docs-Impact: none - <motivo>` libera o commit e deixa o motivo no histórico. Sem isso, a pessoa editaria um documento só para passar.
 - **Falha bloqueia.** Se o Git não responde, a operação para. O guardião em Python do `editorial-manager`, origem das regras de raiz, links e segredos, trata essa falha como texto vazio.
 

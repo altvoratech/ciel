@@ -64,11 +64,14 @@ func Workspace(ctx context.Context, dir string, names, tracked []string, visible
 		}
 	}
 	slices.Sort(names)
+	findings, err := Loose(dir, names, visible)
+	if err != nil {
+		return nil, err
+	}
 	for _, name := range tracked {
 		known[name] = true
 	}
 	var files []string
-	var findings []Finding
 	for _, name := range names {
 		top, _, nested := strings.Cut(name, "/")
 		if !known[name] && ((nested && !slices.Contains(rootDirs, top)) || (!nested && !slices.Contains(rootFiles, top))) {

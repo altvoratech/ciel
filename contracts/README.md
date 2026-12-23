@@ -322,7 +322,10 @@ consultas; o Go limita cada uma a dois minutos e o inventário a 30 s,
 dois segundos, a sessão fecha a conexão; uma nova consulta abre outra.
 
 O daemon respeita exclusões Git e não segue links. O mapa exclui também o perfil,
-`.env*`, `.ciel`, `.pi`, dependências e saídas de build comuns. Binários e arquivos
+`.env*`, `.ciel`, `.pi`, dependências e saídas de build comuns. Para a regra de raiz,
+`validate` também verifica os nomes dos `.md` e `.html` ignorados pelo Git, mantendo
+as exclusões do mapa. Não lê o conteúdo desses arquivos nem os adiciona ao índice.
+Binários e arquivos
 acima de 4 MiB entram apenas no inventário para análise de imports. Há análise de TS/JS, Python e Go,
 com suporte parcial a Astro, MDX e Rust. Em Rust, o mapa extrai nomes com
 visibilidade explícita, liga `mod x;` a `x.rs` ou `x/mod.rs` e considera o

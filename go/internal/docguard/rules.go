@@ -2,6 +2,7 @@ package docguard
 
 import (
 	"fmt"
+	"os"
 	"path"
 	"slices"
 	"strings"
@@ -36,15 +37,28 @@ func Root(index []string) []Finding {
 	return found
 }
 
-// Loose warns about documents that exist only on disk. They may belong to another session, so they do not block.
-func Loose(index, disk []string) []Finding {
+// Loose checks root names missing from the sorted Git index or workspace inventory.
+// Even ignored exports block, but their contents never enter the check.
+func Loose(dir string, checked []string, visible func(string) bool) ([]Finding, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
 	var found []Finding
-	for _, name := range disk {
-		if ext := path.Ext(name); (ext == ".md" || ext == ".html") && !slices.Contains(index, name) {
-			found = append(found, Finding{"raiz", name, "arquivo solto na raiz, fora do Git", false})
+	for _, entry := range entries {
+		name := entry.Name()
+		ext := path.Ext(name)
+		if entry.IsDir() || (ext != ".md" && ext != ".html") || slices.Contains(rootFiles, name) {
+			continue
+		}
+		if visible != nil && !visible(name) {
+			continue
+		}
+		if _, ok := slices.BinarySearch(checked, name); !ok {
+			found = append(found, Finding{"raiz", name, "arquivo solto na raiz; mova guias para docs/ e exportações para fora do repositório", true})
 		}
 	}
-	return found
+	return found, nil
 }
 
 // Links blocks local links whose target is not in the index. read returns the content of documents.

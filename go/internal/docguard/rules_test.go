@@ -2,6 +2,8 @@ package docguard
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -28,10 +30,19 @@ func TestRootAcceptsOnlyListedNames(t *testing.T) {
 	}
 }
 
-func TestLooseDocumentsOnlyWarn(t *testing.T) {
-	got := Loose([]string{"README.md"}, []string{"README.md", "notes.md", "digest-1.html", "data.json"})
-	if want := []string{"notes.md", "digest-1.html"}; !slices.Equal(paths(got, false), want) || len(paths(got, true)) != 0 {
-		t.Fatalf("%+v", got)
+func TestLooseDocumentsBlockOnce(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"README.md", "notes.md", "digest-1.html", "data.json", "staged.md"} {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(dir, "folder.md"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Loose(dir, []string{"staged.md"}, nil)
+	if want := []string{"digest-1.html", "notes.md"}; err != nil || len(got) != len(want) || !slices.Equal(paths(got, true), want) {
+		t.Fatalf("%+v %v", got, err)
 	}
 }
 

@@ -73,15 +73,31 @@ func (r repository) expect(code int, text, stdin string, args ...string) {
 func TestPreCommitReadsTheIndex(t *testing.T) {
 	r := newRepository(t)
 	r.expect(0, "", "", "pre-commit")
-	// Another session's loose file and broken link are only on disk.
-	r.put("notes.md", "[x](gone.md)")
+	// Links are checked in the index, not in the working copy.
 	r.put("docs/a b ç.md", "[x](gone.md)")
-	r.expect(0, "notes.md", "", "pre-commit")
+	r.expect(0, "", "", "pre-commit")
 	r.git("add", "--", "docs/a b ç.md")
 	r.expect(1, "docs/a b ç.md", "", "pre-commit")
 	r.git("restore", "--staged", "--", ".")
+	r.put("notes.md", "text")
+	r.expect(1, "BLOQUEADO (raiz) notes.md", "", "pre-commit")
 	r.git("add", "--", "notes.md")
-	r.expect(1, "notes.md", "", "pre-commit")
+	r.expect(1, "BLOQUEADO (raiz) notes.md", "", "pre-commit")
+}
+
+func TestPreCommitBlocksIgnoredRootDocuments(t *testing.T) {
+	r := newRepository(t)
+	r.put(".gitignore", "/session-*.html\n/digest-*.md\n")
+	r.git("add", "--", ".gitignore")
+	for _, name := range []string{"session-1.html", "digest-1.md"} {
+		r.put(name, "private")
+		r.git("check-ignore", "--", name)
+		r.expect(1, "BLOQUEADO (raiz) "+name, "", "pre-commit")
+		if err := os.Rename(filepath.Join(r.dir, name), filepath.Join(t.TempDir(), name)); err != nil {
+			t.Fatal(err)
+		}
+		r.expect(0, "", "", "pre-commit")
+	}
 }
 
 func TestPreCommitFindsStagedSecrets(t *testing.T) {
@@ -222,6 +238,8 @@ func TestRangeChecksTheLastTree(t *testing.T) {
 	r.both(1, "gone.md", base)
 	r.put("docs/a b ç.md", "text\n")
 	r.commit("docs: fixed")
+	// The push and CI validate commits, not local exports.
+	r.put("session-1.html", "private")
 	r.both(0, "", base)
 }
 
