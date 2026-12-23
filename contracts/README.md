@@ -183,7 +183,7 @@ aplicam. Sem interface, só `tasklist` pode ser selecionada explicitamente.
   `details` sempre contém a lista completa com horários, `revision` e `lastId`.
   `details.tasks[].attempts` conta entradas observadas em `in_progress` pelo
   motor Go, incluindo retomadas e reaberturas. Não é exigido em dados antigos.
-  `/tarefas` mostra as tarefas do ramo: na TUI, uma sobreposição rolável (setas e
+  `/tasks` mostra as tarefas do ramo: na TUI, uma sobreposição rolável (setas e
   PageUp/PageDown, Enter abre detalhes, Esc volta ou fecha); em impressão e no
   RPC, emite `ciel_status` com o resumo e
   retorna `handled` sem chamada ao modelo.
@@ -234,9 +234,11 @@ agregado entra uma vez, por `toolResult.usage` do lote.
 
 ## Modos e instruções
 
-`request_ciel_mode` recebe `mode` (`ask`, `plan`, `build`). A resposta e `get_state`
-distinguem `cielMode` ativo de `pendingCielMode` opcional. O cliente Go usa
-`RequestCielMode` durante um turno sem ocupar o canal do prompt. O status
+O [runtime RPC](../packages/coding-agent/src/modes/rpc/rpc-mode.ts) aceita
+`ask`, `plan` ou `build` no campo `mode` de `request_ciel_mode`. A resposta e
+`get_state` distinguem `cielMode` ativo de `pendingCielMode` opcional. O
+[cliente Go](../go/internal/rpc/state.go) usa `RequestCielMode` durante um turno
+sem ocupar o canal do prompt. O status
 não substitui a resposta do assistente. `get_web_state` usa `mode` e
 `pendingMode` com `analise` no lugar de `ask`.
 
@@ -245,17 +247,16 @@ modo válido fica em memória até o pedido inteiro estabilizar ou a operação
 local terminar. Repetir o ativo cancela a pendência. Esc aplica a escolha
 após a interrupção. Encerrar ou trocar de ramo descarta o pedido não aplicado.
 
-`/ciel modo analise|plan|build|status` (também `planejamento` e `implementacao`)
-e `/ciel instrucoes on|off|status`
+`/ask`, `/plan`, `/build`, `/mode` e `/instructions [on|off|status]`
 emitem `{"type":"ciel_status","text":"…"}` antes da resposta `handled`.
-O texto não entra no contexto do modelo. `status` apenas consulta; uma
+O texto não entra no contexto do modelo. `/mode` e `/instructions` sem argumento apenas consultam; uma
 alteração de instruções exige a sessão ociosa. A aplicação de uma alteração
 cria uma entrada `custom` no ramo, mesmo
 antes da primeira conversa. A última entrada de cada tipo no ramo determina
 o estado:
 
 - `ciel-modo`: `{"mode":"ask"}`, `{"mode":"plan"}` ou `{"mode":"build"}`.
-  `ask`, `analise` e `análise` selecionam Análise. `plan` seleciona Planejamento
+  `ask` seleciona Análise, `plan` seleciona Planejamento
   e `build` seleciona Implementação, o padrão. Uma
   entrada de modo corrompida seleciona Análise. Em `ask` e `plan`, o campo
   opcional `listers` (por exemplo `{"mode":"plan","listers":["ls","find"]}`)
@@ -264,12 +265,16 @@ o estado:
 - `ciel-instrucoes-do-modelo`: `{"enabled":true}` ou `{"enabled":false}`.
   O padrão é ligado. O modelo selecionado determina o perfil.
 
-Os comandos diretos `/analise`, `/plan` e `/build` trocam o modo pelo mesmo
-caminho de `/ciel modo <x>`: não aceitam argumento e
-repetir o modo atual não grava entrada. `/plano status` mostra o plano em
-acompanhamento e `/plano executar` entra em Implementação para executar o plano
-aprovado; ambos funcionam em impressão e no RPC. O servidor web continua em
-`/ciel modo`, que tem autocompletar de argumento (`modo analise|plan|build|status`).
+Os comandos de troca não aceitam argumentos. Repetir o modo atual não grava
+entrada. O [servidor web](../go/internal/server/web.go) converte `analise` em
+`ask` e usa `request_ciel_mode` sem gerar texto de comando. O [contrato HTTP](../web/contract/routes.md)
+de `/mode` não muda.
+
+`/plans` lista os planos e `/plans open [nome]` abre o atual ou o indicado.
+`/plans save` grava na biblioteca e `/plans export` grava no projeto.
+`/plans status` mostra os passos sem chamar o modelo. `/plans execute` inicia
+a execução do plano aprovado em Implementação. `/plans revise` é exclusivo
+do terminal interativo.
 
 `evaluate.call.mode` é obrigatório. Em `ask` e `plan`, o Go exige `builtin:true`,
 sem indicação destrutiva, e aceita apenas `read`, `ls`, `find`, `grep`,
@@ -277,7 +282,7 @@ sem indicação destrutiva, e aceita apenas `read`, `ls`, `find`, `grep`,
 A sessão verifica a identidade da
 implementação antes de afirmar a procedência. Ferramentas de extensões com
 o mesmo nome são bloqueadas. Modo ausente ou desconhecido resulta em `deny`.
-O comando `/ciel mudancas` requer Implementação.
+O comando `/changes` requer Implementação.
 
 Com CodeMode ativo, a sessão oferece `ciel_consulta` em Análise e Planejamento.
 O script usa o mesmo executor isolado, sem `models.*` nem persistência
@@ -367,7 +372,7 @@ reenvio da operação afetada.
    A chave de recusa usa `rule`, independentemente desses textos.
 3. **Negar** grava `ids`, `refused: true` e `explicit: true`. A chave de uma
    ação inclui diretório, regra e recursos, sem o ID transitório da chamada.
-   `/ciel reabrir <id>` envia `reopen` e grava `refused: false` apenas se o
+   `/reopen <id>` envia `reopen` e grava `refused: false` apenas se o
    ramo contiver a recusa. Isso permite nova revisão. Encerrar o seletor,
    expirar, abortar ou perder o avaliador não cria recusa.
 4. Os registros `ciel-decisao` e `ciel-aprovacao` usam o escritor da sessão.
@@ -382,8 +387,9 @@ reenvio da operação afetada.
    Reavalia e retorna `granted` com a concessão privada. A sessão grava
    `grantId` em `ciel-aprovacao`. Sem registro privado, a referência não libera.
 6. `reused` autoriza depois da inspeção e da consulta de recusas e gera
-   `ciel-decisao`. `permissions` lista as concessões ativas do ramo; `revoke`
-   recebe `revoke` com o ID ou `todas`, remove os registros privados e devolve
+   `ciel-decisao`. `/permissions` envia `permissions` para listar as concessões
+   ativas do ramo. `/revoke <id>` e `/revoke all` enviam `revoke` com o ID ou
+   `todas`, respectivamente. O serviço remove os registros privados e devolve
    as concessões retiradas. A sessão registra `revoked` por concessão.
    Os caminhos não são copiados para esses eventos.
 
@@ -483,7 +489,7 @@ ferramentas da sessão, incluindo a reconexão depois de uma falha.
 
 ## Inventário Git
 
-`/ciel mudancas` retorna `handled` e uma mensagem `ciel-mudancas`. O conteúdo
+`/changes` retorna `handled` e uma mensagem `ciel-mudancas`. O conteúdo
 em português aparece na saída do Go e do modo `-p`. A sessão usa `details.modelText`
 em inglês no contexto do modelo, preservando caminhos e títulos dos commits. Não inicia
 um turno. Compara somente um ancestral registrado como `ciel-git-checkpoint`

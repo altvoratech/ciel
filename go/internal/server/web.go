@@ -241,23 +241,28 @@ func (h *hub) api(w http.ResponseWriter, r *http.Request) {
 		}
 		respond(w, 200, object{"chatId": c.id, "sessionId": c.sid, "lost": c.lost, "persisted": c.revision != nil, "rows": transcript(data)})
 		return
-	case "/mode":
-		_, err = c.client.Prompt(ctx, "/ciel modo "+in.Mode, nil)
 	case "/model":
 		err = c.client.SetModel(ctx, in.Provider, in.ModelID)
 		if err != nil {
 			problem(w, 404, "modelo indisponível")
 			return
 		}
-		// A model selection alone is a setup entry. Materialize a new session
-		// with its existing mode so a restart retains the selection.
-		if c.revision == nil {
-			mode := c.mode
+	}
+	// A model selection alone is a setup entry. Materialize a new session
+	// with its existing mode so a restart retains the selection.
+	if path == "/mode" || path == "/model" && c.revision == nil {
+		mode := in.Mode
+		if path == "/model" {
+			mode = c.mode
 			if mode == "" {
 				mode = "build"
 			}
-			_, err = c.client.Prompt(ctx, "/ciel modo "+mode, nil)
 		}
+		// The HTTP contract calls the read-only mode "analise".
+		if mode == "analise" {
+			mode = "ask"
+		}
+		_, err = c.client.RequestCielMode(ctx, mode)
 	}
 	if err != nil || h.save(c, "") != nil {
 		problem(w, 500, "falha ao salvar preferência")

@@ -89,7 +89,7 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 			} else if (event.type === "ciel_plan_error") {
 				console.error(event.text);
 			} else if (event.type === "ciel_plan_complete") {
-				console.error(`Plano concluído: ${event.steps.length}/${event.steps.length} passos.`);
+				console.error(`Plan complete: ${event.steps.length}/${event.steps.length}`);
 			} else if (event.type === "ciel_status") {
 				localStatus = true;
 				writeRawStdout(`${event.text}\n`);

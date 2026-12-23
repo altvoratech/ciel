@@ -44,7 +44,7 @@ completo. O provedor Google via `GEMINI_API_KEY` é independente.
   substitui o prompt padrão. Veja a [ordem de precedência](../../docs/ciel.md#modos-e-contexto).
 - Os [recursos internos](prompts/) são lidos do checkout a cada pedido. As
   instruções são em inglês; o idioma do usuário vem do sistema (`LANG`).
-  `/ciel instrucoes off` desliga apenas o complemento da família do modelo.
+  `/instructions off` desliga apenas o complemento da família do modelo.
 - `--approve` diz respeito à confiança no projeto. Para autorizar uma chamada
   em revisão, use **Permitir uma vez** no terminal ou o
   [diálogo de aprovação RPC](docs/rpc-extension-ui.md#approval).

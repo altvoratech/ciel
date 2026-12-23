@@ -6,8 +6,9 @@ Claude a partir da geração 5 e GPT a partir da 6 usam o mesmo complemento:
 `models/gpt.md` seguido de `models/gpt-astra.md`. O corte considera a versão
 principal, não a revisão: Opus 4.8 usa `models/claude.md`, Opus 5.5 e GPT 6.2
 Sol usam os dois arquivos. Sem geração explícita, mantém-se a seleção por
-família e a exceção de GPT Astra. A variante exibida no status identifica o
-modelo; o rodapé identifica o perfil ativo. A regra não comprova regressão
+família e a exceção de GPT Astra. Quando os dois arquivos estão ativos, o rodapé
+mostra `instructions: advanced`. `/instructions status` identifica a família,
+a variante do modelo e os arquivos ativos. A regra não comprova regressão
 entre gerações. Os ensaios abaixo registram as configurações da época.
 
 ## Observações exploratórias e próximo ensaio
@@ -56,7 +57,7 @@ A ferramenta `ask_question` já declara como recomendar, perguntar e tratar uma 
 
 ## Registro de validação — 20/12/2026
 
-- A matriz de 16 IDs nos três modos conferiu o prompt, o rodapé e `/ciel instrucoes status` com perfis ligados, desligados e com prompt personalizado. O provedor simulado recebeu a sequência Astra → GPT → Claude → desconhecido → Astra, seguida de compactação, desativação, retomada a frio e reativação.
+- A matriz de 16 IDs nos três modos conferiu o prompt, o rodapé e `/instructions status` com perfis ligados, desligados e com prompt personalizado. O provedor simulado recebeu a sequência Astra → GPT → Claude → desconhecido → Astra, seguida de compactação, desativação, retomada a frio e reativação.
 - A primeira execução de `./test.sh` identificou sete falhas em testes da TUI. Os testes passaram a usar os métodos reais de limpeza e inclusão de ferramentas, conferir o mapa de métricas da compactação e verificar o último evento do widget do plano independentemente do painel de tarefas.
 - Na repetição de `./test.sh`, o Vitest registrou 15.507 aprovações, 9 falhas esperadas e 960 testes pulados. As suítes de scripts e TUI também passaram. `npm run check`, `make ciel-offline` e `CIEL_EXECUTOR=rust node scripts/ciel-smoke.mjs .artifacts/ciel` passaram. A bateria final de 12 arquivos teve 211 aprovações; há avisos de gravação de traces após a remoção de diretórios temporários.
 - Próxima medição: repetir os cenários com GPT Astra e Claude Opus autenticados em perfis isolados. Não usar a aprovação dos testes de composição como prova de melhora nas respostas.

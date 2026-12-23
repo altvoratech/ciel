@@ -33,17 +33,17 @@ export function selectTools(
 ): Promise<void> {
 	return ui.custom<void>((tui, theme, _keys, done) => {
 		const container = new Container();
-		container.addChild(new Text(theme.fg("accent", theme.bold("Ferramentas do ramo")), 0, 0));
+		container.addChild(new Text(theme.fg("accent", theme.bold("Branch tools")), 0, 0));
 		const list = new SettingsList(
 			names.map((name) => ({
 				id: name,
 				label: name,
-				currentValue: active.has(name) ? "ativa" : "inativa",
-				values: ["ativa", "inativa"],
+				currentValue: active.has(name) ? "on" : "off",
+				values: ["on", "off"],
 			})),
 			Math.max(1, Math.min(names.length, 15, tui.terminal.rows - 6)),
 			getSettingsListTheme(),
-			(name, value) => change(name, value === "ativa"),
+			(name, value) => change(name, value === "on"),
 			() => done(),
 			{ enableSearch: true },
 		);

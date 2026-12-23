@@ -109,9 +109,9 @@ não entrega aprovada. O próximo ensaio continua sendo 7.3.
 ### 4. Governança e aprovações — Go + TS
 
 - [x] Portar as regras de `ciel-pi/src/policy/` para Go. Testar `allow`, `ask`,
-  `deny`, aprovação de uso único, recusas por ramo e `/ciel reabrir`.
+  `deny`, aprovação de uso único, recusas por ramo e `/reopen`.
 - [x] Permitir `write` e `edit` externos por diretório no ramo, com registro
-  privado, retomada, `/ciel permissoes`, `/ciel revogar` e métricas. Reproduzir
+  privado, retomada, `/permissions`, `/revoke` e métricas. Reproduzir
   a sequência de 29 aprovações em `go/internal/approval/replay_test.go`.
 - [x] Integrar a mesma decisão ao [AgentSession](../packages/coding-agent/src/core/session/agent-session.ts)
   antes do retorno por ausência de extensões em `_beforeToolCall()`. Cobrir
@@ -137,7 +137,7 @@ não entrega aprovada. O próximo ensaio continua sendo 7.3.
 - [x] Integrar `ls`, `find`, `grep`, `write`, `edit`, `bash` e `powershell` por
   ferramenta. Reutilizar `rg` e `fd` com criação de processos substituível.
 - [x] Validar diffs, escritas concorrentes, saída parcial, timeout, processos
-  órfãos e perda de conexão após escrita. Portar `/ciel mudancas`, recuperação
+  órfãos e perda de conexão após escrita. Portar `/changes`, recuperação
   de timeout e `secure_sudo` com autenticação local externa ao processo.
 - [x] Contar e selecionar texto no daemon. Medir a memória conjunta de Node,
   Go e Rust e reduzir a latência no [ensaio de 8 MiB](testes.md#leitura-e-executor-rust).
@@ -149,11 +149,11 @@ não entrega aprovada. O próximo ensaio continua sendo 7.3.
 ### 6. Modos, instruções e skills — Go + TS
 
 - [x] Restaurar Análise, Planejamento e Implementação por ramo e ajustar o prompt na sessão TS.
-  Aplicar as restrições do modo na política Go. Testar `/ciel modo`, troca de
+  Aplicar as restrições do modo na política Go. Testar `/mode`, troca de
   ramo e retomada.
 - [x] Adiar a troca de modo até o fim do pedido, inclusive após Esc. Mostrar a
   pendência na TUI, no SDK e no RPC; persistir apenas o modo efetivado.
-- [x] Integrar `ciel_consulta`, `ciel_skill_search` e `/ciel instrucoes`.
+- [x] Integrar `ciel_consulta`, `ciel_skill_search` e `/instructions`.
   Comparar as correções de Qwen com `packages/ai` e portar apenas as diferenças.
   [Testes de modos e modelos](testes.md#modos-e-modelos).
 - [x] Selecionar instruções por família e geração e listar todas as ferramentas
@@ -200,7 +200,7 @@ não entrega aprovada. O próximo ensaio continua sendo 7.3.
   [`state.go`](../go/internal/session/state.go) e conferir paginação, busca e leitura
   direta. [Resultados e comparação em Implementação](testes.md#investigação-em-implementação).
 - [x] Oferecer `ask_question` com escolhas, resposta livre e cancelamento, e
-  `tasklist` com progresso no terminal e `/tarefas` por ramo.
+  `tasklist` com progresso no terminal e `/tasks` por ramo.
 - [x] Comparar as evidências de `ciel_map` e das buscas nativas em Implementação
   com o provedor local e roteiros fixos.
 - [ ] Comparar a escolha autônoma, respostas, cache e custo com o mesmo modelo

@@ -35,8 +35,8 @@ async function declared() {
 
 it("declares both Go readers once in all modes", async () => {
 	h = await createHarness({ sessionManager: manager });
-	for (const mode of ["build", "analise", "planejamento"]) {
-		await h.session.prompt(`/ciel modo ${mode}`);
+	for (const mode of ["build", "ask", "plan"]) {
+		await h.session.prompt(`/${mode}`);
 		expect(await declared()).toEqual(readers);
 	}
 });

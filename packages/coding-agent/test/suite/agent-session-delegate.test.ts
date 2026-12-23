@@ -157,7 +157,7 @@ describe("Ciel delegated investigations", () => {
 		await parent.prompt("overflow");
 		expect(result().isError).toBe(true);
 		expect(parent.getLastAssistantText()).toBe("done");
-		await parent.prompt("/ciel modo plan");
+		await parent.prompt("/plan");
 		let declared: string[] = [];
 		h.setResponses([
 			(ctx) => {

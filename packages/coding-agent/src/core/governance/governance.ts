@@ -385,25 +385,30 @@ export class Governance {
 	}
 
 	async permissions(revoke?: string): Promise<string> {
-		if (revoke !== undefined && revoke !== "todas" && !grantId.test(revoke)) return "Uso: /ciel revogar <id|todas>";
+		if (revoke !== undefined && revoke !== "all" && !grantId.test(revoke)) return "Usage: /revoke <id|all>";
 		const signal = this.generation.signal;
 		return this.enqueue(signal, async (worker) => {
 			this.history();
 			const type = revoke ? "revoke" : "permissions";
-			const reply = await worker.request({ type, branch: this.branch(), revoke });
+			// The policy protocol uses "todas" for all grants, independently of the command language.
+			const reply = await worker.request({
+				type,
+				branch: this.branch(),
+				revoke: revoke === "all" ? "todas" : revoke,
+			});
 			signal.throwIfAborted();
 			if (reply.status !== type) throw new Error(unavailable);
 			const grants = reply.grants ?? [];
 			if (!grants.length)
-				return revoke ? "Permissão não encontrada neste ramo." : "Nenhuma permissão ativa neste ramo.";
+				return revoke ? "Permission not found on this branch." : "No active permissions on this branch.";
 			if (revoke) {
 				for (const grant of grants) this.append(decisionType, { status: "revoked", grantId: grant.id });
-				return `Permissões revogadas: ${grants.length}.`;
+				return `Permissions revoked: ${grants.length}.`;
 			}
 			return [
-				"Permissões ativas neste ramo (write e edit, incluindo subpastas):",
-				...grants.map((g) => `[${g.id}] ${quoted(g.directory)} · reutilizações: ${g.uses}`),
-				"Revogar: /ciel revogar <id|todas>",
+				"Active permissions on this branch (write and edit, including subdirectories):",
+				...grants.map((g) => `[${g.id}] ${quoted(g.directory)} · uses: ${g.uses}`),
+				"Revoke: /revoke <id|all>",
 			].join("\n");
 		});
 	}
@@ -566,7 +571,7 @@ export class Governance {
 				}
 				if (answer === "refuse" && result.status === "refused" && result.entry?.refused) {
 					record(result.status, result.entry);
-					ui.notify(result.entry.ids.map((id) => `/ciel reabrir ${id}`).join("\n"), "warning");
+					ui.notify(result.entry.ids.map((id) => `/reopen ${id}`).join("\n"), "warning");
 					return "The user denied this action. Do not retry it.";
 				}
 				record(result.status);

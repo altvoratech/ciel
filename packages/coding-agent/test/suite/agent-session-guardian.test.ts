@@ -151,7 +151,7 @@ it("advises slow Bash inspection and lets a request over 20 minutes finish", asy
 it("responds to a policy denial with only available readers and clears the advice on a new request", async () => {
 	const h = await createHarness({ initialActiveToolNames: ["read", "bash"] });
 	try {
-		await h.session.prompt("/ciel modo analise");
+		await h.session.prompt("/ask");
 		const hints: string[] = [];
 		const reply = (ctx: TranscriptContext) => {
 			hints.push(guidance(ctx));
@@ -240,7 +240,7 @@ it("reports allSettled failures before the next inference in Analysis, using the
 		},
 	});
 	try {
-		await h.session.prompt("/ciel modo analise");
+		await h.session.prompt("/ask");
 		let hint = "";
 		h.setResponses([
 			() =>

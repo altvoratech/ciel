@@ -14,30 +14,30 @@ import {
 } from "../conversation.ts";
 import { formatToolDuration, getTextOutput, toolActivity } from "../render-utils.ts";
 
-const labels = { pending: "Pendente", in_progress: "Em andamento", completed: "Concluída", blocked: "Bloqueada" };
+const labels = { pending: "Pending", in_progress: "In progress", completed: "Completed", blocked: "Blocked" };
 const states = { pending: "pending", in_progress: "running", completed: "success", blocked: "warning" } as const;
 
 function progress(tasks: Tasks): string {
 	const blocked = tasks.filter((task) => task.status === "blocked").length;
-	const count = blocked ? ` · ${blocked} ${blocked === 1 ? "bloqueada" : "bloqueadas"}` : "";
-	return `Tarefas ${tasks.filter((task) => task.status === "completed").length}/${tasks.length}${count}`;
+	const count = blocked ? ` · ${blocked} blocked` : "";
+	return `Tasks ${tasks.filter((task) => task.status === "completed").length}/${tasks.length}${count}`;
 }
 
-/** Tree rows shared by the transcript list, the `/tarefas` overlay and the persistent dock above the editor. */
+/** Tree rows shared by the transcript list, the `/tasks` overlay and the persistent dock above the editor. */
 function taskRows(tasks: Tasks, limit = tasks.length, start = 0, withLabels = false): TreeRow[] {
 	const visible = tasks.slice(start, start + limit);
 	const rows: TreeRow[] = [];
-	if (start > 0) rows.push({ text: `… ${start} antes` });
+	if (start > 0) rows.push({ text: `… ${start} earlier` });
 	for (const task of visible) {
 		const reason = task.blockReason !== task.content ? task.blockReason : undefined;
 		const needs = task.blockedBy?.map((id) => `#${id}`).join(", ");
-		const text = [withLabels && labels[task.status], task.content, reason, needs && `depende de ${needs}`]
+		const text = [withLabels && labels[task.status], task.content, reason, needs && `depends on ${needs}`]
 			.filter(Boolean)
 			.join(" · ");
 		rows.push({ status: states[task.status], text: task.id === undefined ? text : `#${task.id} ${text}` });
 	}
 	const remaining = tasks.length - start - visible.length;
-	if (remaining > 0) rows.push({ text: `… mais ${remaining}` });
+	if (remaining > 0) rows.push({ text: `… ${remaining} more` });
 	return rows;
 }
 
@@ -50,7 +50,7 @@ function taskTree(rows: TreeRow[], theme: Theme, compact: boolean): Tree {
 }
 
 export function formatTasks(tasks: Tasks): string {
-	if (!tasks.length) return "Nenhuma tarefa neste ramo.";
+	if (!tasks.length) return "No tasks on this branch.";
 	return [progress(tasks), ...new Tree(taskRows(tasks, tasks.length, 0, true)).render(Infinity)].join("\n");
 }
 
@@ -75,7 +75,7 @@ export function showTasks(ui: ExtensionUIContext, manager: ReadonlySessionManage
 				const elapsed =
 					updatedAt === undefined
 						? ""
-						: ` · atualizada há ${formatToolDuration(Math.max(0, Date.now() - updatedAt))}`;
+						: ` · updated ${formatToolDuration(Math.max(0, Date.now() - updatedAt))} ago`;
 				return [truncateToWidth(theme.fg("toolTitle", title + elapsed), width), ...tree.render(width)];
 			},
 		};
@@ -84,17 +84,17 @@ export function showTasks(ui: ExtensionUIContext, manager: ReadonlySessionManage
 
 function taskDetails(task: TaskSnapshot["tasks"][number], tasks: Tasks): string[] {
 	const lines = [`#${task.id} · ${labels[task.status]}`, task.content];
-	if (task.blockReason && task.blockReason !== task.content) lines.push(`Motivo: ${task.blockReason}`);
+	if (task.blockReason && task.blockReason !== task.content) lines.push(`Reason: ${task.blockReason}`);
 	for (const id of task.blockedBy ?? []) {
 		const dependency = tasks.find((other) => other.id === id);
-		lines.push(`Depende de #${id}${dependency ? ` · ${labels[dependency.status]} · ${dependency.content}` : ""}`);
+		lines.push(`Depends on #${id}${dependency ? ` · ${labels[dependency.status]} · ${dependency.content}` : ""}`);
 	}
-	if (task.attempts !== undefined) lines.push(`Tentativas: ${task.attempts}`);
+	if (task.attempts !== undefined) lines.push(`Attempts: ${task.attempts}`);
 	if (task.status !== "completed" || task.completedAt) {
 		const end = task.completedAt ? Date.parse(task.completedAt) : Date.now();
-		lines.push(`Desde a criação: ${formatToolDuration(Math.max(0, end - Date.parse(task.createdAt)))}`);
+		lines.push(`Time since creation: ${formatToolDuration(Math.max(0, end - Date.parse(task.createdAt)))}`);
 	}
-	lines.push(`Atualizada: ${task.updatedAt}`);
+	lines.push(`Updated: ${task.updatedAt}`);
 	return lines;
 }
 
@@ -107,7 +107,7 @@ function textResult(output: string, expanded: boolean, theme: Theme, context: To
 	return new Text(theme.fg(context.isError ? "error" : "toolOutput", preview), 0, 0);
 }
 
-/** The `/tarefas` overlay: the branch's tasks as the Tree used in the transcript, scrolled by page. */
+/** The `/tasks` overlay: the branch's tasks as the Tree used in the transcript, scrolled by page. */
 export function browseTasks(ui: ExtensionUIContext, manager: ReadonlySessionManager): Promise<void> {
 	const { tasks } = branchSnapshot(manager);
 	return ui.custom<void>((tui, theme, keys, done) => {
@@ -115,7 +115,7 @@ export function browseTasks(ui: ExtensionUIContext, manager: ReadonlySessionMana
 		let details = false;
 		let offset = 0;
 		let start = 0;
-		// The title, the blank line, the footer and the "antes"/"mais" rows stay outside the window.
+		// The title, the blank line, the footer and the "earlier"/"more" rows stay outside the window.
 		const pageSize = () => Math.max(1, tui.terminal.rows - 6);
 		return {
 			handleInput(data) {
@@ -164,11 +164,11 @@ export function browseTasks(ui: ExtensionUIContext, manager: ReadonlySessionMana
 						...taskTree(rows, theme, true).render(width),
 					];
 				} else body = [theme.fg("dim", formatTasks(tasks))];
-				const scroll = tasks.length ? `${keyText("tui.select.up")}/${keyText("tui.select.down")} navegar · ` : "";
-				const action = tasks.length && !details ? `${keyText("tui.select.confirm")} detalhes · ` : "";
+				const scroll = tasks.length ? `${keyText("tui.select.up")}/${keyText("tui.select.down")} navigate · ` : "";
+				const action = tasks.length && !details ? `${keyText("tui.select.confirm")} details · ` : "";
 				const lines = [
 					...body,
-					theme.fg("dim", `${scroll}${action}${keyText("tui.select.cancel")} ${details ? "voltar" : "fechar"}`),
+					theme.fg("dim", `${scroll}${action}${keyText("tui.select.cancel")} ${details ? "back" : "close"}`),
 				];
 				return lines.map((line) => truncateToWidth(line, width));
 			},
@@ -273,15 +273,13 @@ function cancelledRows(args: unknown): TreeRow[] {
 	if (!Array.isArray(ids)) return [];
 	return ids
 		.filter((id) => typeof id === "number")
-		.map((id) => ({ status: "cancelled" as const, text: `#${id} cancelada` }));
+		.map((id) => ({ status: "cancelled" as const, text: `#${id} cancelled` }));
 }
 
 export const taskRenderers = {
 	renderCall(args: unknown, theme, context) {
 		return new Text(
-			toolActivity(context, theme) +
-				theme.fg("toolTitle", theme.bold("Tarefas")) +
-				theme.fg("muted", taskCall(args)),
+			toolActivity(context, theme) + theme.fg("toolTitle", theme.bold("Tasks")) + theme.fg("muted", taskCall(args)),
 			0,
 			0,
 		);
@@ -292,7 +290,7 @@ export const taskRenderers = {
 		if (options.expanded && tasks.length) return taskTree(taskRows(tasks), theme, false);
 		// The panel above the editor already lists the open tasks: show only what this call did.
 		const action = field(context.args, "action");
-		if (action === "clear") return new Text(theme.fg("dim", "Lista limpa."), 0, 0);
+		if (action === "clear") return new Text(theme.fg("dim", "List cleared."), 0, 0);
 		if (action === "add" || action === "update") {
 			const id = action === "add" ? tasks.at(-1)?.id : field(context.args, "id");
 			return taskTree(taskRows(tasks.filter((task) => task.id === id)), theme, true);

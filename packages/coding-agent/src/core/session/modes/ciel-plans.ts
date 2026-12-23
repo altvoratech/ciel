@@ -300,7 +300,7 @@ export function listPlans(cwd: string = process.cwd(), agentDir: string = getAge
 export function readPlanFile(path: string): string {
 	const stat = statSync(path);
 	if (!stat.isFile()) {
-		throw new Error(`O caminho não é um arquivo de plano: ${path}`);
+		throw new Error(`Not a plan file: ${path}`);
 	}
 	return readFileSync(path, "utf-8");
 }
@@ -333,12 +333,12 @@ export function resolveSavedPlan(
 
 export function formatPlansList(plans: readonly SavedPlan[]): string {
 	if (plans.length === 0) {
-		return "Nenhum plano salvo. Use /plano salvar para guardar o plano atual.";
+		return "No saved plans. Use /plans save to save the current plan.";
 	}
 	return plans
 		.map(
 			(plan, index) =>
-				`${index + 1}. ${plan.title} · ${plan.scope === "project" ? "projeto" : "pessoal"} · ${plan.path}`,
+				`${index + 1}. ${plan.title} · ${plan.scope === "project" ? "project" : "personal"} · ${plan.path}`,
 		)
 		.join("\n");
 }

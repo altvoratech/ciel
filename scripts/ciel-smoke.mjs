@@ -147,12 +147,12 @@ async function policyRPC(resume) {
 	try {
 		if (!resume) {
 			const calls = requests.length;
-			send({ type: "prompt", message: "/ciel modo analise", id: "analysis" });
+			send({ type: "prompt", message: "/ask", id: "analysis" });
 			assert.equal((await next("analysis")).data.disposition, "handled");
 			bash("readonly");
 			assert.match((await next("readonly")).error, /Read-only/);
 			assert.ok(!existsSync(join(cwd, "generated")));
-			send({ type: "prompt", message: "/ciel modo build", id: "build" });
+			send({ type: "prompt", message: "/build", id: "build" });
 			assert.equal((await next("build")).data.disposition, "handled");
 			assert.equal(requests.length, calls);
 			bash("first");
@@ -167,7 +167,7 @@ async function policyRPC(resume) {
 			answer(dialog.id, "refuse");
 			answer(dialog.id, "approve");
 			const note = await next("notify");
-			assert.match(note.message, /^\/ciel reabrir [a-f0-9]{20}$/);
+			assert.match(note.message, /^\/reopen [a-f0-9]{20}$/);
 			assert.match((await next("first")).error, /user denied/);
  send({type:"get_state",id:"applied"});
  const applied=(await next("applied")).data;
@@ -288,8 +288,8 @@ try {
 	assert.match(messageText(requests.at(-1).messages.at(-1)), /requires interactive approval/);
 	assert.ok(!existsSync(join(cwd, "generated")));
 	const beforeMode = requests.length;
-	assert.equal(await run([...args, "--continue", "/ciel modo plan"]), "Modo Ciel: Planejamento");
-	assert.equal(await run([...args, "--continue", "/ciel modo status"]), "Modo Ciel: Planejamento");
+	assert.equal(await run([...args, "--continue", "/plan"]), "Mode: plan");
+	assert.equal(await run([...args, "--continue", "/mode"]), "Mode: plan");
 	assert.equal(requests.length, beforeMode);
 	assert.equal(await run([...args, "--continue", "Generate manually"]), "smoke-ok");
 	assert.deepEqual(requests[beforeMode].tools.map(tool => tool.function.name), ["read"]);
@@ -298,17 +298,17 @@ try {
 	console.log("Ciel: print resumed Plan and blocked an undeclared write.");
 	assert.equal(await run([...args, "--continue", "Plan the test"]), plan);
 	const afterPlan = requests.length;
-	assert.match(await run([...args, "--continue", "/planos"]), /Plano de teste · pessoal/);
+	assert.match(await run([...args, "--continue", "/plans"]), /Plano de teste · personal/);
 	assert.equal(requests.length, afterPlan);
 	assert.ok(!existsSync(join(cwd, "plan")));
 	console.log("Ciel: Plan autosave preserved stdout and reopened the personal library in another process.");
 	const beforeModes = requests.length;
-	assert.equal(await run([...args, "--no-session", "/analise"]), "Modo Ciel: Análise");
-	assert.equal(await run([...args, "--no-session", "/plan"]), "Modo Ciel: Planejamento");
-	assert.equal(await run([...args, "--no-session", "/build"]), "Modo Ciel: Implementação");
-	assert.equal(await run([...args, "--continue", "/tarefas"]), "Nenhuma tarefa neste ramo.");
+	assert.equal(await run([...args, "--no-session", "/ask"]), "Mode: ask");
+	assert.equal(await run([...args, "--no-session", "/plan"]), "Mode: plan");
+	assert.equal(await run([...args, "--no-session", "/build"]), "Mode: build");
+	assert.equal(await run([...args, "--continue", "/tasks"]), "No tasks on this branch.");
 	assert.equal(requests.length, beforeModes);
-	console.log("Ciel: direct /analise, /plan and /build print the target mode and /tarefas lists the branch tasks.");
+	console.log("Ciel: direct /ask, /plan and /build print the target mode and /tasks lists the branch tasks.");
 	const bashArgs = ["--model", "fixture/local", "--tools", "read,bash", "--no-extensions", "--no-session", "-p"];
 	assert.equal(
 		await run([...bashArgs, "Write to env"], { overrides: { PATH: process.env.PATH, CIEL_PROTECTED_PATHS: "1" } }),
@@ -330,13 +330,13 @@ try {
 	assert.equal(state.success, true);
 	assert.equal(state.data.model.provider, "fixture");
 	assert.equal(state.data.sessionFile, join(profile, "sessions", sessions[0]));
-	const inventory = ["--no-session", "--model", "fixture/local", "/ciel mudancas"];
+	const inventory = ["--no-session", "--model", "fixture/local", "/changes"];
 	const changes = () => run(["--no-extensions", "-p", ...inventory], { overrides: { PATH: process.env.PATH } });
 	if (env.CIEL_EXECUTOR === "rust") {
 		const calls = requests.length;
 		assert.match(await changes(), /Resumo Git.*Não rastreados.*sample.txt/s);
 		assert.equal(requests.length, calls);
-		console.log("Ciel: /ciel mudancas listed the untracked file without model calls.");
+		console.log("Ciel: /changes listed the untracked file without model calls.");
 	}
 	if (goCli) {
 		const goEnv = { ...env, PATH: dirname(process.execPath) };
@@ -360,8 +360,8 @@ try {
 		assert.equal(memory.sessionFile, undefined);
 		assert.equal(memory.messageCount, 0);
 		assert.equal(requests.length, calls);
-		assert.equal(await query("prompt", "--continue", "/plano"), plan);
-		assert.equal(await query("prompt", "--continue", "/ciel modo status", "/ciel modo build"), "Modo Ciel: Planejamento\nModo Ciel: Implementação");
+		assert.equal(await query("prompt", "--continue", "/plans open"), plan);
+		assert.equal(await query("prompt", "--continue", "/mode", "/build"), "Mode: plan\nMode: build");
 		assert.equal(requests.length, calls);
 		console.log("Ciel Go: RPC state and resume matched the TypeScript runtime without model calls.");
 		const saved = readFileSync(resumed.sessionFile, "utf8");

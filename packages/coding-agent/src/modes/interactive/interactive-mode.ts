@@ -127,7 +127,6 @@ import {
 import { type AgentSessionRuntime, SessionImportFileNotFoundError } from "../../core/session/agent-session-runtime.ts";
 import type { AgentSessionRuntimeDiagnostic } from "../../core/session/agent-session-services.ts";
 import { createCompactionSummaryMessage, createCustomMessage } from "../../core/session/messages.ts";
-import { modeCommands } from "../../core/session/modes/ciel-mode.ts";
 import {
 	exportPlan,
 	listPlans,
@@ -153,7 +152,7 @@ import { configureHttpDispatcher, formatHttpIdleTimeoutMs } from "../../core/set
 import type { FullscreenExitOutput, TuiMode } from "../../core/settings/settings-manager.ts";
 import { FooterDataProvider, type ReadonlyFooterDataProvider } from "../../core/terminal/footer-data-provider.ts";
 import { type AppKeybinding, KeybindingsManager } from "../../core/terminal/keybindings.ts";
-import { BUILTIN_SLASH_COMMANDS } from "../../core/terminal/slash-commands.ts";
+import { BUILTIN_SLASH_COMMANDS, sessionCommandNames } from "../../core/terminal/slash-commands.ts";
 import { withBuiltInRenderers } from "../../core/tools/renderers/index.ts";
 import type { TruncationResult } from "../../core/tools/truncate.ts";
 import { addMcpServerConfig } from "../../extensions/mcp/config.ts";
@@ -457,9 +456,6 @@ type LoginProviderCompletionOption = {
 const RADIUS_LOGIN_INTRO = "Radius is a service crafted for Pi by the builders of Pi, Earendil Works";
 // The Pi to Radius intro (easter-egg-radius.ts) is off: it plays neither on startup nor through /radius.
 const RADIUS_INTRO_ENABLED = false;
-
-const CIEL_ARGUMENTS = ["modo", "instrucoes", "mudancas", "trace", "reabrir", "permissoes", "revogar"];
-const CIEL_MODE_ARGUMENTS = ["analise", "plan", "build", "status"];
 
 const AUTH_TYPE_ORDER = { oauth: 0, api_key: 1 } satisfies Record<AuthSelectorProvider["authType"], number>;
 
@@ -916,11 +912,23 @@ export class InteractiveMode {
 
 	private createBaseAutocompleteProvider(): AutocompleteProvider {
 		// Define commands for autocomplete
-		const slashCommands: SlashCommand[] = BUILTIN_SLASH_COMMANDS.map((command) => ({
-			name: command.name,
-			description: command.description,
-			...(command.argumentHint && { argumentHint: command.argumentHint }),
-		}));
+		const slashCommands: SlashCommand[] = BUILTIN_SLASH_COMMANDS.map((command) => {
+			const choices = command.argumentChoices;
+			return {
+				name: command.name,
+				description: command.description,
+				...(command.argumentHint && { argumentHint: command.argumentHint }),
+				...(choices && {
+					getArgumentCompletions: (prefix: string) =>
+						createFuzzyAutocompleteItems(
+							choices,
+							prefix,
+							(value) => value,
+							(value) => ({ value, label: value }),
+						),
+				}),
+			};
+		});
 
 		const modelCommand = slashCommands.find((command) => command.name === "model");
 		if (modelCommand) {
@@ -955,28 +963,6 @@ export class InteractiveMode {
 						value: level,
 						label: level,
 					}),
-				);
-			};
-		}
-
-		const cielCommand = slashCommands.find((command) => command.name === "ciel");
-		if (cielCommand) {
-			// The prefix is the whole argument text, so each value repeats what is already typed.
-			cielCommand.getArgumentCompletions = (prefix: string): AutocompleteItem[] | null => {
-				const modeArgument = /^modo\s+(\S*)$/i.exec(prefix);
-				if (modeArgument) {
-					return createFuzzyAutocompleteItems(
-						CIEL_MODE_ARGUMENTS,
-						modeArgument[1],
-						(value) => value,
-						(value) => ({ value: `modo ${value}`, label: value }),
-					);
-				}
-				return createFuzzyAutocompleteItems(
-					CIEL_ARGUMENTS,
-					prefix,
-					(value) => value,
-					(value) => ({ value, label: value }),
 				);
 			};
 		}
@@ -3105,11 +3091,12 @@ export class InteractiveMode {
 		message: string,
 		opts?: ExtensionUIDialogOptions,
 	): Promise<boolean> {
-		const result = await this.showExtensionSelector(`${title}\n${message}`, ["Sim", "Não"], {
+		const yes = "Yes";
+		const result = await this.showExtensionSelector(`${title}\n${message}`, [yes, "No"], {
 			...opts,
 			blockedKind: opts?.blockedKind ?? "permission",
 		});
-		return result === "Sim";
+		return result === yes;
 	}
 
 	private async promptForMissingSessionCwd(
@@ -3606,14 +3593,13 @@ export class InteractiveMode {
 				this.editor.setText("");
 				return;
 			}
-			if (text === "/plano" || text.startsWith("/plano ")) {
+			if (/^\/plans(?:\s|$)/.test(text)) {
 				this.editor.setText("");
-				await this.handlePlanCommand(text);
-				return;
-			}
-			if (text === "/planos") {
-				this.editor.setText("");
-				await this.showPlanSelector();
+				try {
+					await this.handlePlanCommand(text);
+				} catch (error) {
+					this.showError(error instanceof Error ? error.message : String(error));
+				}
 				return;
 			}
 			if (text === "/name" || text.startsWith("/name ")) {
@@ -5352,9 +5338,9 @@ export class InteractiveMode {
 
 		const extensionRunner = this.session.extensionRunner;
 
-		const spaceIndex = text.indexOf(" ");
+		const spaceIndex = text.search(/\s/);
 		const commandName = spaceIndex === -1 ? text.slice(1) : text.slice(1, spaceIndex);
-		return modeCommands.has(commandName) || commandName === "ciel" || !!extensionRunner.getCommand(commandName);
+		return sessionCommandNames.has(commandName) || !!extensionRunner.getCommand(commandName);
 	}
 
 	private async flushCompactionQueue(options?: { willRetry?: boolean }): Promise<void> {
@@ -7311,7 +7297,7 @@ export class InteractiveMode {
 		this.chatContainer.addChild(
 			new ThemedText(
 				() =>
-					`${theme.fg("accent", ">_")} ${theme.bold(theme.fg("text", APP_TITLE))}  ${theme.fg("dim", "PLANEJAMENTO")}${title ? theme.fg("muted", ` · ${title}`) : ""}`,
+					`${theme.fg("accent", ">_")} ${theme.bold(theme.fg("text", APP_TITLE))}  ${theme.fg("dim", "PLAN")}${title ? theme.fg("muted", ` · ${title}`) : ""}`,
 				1,
 				0,
 			),
@@ -7327,14 +7313,14 @@ export class InteractiveMode {
 	private async showPlanSelector(): Promise<void> {
 		const plans = listPlans(this.sessionManager.getCwd(), this.runtimeHost.services.agentDir);
 		if (plans.length === 0) {
-			this.showStatus("Nenhum plano salvo. Use /plano salvar para guardar o plano atual.");
+			this.showStatus("No saved plans. Use /plans save to save the current plan.");
 			return;
 		}
 		const labels = plans.map(
 			(plan, index) =>
-				`${index + 1}. ${plan.title} · ${plan.scope === "project" ? "projeto" : "pessoal"} · ${new Date(plan.updatedAt).toLocaleDateString("pt-BR")}`,
+				`${index + 1}. ${plan.title} · ${plan.scope === "project" ? "project" : "personal"} · ${new Date(plan.updatedAt).toLocaleDateString()}`,
 		);
-		const selected = await this.showExtensionSelector("Planos salvos\nEscolha um plano para abrir", labels);
+		const selected = await this.showExtensionSelector("Saved plans\nSelect a plan to open", labels);
 		const index = selected ? labels.indexOf(selected) : -1;
 		const plan = index >= 0 ? plans[index] : undefined;
 		if (!plan) return;
@@ -7342,31 +7328,35 @@ export class InteractiveMode {
 			const text = readPlanFile(plan.path);
 			this.setLoadedPlan(plan.path, text, plan.title);
 			this.showPlanDocument(text, plan.title);
-			this.showStatus(`Plano aberto: ${plan.path} · use /plano executar para implementar.`);
+			this.showStatus(`Plan opened: ${plan.path} · use /plans execute to implement it.`);
 		} catch (error) {
-			this.showError(`Falha ao abrir o plano: ${error instanceof Error ? error.message : String(error)}`);
+			this.showError(`Failed to open plan: ${error instanceof Error ? error.message : String(error)}`);
 		}
 	}
 
 	private async handlePlanCommand(text: string): Promise<void> {
-		const match = text.match(/^\/plano(?:\s+(\S+))?(?:\s+([\s\S]*))?$/);
-		const action = (match?.[1] ?? "abrir").toLowerCase();
+		const match = text.match(/^\/plans(?:\s+(\S+))?(?:\s+([\s\S]*))?$/);
+		const action = match?.[1]?.toLowerCase();
+		if (!action) {
+			await this.showPlanSelector();
+			return;
+		}
 		const argument = match?.[2]?.trim() ?? "";
 		const cwd = this.sessionManager.getCwd();
 		const agentDir = this.runtimeHost.services.agentDir;
-		if (action === "abrir" || action === "mostrar") {
+		if (action === "open") {
 			if (argument) {
 				try {
 					const found = resolveSavedPlan(argument, cwd, agentDir);
 					if (!found) {
-						this.showError(`Plano não encontrado: ${argument}`);
+						this.showError(`Plan not found: ${argument}`);
 						return;
 					}
 					this.setLoadedPlan(found.path, found.text, found.title);
 					this.showPlanDocument(found.text, found.title);
-					this.showStatus(`Plano aberto: ${found.path} · use /plano executar para implementar.`);
+					this.showStatus(`Plan opened: ${found.path} · use /plans execute to implement it.`);
 				} catch (error) {
-					this.showError(`Falha ao abrir o plano: ${error instanceof Error ? error.message : String(error)}`);
+					this.showError(`Failed to open plan: ${error instanceof Error ? error.message : String(error)}`);
 				}
 				return;
 			}
@@ -7380,35 +7370,40 @@ export class InteractiveMode {
 			await this.showPlanSelector();
 			return;
 		}
-		if (action === "salvar" || action === "exportar") {
+		if (action === "save" || action === "export") {
 			const planText = this.getActiveLoadedPlan()?.text ?? this.session.getCurrentPlanText();
 			if (!planText) {
-				this.showError("Nenhum plano atual para salvar. Gere um plano em Planejamento primeiro.");
+				this.showError("No current plan. Use /plan to create one first.");
 				return;
 			}
 			try {
 				const saved =
-					action === "salvar"
+					action === "save"
 						? savePlan(planText, { cwd, agentDir, name: argument || undefined })
 						: exportPlan(planText, { cwd, name: argument || undefined });
 				this.setLoadedPlan(saved.path, planText, saved.title);
-				this.showStatus(
-					action === "salvar" ? `Plano salvo em: ${saved.path}` : `Plano exportado para: ${saved.path}`,
-				);
+				this.showStatus(action === "save" ? `Plan saved to: ${saved.path}` : `Plan exported to: ${saved.path}`);
 			} catch (error) {
-				this.showError(`Falha ao salvar o plano: ${error instanceof Error ? error.message : String(error)}`);
+				this.showError(`Failed to save plan: ${error instanceof Error ? error.message : String(error)}`);
 			}
 			return;
 		}
-		if (action === "revisar") {
+		if (action === "revise") {
+			if (!this.session.isIdle) throw new Error("Wait until the session is idle before revising the plan.");
 			const activePlan = this.getActiveLoadedPlan();
 			const planText = activePlan?.text ?? this.session.getCurrentPlanText();
 			if (!planText) {
-				this.showError("Nenhum plano para revisar.");
+				this.showError("No plan to revise.");
 				return;
 			}
 			const source = activePlan ? `o plano salvo em ${activePlan.path}` : "o plano acima na conversa";
-			if (this.session.cielMode !== "plan") await this.session.prompt("/ciel modo plan");
+			if (this.session.cielMode !== "plan") {
+				this.session.requestCielMode("plan");
+				if (this.session.pendingCielMode) {
+					this.showWarning("Plan mode is pending. Run /plans revise again after the switch.");
+					return;
+				}
+			}
 			if (activePlan) this.setLoadedPlan(activePlan.path, activePlan.text, activePlan.title);
 			const request = argument
 				? `Revise ${source}: ${argument}. Mantenha o formato de plano e apresente o plano revisado.`
@@ -7420,41 +7415,37 @@ export class InteractiveMode {
 			await this.session.prompt(text);
 			return;
 		}
-		if (action === "executar") {
+		if (action === "execute") {
 			// Steps proposed in Planning run as they are; otherwise a saved plan is named by its path.
 			let path: string | undefined;
 			try {
 				path = argument ? resolveSavedPlan(argument, cwd, agentDir)?.path : this.getActiveLoadedPlan()?.path;
 			} catch (error) {
-				this.showError(`Falha ao abrir o plano: ${error instanceof Error ? error.message : String(error)}`);
+				this.showError(`Failed to open plan: ${error instanceof Error ? error.message : String(error)}`);
 				return;
 			}
 			if (argument && !path) {
-				this.showError(`Plano não encontrado: ${argument}`);
+				this.showError(`Plan not found: ${argument}`);
 				return;
 			}
 			const planText = !path && !this.session.pendingPlanSteps.length && this.session.getCurrentPlanText();
 			if (!path && !planText && !this.session.pendingPlanSteps.length) {
-				this.showError("Nenhum plano para executar. Use /planos para escolher um plano salvo.");
+				this.showError("No plan to execute. Use /plans to select a saved plan.");
 				return;
 			}
 			const confirmed = await this.showExtensionConfirm(
-				"Executar plano",
-				`Iniciar a implementação em modo Implementação?${path ? `\n${path}` : ""}`,
+				"Execute plan",
+				`Start implementation in build mode?${path ? `\n${path}` : ""}`,
 			);
 			if (!confirmed) {
-				this.showStatus("Execução do plano cancelada.");
+				this.showStatus("Plan execution cancelled.");
 				return;
 			}
-			try {
-				if (planText) path = savePlan(planText, { cwd, agentDir }).path;
-				await this.session.prompt(path ? `/plano executar ${path}` : "/plano executar");
-			} catch (error) {
-				this.showError(error instanceof Error ? error.message : String(error));
-			}
+			if (planText) path = savePlan(planText, { cwd, agentDir }).path;
+			await this.session.prompt(path ? `/plans execute ${path}` : "/plans execute");
 			return;
 		}
-		this.showWarning(`Uso: /plano [abrir|salvar|exportar|status|revisar|executar] [nome ou instrução] · /planos`);
+		this.showWarning(`Usage: /plans [open|save|export|status|revise|execute] [name or instructions]`);
 	}
 
 	private handleNameCommand(text: string): void {

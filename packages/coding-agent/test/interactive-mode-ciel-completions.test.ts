@@ -1,4 +1,3 @@
-// The /ciel argument completions repeat the typed argument text, because the editor replaces the whole prefix.
 import type { AutocompleteProvider } from "@earendil-works/pi-tui";
 import { describe, expect, test } from "vitest";
 import { InteractiveMode } from "../src/modes/interactive/interactive-mode.ts";
@@ -25,25 +24,39 @@ async function suggest(text: string) {
 	return result && { prefix: result.prefix, values: result.items.map((item: { value: string }) => item.value) };
 }
 
-describe("/ciel argument completions", () => {
-	test("offers the subcommands first", async () => {
-		expect(await suggest("/ciel ")).toEqual({
-			prefix: "",
-			values: ["modo", "instrucoes", "mudancas", "trace", "reabrir", "permissoes", "revogar"],
-		});
-		expect(await suggest("/ciel mo")).toEqual({ prefix: "mo", values: ["modo", "permissoes"] });
-	});
-
-	test("offers the modes after modo, keeping the typed subcommand in the value", async () => {
-		expect(await suggest("/ciel modo ")).toEqual({
-			prefix: "modo ",
-			values: ["modo analise", "modo plan", "modo build", "modo status"],
-		});
-		expect(await suggest("/ciel modo pl")).toEqual({ prefix: "modo pl", values: ["modo plan"] });
-	});
-
-	test("lists the direct mode commands", async () => {
+describe("direct session commands", () => {
+	test("lists actions without a command prefix or aliases", async () => {
 		const result = await suggest("/");
-		expect(result?.values).toEqual(expect.arrayContaining(["analise", "plan", "build"]));
+		expect(result?.values).toEqual(
+			expect.arrayContaining([
+				"ask",
+				"plan",
+				"build",
+				"mode",
+				"tasks",
+				"plans",
+				"tools",
+				"instructions",
+				"changes",
+				"permissions",
+				"revoke",
+				"reopen",
+				"trace",
+			]),
+		);
+		for (const name of ["ciel", "analise", "tarefas", "plano", "planos"]) expect(result?.values).not.toContain(name);
+	});
+
+	test("completes instruction settings", async () => {
+		expect(await suggest("/instructions ")).toEqual({ prefix: "", values: ["on", "off", "status"] });
+		expect(await suggest("/instructions st")).toEqual({ prefix: "st", values: ["status"] });
+	});
+
+	test("keeps plan management separate from switching modes", async () => {
+		expect(await suggest("/plans ")).toEqual({
+			prefix: "",
+			values: ["open", "save", "export", "status", "revise", "execute"],
+		});
+		expect(await suggest("/plans exe")).toEqual({ prefix: "exe", values: ["execute"] });
 	});
 });

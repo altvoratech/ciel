@@ -91,7 +91,7 @@ describe("Ciel modes", () => {
 		]);
 
 		await tools();
-		await h.session.prompt("/ciel modo analise");
+		await h.session.prompt("/ask");
 		const { tools: declared } = await invoke("read", { path: "missing" });
 		expect(declared).toContain("ciel_consulta");
 		expect(declared).not.toContain("codemode");
@@ -110,22 +110,24 @@ describe("Ciel modes", () => {
 		expect(h.session.getActiveToolNames()).toContain("codemode");
 	});
 
-	it("accepts the interface labels as mode names", async () => {
+	it("queries the mode without changing it, and rejects arguments to the status command", async () => {
 		h = await createHarness();
-		await h.session.prompt("/ciel modo planejamento");
-		expect(h.session.cielMode).toBe("plan");
-		await h.session.prompt("/ciel modo Implementação");
-		expect(h.session.cielMode).toBe("build");
-		await h.session.prompt("/ciel modo analise");
+		await h.session.prompt("/ask");
+		const before = h.sessionManager.getLeafId();
+		await h.session.prompt("/mode");
+		expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("Mode: ask");
+		await expect(h.session.prompt("/mode build")).rejects.toThrow("Usage: /mode");
+		await expect(h.session.prompt("/ask now")).rejects.toThrow("Usage: /ask");
+		await expect(h.session.prompt("/instructions invalid")).rejects.toThrow("Usage: /instructions");
 		expect(h.session.cielMode).toBe("ask");
-		await expect(h.session.prompt("/ciel modo escrever")).rejects.toThrow("Uso: /ciel modo");
+		expect(h.sessionManager.getLeafId()).toBe(before);
 	});
 
 	it("sends mode changes as system updates before the next user message", async () => {
 		h = await createHarness();
 		const requests: TranscriptContext[] = [];
 		for (const mode of ["ask", "plan", "build"]) {
-			await h.session.prompt(`/ciel modo ${mode}`);
+			await h.session.prompt(`/${mode}`);
 			h.setResponses([
 				(ctx: TranscriptContext) => {
 					requests.push(ctx);
@@ -135,11 +137,11 @@ describe("Ciel modes", () => {
 			await h.session.prompt("continua");
 		}
 		expect(requests).toHaveLength(3);
-		for (const [index, label] of ["Análise (ask)", "Planejamento (plan)", "Implementação (build)"].entries()) {
+		for (const [index, label] of ["ask", "plan", "build"].entries()) {
 			const { messages } = requests[index]!;
 			expect(messages.at(-2)).toMatchObject({
 				role: "system",
-				sections: { "ciel-mode": expect.stringContaining(label) },
+				sections: { "ciel-mode": expect.stringContaining(`Current Ciel mode: ${label}.`) },
 			});
 			expect(messages.at(-1)?.role).toBe("user");
 			expect(messages.filter((message) => message.role === "user").map(getMessageText)).toEqual(
@@ -188,7 +190,7 @@ describe("Ciel modes", () => {
 			.mockResolvedValueOnce(undefined);
 		const input = vi.fn().mockResolvedValueOnce("C").mockResolvedValueOnce("Permitir");
 		await h.session.bindExtensions({ mode: "rpc", uiContext: createTestUiContext({ select, input }) });
-		await h.session.prompt("/ciel modo plan");
+		await h.session.prompt("/plan");
 		const args = { question: "Qual caminho?", options: [{ label: "A" }, { label: "B" }] };
 		const first = await invoke("ask_question", args);
 		expect(first.tools).toContain("ask_question");
@@ -272,7 +274,7 @@ describe("Ciel modes", () => {
 		const setWidget = vi.fn();
 		const ui = createTestUiContext({ setWidget });
 		await h.session.bindExtensions({ mode: "tui", uiContext: ui });
-		await h.session.prompt("/ciel modo análise");
+		await h.session.prompt("/ask");
 		const tasks = [
 			{ content: "Ler", status: "completed" },
 			{ content: "Comparar", status: "in_progress" },
@@ -293,11 +295,11 @@ describe("Ciel modes", () => {
 				.map((line) => stripTerminalSequences(line).trimEnd());
 		};
 		const live = widgetLines();
-		expect(live).toEqual(["Tarefas 1/2", "└─ ◉ #2 Comparar"]);
-		// /tarefas opens an overlay in the terminal and publishes text everywhere else.
+		expect(live).toEqual(["Tasks 1/2", "└─ ◉ #2 Comparar"]);
+		// /tasks opens an overlay in the terminal and publishes text everywhere else.
 		const taskText = async () => {
 			await h.session.bindExtensions({ mode: "rpc", uiContext: createTestUiContext() });
-			await h.session.prompt("/tarefas");
+			await h.session.prompt("/tasks");
 			const text = h.eventsOfType("ciel_status").at(-1)?.text;
 			await h.session.bindExtensions({ mode: "tui", uiContext: ui });
 			return text;
@@ -308,7 +310,7 @@ describe("Ciel modes", () => {
 		await invoke("tasklist", { revision: 1, tasks: [], cancel: [2] });
 		expect(reminder()).toBeFalsy();
 		expect(setWidget).toHaveBeenLastCalledWith("ciel-tarefas", undefined);
-		expect(await taskText()).toContain("Nenhuma tarefa");
+		expect(await taskText()).toContain("No tasks");
 		await h.session.navigateTree(branch);
 		expect(widgetLines()).toEqual(live);
 		await invoke("tasklist", { tasks: [{ content: " ", status: "pending" }] });
@@ -318,7 +320,7 @@ describe("Ciel modes", () => {
 		h = await createHarness({ sessionManager: SessionManager.open(manager.getSessionFile()!) });
 		await h.session.bindExtensions({ mode: "tui", uiContext: ui });
 		expect(widgetLines()).toEqual(live);
-		expect(await taskText()).toContain("Concluída · Ler");
+		expect(await taskText()).toContain("Completed · Ler");
 		expect((await invoke("tasklist", {})).result.details).toEqual(first.result.details);
 		expect(reminder()).toContain("#2 in_progress");
 		const done = identified.map((task) => ({ ...task, status: "completed" }));
@@ -378,7 +380,7 @@ describe("Ciel modes", () => {
 		);
 	});
 
-	it.each(["análise", "plan"])(
+	it.each(["ask", "plan"])(
 		"restricts declarations, direct calls and Bash in %s before hooks or review",
 		async (mode) => {
 			const select = vi.fn();
@@ -392,11 +394,8 @@ describe("Ciel modes", () => {
 				],
 			});
 			await h.session.bindExtensions({ mode: "tui", uiContext: createTestUiContext({ select, setStatus }) });
-			await h.session.prompt(`/ciel modo ${mode}`);
-			expect(setStatus).toHaveBeenLastCalledWith(
-				"ciel-modo",
-				mode === "plan" ? "modo: Planejamento" : "modo: Análise",
-			);
+			await h.session.prompt(`/${mode}`);
+			expect(setStatus).toHaveBeenLastCalledWith("ciel-modo", `mode: ${mode}`);
 			expect(h.session.messages).toEqual([]);
 			const path = join(h.tempDir, "file");
 			const { tools, result } = await invoke("write", { path, content: "no" });
@@ -415,7 +414,7 @@ describe("Ciel modes", () => {
 			expect(getMessageText(result)).toContain("Read-only");
 			expect(h.session.systemPrompt).toContain(mode === "plan" ? "actionable plan" : "Read-only analysis");
 			await expect(h.session.executeBash("echo no")).rejects.toThrow(/Read-only/);
-			await expect(h.session.prompt("/ciel mudancas")).rejects.toThrow(/Implementação/);
+			await expect(h.session.prompt("/changes")).rejects.toThrow(/build mode/);
 			expect(hook).not.toHaveBeenCalled();
 			expect(select).not.toHaveBeenCalled();
 			expect(existsSync(path)).toBe(false);
@@ -425,7 +424,7 @@ describe("Ciel modes", () => {
 					data: expect.objectContaining({ rules: [expect.objectContaining({ rule: "modo" })] }),
 				}),
 			);
-			await h.session.prompt("/ciel modo build");
+			await h.session.prompt("/build");
 			const build = await invoke("write", { path, content: "yes" });
 			expect(build.tools).toEqual([
 				"read",
@@ -442,18 +441,18 @@ describe("Ciel modes", () => {
 			expect(restored?.tools).toContain("- write:");
 			expect(restored?.ciel).toContain("Approval covers one call unless the user explicitly grants");
 			expect(restored?.ciel).toContain("a directory and its subdirectories on this branch");
-			expect(restored?.["ciel-mode"]).toContain("Implementação (build)");
+			expect(restored?.["ciel-mode"]).toContain("Current Ciel mode: build.");
 			expect(restored?.["ciel-mode"]).not.toContain("Do not run shell commands");
 			expect(build.result.isError).toBe(false);
 			expect(existsSync(path)).toBe(true);
 		},
 	);
 
-	it.each(["análise", "plan", "build"])("queries the native map on demand in %s", async (mode) => {
+	it.each(["ask", "plan", "build"])("queries the native map on demand in %s", async (mode) => {
 		h = await createHarness({ prepareProject: (cwd) => writeFileSync(join(cwd, "package.json"), "{}") });
 		writeFileSync(join(h.tempDir, "main.ts"), `import "./lib.js"`);
 		writeFileSync(join(h.tempDir, "lib.ts"), `export const Answer = 42`);
-		await h.session.prompt(`/ciel modo ${mode}`);
+		await h.session.prompt(`/${mode}`);
 		expect(existsSync(join(home, "profile", "projects"))).toBe(false);
 		const { tools, result } = await invoke("ciel_map", {
 			i: "Verificando consumidores",
@@ -495,7 +494,7 @@ describe("Ciel modes", () => {
 					}),
 			],
 		});
-		await h.session.prompt("/ciel modo plan");
+		await h.session.prompt("/plan");
 		const { tools, result } = await invoke("ciel_map", {});
 		expect(tools).not.toContain("ciel_map");
 		expect(result.isError).toBe(true);
@@ -507,14 +506,14 @@ describe("Ciel modes", () => {
 		const models = [{ id: "gateway/gpt-6" }, { id: "claude-sonnet" }, { id: "other" }];
 		h = await createHarness({ sessionManager: manager, models });
 		const root = manager.appendCustomEntry("anchor");
-		await h.session.prompt("/ciel modo analise");
-		await h.session.prompt("/ciel instrucoes off");
+		await h.session.prompt("/ask");
+		await h.session.prompt("/instructions off");
 		expect(existsSync(manager.getSessionFile()!)).toBe(true);
 		const anchor = manager.getLeafId()!;
 		await h.session.navigateTree(root);
 		expect(h.session.getCallableToolNames()).toContain("write");
 		expect(h.session.systemPrompt).toContain("Verify after the last edit");
-		await h.session.prompt("/ciel modo plan");
+		await h.session.prompt("/plan");
 		const plan = manager.getLeafId()!;
 		await h.session.navigateTree(anchor);
 		expect(h.session.systemPrompt).toContain("Read-only analysis");
@@ -532,8 +531,8 @@ describe("Ciel modes", () => {
 		expect(h.session.systemPrompt).toContain("surrounding code");
 		await h.session.setModel(h.models[2]);
 		expect(h.session.systemPrompt).not.toContain("ciel-model-instructions");
-		await h.session.prompt("/ciel modo status");
-		expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("Modo Ciel: Planejamento");
+		await h.session.prompt("/mode");
+		expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("Mode: plan");
 	});
 
 	it("defers mode changes but rejects instruction changes mid-run", async () => {
@@ -549,20 +548,20 @@ describe("Ciel modes", () => {
 				},
 			],
 		});
-		await expect(h.session.prompt("/ciel modo invalid")).rejects.toThrow(/Uso/);
-		await expect(h.session.steer("/ciel modo build")).rejects.toThrow(/cannot be queued/);
-		await h.session.prompt("/ciel modo plan");
+		await expect(h.session.prompt("/mode invalid")).rejects.toThrow(/Usage/);
+		await expect(h.session.steer("/build")).rejects.toThrow(/cannot be queued/);
+		await h.session.prompt("/plan");
 		h.setResponses([fauxAssistantMessage("ok")]);
 		const turn = h.session.prompt("wait");
 		await ready.promise;
 		try {
-			await h.session.prompt("/ciel modo build");
+			await h.session.prompt("/build");
 			expect(h.session.pendingCielMode).toBe("build");
 			expect(h.session.cielMode).toBe("plan");
 			expect(h.session.getCallableToolNames()).not.toContain("write");
-			await expect(h.session.prompt("/ciel instrucoes off")).rejects.toThrow(/ociosa/);
-			await h.session.prompt("/ciel modo status");
-			expect(h.eventsOfType("ciel_status").at(-1)?.text).toContain("Planejamento → Implementação (pendente");
+			await expect(h.session.prompt("/instructions off")).rejects.toThrow(/idle/);
+			await h.session.prompt("/mode");
+			expect(h.eventsOfType("ciel_status").at(-1)?.text).toContain("plan → build (pending");
 		} finally {
 			finish.resolve();
 			await turn;
@@ -571,23 +570,23 @@ describe("Ciel modes", () => {
 		expect(h.session.pendingCielMode).toBeUndefined();
 	});
 
-	it("switches mode with /analise, /plan and /build through the /ciel modo path and records ciel-modo", async () => {
+	it("switches mode with /ask, /plan and /build and records ciel-modo", async () => {
 		h = await createHarness();
 		const modeEntries = () =>
 			h.sessionManager.getBranch().filter((e) => e.type === "custom" && e.customType === "ciel-modo");
 		const before = h.session.getActiveToolNames();
-		await h.session.prompt("/analise");
+		await h.session.prompt("/ask");
 		expect(h.session.cielMode).toBe("ask");
-		expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("Modo Ciel: Análise");
+		expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("Mode: ask");
 		expect(modeEntries()).toHaveLength(1);
 		expect(modeEntries()[0]).toMatchObject({ data: { mode: "ask" } });
 		await h.session.prompt("/plan");
 		expect(h.session.cielMode).toBe("plan");
-		expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("Modo Ciel: Planejamento");
+		expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("Mode: plan");
 		expect(modeEntries()).toHaveLength(2);
 		await h.session.prompt("/build");
 		expect(h.session.cielMode).toBe("build");
-		expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("Modo Ciel: Implementação");
+		expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("Mode: build");
 		expect(modeEntries()).toHaveLength(3);
 		expect(modeEntries()[2]).toMatchObject({ data: { mode: "build" } });
 		// Search tools already active in Implementação stay active when we return.
@@ -602,12 +601,11 @@ describe("Ciel modes", () => {
 		await h.session.prompt("/build");
 		expect(modeEntries()).toHaveLength(0);
 		await h.session.prompt("/plan");
-		await h.session.prompt("/plan");
-		await h.session.prompt("/ciel modo plan");
+		h.session.requestCielMode("plan");
 		expect(modeEntries()).toHaveLength(1);
-		await h.session.prompt("/ciel modo planejamento");
+		await h.session.prompt("/mode");
 		expect(modeEntries()).toHaveLength(1);
-		expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("Modo Ciel: Planejamento");
+		expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("Mode: plan");
 	});
 
 	it("replaces and cancels pending direct modes without queueing model input", async () => {
@@ -623,9 +621,25 @@ describe("Ciel modes", () => {
 				},
 			],
 		});
-		await expect(h.session.prompt("/plan status")).rejects.toThrow("Uso: /plan");
-		await expect(h.session.prompt("/build now")).rejects.toThrow("Uso: /build");
-		for (const name of ["analise", "plan", "build"]) {
+		await expect(h.session.prompt("/plan status")).rejects.toThrow("Usage: /plan");
+		await expect(h.session.prompt("/build now")).rejects.toThrow("Usage: /build");
+		for (const name of [
+			"ask",
+			"plan",
+			"build",
+			"mode",
+			"instructions",
+			"permissions",
+			"revoke",
+			"reopen",
+			"changes",
+			"trace",
+			"plans",
+			"tasks",
+			"tools",
+			"digest",
+			"reload-runtime",
+		]) {
 			await expect(h.session.steer(`/${name}`)).rejects.toThrow(/cannot be queued/);
 			await expect(h.session.followUp(`/${name}`)).rejects.toThrow(/cannot be queued/);
 		}
@@ -635,9 +649,9 @@ describe("Ciel modes", () => {
 		try {
 			await h.session.prompt("/plan");
 			expect(h.session.pendingCielMode).toBe("plan");
-			await h.session.prompt("/analise");
-			await expect(h.session.prompt("/build now")).rejects.toThrow("Uso");
-			await expect(h.session.prompt("/ciel modo invalid")).rejects.toThrow("Uso");
+			await h.session.prompt("/ask");
+			await expect(h.session.prompt("/build now")).rejects.toThrow("Usage");
+			await expect(h.session.prompt("/mode invalid")).rejects.toThrow("Usage");
 			expect(h.session.pendingCielMode).toBe("ask");
 			await h.session.prompt("/build");
 			expect(h.session.pendingCielMode).toBeUndefined();
@@ -651,7 +665,7 @@ describe("Ciel modes", () => {
 	it("keeps the previous mode if saving a change fails, even before the first model call", async () => {
 		const manager = SessionManager.create(home, join(home, "sessions"));
 		h = await createHarness({ sessionManager: manager, withConfiguredAuth: false });
-		await h.session.prompt("/ciel modo plan");
+		await h.session.prompt("/plan");
 		const file = manager.getSessionFile()!;
 		expect(SessionManager.open(file).getBranch().at(-1)).toMatchObject({
 			customType: "ciel-modo",
@@ -660,9 +674,9 @@ describe("Ciel modes", () => {
 		vi.spyOn(manager, "_persist").mockImplementationOnce(() => {
 			throw new Error("disk full");
 		});
-		await expect(h.session.prompt("/ciel modo build")).rejects.toThrow("disk full");
-		await h.session.prompt("/ciel modo status");
-		expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("Modo Ciel: Planejamento");
+		await expect(h.session.prompt("/build")).rejects.toThrow("disk full");
+		await h.session.prompt("/mode");
+		expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("Mode: plan");
 		expect(h.session.getCallableToolNames().sort()).toEqual(["find", "grep", "ls", "read"]);
 		expect(h.session.messages).toEqual([]);
 	});
@@ -673,7 +687,7 @@ describe("Ciel modes", () => {
 		const manager = SessionManager.create(home, join(home, "sessions"));
 		h = await createHarness({ sessionManager: manager, models: [{ id: "gpt-6" }], resourceLoader: loader });
 		h.session.setActiveToolsByName(["read", "grep", "edit"]);
-		await h.session.prompt("/ciel modo plan");
+		await h.session.prompt("/plan");
 		writeFileSync(join(h.tempDir, "note"), "evidence");
 		const { tools, result } = await invoke("read", { path: "note" });
 		expect(getMessageText(result)).toContain("evidence");
@@ -690,7 +704,7 @@ describe("Ciel modes", () => {
 		h.cleanup();
 		h = await createHarness({ sessionManager: SessionManager.open(manager.getSessionFile()!) });
 		expect(h.session.getCallableToolNames().sort()).toEqual(["find", "grep", "ls", "read"]);
-		await h.session.prompt("/ciel modo build");
+		await h.session.prompt("/build");
 		expect(h.session.getActiveToolNames().sort()).toEqual(["edit", "grep", "read"]);
 	});
 
@@ -737,7 +751,7 @@ describe("Ciel modes", () => {
 			],
 		});
 		writeFileSync(join(h.tempDir, "note"), "evidence");
-		await h.session.prompt("/ciel modo ask");
+		await h.session.prompt("/ask");
 		const { tools, result } = await invoke("ciel_consulta", {
 			code: `store("a", 1); return [await tools.read({path:"note"}), typeof models, "write" in tools, "mcp__demo__secret" in tools]`,
 		});
@@ -751,7 +765,7 @@ describe("Ciel modes", () => {
 			false,
 		);
 		expect((await invoke("codemode", { code: "return 1" })).result.isError).toBe(true);
-		await h.session.prompt("/ciel modo build");
+		await h.session.prompt("/build");
 		expect(h.session.getActiveToolNames()).not.toContain("ciel_consulta");
 		const build = await invoke("codemode", { code: "return 42" });
 		expect(build.tools).toEqual(["codemode"]);
@@ -785,7 +799,7 @@ describe("Ciel modes", () => {
 			["build", "codemode"],
 			["plan", "ciel_consulta"],
 		]) {
-			await h.session.prompt(`/ciel modo ${mode}`);
+			await h.session.prompt(`/${mode}`);
 			const { result } = await invoke(script, { code });
 			expect(getMessageText(result)).toMatch(/first.*second/s);
 			expect(result.nestedCalls?.calls.map((call) => call.name)).toEqual(["ciel_map", "ciel_map", "read", "read"]);
@@ -801,7 +815,7 @@ describe("Ciel modes", () => {
 			}
 		}
 		vi.stubEnv("CIEL_CODEMODE_PROMPT", "0");
-		await h.session.prompt("/ciel modo build");
+		await h.session.prompt("/build");
 		h.setResponses([fauxAssistantMessage("done")]);
 		await h.session.prompt("go");
 		const sections = getCurrentSystemMessage(h.session.messages)?.sections;
@@ -830,8 +844,10 @@ describe("Ciel modes", () => {
 			await h.session.prompt("compare these implementations");
 			return profile;
 		};
-		await h.session.prompt("/ciel instrucoes status");
-		expect(h.eventsOfType("ciel_status").at(-1)?.text).toContain("Perfis ativos: models/gpt.md, models/gpt-astra.md");
+		await h.session.prompt("/instructions status");
+		expect(h.eventsOfType("ciel_status").at(-1)?.text).toContain(
+			"Active profiles: models/gpt.md, models/gpt-astra.md",
+		);
 		const astra = await capture();
 		expect(astra).toMatch(/trace a concrete case[\s\S]+Distinguish requests to act/);
 		for (const model of h.models.slice(1, 3)) {
@@ -847,13 +863,13 @@ describe("Ciel modes", () => {
 		h.setResponses([fauxAssistantMessage("summary"), fauxAssistantMessage("turn prefix")]);
 		await h.session.compact();
 		expect(await capture()).toBe(astra);
-		await h.session.prompt("/ciel instrucoes off");
+		await h.session.prompt("/instructions off");
 		expect(await capture()).toBeFalsy();
 		await h.session.flushRunTrace();
 		h.cleanup();
 		h = await createHarness({ sessionManager: SessionManager.continueRecent(home, sessions), models });
 		expect(await capture()).toBeFalsy();
-		await h.session.prompt("/ciel instrucoes on");
+		await h.session.prompt("/instructions on");
 		expect(await capture()).toBe(astra);
 	});
 
@@ -861,7 +877,7 @@ describe("Ciel modes", () => {
 		h = await createHarness({ models: [{ id: "gateway/Qwen3.8-max" }] });
 		const observed: (string | null | undefined)[] = [];
 		for (const choice of ["on", "off", "on"]) {
-			await h.session.prompt(`/ciel instrucoes ${choice}`);
+			await h.session.prompt(`/instructions ${choice}`);
 			h.setResponses([
 				(ctx: TranscriptContext) => {
 					observed.push(getCurrentSystemMessage(ctx.messages)?.sections?.["ciel-model-instructions"]);
@@ -888,7 +904,7 @@ describe("Ciel modes", () => {
 		}));
 		loader.getSkills = () => ({ skills, diagnostics: [] });
 		h = await createHarness({ resourceLoader: loader });
-		await h.session.prompt("/ciel modo plan");
+		await h.session.prompt("/plan");
 		const { result, tools } = await invoke("ciel_skill_search", { query: "segurança" });
 		expect(tools).toEqual(["read", "grep", "find", "ls", "ciel_skill_search"]);
 		// The name match leaves out skills that only mention the word in their description.
@@ -933,7 +949,7 @@ describe("Ciel modes", () => {
 		expect(native?.["ciel-skills"]).toBeFalsy();
 	});
 
-	it("handles /planos and /plano locally in AgentSession and respects defaultTools for ciel_skill_search", async () => {
+	it("handles /plans and /plans open locally in AgentSession and respects defaultTools for ciel_skill_search", async () => {
 		const skillDir = join(home, "skills");
 		mkdirSync(skillDir, { recursive: true });
 		const skills = Array.from({ length: 10 }, (_, index) => {
@@ -962,17 +978,17 @@ describe("Ciel modes", () => {
 		h.session.subscribe((event) => {
 			if (event.type === "ciel_status") statuses.push(event.text);
 		});
-		await h.session.prompt("/planos");
-		expect(statuses.at(-1)).toContain("Nenhum plano salvo");
-		await expect(h.session.prompt("/plano executar")).rejects.toThrow("Nenhum plano pendente");
+		await h.session.prompt("/plans");
+		expect(statuses.at(-1)).toContain("No saved plans");
+		await expect(h.session.prompt("/plans execute")).rejects.toThrow("No pending plan");
 
 		h.setResponses([fauxAssistantMessage("# Plano Local\n\n## Objetivo\n\nTestar.\n\n## Fase 1\n\nPasso 1.")]);
 		await h.session.prompt("crie um plano");
-		await h.session.prompt("/plano salvar local-plan");
-		expect(statuses.at(-1)).toContain("Plano salvo em:");
-		await h.session.prompt("/planos");
+		await h.session.prompt("/plans save local-plan");
+		expect(statuses.at(-1)).toContain("Plan saved to:");
+		await h.session.prompt("/plans");
 		expect(statuses.at(-1)).toContain("Plano Local");
-		await h.session.prompt("/plano abrir local-plan");
+		await h.session.prompt("/plans open local-plan");
 		expect(statuses.at(-1)).toContain("# Plano Local");
 	});
 });

@@ -307,7 +307,7 @@ describe("Ciel governance", () => {
 		expect(select).toHaveBeenCalledTimes(1);
 		const refusal = sessionManager.getLeafId()!;
 		const reopen = notify.mock.calls[0][0];
-		expect(reopen).toMatch(/^\/ciel reabrir [a-f0-9]{20}$/);
+		expect(reopen).toMatch(/^\/reopen [a-f0-9]{20}$/);
 		await session.navigateTree(anchor);
 		await expect(remove()).rejects.toThrow(/not completed/);
 		await session.navigateTree(refusal);

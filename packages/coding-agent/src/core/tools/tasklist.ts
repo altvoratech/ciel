@@ -49,7 +49,7 @@ async function applyTasks(
 
 export const tasklist = {
 	name: "tasklist",
-	label: "Tarefas",
+	label: "Tasks",
 	exposure: "model-only",
 	executionMode: "sequential",
 	description:

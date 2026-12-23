@@ -27,7 +27,7 @@ describe("Plan autosave", () => {
 			? SessionManager.create(home, join(home, "sessions"))
 			: SessionManager.inMemory(home);
 		h = await createHarness({ sessionManager });
-		await h.session.prompt("/ciel modo plan");
+		await h.session.prompt("/plan");
 	}
 
 	it("saves the final reply, not intermediate calls, and restores the reference after compaction and resume", async () => {
@@ -48,7 +48,7 @@ describe("Plan autosave", () => {
 		expect(plans[0].scope).toBe("library");
 		expect(readFileSync(plans[0].path, "utf8")).toBe(`${plan}\n`);
 		expect(existsSync(join(h.tempDir, "plan"))).toBe(false);
-		expect(notify).toHaveBeenCalledWith(`Plano salvo em: ${plans[0].path}`, "info");
+		expect(notify).toHaveBeenCalledWith(`Plan saved to: ${plans[0].path}`, "info");
 		expect(h.eventsOfType("entry_appended").at(-1)?.entry).toMatchObject({
 			type: "custom",
 			customType: "ciel-plan",
@@ -61,7 +61,7 @@ describe("Plan autosave", () => {
 		const file = h.sessionManager.getSessionFile()!;
 		h.cleanup();
 		h = await createHarness({ sessionManager: SessionManager.open(file) });
-		await h.session.prompt("/plano");
+		await h.session.prompt("/plans open");
 		expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe(plan);
 		await h.session.navigateTree(before);
 		expect(h.session.getCurrentPlanText()).toBeUndefined();
@@ -76,7 +76,7 @@ describe("Plan autosave", () => {
 		}
 		expect(listPlans(h.tempDir)).toHaveLength(2);
 		expect(existsSync(join(h.tempDir, "plan"))).toBe(false);
-		await h.session.prompt("/plano exportar entrega");
+		await h.session.prompt("/plans export entrega");
 		expect(readFileSync(join(h.tempDir, "plan", "entrega.md"), "utf8")).toBe(`${revision}\n`);
 	});
 
@@ -90,7 +90,7 @@ describe("Plan autosave", () => {
 	it("skips conversations and replies outside Plan", async () => {
 		await start();
 		for (const mode of ["plan", "ask", "build"]) {
-			await h.session.prompt(`/ciel modo ${mode}`);
+			await h.session.prompt(`/${mode}`);
 			h.setResponses([fauxAssistantMessage(mode === "plan" ? "# Objetivo\nPrecisa de ajuda?" : plan)]);
 			await h.session.prompt("continue");
 		}
@@ -113,7 +113,7 @@ describe("Plan autosave", () => {
 		h.setResponses([fauxAssistantMessage(plan)]);
 		await h.session.prompt("planeje");
 		expect(h.session.getLastAssistantText()).toBe(plan);
-		expect(h.eventsOfType("ciel_plan_error")[0].text).toContain("/plano salvar");
+		expect(h.eventsOfType("ciel_plan_error")[0].text).toContain("/plans save");
 		expect(h.sessionManager.getBranch().some((e) => e.type === "custom" && e.customType === "ciel-plan")).toBe(false);
 	});
 });

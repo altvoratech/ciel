@@ -6,7 +6,7 @@
  * actual user messages that appear in the conversation as if typed by the user.
  *
  * Usage:
- *   /ask What is 2+2?     - Sends a user message (always triggers a turn)
+ *   /send What is 2+2?    - Sends a user message (always triggers a turn)
  *   /steer Focus on X     - Sends while streaming with steer delivery
  *   /followup And then?   - Sends while streaming with followUp delivery
  */
@@ -15,11 +15,11 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 export default function (pi: ExtensionAPI) {
 	// Simple command that sends a user message
-	pi.registerCommand("ask", {
+	pi.registerCommand("send", {
 		description: "Send a user message to the agent",
 		handler: async (args, ctx) => {
 			if (!args.trim()) {
-				ctx.ui.notify("Usage: /ask <message>", "warning");
+				ctx.ui.notify("Usage: /send <message>", "warning");
 				return;
 			}
 

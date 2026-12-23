@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall, getCurrentSystemMessage, getCurrentTools } from "@earendil-works/pi-ai";
 import { afterEach, expect, it, vi } from "vitest";
 import { Executor } from "../../src/core/execution/executor.ts";
-import { modeEntry, modeLabels } from "../../src/core/session/modes/ciel-mode.ts";
+import { modeEntry } from "../../src/core/session/modes/ciel-mode.ts";
 import { SessionManager } from "../../src/core/session/session-manager.ts";
 import { InteractiveMode } from "../../src/modes/interactive/interactive-mode.ts";
 import { createHarness, createTestUiContext, getUserTexts, type Harness } from "./harness.ts";
@@ -15,7 +15,7 @@ it("persists only applied modes and restores the selected ancestor after a cold 
 	try {
 		const manager = SessionManager.create(home, join(home, "sessions"));
 		h = await createHarness({ sessionManager: manager });
-		await h.session.prompt("/analise");
+		await h.session.prompt("/ask");
 		const anchor = manager.getLeafId()!;
 		const ready = Promise.withResolvers<void>(),
 			done = Promise.withResolvers<void>();
@@ -60,7 +60,7 @@ it.each([true, false])("only carries a mode through a cancelled branch summary (
 		extensionFactories: [
 			(pi) => {
 				pi.on("session_before_tree", async () => {
-					await h.session.prompt("/analise");
+					await h.session.prompt("/ask");
 					return cancel ? { cancel: true } : { summary: { summary: "new branch" } };
 				});
 			},
@@ -79,10 +79,10 @@ it("drains manual compaction before compaction_end and catches both editor actio
 			(pi) => {
 				pi.on("session_before_compact", async ({ preparation }) => {
 					const ui = editor();
-					await ui.defaultEditor.onSubmit("/ciel instrucoes off");
+					await ui.defaultEditor.onSubmit("/instructions off");
 					await ui.handleFollowUp();
 					expect(ui.showError).toHaveBeenCalledTimes(2);
-					await ui.defaultEditor.onSubmit("/analise");
+					await ui.defaultEditor.onSubmit("/ask");
 					expect(h.session.pendingCielMode).toBe("ask");
 					return {
 						compaction: {
@@ -140,7 +140,7 @@ it("waits for concurrent bash commands and applies the last choice", async () =>
 	});
 	await h.session.prompt("/plan");
 	await h.session.executeBash("printf ok", undefined, { operations: { exec: async () => ({ exitCode: 0 }) } });
-	await h.session.prompt("/analise");
+	await h.session.prompt("/ask");
 	expect(h.session.cielMode).toBe("build");
 	done.resolve();
 	await command;
@@ -158,7 +158,7 @@ it("drains a cancelled inventory", async () => {
 			return 0;
 		});
 	try {
-		const report = h.session.prompt("/ciel mudancas");
+		const report = h.session.prompt("/changes");
 		await start.promise;
 		await h.session.prompt("/plan");
 		expect(h.session.cielMode).toBe("build");
@@ -195,7 +195,7 @@ it("defers the next prompt from a settled observer until after application", asy
 	const seen: string[] = [];
 	h.setResponses([
 		async () => {
-			await h.session.prompt("/analise");
+			await h.session.prompt("/ask");
 			await h.session.followUp("continue");
 			return fauxAssistantMessage("one");
 		},
@@ -213,7 +213,7 @@ it("defers the next prompt from a settled observer until after application", asy
 });
 it("does not execute a proposed plan when Build was scheduled", async () => {
 	h = await createHarness();
-	const select = vi.fn(async () => "Executar");
+	const select = vi.fn(async () => "Execute");
 	await h.session.bindExtensions({ mode: "tui", uiContext: createTestUiContext({ select }) });
 	await h.session.prompt("/plan");
 	h.setResponses([
@@ -230,7 +230,7 @@ it("does not execute a proposed plan when Build was scheduled", async () => {
 });
 it("keeps read-only mode on deferred persistence failure and reports it once", async () => {
 	h = await createHarness();
-	await h.session.prompt("/analise");
+	await h.session.prompt("/ask");
 	h.setResponses([
 		async () => {
 			await h.session.prompt("/build");
@@ -284,7 +284,7 @@ it("applies on final provider failure", async () => {
 	h = await createHarness({ settings: { retry: { enabled: false } } });
 	h.setResponses([
 		async () => {
-			await h.session.prompt("/analise");
+			await h.session.prompt("/ask");
 			return fauxAssistantMessage("", { stopReason: "error", errorMessage: "fatal" });
 		},
 	]);
@@ -294,8 +294,9 @@ it("applies on final provider failure", async () => {
 
 function editor() {
 	const ui = Object.assign(Object.create(InteractiveMode.prototype), {
+		runtimeHost: { session: h.session, services: { agentDir: h.tempDir } },
 		defaultEditor: {},
-		editor: { setText: vi.fn(), getText: () => "/ciel instrucoes off" },
+		editor: { setText: vi.fn(), getText: () => "/instructions off" },
 		showError: vi.fn(),
 		updatePendingMessagesDisplay: vi.fn(),
 		ui: { requestRender: vi.fn() },
@@ -305,10 +306,38 @@ function editor() {
 		handleFollowUp(): Promise<void>;
 		showError: ReturnType<typeof vi.fn>;
 	};
-	Object.defineProperty(ui, "session", { value: h.session });
 	ui.setupEditorSubmitHandler();
 	return ui;
 }
+
+it("manages saved plans in the editor without treating /plan as a plan action", async () => {
+	h = await createHarness();
+	const ui = Object.assign(editor(), {
+		showExtensionSelector: vi.fn(async (_title: string, labels: string[]) => labels[0]),
+		showPlanDocument: vi.fn(),
+		showStatus: vi.fn(),
+		showExtensionConfirm: vi.fn(async () => false),
+	});
+	const plan = "# Plano local\n\n## Fase 1\n\n1. Conferir o código.";
+	h.setResponses([fauxAssistantMessage(plan), fauxAssistantMessage("Revisado")]);
+	await h.session.prompt("proposta");
+	await ui.defaultEditor.onSubmit("/plans save teste");
+	await ui.defaultEditor.onSubmit("/plans");
+	expect(ui.showExtensionSelector).toHaveBeenCalledOnce();
+	expect(ui.showPlanDocument).toHaveBeenCalledWith(`${plan}\n`, "Plano local");
+	await ui.defaultEditor.onSubmit("/plans open teste");
+	expect(ui.showPlanDocument).toHaveBeenCalledTimes(2);
+	await ui.defaultEditor.onSubmit("/plans execute");
+	expect(ui.showExtensionConfirm).toHaveBeenCalledOnce();
+	expect(getUserTexts(h)).toEqual(["proposta"]);
+	expect(h.session.cielMode).toBe("build");
+	await ui.defaultEditor.onSubmit("/plans revise mantenha os testes");
+	expect(ui.showError).not.toHaveBeenCalled();
+	expect(h.session.cielMode).toBe("plan");
+	expect(getUserTexts(h).at(-1)).toContain("mantenha os testes");
+	await ui.defaultEditor.onSubmit("/plans status extra");
+	expect(ui.showError).toHaveBeenCalledWith(expect.stringContaining("Usage: /plans"));
+});
 
 it("handles rejected Enter and Alt+Enter during streaming without interrupting the provider", async () => {
 	h = await createHarness();
@@ -325,10 +354,13 @@ it("handles rejected Enter and Alt+Enter during streaming without interrupting t
 	const run = h.session.prompt("continue");
 	await ready.promise;
 	try {
-		await ui.defaultEditor.onSubmit("/ciel instrucoes off");
+		await ui.defaultEditor.onSubmit("/instructions off");
 		await ui.handleFollowUp();
 		expect(ui.showError).toHaveBeenCalledTimes(2);
-		expect(ui.showError).toHaveBeenCalledWith(expect.stringContaining("ociosa"));
+		expect(ui.showError).toHaveBeenCalledWith(expect.stringContaining("idle"));
+		await ui.defaultEditor.onSubmit("/plans revise");
+		expect(ui.showError).toHaveBeenLastCalledWith(expect.stringContaining("idle"));
+		expect(h.session.pendingCielMode).toBeUndefined();
 		await ui.defaultEditor.onSubmit("/plan");
 		expect(h.session.isStreaming).toBe(true);
 	} finally {
@@ -359,7 +391,7 @@ for (const [from, to] of [
 		const setStatus = vi.fn();
 		h = await createHarness({ initialActiveToolNames: ["read", "edit", "write", "bash"] });
 		await h.session.bindExtensions({ mode: "tui", uiContext: createTestUiContext({ setStatus }) });
-		await h.session.prompt(`/ciel modo ${from}`);
+		await h.session.prompt(`/${from}`);
 		const tools = h.session.getCallableToolNames();
 		const seen: string[] = [];
 		h.session.subscribe((e) => {
@@ -387,11 +419,11 @@ for (const [from, to] of [
 		const run = h.session.prompt("first");
 		await ready.promise;
 		try {
-			await h.session.prompt(to === "ask" ? "/analise" : `/${to}`, { streamingBehavior: "steer" });
+			await h.session.prompt(`/${to}`, { streamingBehavior: "steer" });
 			expect(h.session.cielMode).toBe(from);
 			expect(h.session.pendingCielMode).toBe(to);
 			expect(setStatus.mock.calls.filter(([k]) => k === modeEntry).at(-1)?.[1]).toContain(
-				`${modeLabels[from]} → ${modeLabels[to]} (pendente)`,
+				`${from} → ${to} (pending)`,
 			);
 			expect(h.session.isStreaming).toBe(true);
 			expect(h.session.getCallableToolNames()).toEqual(tools);
@@ -400,12 +432,12 @@ for (const [from, to] of [
 			await run;
 		}
 		expect(seen).toEqual([to]);
-		expect(setStatus.mock.calls.filter(([k]) => k === modeEntry).at(-1)?.[1]).not.toContain("pendente");
+		expect(setStatus.mock.calls.filter(([k]) => k === modeEntry).at(-1)?.[1]).not.toContain("pending");
 		expect(h.session.pendingCielMode).toBeUndefined();
 		expect(h.session.getCallableToolNames().includes("write")).toBe(to === "build");
 		await h.session.prompt("second");
-		expect(requests[0]).toContain(modeLabels[from]);
-		expect(requests[1]).toContain(modeLabels[to]);
+		expect(requests[0]).toContain(`Current Ciel mode: ${from}.`);
+		expect(requests[1]).toContain(`Current Ciel mode: ${to}.`);
 		expect(
 			h.sessionManager.getBranch().filter((e) => e.type === "custom" && e.customType === modeEntry),
 		).toHaveLength(from === "build" ? 1 : 2);

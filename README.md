@@ -17,9 +17,10 @@
 </p>
 
 O **Ciel** é um fork aberto do [Pi](https://github.com/earendil-works/pi) para
-Linux, com comandos e diálogos em português. Você conversa com o modelo no terminal,
-retoma a conversa em um script e acompanha os eventos em tempo real. Roda do
-checkout compilado, sem servidor HTTP e sem instalar o Pi.
+Linux. Os comandos são em inglês e o Ciel detecta o idioma da conversa pelo
+ambiente. Você pode começar no terminal, retomar em um script e acompanhar os
+eventos em tempo real. O Ciel roda do checkout compilado, sem servidor HTTP e
+sem instalar o Pi.
 
 É um projeto pessoal em desenvolvimento: não há pacotes nem versões publicadas.
 
@@ -92,11 +93,13 @@ Para retomar a conversa, use `ciel --continue` no diretório do projeto.
 | Retomar a última conversa do projeto | `ciel --continue` |
 | Escolher uma conversa anterior | `ciel --resume` |
 | Perguntar sem abrir o terminal interativo | `ciel prompt "Explique o package.json"` |
-| Só investigar | `/analise` |
+| Só investigar | `/ask` |
 | Planejar antes de mudar | `/plan` |
 | Voltar a editar e executar | `/build` |
-| Ver as tarefas em andamento | `/tarefas` |
-| Salvar um resumo da conversa em HTML | `/digest` |
+| Consultar o modo atual e a troca pendente | `/mode` |
+| Abrir a lista de planos salvos | `/plans` |
+| Ver as tarefas em andamento | `/tasks` |
+| Exportar o relatório da conversa em HTML | `/digest` |
 
 O [guia de uso](docs/uso.md) traz todos os comandos, os planos, a memória do
 projeto, as aprovações e onde ficam os dados.
@@ -154,7 +157,7 @@ do projeto. Finalize o turno antes de alternar de interface.
 Após mudanças locais, rode `npm run build:offline` para reutilizar os catálogos.
 Para recompilar só o TypeScript da CLI, use `npm run build:ts`.
 `npm run build:native` compila a CLI Go, a política, o visualizador Bash em Rust
-e o daemon Rust necessário para `ciel_map`, `/ciel mudancas` e as ferramentas selecionadas por `CIEL_EXECUTOR`. Tanto
+e o daemon Rust necessário para `ciel_map`, `/changes` e as ferramentas selecionadas por `CIEL_EXECUTOR`. Tanto
 `npm run build` quanto `npm run build:offline` já incluem o daemon.
 Para desenvolver, `npm run dev` roda o TypeScript do código-fonte sem gerar o
 bundle. Ele chama `./scripts/ciel-dev.sh`, que recompila só o Go e o Rust que

@@ -76,9 +76,9 @@ func TestRPCProcess(t *testing.T) {
 			}
 		case "prompt":
 			switch cmd.Message {
-			case "handled", "/ciel modo status", "bad-status":
-				if cmd.Message == "/ciel modo status" {
-					fmt.Println(`{"type":"ciel_status","text":"Modo Ciel: Análise"}`)
+			case "handled", "/mode", "bad-status":
+				if cmd.Message == "/mode" {
+					fmt.Println(`{"type":"ciel_status","text":"Mode: ask"}`)
 				} else if cmd.Message == "bad-status" {
 					fmt.Println(`{"type":"ciel_status"}`)
 				}
@@ -118,7 +118,7 @@ func TestRPCProcess(t *testing.T) {
 			}
 			fmt.Printf(`{"type":"message_end","message":{"role":"assistant","stopReason":"stop","content":[{"type":"thinking","thinking":"hidden"},{"type":"text","text":%q}]}}`+"\n", data)
 			fmt.Println(`{"type":"agent_end","willRetry":false}`)
-			fmt.Println(`{"type":"ciel_status","text":"Modo Ciel: Análise"}`)
+			fmt.Println(`{"type":"ciel_status","text":"Mode: ask"}`)
 			fmt.Println(`{"type":"agent_settled","aborted":false}`)
 		}
 	}
@@ -128,8 +128,8 @@ func TestRPCProcess(t *testing.T) {
 func TestLocalStatus(t *testing.T) {
 	client, ctx := fixture(t, "session", "resposta")
 	var events bytes.Buffer
-	text, err := client.Prompt(ctx, "/ciel modo status", &events)
-	if err != nil || text != "Modo Ciel: Análise" || strings.Count(events.String(), "\n") != 1 ||
+	text, err := client.Prompt(ctx, "/mode", &events)
+	if err != nil || text != "Mode: ask" || strings.Count(events.String(), "\n") != 1 ||
 		!strings.Contains(events.String(), `"type":"ciel_status"`) {
 		t.Fatalf("status %q, erro %v, eventos %s", text, err, events.String())
 	}

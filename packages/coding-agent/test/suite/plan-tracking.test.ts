@@ -42,7 +42,7 @@ afterEach(async () => {
 });
 
 async function status() {
-	await h.session.prompt("/plano status");
+	await h.session.prompt("/plans status");
 	return h.eventsOfType("ciel_status").at(-1)?.text;
 }
 
@@ -59,7 +59,7 @@ function persisted() {
 
 it("saves the reply to the library, then records its steps", async () => {
 	h = await createHarness({ sessionManager: persisted() });
-	await h.session.prompt("/ciel modo plan");
+	await h.session.prompt("/plan");
 	expect(h.session.systemPrompt).toContain("standalone `Plano:` line");
 	h.setResponses([fauxAssistantMessage(`${document}\n\nPlano:\n1. Rodar os testes\n2. Conferir a saída`)]);
 	await h.session.prompt("planeje");
@@ -71,16 +71,16 @@ it("saves the reply to the library, then records its steps", async () => {
 			entry.type === "custom" && entry.customType.startsWith("ciel-plan") ? [entry.customType] : [],
 		);
 	expect(types).toEqual(["ciel-plan", planStepsEntry]);
-	expect(await status()).toBe("Plano: 0/2\n[ ] 1. Rodar os testes\n[ ] 2. Conferir a saída");
-	await expect(h.session.followUp("/plano executar")).rejects.toThrow("cannot be queued");
-	await h.session.prompt("/ciel modo ask");
-	await expect(h.session.prompt("/plano executar")).rejects.toThrow("Nenhum plano pendente");
+	expect(await status()).toBe("Plan: 0/2\n[ ] 1. Rodar os testes\n[ ] 2. Conferir a saída");
+	await expect(h.session.followUp("/plans execute")).rejects.toThrow("cannot be queued");
+	await h.session.prompt("/ask");
+	await expect(h.session.prompt("/plans execute")).rejects.toThrow("No pending plan");
 });
 
-it("keeps shell and writes blocked by Go even on forged calls, and executes through /plano executar", async () => {
+it("keeps shell and writes blocked by Go even on forged calls, and executes through /plans execute", async () => {
 	h = await createHarness();
 	const active = h.session.getActiveToolNames();
-	await h.session.prompt("/ciel modo plan");
+	await h.session.prompt("/plan");
 	let names: string[] = [];
 	h.setResponses([
 		(ctx) => {
@@ -107,7 +107,7 @@ it("keeps shell and writes blocked by Go even on forged calls, and executes thro
 	expect(await status()).toContain("0/2");
 	const disposition = vi.fn();
 	h.setResponses([fauxAssistantMessage("[DONE:1]\nStep 2 is not done")]);
-	await h.session.prompt("/plano executar", { preflightResult: disposition });
+	await h.session.prompt("/plans execute", { preflightResult: disposition });
 	expect(disposition).toHaveBeenCalledWith("started");
 	expect(h.session.cielMode).toBe("build");
 	expect(h.session.getActiveToolNames()).toEqual(active);
@@ -123,7 +123,7 @@ it.each(["tui", "rpc"] as const)(
 	"refines in the editor and executes through one settled request in %s",
 	async (mode) => {
 		h = await createHarness();
-		const select = vi.fn().mockResolvedValueOnce("Refinar").mockResolvedValueOnce("Executar");
+		const select = vi.fn().mockResolvedValueOnce("Revise").mockResolvedValueOnce("Execute");
 		const editor = vi.fn(async () => " inclua testes ");
 		const setWidget = vi.fn();
 		const setStatus = vi.fn();
@@ -131,7 +131,7 @@ it.each(["tui", "rpc"] as const)(
 			mode,
 			uiContext: createTestUiContext({ select, editor, setWidget, setStatus }),
 		});
-		await h.session.prompt("/ciel modo plan");
+		await h.session.prompt("/plan");
 		let instructions: string | null | undefined;
 		h.setResponses([
 			fauxAssistantMessage(draft),
@@ -149,8 +149,8 @@ it.each(["tui", "rpc"] as const)(
 		]);
 		await h.session.prompt("planeje");
 		expect(select).toHaveBeenCalledWith(
-			"Plano: próxima ação",
-			["Continuar em Planejamento", "Refinar", "Executar"],
+			"Plan: next action",
+			["Stay in plan mode", "Revise", "Execute"],
 			expect.anything(),
 		);
 		expect(editor).toHaveBeenCalledOnce();
@@ -166,16 +166,16 @@ it.each(["tui", "rpc"] as const)(
 		expect(await status()).toContain("2/2");
 		expect(h.session.systemPrompt).not.toContain("[DONE:n]");
 		if (mode === "tui") {
-			expect(setWidget).toHaveBeenCalledWith("ciel-plan-steps", expect.arrayContaining(["Plano: 1/2"]));
+			expect(setWidget).toHaveBeenCalledWith("ciel-plan-steps", expect.arrayContaining(["Plan: 1/2"]));
 			expect(setWidget.mock.calls.findLast(([key]) => key === "ciel-plan-steps")).toEqual([
 				"ciel-plan-steps",
 				undefined,
 			]);
 			// The footer counts progress while steps remain and drops the count once the plan completes.
 			const statuses = setStatus.mock.calls.filter(([key]) => key === modeEntry).map(([, text]) => text);
-			expect(statuses).toContain("modo: Implementação · plano 0/2");
-			expect(statuses).toContain("modo: Implementação · plano 1/2");
-			expect(statuses.at(-1)).toBe("modo: Implementação");
+			expect(statuses).toContain("mode: build · plan 0/2");
+			expect(statuses).toContain("mode: build · plan 1/2");
+			expect(statuses.at(-1)).toBe("mode: build");
 		}
 	},
 );
@@ -192,7 +192,7 @@ it("renders the completion card with every step", () => {
 		),
 	);
 	const text = card.render(60).join("\n");
-	expect(text).toContain("Plano concluído");
+	expect(text).toContain("Plan complete");
 	expect(text).toContain("2/2");
 	expect(text).toContain("Revisar");
 	expect(text).toContain("Testar");
@@ -202,11 +202,11 @@ it("renders the completion card with every step", () => {
 it("replays progress only on the executing branch through compaction and a cold resume", async () => {
 	const manager = persisted();
 	h = await createHarness({ sessionManager: manager });
-	await h.session.prompt("/ciel modo plan");
+	await h.session.prompt("/plan");
 	h.setResponses([fauxAssistantMessage(draft), fauxAssistantMessage("[DONE:1] [DONE:90]")]);
 	await h.session.prompt("planeje");
 	const proposed = manager.getLeafId()!;
-	await h.session.prompt("/plano executar");
+	await h.session.prompt("/plans execute");
 	manager.appendCompaction("resumo", null, 10);
 	await h.session.flushRunTrace();
 	h.cleanup();
@@ -229,8 +229,8 @@ it("replays progress only on the executing branch through compaction and a cold 
 	await h.session.navigateTree(proposed);
 	expect(h.session.cielMode).toBe("plan");
 	expect(await status()).toContain("0/2");
-	await h.session.prompt("/ciel modo build");
-	expect(await status()).toContain("Nenhum plano em acompanhamento");
+	await h.session.prompt("/build");
+	expect(await status()).toContain("No tracked plan");
 });
 
 it("restores a variant B entry as Planning without tracking and never grants write", async () => {
@@ -241,13 +241,13 @@ it("restores a variant B entry as Planning without tracking and never grants wri
 	expect(h.session.cielMode).toBe("plan");
 	expect(h.session.getCallableToolNames()).not.toContain("write");
 	expect(h.session.getCallableToolNames()).not.toContain("bash");
-	expect(await status()).toContain("Nenhum plano em acompanhamento");
+	expect(await status()).toContain("No tracked plan");
 	h.setResponses([fauxAssistantMessage("Plano:\n1. Not tracked")]);
 	await h.session.prompt("plan");
 	expect(
 		h.sessionManager.getBranch().filter((e) => e.type === "custom" && e.customType === planStepsEntry),
 	).toHaveLength(1);
-	await expect(h.session.prompt("/plano executar")).rejects.toThrow("Nenhum plano pendente");
+	await expect(h.session.prompt("/plans execute")).rejects.toThrow("No pending plan");
 	expect(h.session.cielMode).toBe("plan");
 	manager.appendCustomEntry(modeEntry, { mode: "build", planB: "build", steps: ["Stale step"] });
 	manager.appendCustomEntry(modeEntry, { mode: "write" });
@@ -258,10 +258,10 @@ it("restores a variant B entry as Planning without tracking and never grants wri
 
 it("executes a saved plan by name and tracks its steps", async () => {
 	h = await createHarness({ sessionManager: persisted() });
-	await h.session.prompt("/ciel modo plan");
+	await h.session.prompt("/plan");
 	h.setResponses([fauxAssistantMessage(`${document}\n\nPlano:\n1. Rodar os testes`)]);
 	await h.session.prompt("planeje");
-	await h.session.prompt("/ciel modo ask");
+	await h.session.prompt("/ask");
 	let prompt = "";
 	h.setResponses([
 		(ctx) => {
@@ -269,16 +269,16 @@ it("executes a saved plan by name and tracks its steps", async () => {
 			return fauxAssistantMessage("[DONE:1]");
 		},
 	]);
-	await h.session.prompt("/plano executar plano local");
+	await h.session.prompt("/plans execute plano local");
 	expect(prompt).toContain(listPlans(h.tempDir)[0].path);
 	expect(h.session.cielMode).toBe("build");
 	expect(await status()).toContain("[x] 1. Rodar os testes");
-	await expect(h.session.prompt("/plano executar inexistente")).rejects.toThrow("Plano não encontrado");
+	await expect(h.session.prompt("/plans execute inexistente")).rejects.toThrow("Plan not found");
 });
 
 it.each([false, true])("prints one completion line and the final result (later error: %s)", async (failure) => {
 	h = await createHarness();
-	await h.session.prompt("/ciel modo plan");
+	await h.session.prompt("/plan");
 	h.setResponses([fauxAssistantMessage("Plan:\n1. Verify")]);
 	await h.session.prompt("plan");
 	h.setResponses(
@@ -296,12 +296,12 @@ it.each([false, true])("prints one completion line and the final result (later e
 	const runtime = { session: h.session, setRebindSession: vi.fn(), dispose: vi.fn() };
 	const code = await runPrintMode(runtime as unknown as Parameters<typeof runPrintMode>[0], {
 		mode: "text",
-		initialMessage: "/plano executar",
+		initialMessage: "/plans execute",
 	});
 	expect(h.eventsOfType("ciel_plan_complete")).toHaveLength(1);
 	expect(code).toBe(failure ? 1 : 0);
 	expect(stdout.mock.calls).toEqual(failure ? [] : [["Implemented\n[DONE:1]\n"]]);
-	const done = ["Plano concluído: 1/1 passos."];
+	const done = ["Plan complete: 1/1"];
 	expect(stderr.mock.calls).toEqual(failure ? [done, ["final failure"]] : [done]);
 });
 
@@ -310,20 +310,20 @@ it.each(["dialog", "prompt"])("invalidates an obsolete proposal on %s refinement
 	if (source === "dialog")
 		await h.session.bindExtensions({
 			mode: "tui",
-			uiContext: createTestUiContext({ select: async () => "Refinar", editor: async () => "change scope" }),
+			uiContext: createTestUiContext({ select: async () => "Revise", editor: async () => "change scope" }),
 		});
-	await h.session.prompt("/ciel modo plan");
+	await h.session.prompt("/plan");
 	h.setResponses([fauxAssistantMessage(draft), fauxAssistantMessage("Which module?")]);
 	await h.session.prompt("plan");
 	if (source === "prompt") await h.session.prompt("change scope");
-	expect(await status()).toContain("revisão pendente");
-	await expect(h.session.prompt("/plano executar")).rejects.toThrow("Nenhum plano pendente");
+	expect(await status()).toContain("revision pending");
+	await expect(h.session.prompt("/plans execute")).rejects.toThrow("No pending plan");
 	await reopen();
-	await expect(h.session.prompt("/plano executar")).rejects.toThrow("Nenhum plano pendente");
+	await expect(h.session.prompt("/plans execute")).rejects.toThrow("No pending plan");
 	expect(h.session.cielMode).toBe("plan");
 	h.setResponses([fauxAssistantMessage("Plan:\n1. New scope"), fauxAssistantMessage("[DONE:1]")]);
 	await h.session.prompt("module X");
-	await h.session.prompt("/plano\texecutar");
+	await h.session.prompt("/plans\texecute");
 	expect(await status()).toContain("[x] 1. New scope");
 });
 
@@ -342,13 +342,13 @@ it.each(["command", "dialog"])("keeps the proposal when before_agent_start rejec
 	if (source === "dialog")
 		await h.session.bindExtensions({
 			mode: "tui",
-			uiContext: createTestUiContext({ select: async () => "Executar" }),
+			uiContext: createTestUiContext({ select: async () => "Execute" }),
 		});
-	await h.session.prompt("/ciel modo plan");
+	await h.session.prompt("/plan");
 	const tools = h.session.getActiveToolNames();
 	h.setResponses([fauxAssistantMessage(draft)]);
 	if (source === "command") await h.session.prompt("plan");
-	await expect(h.session.prompt(source === "command" ? "/plano executar" : "plan")).rejects.toThrow(
+	await expect(h.session.prompt(source === "command" ? "/plans execute" : "plan")).rejects.toThrow(
 		"Reserved system prompt section",
 	);
 	expect(h.session.isIdle).toBe(true);
@@ -360,13 +360,13 @@ it.each(["command", "dialog"])("keeps the proposal when before_agent_start rejec
 	expect(h.session.cielMode).toBe("plan");
 	expect(await status()).toContain("0/2");
 	h.setResponses([fauxAssistantMessage("[DONE:1]")]);
-	await h.session.prompt("/plano executar");
+	await h.session.prompt("/plans execute");
 	expect(await status()).toContain("1/2");
 });
 
 it("rejects ambiguous numbering and ignores nested lists, later sections, examples and prose", async () => {
 	h = await createHarness();
-	await h.session.prompt("/ciel modo plan");
+	await h.session.prompt("/plan");
 	for (const body of [
 		"1. A\n3. B\n\nRiscos:\n1. C",
 		"2. B",
@@ -379,7 +379,7 @@ it("rejects ambiguous numbering and ignores nested lists, later sections, exampl
 	]) {
 		h.setResponses([fauxAssistantMessage(`Plan:\n${body}`)]);
 		await h.session.prompt("plan");
-		await expect(h.session.prompt("/plano executar")).rejects.toThrow("Nenhum plano pendente");
+		await expect(h.session.prompt("/plans execute")).rejects.toThrow("No pending plan");
 	}
 	h.setResponses([
 		fauxAssistantMessage("Plano:\n1. A\n   1. nested\n2) B\n\nRiscos:\n1. C\n~~~md\nPlan:\n1. example\n~~~"),
@@ -389,19 +389,19 @@ it("rejects ambiguous numbering and ignores nested lists, later sections, exampl
 		fauxAssistantMessage("[DONE:1] [DONE:2]"),
 	]);
 	await h.session.prompt("plan");
-	await h.session.prompt("/plano executar");
-	expect(await status()).toBe("Plano: 0/2\n[ ] 1. A\n[ ] 2. B");
+	await h.session.prompt("/plans execute");
+	expect(await status()).toBe("Plan: 0/2\n[ ] 1. A\n[ ] 2. B");
 	await h.session.prompt("continue");
 	expect(await status()).toContain("2/2");
-	await expect(h.session.steer("/plano\tstatus")).rejects.toThrow("cannot be queued");
+	await expect(h.session.steer("/plans\tstatus")).rejects.toThrow("cannot be queued");
 });
 
 it("projects remaining work after compaction with only a custom trigger and paired tool results", async () => {
 	h = await createHarness({ sessionManager: persisted() });
-	await h.session.prompt("/ciel modo plan");
+	await h.session.prompt("/plan");
 	h.setResponses([fauxAssistantMessage(draft), fauxAssistantMessage("[DONE:1]")]);
 	await h.session.prompt("plan");
-	await h.session.prompt("/plano executar");
+	await h.session.prompt("/plans execute");
 	h.sessionManager.appendCompaction("summary", null, 10);
 	await reopen();
 	const contexts: string[][] = [];
@@ -432,7 +432,7 @@ it("projects remaining work after compaction with only a custom trigger and pair
 it("limits only the widget, not status or the resumed execution context", async () => {
 	h = await createHarness({ sessionManager: persisted() });
 	const long = "漢".repeat(80);
-	await h.session.prompt("/ciel modo plan");
+	await h.session.prompt("/plan");
 	h.setResponses([
 		fauxAssistantMessage(`Plan:\n${Array.from({ length: 8 }, (_, i) => `${i + 1}. ${long}`).join("\n")}`),
 	]);
@@ -447,10 +447,10 @@ it("limits only the widget, not status or the resumed execution context", async 
 			return fauxAssistantMessage("working");
 		},
 	]);
-	await h.session.prompt("/plano executar");
+	await h.session.prompt("/plans execute");
 	const lines: string[] = setWidget.mock.calls.find(([name]) => name === "ciel-plan-steps")![1];
 	expect(lines).toHaveLength(7);
-	expect(lines.at(-1)).toBe("… mais 3 em /plano status");
+	expect(lines.at(-1)).toBe("… 3 more in /plans status");
 	expect(lines.every((line) => visibleWidth(line) <= 64)).toBe(true);
 	expect(await status()).toContain(`8. ${long}`);
 	expect(context).toContain(`8. ${long}`);
@@ -463,16 +463,16 @@ it("does not elevate after an aborted selection or prompt on a non-plan", async 
 		select: async (_title, _choices, opts) => {
 			shown.resolve();
 			await new Promise((resolve) => opts?.signal?.addEventListener("abort", resolve, { once: true }));
-			return "Executar";
+			return "Execute";
 		},
 	});
 	await h.session.bindExtensions({ mode: "rpc", uiContext: ui });
-	await h.session.prompt("/ciel modo plan");
+	await h.session.prompt("/plan");
 	h.setResponses([fauxAssistantMessage("1. Pergunta?"), fauxAssistantMessage(draft)]);
 	await h.session.prompt("pergunta");
 	const run = h.session.prompt("planeje");
 	await shown.promise;
-	await h.session.prompt("/analise");
+	await h.session.prompt("/ask");
 	expect(h.session.cielMode).toBe("plan");
 	await h.session.abort();
 	await run;
@@ -484,7 +484,7 @@ it("releases the run when aborted while the refinement editor is open", async ()
 	h = await createHarness();
 	const opened = Promise.withResolvers<void>();
 	const ui = createTestUiContext({
-		select: async () => "Refinar",
+		select: async () => "Revise",
 		// Like the TUI and RPC editors: the dialog signal closes it, resolving without text.
 		editor: (_title, _prefill, opts) =>
 			new Promise((resolve) => {
@@ -493,7 +493,7 @@ it("releases the run when aborted while the refinement editor is open", async ()
 			}),
 	});
 	await h.session.bindExtensions({ mode: "tui", uiContext: ui });
-	await h.session.prompt("/ciel modo plan");
+	await h.session.prompt("/plan");
 	h.setResponses([fauxAssistantMessage(draft)]);
 	const run = h.session.prompt("planeje");
 	await opened.promise;

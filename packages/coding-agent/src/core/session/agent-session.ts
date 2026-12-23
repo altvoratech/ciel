@@ -162,7 +162,7 @@ import {
 	isToolModifier,
 	type SettingsManager,
 } from "../settings/settings-manager.ts";
-import type { SlashCommandInfo } from "../terminal/slash-commands.ts";
+import { type SlashCommandInfo, sessionCommandNames } from "../terminal/slash-commands.ts";
 import { askQuestion } from "../tools/ask-question.ts";
 import type { BashOperations } from "../tools/bash.ts";
 import { CielMap } from "../tools/ciel-map.ts";
@@ -181,10 +181,10 @@ import { type BashExecutionMessage, type CustomMessage, convertToLlm } from "./m
 import {
 	type CielMode,
 	CielPreferences,
+	instructionsEntry,
+	isCielMode,
 	listerNames,
-	modeCommands,
 	modeEntry,
-	modeLabels,
 	readerNames,
 } from "./modes/ciel-mode.ts";
 import {
@@ -376,7 +376,7 @@ export interface ExtensionBindings {
 	onError?: ExtensionErrorListener;
 }
 
-/** Executes the approved steps in Implementação; a saved plan's path is named in the request. */
+/** Executes the approved steps in build mode; a saved plan's path is named in the request. */
 type PlanExecution = { messageType: "executePlan"; steps: readonly string[]; path?: string };
 type RunTrigger = (BeforeAgentStartTrigger & { originalInput?: string }) | PlanExecution;
 
@@ -2665,7 +2665,7 @@ export class AgentSession {
 				? `Leia e execute o plano aprovado salvo em ${path}. Antes de editar, confira arquivos e premissas atuais.`
 				: "Execute o plano aprovado.";
 			messages = await this._prepareMessages({ messageType: "user", prompt }, steps);
-			if (this._agentRunAbortRequested) throw new Error("Execução do plano cancelada.");
+			if (this._agentRunAbortRequested) throw new Error("Plan execution cancelled.");
 			id = this.sessionManager.appendCustomEntry(modeEntry, { mode: "build", steps });
 		} catch (error) {
 			this._ciel.restore(this.sessionManager);
@@ -2824,13 +2824,12 @@ export class AgentSession {
 		const dialog = new AbortController();
 		this._planDialog = dialog;
 		try {
-			const choice = await ui.select("Plano: próxima ação", ["Continuar em Planejamento", "Refinar", "Executar"], {
-				signal: dialog.signal,
-			});
+			const actions = { stay: "Stay in plan mode", revise: "Revise", execute: "Execute" };
+			const choice = await ui.select("Plan: next action", Object.values(actions), { signal: dialog.signal });
 			if (dialog.signal.aborted || this._pendingCielMode || this.agent.hasQueuedMessages()) return;
-			if (choice === "Executar") return { messageType: "executePlan", steps: plan.steps };
-			if (choice === "Refinar") {
-				const text = await ui.editor("Como refinar o plano?", undefined, { signal: dialog.signal });
+			if (choice === actions.execute) return { messageType: "executePlan", steps: plan.steps };
+			if (choice === actions.revise) {
+				const text = await ui.editor("How should the plan change?", undefined, { signal: dialog.signal });
 				const prompt = text?.trim();
 				if (prompt && !dialog.signal.aborted && !this._pendingCielMode && !this.agent.hasQueuedMessages())
 					return { messageType: "user", prompt };
@@ -2854,13 +2853,13 @@ export class AgentSession {
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : String(error);
 			const text = path
-				? `Plano salvo em ${path}, mas a referência não foi registrada na sessão: ${reason}`
-				: `Falha ao salvar o plano automaticamente: ${reason}. Tente /plano salvar.`;
+				? `Plan saved to ${path}, but the session reference was not recorded: ${reason}`
+				: `Plan autosave failed: ${reason}. Try /plans save.`;
 			this._emit({ type: "ciel_plan_error", text });
 			if (this._extensionMode === "tui") this._extensionUIContext?.notify(text, "warning");
 			return;
 		}
-		if (this._extensionMode === "tui") this._extensionUIContext?.notify(`Plano salvo em: ${path}`, "info");
+		if (this._extensionMode === "tui") this._extensionUIContext?.notify(`Plan saved to: ${path}`, "info");
 	}
 
 	private async _runBeforeSettleBoundary(): Promise<boolean> {
@@ -2949,14 +2948,14 @@ export class AgentSession {
 		// Handle extension commands first (execute immediately, even during streaming)
 		// Extension commands manage their own LLM interaction via pi.sendMessage()
 		if (expandPromptTemplates && text.startsWith("/")) {
-			const execute = /^\/plano\s+executar(?:\s+([\s\S]*))?$/.exec(text);
+			const execute = /^\/plans\s+execute(?:\s+([\s\S]*))?$/.exec(text);
 			if (execute) {
 				this._requireIdleForModeChange();
 				const trigger = this._planExecution(execute[1]?.trim());
 				await this._validateModelAndAuth();
 				this._requireIdleForModeChange();
 				if (!trigger.path && this._ciel.plan?.steps !== trigger.steps)
-					throw new Error("O plano mudou. Confira /plano status.");
+					throw new Error("The plan changed. Check /plans status.");
 				return this._startRun(trigger, () => preflightResult?.("started"));
 			}
 			const handled = await this._tryExecuteExtensionCommand(text);
@@ -3093,14 +3092,14 @@ export class AgentSession {
 		);
 	}
 
-	private _reportMode(text: string): void {
+	private _reportStatus(text: string): void {
 		if (this._extensionMode === "tui") this._extensionUIContext?.notify(text, "info");
 		this._emit({ type: "ciel_status", text });
 	}
 
 	/** Request a local transition. Check pendingCielMode before assuming it took effect. */
 	requestCielMode(mode: CielMode): void {
-		this._reportMode(this._requestMode(mode));
+		this._reportStatus(this._requestMode(mode));
 	}
 
 	private _requestMode(mode: CielMode): string {
@@ -3108,8 +3107,8 @@ export class AgentSession {
 		if (mode !== this.cielMode && !this._canChangeMode) {
 			this._pendingCielMode = mode;
 			this._showCielMode();
-			const action = previous && previous !== mode ? `Substituída a troca para ${modeLabels[previous]}. ` : "";
-			return `${action}Modo Ciel: ${modeLabels[this.cielMode]} → ${modeLabels[mode]} (pendente até o fim da operação).`;
+			const action = previous && previous !== mode ? `Replaced pending switch to ${previous}. ` : "";
+			return action + this._modeStatus();
 		}
 		this._pendingCielMode = undefined;
 		if (mode !== this.cielMode) {
@@ -3120,27 +3119,30 @@ export class AgentSession {
 			this._saveCielPreference(modeEntry, mode === "build" ? { mode } : { mode, listers });
 		} else if (previous) {
 			this._showCielMode();
-			return `Troca cancelada. Modo Ciel: ${modeLabels[mode]}`;
+			return `Switch cancelled. Mode: ${mode}`;
 		}
-		return `Modo Ciel: ${modeLabels[this.cielMode]}`;
+		return this._modeStatus();
+	}
+
+	private _modeStatus(): string {
+		const pending = this.pendingCielMode;
+		return `Mode: ${this.cielMode}${pending ? ` → ${pending} (pending until the current operation finishes)` : ""}`;
 	}
 
 	private _applyPendingMode(): void {
 		const mode = this._pendingCielMode;
 		if (!mode || !this._canChangeMode) return;
 		try {
-			this._reportMode(this._requestMode(mode));
+			this.requestCielMode(mode);
 		} catch (error) {
 			this._showCielMode();
-			this._reportMode(
-				`Falha ao aplicar modo ${modeLabels[mode]}: ${error instanceof Error ? error.message : String(error)}`,
-			);
+			this._reportStatus(`Failed to switch to ${mode}: ${error instanceof Error ? error.message : String(error)}`);
 		}
 	}
 
 	private _requireIdleForModeChange(): void {
 		if (!this._canChangeMode) {
-			throw new Error("Aguarde a sessão ficar ociosa antes de alterar o modo ou as instruções.");
+			throw new Error("Wait until the session is idle before changing modes or instructions.");
 		}
 	}
 
@@ -3158,12 +3160,12 @@ export class AgentSession {
 	private _planExecution(argument: string | undefined): PlanExecution {
 		if (argument) {
 			const found = resolveSavedPlan(argument, this._cwd, this._agentDir);
-			if (!found) throw new Error(`Plano não encontrado: ${argument}`);
+			if (!found) throw new Error(`Plan not found: ${argument}`);
 			return { messageType: "executePlan", steps: extractPlanSteps(found.text), path: found.path };
 		}
 		const plan = this._ciel.plan;
 		if (this._ciel.mode !== "plan" || !plan?.steps.length)
-			throw new Error("Nenhum plano pendente. Use /ciel modo plan e solicite um plano.");
+			throw new Error("No pending plan. Use /plan and request a plan first.");
 		return { messageType: "executePlan", steps: plan.steps };
 	}
 
@@ -3172,9 +3174,34 @@ export class AgentSession {
 	 */
 	private async _tryExecuteExtensionCommand(text: string): Promise<boolean> {
 		// Parse command name and args
-		const spaceIndex = text.indexOf(" ");
+		const spaceIndex = text.search(/\s/);
 		const commandName = spaceIndex === -1 ? text.slice(1) : text.slice(1, spaceIndex);
 		const args = spaceIndex === -1 ? "" : text.slice(spaceIndex + 1);
+
+		if (isCielMode(commandName)) {
+			if (args.trim()) throw new Error(`Usage: /${commandName}`);
+			this.requestCielMode(commandName);
+			return true;
+		}
+
+		if (commandName === "mode") {
+			if (args.trim()) throw new Error("Usage: /mode");
+			this._reportStatus(this._modeStatus());
+			return true;
+		}
+
+		if (commandName === "instructions") {
+			const value = args.trim().toLowerCase();
+			if (value && value !== "status") {
+				if (value !== "on" && value !== "off") throw new Error("Usage: /instructions on|off|status");
+				this._requireIdleForModeChange();
+				this._saveCielPreference(instructionsEntry, { enabled: value === "on" });
+			}
+			this._reportStatus(
+				this._ciel.instructionsStatus(this.model?.id ?? "", this._baseSystemPromptOptions.customPrompt),
+			);
+			return true;
+		}
 
 		if (commandName === "tools") {
 			const names = [...this._toolRegistry.keys()]
@@ -3191,9 +3218,8 @@ export class AgentSession {
 					names
 						.filter((name) => this._modeAllows(name))
 						.map((name) => `${active.has(name) ? "[x]" : "[ ]"} ${name}`)
-						.join("\n") || "Nenhuma ferramenta disponível.";
-				if (this._extensionMode === "tui") this._extensionUIContext?.notify(text, "info");
-				this._emit({ type: "ciel_status", text });
+						.join("\n") || "No tools available.";
+				this._reportStatus(text);
 				return true;
 			}
 			this._requireIdleForModeChange();
@@ -3209,8 +3235,8 @@ export class AgentSession {
 			return true;
 		}
 
-		if (commandName === "tarefas") {
-			if (args.trim()) throw new Error("Uso: /tarefas");
+		if (commandName === "tasks") {
+			if (args.trim()) throw new Error("Usage: /tasks");
 			if (this._extensionMode === "tui" && this._extensionUIContext)
 				await browseTasks(this._extensionUIContext, this.sessionManager);
 			else this._emit({ type: "ciel_status", text: formatTasks(branchTasks(this.sessionManager)) });
@@ -3219,71 +3245,58 @@ export class AgentSession {
 
 		if (commandName === "digest") {
 			if (this._extensionMode === "rpc" && process.env.CIEL_RPC_WEB === "1") {
-				throw new Error("Use /digest no terminal local.");
+				throw new Error("Use /digest in the local terminal.");
 			}
-			const text = await exportDigest(this.sessionManager, args);
-			if (this._extensionMode === "tui") this._extensionUIContext?.notify(text, "info");
-			this._emit({ type: "ciel_status", text });
+			this._reportStatus(await exportDigest(this.sessionManager, args));
 			return true;
 		}
 
-		if (commandName === "planos") {
-			const statusText = formatPlansList(listPlans(this._cwd, this._agentDir));
-			if (this._extensionMode === "tui") this._extensionUIContext?.notify(statusText, "info");
-			this._emit({ type: "ciel_status", text: statusText });
-			return true;
-		}
-
-		if (commandName === "plano") {
-			const trimmed = args.trim();
-			const match = trimmed.match(/^(\S+)(?:\s+([\s\S]*))?$/);
-			const action = (match?.[1] ?? "abrir").toLowerCase();
+		if (commandName === "plans") {
+			const match = args.trim().match(/^(\S+)(?:\s+([\s\S]*))?$/);
+			const action = match?.[1]?.toLowerCase();
 			const argument = match?.[2]?.trim() ?? "";
 			let statusText: string;
-			if (action === "abrir" || action === "mostrar") {
+			if (!action) {
+				statusText = formatPlansList(listPlans(this._cwd, this._agentDir));
+			} else if (action === "open") {
 				if (argument) {
 					const found = resolveSavedPlan(argument, this._cwd, this._agentDir);
 					if (!found) {
-						throw new Error(`Plano não encontrado: ${argument}`);
+						throw new Error(`Plan not found: ${argument}`);
 					}
 					statusText = found.text;
 				} else {
 					statusText = this.getCurrentPlanText() ?? formatPlansList(listPlans(this._cwd, this._agentDir));
 				}
-			} else if (action === "salvar" || action === "exportar") {
+			} else if (action === "save" || action === "export") {
 				const planText = this.getCurrentPlanText();
 				if (!planText) {
-					throw new Error("Nenhum plano atual para salvar. Gere um plano em Planejamento primeiro.");
+					throw new Error("No current plan. Use /plan to create one first.");
 				}
 				const saved =
-					action === "salvar"
+					action === "save"
 						? savePlan(planText, { cwd: this._cwd, agentDir: this._agentDir, name: argument || undefined })
 						: exportPlan(planText, { cwd: this._cwd, name: argument || undefined });
-				statusText = action === "salvar" ? `Plano salvo em: ${saved.path}` : `Plano exportado para: ${saved.path}`;
+				statusText = action === "save" ? `Plan saved to: ${saved.path}` : `Plan exported to: ${saved.path}`;
 			} else if (action === "status" && !argument) {
-				statusText =
-					this._ciel.plan?.lines().join("\n") ??
-					"Nenhum plano em acompanhamento. Use /ciel modo plan e solicite um plano.";
-			} else if (action === "revisar") {
-				throw new Error("Use /plano revisar no terminal interativo.");
+				statusText = this._ciel.plan?.lines().join("\n") ?? "No tracked plan. Use /plan and request a plan.";
+			} else if (action === "revise") {
+				throw new Error("Use /plans revise in the interactive terminal.");
 			} else {
-				throw new Error(
-					"Uso: /plano [abrir|salvar|exportar|status|revisar|executar] [nome ou instrução] · /planos",
-				);
+				throw new Error("Usage: /plans [open|save|export|status|revise|execute] [name or instructions]");
 			}
-			if (this._extensionMode === "tui") this._extensionUIContext?.notify(statusText, "info");
-			this._emit({ type: "ciel_status", text: statusText });
+			this._reportStatus(statusText);
 			return true;
 		}
 
-		if (commandName === "ciel" && args.trim() === "trace") {
-			const text = this._trace.describe();
-			if (this._extensionMode === "tui") this._extensionUIContext?.notify(text, "info");
-			this._emit({ type: "ciel_status", text });
+		if (commandName === "trace") {
+			if (args.trim()) throw new Error("Usage: /trace");
+			this._reportStatus(this._trace.describe());
 			return true;
 		}
 
-		if (commandName === "ciel" && args.trim() === "mudancas") {
+		if (commandName === "changes") {
+			if (args.trim()) throw new Error("Usage: /changes");
 			if (
 				this._ciel.mode !== "build" ||
 				!this.isIdle ||
@@ -3293,7 +3306,7 @@ export class AgentSession {
 				!this.getActiveToolNames().includes("bash")
 			) {
 				throw new Error(
-					`Inventário indisponível: requer sessão ociosa, projeto confiável e bash ativo no modo ${modeLabels.build}.`,
+					"Git inventory requires an idle session, a trusted project and bash enabled in build mode.",
 				);
 			}
 			const controller = new AbortController();
@@ -3322,41 +3335,19 @@ export class AgentSession {
 			return true;
 		}
 
-		if (commandName === "ciel" && /^(permissoes|revogar)(?:\s|$)/.test(args)) {
-			const text = await this._governance.permissions(
-				args.startsWith("revogar") ? args.slice("revogar".length).trim() : undefined,
-			);
-			if (this._extensionMode === "tui") this._extensionUIContext?.notify(text, "info");
-			this._emit({ type: "ciel_status", text });
+		if (commandName === "permissions" || commandName === "revoke") {
+			if (commandName === "permissions" && args.trim()) throw new Error("Usage: /permissions");
+			this._reportStatus(await this._governance.permissions(commandName === "revoke" ? args.trim() : undefined));
 			return true;
 		}
 
-		if (commandName === "ciel" && /^reabrir(?:\s|$)/.test(args)) {
-			const reopened = await this._governance.reopen(args.slice("reabrir".length).trim());
+		if (commandName === "reopen") {
+			if (!args.trim()) throw new Error("Usage: /reopen <id>");
+			const reopened = await this._governance.reopen(args.trim());
 			this._approvalUI?.notify(
-				reopened
-					? "Recusa reaberta. A próxima tentativa exige nova aprovação."
-					: "Recusa não encontrada neste ramo.",
+				reopened ? "Denial reopened. The next attempt requires approval." : "Denial not found on this branch.",
 				reopened ? "info" : "warning",
 			);
-			return true;
-		}
-
-		const directMode = modeCommands.get(commandName);
-		if (directMode && args.trim()) throw new Error(`Uso: /${commandName}`);
-		if (commandName === "ciel" || directMode) {
-			const text = this._ciel.command(
-				directMode ? `modo ${directMode}` : args,
-				this.model?.id ?? "",
-				(type, data) => {
-					this._requireIdleForModeChange();
-					this._saveCielPreference(type, data);
-				},
-				(mode) => this._requestMode(mode),
-				this._pendingCielMode,
-				this._baseSystemPromptOptions.customPrompt,
-			);
-			this._reportMode(text);
 			return true;
 		}
 
@@ -3527,20 +3518,9 @@ export class AgentSession {
 	 * Throw an error if the text is an extension command.
 	 */
 	private _throwIfExtensionCommand(text: string): void {
-		const spaceIndex = text.indexOf(" ");
+		const spaceIndex = text.search(/\s/);
 		const commandName = spaceIndex === -1 ? text.slice(1) : text.slice(1, spaceIndex);
-		const command = this._extensionRunner.getCommand(commandName);
-
-		if (
-			command ||
-			commandName === "ciel" ||
-			modeCommands.has(commandName) ||
-			commandName === "digest" ||
-			/^\/planos?(?:\s|$)/.test(text) ||
-			commandName === "tools" ||
-			commandName === "tarefas" ||
-			commandName === "reload-runtime"
-		) {
+		if (sessionCommandNames.has(commandName) || this._extensionRunner.getCommand(commandName)) {
 			throw new Error(
 				`Extension command "/${commandName}" cannot be queued. Use prompt() or execute the command when not streaming.`,
 			);

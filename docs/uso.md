@@ -28,29 +28,30 @@ Referência dos comandos e recursos da CLI. Para instalar, comece pelos
 | Listar sessões do projeto e seus IDs | `ciel history` |
 | Ver a árvore de uma conversa | `ciel history <id-da-sessão>` |
 | Consultar consumo e decisões da última conversa | `ciel metrics` |
-| Resumir a última conversa do projeto | `ciel digest` |
-| Salvar o resumo do ramo aberto em HTML | `/digest` |
+| Consultar o relatório local da última conversa | `ciel digest` |
+| Salvar o relatório do ramo aberto em HTML | `/digest` |
 | Exportar a conversa completa | `/export` (HTML) ou `/export conversa.jsonl` |
 | Baixar o diálogo filtrado do ramo atual | `/digest` → abra o HTML e clique em **↓ Markdown** |
 | Listar as notas do projeto | `ciel memory list` |
 | Incluir uma nota no próximo pedido | `ciel prompt --memory <chave> "mensagem"` |
 | Fazer uma consulta sem salvar a conversa | `ciel prompt --no-session "Explique o package.json"` |
 | Acompanhar eventos em JSONL | `ciel prompt --continue --json "Mostre os testes relevantes"` |
-| Consultar o modo do ramo | `/ciel modo status` |
-| Ligar ou desligar as instruções da família do modelo | `/ciel instrucoes on` ou `/ciel instrucoes off` |
-| Listar permissões do ramo e reutilizações | `/ciel permissoes` |
-| Revogar uma permissão ou todas as do ramo | `/ciel revogar <id>` ou `/ciel revogar todas` |
-| Reabrir uma recusa no ramo atual | `/ciel reabrir <id>` no terminal |
-| Consultar as tarefas do ramo sem chamar o modelo | `/tarefas` |
-| Trocar de modo direto | `/analise`, `/plan` ou `/build` |
-| Abrir o plano atual | `/plano` |
-| Ver os passos do plano em acompanhamento | `/plano status` |
-| Salvar o plano manualmente com outro nome | `/plano salvar [nome]` |
-| Exportar o plano para `plan/` do projeto | `/plano exportar` |
-| Listar e abrir planos salvos | `/planos` |
-| Revisar ou executar um plano | `/plano revisar` ou `/plano executar` |
-| Ver mudanças Git sem chamar o modelo | `/ciel mudancas` na raiz do projeto, após `npm run build:native` |
-| Ver TTFB, retries e travamentos do último run | `/ciel trace`, ou `npm run trace` no checkout |
+| Consultar o modo ativo e a troca pendente | `/mode` |
+| Consultar as instruções do modelo | `/instructions` |
+| Ligar ou desligar as instruções da família do modelo | `/instructions on` ou `/instructions off` |
+| Listar permissões do ramo e reutilizações | `/permissions` |
+| Revogar uma permissão ou todas as do ramo | `/revoke <id>` ou `/revoke all` |
+| Reabrir uma recusa no ramo atual | `/reopen <id>` no terminal |
+| Consultar as tarefas do ramo sem chamar o modelo | `/tasks` |
+| Trocar de modo direto | `/ask`, `/plan` ou `/build` |
+| Abrir o plano atual | `/plans open` |
+| Ver os passos do plano em acompanhamento | `/plans status` |
+| Salvar o plano manualmente com outro nome | `/plans save [nome]` |
+| Exportar o plano para `plan/` do projeto | `/plans export` |
+| Listar e abrir planos salvos | `/plans` |
+| Revisar ou executar um plano | `/plans revise` ou `/plans execute` |
+| Ver mudanças Git sem chamar o modelo | `/changes` na raiz do projeto, após `npm run build:native` |
+| Ver TTFB, retries e travamentos do último run | `/trace`, ou `npm run trace` no checkout |
 
 ## Acompanhar o trabalho no terminal
 
@@ -118,7 +119,7 @@ histórico. Distingue a entrada original, substituições explícitas de
 `systemPrompt` por extensão e o conteúdo enviado ao provedor. Exibe os blocos
 que o provedor devolveu, não raciocínio interno indisponível na resposta.
 
-`/ciel trace` resume a última execução. `npm run trace` lê os eventos da sessão
+`/trace` resume a última execução. `npm run trace` lê os eventos da sessão
 mais recente, sem abrir o arquivo privado. Para filtrar, use
 `npm run trace -- --run <id-da-execução> [sessão]`. `--json` emite as linhas
 do trace sem formatação e não aceita `--content`.
@@ -153,7 +154,7 @@ Em trabalhos com várias etapas, `tasklist` mostra o progresso acima do editor.
 Cada tarefa tem um número, como `#3`. A conversa resume a atualização; **Ctrl+O**
 expande o resultado daquela chamada. O painel desaparece quando não há pendências.
 
-Use `/tarefas` para ver a lista atual do ramo, inclusive as concluídas. Navegue
+Use `/tasks` para ver a lista atual do ramo, inclusive as concluídas. Navegue
 com as setas ou **PageUp/PageDown**. **Enter** mostra o motivo de um bloqueio e
 as tarefas das quais ele depende. **Esc** volta ou fecha. `/tree` e `--continue`
 recuperam a lista do ramo escolhido. O agente pode adicionar ou atualizar uma tarefa
@@ -191,27 +192,27 @@ exatamente as ferramentas.
 
 | Comando | Comportamento |
 | --- | --- |
-| `/analise` ou `/ciel modo analise` | Investiga e explica com base nas evidências. Somente leitura. |
-| `/plan` ou `/ciel modo plan` | Investiga e apresenta um plano na conversa. Somente leitura. |
-| `/build` ou `/ciel modo build` | Permite executar o plano, sujeito às aprovações. É o padrão. |
+| `/ask` | Investiga e explica com base nas evidências. Somente leitura. |
+| `/plan` | Investiga e apresenta um plano na conversa. Somente leitura. |
+| `/build` | Permite editar e executar, sujeito às aprovações. É o padrão. |
 
-Os comandos diretos `/analise`, `/plan` e `/build` fazem o mesmo que `/ciel modo
-<x>`: não aceitam argumento e repetir o modo atual não grava nada. Os nomes
-exibidos na interface também funcionam: `planejamento` e `implementacao`.
+Os comandos de modo não aceitam argumentos. Repetir o modo atual não grava
+uma nova entrada. Use `/mode` para consultar a escolha sem alterá-la. O menu e
+o rodapé usam os mesmos nomes em inglês; a conversa segue no idioma do usuário.
 
 ```sh
-ciel prompt "/ciel modo plan" "Como simplificar o parser?"
-ciel prompt --continue "/ciel modo build" "Implemente o primeiro passo"
+ciel prompt "/plan" "Como simplificar o parser?"
+ciel prompt --continue "/build" "Implemente o primeiro passo"
 ```
 
 Os comandos de modo e instruções são locais. A escolha acompanha o ramo ao
 retomar a sessão ou navegar com `/tree`. Com a sessão livre, a troca é imediata.
-Se houver trabalho em andamento, o rodapé e `/ciel modo status` mostram, por exemplo,
-`Implementação → Planejamento (pendente)`. O pedido inteiro termina com as
+Se houver trabalho em andamento, o rodapé e `/mode` mostram, por exemplo,
+`build → plan (pending)`. O pedido inteiro termina com as
 permissões anteriores, inclusive em novas tentativas e delegações. Esc interrompe
 o pedido e aplica a troca depois de parar. O último modo válido vence; pedir o
 modo ativo cancela a troca. Sair ou mudar de ramo descarta a pendência.
-`/build` não executa o plano. Para isso, use `/plano executar` com a sessão livre.
+`/build` não executa o plano. Para isso, use `/plans execute` com a sessão livre.
 Alterar instruções também exige a sessão livre.
 
 Em Análise e Planejamento, o agente pode perguntar e organizar tarefas. Para investigar
@@ -234,21 +235,22 @@ tabelas largas convertidas em cartões verticais. Use:
 
 | Comando | Efeito |
 | --- | --- |
-| `/plano` | Abre o plano atual ou o seletor de planos salvos |
-| `/plano salvar [nome]` | Grava na biblioteca pessoal do projeto |
-| `/plano exportar [nome]` | Grava em `plan/` do projeto |
-| `/planos` | Lista planos da biblioteca e da pasta `plan/` do projeto |
-| `/plano revisar [instrução]` | Volta a Planejamento e pede a revisão do plano |
-| `/plano executar [nome ou caminho]` | Pede confirmação, troca para Implementação e inicia a execução |
+| `/plans open [nome ou caminho]` | Abre o plano indicado ou, sem argumento, o plano atual ou o seletor |
+| `/plans save [nome]` | Grava na biblioteca pessoal do projeto |
+| `/plans export [nome]` | Grava em `plan/` do projeto |
+| `/plans` | Lista os planos salvos na biblioteca e em `plan/`; no terminal, abre o seletor |
+| `/plans status` | Mostra os passos e o progresso sem chamar o modelo |
+| `/plans revise [instrução]` | No terminal interativo, volta a Planejamento e pede a revisão do plano |
+| `/plans execute [nome ou caminho]` | Troca para Implementação e inicia a execução. No terminal interativo, pede confirmação antes de começar |
 
 Em sessões persistentes, o Ciel salva automaticamente a resposta final de
 Planejamento quando ela traz um título `#` e fases numeradas (`## 1 — …`, o
 formato pedido pelo prompt, ou `## Fase 1`) com conteúdo. A biblioteca pessoal fica em `~/.ciel/agent/projects/<hash>/plans/`.
-Use `/planos` para consultar os arquivos em outra sessão do mesmo projeto.
+Use `/plans` para consultar os arquivos em outra sessão do mesmo projeto.
 Revisões diferentes preservam o original; repetir o plano não cria outra cópia.
 
 Respostas interrompidas e sessões `--no-session` não geram salvamento automático.
-`/plano salvar` continua disponível para outros formatos. Só `/plano exportar`
+`/plans save` continua disponível para outros formatos. Só `/plans export`
 grava em `plan/` no projeto. Salvar não chama o modelo nem inicia a execução.
 
 ## Mapa do projeto
@@ -300,8 +302,8 @@ Escolha pelo que deve acontecer com o histórico, não pelo tamanho da conversa.
 
 **Exemplo:** termine um diagnóstico em Análise. Use `/tree` para voltar à
 resposta com as premissas comuns e `/clone` para iniciar uma comparação
-independente a partir dela. Confira `/ciel modo status`, `/tarefas` e
-`/ciel permissoes` antes de trabalhar. Para mudar o pedido original, prefira
+independente a partir dela. Confira `/mode`, `/tasks` e
+`/permissions` antes de trabalhar. Para mudar o pedido original, prefira
 `/fork`. Para voltar à origem, use `/resume` e selecione a sessão original;
 `--continue` pode abrir a cópia mais recente.
 
@@ -420,7 +422,7 @@ sem chamar um modelo.
 Ao apagar um arquivo versionado, por exemplo, o Ciel mostra o comando e o
 alvo. **Permitir uma vez** autoriza só essa chamada. **Negar** impede novas tentativas no ramo,
 inclusive depois de retomar a sessão. Para voltar a receber a pergunta, use
-o comando `/ciel reabrir` com o identificador mostrado na recusa. Fechar o
+o comando `/reopen` com o identificador mostrado na recusa. Fechar o
 seletor cancela apenas aquela chamada.
 
 Em uma sessão salva, **Permitir diretório neste ramo** autoriza `write` e
@@ -429,8 +431,8 @@ autorizar `/projetos/site/src` não autoriza `/projetos/site/test`. A opção
 só aparece se o destino externo for o único motivo de revisão e a pasta
 for elegível. Bash continua com revisão própria.
 
-A permissão sobrevive à compactação e à retomada. Use `/ciel permissoes`
-para ver os identificadores e `/ciel revogar <id>` ou `/ciel revogar todas`
+A permissão sobrevive à compactação e à retomada. Use `/permissions`
+para ver os identificadores e `/revoke <id>` ou `/revoke all`
 para retirar o acesso, inclusive de ramos que herdaram as mesmas concessões.
 Isso não desfaz escritas anteriores.
 
@@ -457,7 +459,7 @@ A seleção troca o executor das ferramentas já habilitadas. O padrão continua
 sendo Node.js. O Bash do modelo tem prazo de 600 segundos; ajuste com
 `CIEL_BASH_TIMEOUT_SECONDS` ou informe `timeout` na chamada.
 
-`/ciel mudancas` usa o executor nativo mesmo sem `CIEL_EXECUTOR`. Mostra o
+`/changes` usa o executor nativo mesmo sem `CIEL_EXECUTOR`. Mostra o
 estado local e compara commits com a consulta anterior no mesmo ramo. Requer
 uma sessão ociosa em Implementação, projeto confiável e Bash ativo.
 Para habilitar a ferramenta privilegiada no terminal local, configure

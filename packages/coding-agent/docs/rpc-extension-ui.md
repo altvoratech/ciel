@@ -37,13 +37,13 @@ Para consultar a lista de `tasklist` sem chamar o modelo, envie o comando local
 com a sessão ociosa:
 
 ```json
-{"type":"prompt","id":"tarefas-1","message":"/tarefas"}
+{"type":"prompt","id":"tasks-1","message":"/tasks"}
 ```
 
 A [sessão](../src/core/session/agent-session.ts) emite `ciel_status` com o resumo
 em `text` e responde ao `prompt` com `handled`. Exiba o texto sem enviar
 `extension_ui_response`. Não espere um `setWidget`: o painel e a navegação por
-teclado são exclusivos do terminal. `/tarefas` sempre consulta a lista completa
+teclado são exclusivos do terminal. `/tasks` sempre consulta a lista completa
 do ramo, mesmo quando `add` ou `update` devolve só uma tarefa ao modelo.
 
 <a id="requests-from-pi"></a>

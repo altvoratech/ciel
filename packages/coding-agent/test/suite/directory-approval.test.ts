@@ -58,7 +58,7 @@ it("applies the grant to native write and edit and stops after the slash command
 			false,
 		);
 		expect(select).toHaveBeenCalledTimes(1);
-		await h.session.prompt("/ciel revogar todas");
+		await h.session.prompt("/revoke all");
 		expect((await invoke("write", { path: file, content: "forbidden" })).isError).toBe(true);
 		expect(readFileSync(file, "utf8")).toBe("updated");
 		expect(select).toHaveBeenCalledTimes(2);
@@ -99,10 +99,12 @@ it("lists and revokes one or all grants across restarts without model calls", as
 		if (event.type === "ciel_status") statuses.push(event.text);
 	});
 	try {
-		await h.session.prompt("/ciel permissoes");
-		expect(statuses.pop()).toContain("Nenhuma");
-		await h.session.prompt("/ciel revogar");
-		expect(statuses.pop()).toContain("Uso:");
+		await h.session.prompt("/permissions");
+		expect(statuses.pop()).toContain("No active permissions");
+		for (const command of ["/revoke", "/revoke todas", "/revoke all extra"]) {
+			await h.session.prompt(command);
+			expect(statuses.pop()).toBe("Usage: /revoke <id|all>");
+		}
 	} finally {
 		unsubscribe();
 		h.cleanup();
@@ -110,9 +112,9 @@ it("lists and revokes one or all grants across restarts without model calls", as
 	expect(await check(async () => "grant")).toBeUndefined();
 	expect(await check()).toBeUndefined();
 	const list = await gate.permissions();
-	expect(list).toContain("reutilizações: 1");
+	expect(list).toContain("uses: 1");
 	const id = list.match(/[a-f0-9]{32}/)![0];
-	expect(await gate.permissions(id)).toContain("revogadas: 1");
+	expect(await gate.permissions(id)).toContain("Permissions revoked: 1");
 	const projection = manager.buildSessionProjection();
 	expect(projection.messages.map((m) => m.role)).toEqual(["user"]);
 	expect(manager.getBranch().filter((entry) => entry.type === "custom")).toMatchObject([
@@ -126,8 +128,8 @@ it("lists and revokes one or all grants across restarts without model calls", as
 	expect(await check()).toContain("interactive approval");
 	for (const sub of ["one", "two"])
 		expect(await check(async () => "grant", "write", join(home, "external", sub, "file"))).toBeUndefined();
-	expect(await gate.permissions("todas")).toContain("revogadas: 2");
-	expect(await gate.permissions()).toContain("Nenhuma");
+	expect(await gate.permissions("all")).toContain("Permissions revoked: 2");
+	expect(await gate.permissions()).toContain("No active permissions");
 });
 
 it("restores only a private grant from the active ancestry after compaction and restart", async () => {

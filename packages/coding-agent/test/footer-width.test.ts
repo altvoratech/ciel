@@ -137,7 +137,7 @@ describe("FooterComponent width handling", () => {
 		const provider = createFooterData(1);
 		provider.getExtensionStatuses = () =>
 			new Map([
-				["ciel-modo", "modo: Plan"],
+				["ciel-modo", "mode: plan"],
 				["other", "connected"],
 			]);
 		const footer = new FooterComponent(session, provider);
@@ -161,7 +161,7 @@ describe("FooterComponent width handling", () => {
 		manager.appendMessage({ ...result, toolCallId: "c", isError: true });
 		manager.appendMessage(reply);
 		const lines = footer.render(120).map((line) => stripAnsi(line));
-		expect(lines[0]).toContain("modo: Plan");
+		expect(lines[0]).toContain("mode: plan");
 		expect(lines[1]).toContain("$0.369");
 		expect(lines[0]).toMatch(/Request: 2 calls · 1 error · \$0.123 · read ×2/);
 		expect(lines[2]).toBe("connected");
@@ -182,24 +182,23 @@ describe("FooterComponent width handling", () => {
 
 	it("hands the brand, project and mode to the editor border and keeps the rest on the status rows", () => {
 		const provider = createFooterData(1);
-		provider.getExtensionStatuses = () => new Map([["ciel-modo", "modo: Plan · instruções: qwen"]]);
+		provider.getExtensionStatuses = () => new Map([["ciel-modo", "mode: plan · instructions: qwen"]]);
 		const footer = new FooterComponent(createSession({ sessionName: "" }), provider);
 		const title = footer.borderTitle();
 		expect(title.left.map((label) => stripAnsi(label))).toEqual([">_ Ciel · project", "project"]);
-		expect(title.right.map((label) => stripAnsi(label))).toEqual(["modo: Plan · instruções: qwen", "modo: Plan"]);
+		expect(title.right.map((label) => stripAnsi(label))).toEqual(["mode: plan · instructions: qwen", "mode: plan"]);
 		expect(stripAnsi(footer.render(120)[0])).toContain(">_ Ciel");
 		footer.setTitleInBorder(true);
 		const lines = footer.render(120).map((line) => stripAnsi(line));
 		expect(lines[0]).toMatch(/^\/tmp\/project \(main\)/);
 		expect(lines[0]).not.toContain("Ciel");
-		expect(lines[0]).not.toContain("modo:");
+		expect(lines[0]).not.toContain("mode:");
 		expect(lines[1]).toContain("ctx 12.3%");
-		provider.getExtensionStatuses = () =>
-			new Map([["ciel-modo", "modo: Implementação · plano 2/5 · instruções: qwen"]]);
+		provider.getExtensionStatuses = () => new Map([["ciel-modo", "mode: build · plan 2/5 · instructions: qwen"]]);
 		expect(footer.borderTitle().right.map((label) => stripAnsi(label))).toEqual([
-			"modo: Implementação · plano 2/5 · instruções: qwen",
-			"modo: Implementação · plano 2/5",
-			"modo: Implementação",
+			"mode: build · plan 2/5 · instructions: qwen",
+			"mode: build · plan 2/5",
+			"mode: build",
 		]);
 		provider.getExtensionStatuses = () => new Map();
 		expect(footer.borderTitle().right).toEqual([]);
@@ -211,7 +210,7 @@ describe("FooterComponent width handling", () => {
 		const session = createSession({ sessionName: "한글".repeat(30) });
 		const entries = vi.spyOn(session.sessionManager, "getEntries");
 		const provider = createFooterData(1);
-		provider.getExtensionStatuses = () => new Map([["ciel-modo", "modo: Análise · instruções: qwen"]]);
+		provider.getExtensionStatuses = () => new Map([["ciel-modo", "mode: ask · instructions: qwen"]]);
 		const live = new LiveRun();
 		const footer = new FooterComponent(session, provider, live);
 		const message = fauxAssistantMessage("");
@@ -228,7 +227,7 @@ describe("FooterComponent width handling", () => {
 			expect(lines).toHaveLength(2);
 			for (const line of lines) expect(visibleWidth(line)).toBeLessThanOrEqual(width);
 			if (width >= 36) {
-				expect(stripAnsi(lines[0])).toMatch(/modo: Análise .*Thinking 2.2k · 28s$/);
+				expect(stripAnsi(lines[0])).toMatch(/mode: ask .*Thinking 2.2k · 28s$/);
 				expect(stripAnsi(lines[1])).toContain("ctx 12.3%/200k (auto) +~550");
 			}
 		}

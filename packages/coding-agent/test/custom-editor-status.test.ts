@@ -83,11 +83,11 @@ describe("CustomEditor status bar integration", () => {
 		editor.setStatusLine({ render: () => ["status"], invalidate: () => {} });
 		editor.setBorderTitle(() => ({
 			left: [">_ Ciel · ciel", "ciel"],
-			right: ["modo: Plan · instruções: qwen", "modo: Plan"],
+			right: ["mode: plan · instructions: qwen", "mode: plan"],
 		}));
 		const top = (width: number) => stripAnsi(editor.render(width)[0] ?? "");
-		expect(top(80)).toMatch(/^╭─ >_ Ciel · ciel ─+ modo: Plan · instruções: qwen ─╮$/);
-		expect(top(40)).toMatch(/^╭─ >_ Ciel · ciel ─+ modo: Plan ─╮$/);
+		expect(top(80)).toMatch(/^╭─ >_ Ciel · ciel ─+ mode: plan · instructions: qwen ─╮$/);
+		expect(top(40)).toMatch(/^╭─ >_ Ciel · ciel ─+ mode: plan ─╮$/);
 		expect(top(24)).toMatch(/^╭─ ciel ─+╮$/);
 		for (const width of [20, 24, 40, 80]) expect(visibleWidth(top(width))).toBe(width);
 		// Without a box there is no title.

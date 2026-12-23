@@ -284,7 +284,7 @@ process.exitCode = 7;
 			if (e.type === "message_end" && e.message.role === "custom" && e.message.customType === "ciel-mudancas")
 				reports.push(String(e.message.content));
 		});
-		const report = () => harness.session.prompt("/ciel mudancas");
+		const report = () => harness.session.prompt("/changes");
 		await report();
 		writeFileSync(join(cwd, "example"), "a");
 		git("add", "example");
@@ -306,7 +306,7 @@ process.exitCode = 7;
 		expect(reports[3]).toContain("HEAD não mudou");
 		expect(reports[3]).toContain("filtros Git externos");
 		harness.settingsManager.setProjectTrusted(false);
-		await expect(report()).rejects.toThrow("projeto confiável");
+		await expect(report()).rejects.toThrow("trusted project");
 	});
 
 	it("cancels inventory without saving a checkpoint or publishing a late report", async () => {
@@ -316,7 +316,7 @@ process.exitCode = 7;
 			await new Promise<void>((resolve) => signal?.addEventListener("abort", () => resolve(), { once: true }));
 			return 0;
 		});
-		const report = harness.session.prompt("/ciel mudancas");
+		const report = harness.session.prompt("/changes");
 		await started.promise;
 		await harness.session.abort();
 		await report;
@@ -330,7 +330,7 @@ process.exitCode = 7;
 			output(Buffer.from("\n"), "stdout");
 			return 0;
 		});
-		await harness.session.prompt("/ciel mudancas");
+		await harness.session.prompt("/changes");
 		expect(run).toHaveBeenCalledTimes(1);
 		expect(run.mock.calls[0][4]?.aborted).toBe(true);
 		expect(harness.session.state.messages.at(-1)).toMatchObject({

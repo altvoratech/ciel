@@ -108,6 +108,8 @@ describe("InteractiveMode extension dialogs", () => {
 		const second = context.showExtensionConfirm("Second", "second dialog");
 
 		expect(visible(context)).toContain("Second");
+		expect(visible(context)).toContain("Yes");
+		expect(visible(context)).toContain("No");
 		expect(context.programStatus.setBlocked).toHaveBeenLastCalledWith("extension-dialog", {
 			kind: "permission",
 			message: "Second",
@@ -153,7 +155,7 @@ describe("InteractiveMode extension dialogs", () => {
 	it("closes the extension editor when its signal aborts and resolves without text", async () => {
 		const context = createContext();
 		const controller = new AbortController();
-		const text = context.showExtensionEditor("Como refinar o plano?", undefined, { signal: controller.signal });
+		const text = context.showExtensionEditor("How should the plan change?", undefined, { signal: controller.signal });
 		expect(context.extensionDialogs).toHaveLength(1);
 		controller.abort();
 		await expect(text).resolves.toBeUndefined();

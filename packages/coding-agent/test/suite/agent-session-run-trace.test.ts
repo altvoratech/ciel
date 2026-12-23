@@ -158,12 +158,12 @@ it("closes an aborted request and still records the run", async () => {
 	}
 });
 
-it("shows the last run with /ciel trace", async () => {
+it("shows the last run with /trace", async () => {
 	const h = await createHarness();
 	try {
 		h.setResponses([fauxAssistantMessage("ok")]);
 		await h.session.prompt("hi");
-		await h.session.prompt("/ciel trace");
+		await h.session.prompt("/trace");
 		const [status] = h.eventsOfType("ciel_status");
 		expect(status?.text).toContain("1 requisições");
 	} finally {

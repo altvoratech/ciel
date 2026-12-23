@@ -124,8 +124,8 @@ describe("Ciel plans", () => {
 		const agentDir = join(root, "agent");
 		const cwd = join(root, "project");
 		mkdirSync(cwd, { recursive: true });
-		expect(formatPlansList([])).toContain("Nenhum plano salvo");
-		expect(() => readPlanFile(cwd)).toThrow(/não é um arquivo/);
+		expect(formatPlansList([])).toContain("No saved plans");
+		expect(() => readPlanFile(cwd)).toThrow(`Not a plan file: ${cwd}`);
 
 		const saved = savePlan(plan, { cwd, agentDir, now: new Date("2026-12-17T12:00:00Z") });
 		expect(formatPlansList(listPlans(cwd, agentDir))).toContain(saved.path);

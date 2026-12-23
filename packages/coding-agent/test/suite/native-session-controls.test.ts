@@ -41,7 +41,9 @@ function selector(query: string) {
 				Promise.resolve(factory(tui, getThemeByName("ciel")!, new KeybindingsManager(), resolve))
 					.then((view) => {
 						for (const key of query) view.handleInput?.(key);
-						expect(stripTerminalSequences(view.render(80).join("\n"))).toContain(query);
+						const screen = stripTerminalSequences(view.render(80).join("\n"));
+						expect(screen).toContain("Branch tools");
+						expect(screen).toContain(query);
 						view.handleInput?.("\r");
 						view.handleInput?.("\x1b");
 					})

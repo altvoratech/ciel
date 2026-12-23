@@ -394,7 +394,7 @@ Configure um provedor local como no [smoke da CLI](../scripts/ciel-smoke.mjs).
 1. Use um projeto mínimo com `package.json` vazio (`{}`), sem `AGENTS.md`.
    Crie um perfil temporário para cada combinação de `ask`, `plan` e `build`
    com `gpt-6`, `claude-4`, `qwen3`, `glm-5`, `deepseek-v4` e `local`.
-2. Em `-p --no-extensions`, selecione o modo com `/ciel modo <modo>` e envie
+2. Em `-p --no-extensions`, selecione o modo com `/ask`, `/plan` ou `/build` e envie
    `Avalie.` com `--continue`. Para o padrão `build`, envie o pedido diretamente
    com `--no-session`. O provedor deve devolver a mesma resposta fixa.
 3. No primeiro pedido ao provedor, registre o comprimento do texto de sistema
@@ -550,9 +550,9 @@ Bash e leitura de um arquivo ausente. `impact` encontrou `main.ts`. O rodapé
 mostrou cinco chamadas e um erro. **Ctrl+O** revelou os detalhes e
 `ciel --continue` restaurou os resultados e as durações sem repetir as chamadas.
 
-Com o provedor local, `tasklist` mostrou “Tarefas: 1/2” e a etapa em andamento.
+Com o provedor local, `tasklist` mostrou a contagem e a etapa em andamento.
 Em `ask_question`, a opção “Escrever outra resposta” enviou “Markdown” ao
-provedor. `/ciel tarefas` mostrou as duas etapas sem nova chamada e `--continue`
+provedor. A consulta de tarefas (hoje `/tasks`) mostrou as duas etapas sem nova chamada e `--continue`
 restaurou a etapa em andamento. `ciel metrics` registrou duas ferramentas e
 nenhuma aprovação. Os testes de modos cobrem também Esc (sem resposta),
 cancelamento da execução, RPC sem interface, troca de ramo e compactação.
@@ -649,10 +649,10 @@ node ../../node_modules/vitest/dist/cli.js --run test/suite/mode-transition.test
 ```
 
 Para conferir na [TUI isolada](../.ciel/skills/interactive-testing.md), mantenha
-uma resposta local aberta. Envie `/ciel instrucoes off` e depois `/plan`:
+uma resposta local aberta. Envie `/instructions off` e depois `/plan`:
 o erro deve aparecer sem encerrar o processo, e o rodapé deve indicar a
 pendência. Libere a resposta e confira Planejamento. Em outro pedido, envie
-`/analise` e Esc. Retome com `--continue`: Análise deve estar ativa sem
+`/ask` e Esc. Retome com `--continue`: Análise deve estar ativa sem
 uma inferência adicional causada pela troca.
 
 Os [testes de modos](../packages/coding-agent/test/suite/agent-session-modes.test.ts)

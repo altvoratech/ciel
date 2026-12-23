@@ -19,7 +19,7 @@ import type {
 	WorkingIndicatorOptions,
 } from "../../core/extensions/index.ts";
 import type { AgentSessionRuntime } from "../../core/session/agent-session-runtime.ts";
-import { readerNames } from "../../core/session/modes/ciel-mode.ts";
+import { isCielMode, readerNames } from "../../core/session/modes/ciel-mode.ts";
 import {
 	flushRawStdout,
 	takeOverStdout,
@@ -532,7 +532,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 
 			case "request_ciel_mode": {
 				const mode = command.mode;
-				if (mode !== "ask" && mode !== "plan" && mode !== "build") return error(id, command.type, "Modo inválido");
+				if (!isCielMode(mode)) return error(id, command.type, "Invalid mode");
 				session.requestCielMode(mode);
 				return success(id, command.type, { cielMode: session.cielMode, pendingCielMode: session.pendingCielMode });
 			}

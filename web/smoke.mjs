@@ -108,6 +108,10 @@ try {
   assert.ok(catalog.models.some(m => m.id === "second"));
   assert.doesNotMatch(JSON.stringify(catalog), /private-fixture|baseUrl|headers/);
   await http("/model", { chatId, provider: "fixture", modelId: "second" });
+  await http("/mode", { chatId, mode: "ask" }, 400);
+  assert.equal((await json("/mode", { chatId, mode: "analise" })).mode, "analise");
+  assert.equal((await json(`/models?chat=${chatId}`)).mode, "analise");
+  assert.equal(requests.length, 0);
   await http("/mode", { chatId, mode: "plan" });
   const first = await send(chatId, "web-1");
   assert.equal(first.at(-1).outcome, "ok", JSON.stringify(first));

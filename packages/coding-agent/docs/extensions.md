@@ -1678,7 +1678,7 @@ pi.sendUserMessage("/review src/index.ts", { expandPromptTemplates: true });
 
 When not streaming, the message is sent immediately and triggers a new turn. When streaming without `deliverAs`, the message is rejected and Pi reports an extension error.
 
-See [send-user-message.ts](../examples/extensions/send-user-message.ts) for a complete example.
+The [send-user-message.ts](../examples/extensions/send-user-message.ts) example registers `/send <message>` for an idle session. In Ciel, `/ask` switches to read-only analysis without sending a message.
 
 ### pi.appendEntry(customType, data?)
 

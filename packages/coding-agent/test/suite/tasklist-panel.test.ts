@@ -55,7 +55,7 @@ const many: Task[] = [
 	...Array.from({ length: 5 }, (_, i): Task => ({ content: `Tarefa ${i + 4}`, status: "pending" })),
 ];
 
-/** Opens `/tarefas` in a TUI whose overlay receives `steps` (keys, or checks of the render). */
+/** Opens `/tasks` in a TUI whose overlay receives `steps` (keys, or checks of the render). */
 async function openPanel(
 	keys: KeybindingsManager,
 	steps: Array<string | ((screen: string, rows: string[]) => void)>,
@@ -85,21 +85,21 @@ async function openPanel(
 		});
 	await h.session.bindExtensions({ mode: "tui", uiContext: createTestUiContext({ custom }) });
 	const before = h.session.messages.length;
-	await h.session.prompt("/tarefas");
+	await h.session.prompt("/tasks");
 	expect(h.session.messages).toHaveLength(before);
 	return opened;
 }
 
-it("registers only tasklist as the checklist tool and lists /tarefas instead of /todos", async () => {
+it("registers only tasklist as the checklist tool and lists /tasks instead of /todos", async () => {
 	expect(builtInExtensions.map((extension) => extension.name)).not.toContain("todo");
 	h = await createHarness({ initialActiveToolNames: ["todo", "tasklist"] });
 	expect(h.session.getToolDefinition("todo")).toBeUndefined();
 	expect(h.session.getActiveToolNames()).not.toContain("todo");
 	expect(h.session.getActiveToolNames()).toContain("tasklist");
 	const names = BUILTIN_SLASH_COMMANDS.map((command) => command.name);
-	expect(names).toContain("tarefas");
+	expect(names).toContain("tasks");
 	expect(names).not.toContain("todos");
-	expect(BUILTIN_SLASH_COMMANDS.find((command) => command.name === "ciel")?.argumentHint).not.toContain("tarefas");
+	expect(names).not.toContain("tarefas");
 });
 
 it("returns only the edited task, keeps the branch and restarts IDs on explicit clear", async () => {
@@ -141,44 +141,41 @@ it("returns only the edited task, keeps the branch and restarts IDs on explicit 
 	expect((await invoke({})).details).toEqual(edited.details);
 });
 
-it("refuses arguments to /tarefas like the mode commands do", async () => {
+it("refuses arguments to /tasks like the mode commands do", async () => {
 	h = await createHarness({ initialActiveToolNames: ["tasklist"] });
 	await h.session.bindExtensions({ mode: "rpc", uiContext: createTestUiContext() });
-	await expect(h.session.prompt("/tarefas foo")).rejects.toThrow("Uso: /tarefas");
-	await expect(h.session.prompt("/plan extra")).rejects.toThrow("Uso: /plan");
+	await expect(h.session.prompt("/tasks foo")).rejects.toThrow("Usage: /tasks");
+	await expect(h.session.prompt("/plan extra")).rejects.toThrow("Usage: /plan");
 });
 
-it("refuses to queue /tarefas behind a running turn", async () => {
+it("refuses to queue /tasks behind a running turn", async () => {
 	h = await createHarness({ initialActiveToolNames: ["tasklist"] });
 	await h.session.bindExtensions({ mode: "rpc", uiContext: createTestUiContext() });
-	await expect(h.session.followUp("/tarefas")).rejects.toThrow("cannot be queued");
+	await expect(h.session.followUp("/tasks")).rejects.toThrow("cannot be queued");
 });
 
 it("publishes the Tree summary in print and RPC mode, and says so when the branch is empty", async () => {
 	h = await createHarness({ initialActiveToolNames: ["tasklist"] });
 	await h.session.bindExtensions({ mode: "print" });
-	await h.session.prompt("/tarefas");
-	expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("Nenhuma tarefa neste ramo.");
+	await h.session.prompt("/tasks");
+	expect(h.eventsOfType("ciel_status").at(-1)?.text).toBe("No tasks on this branch.");
 	await save(many.slice(0, 2));
-	await h.session.prompt("/tarefas");
+	await h.session.prompt("/tasks");
 	const text = h.eventsOfType("ciel_status").at(-1)?.text;
-	expect(text).toContain("Tarefas 1/2");
-	expect(text).toContain("✓ #1 Concluída · Ler");
-	expect(text).toContain("◉ #2 Em andamento · Comparar");
+	expect(text).toContain("Tasks 1/2");
+	expect(text).toContain("✓ #1 Completed · Ler");
+	expect(text).toContain("◉ #2 In progress · Comparar");
 	await h.session.bindExtensions({ mode: "rpc", uiContext: createTestUiContext() });
-	await h.session.prompt("/tarefas");
-	expect(h.eventsOfType("ciel_status").at(-1)?.text).toContain("Concluída · Ler");
+	await h.session.prompt("/tasks");
+	expect(h.eventsOfType("ciel_status").at(-1)?.text).toContain("Completed · Ler");
 });
 
-it("moves the old /ciel tarefas alias away while /ciel keeps its other commands", async () => {
-	h = await createHarness({ initialActiveToolNames: ["tasklist"] });
-	await h.session.bindExtensions({ mode: "print" });
-	await save(many.slice(0, 2));
+it("leaves the former /ciel prefix available to extensions", async () => {
+	const handler = vi.fn();
+	h = await createHarness({ extensionFactories: [(pi) => pi.registerCommand("ciel", { handler })] });
 	await h.session.prompt("/ciel tarefas");
-	const text = h.eventsOfType("ciel_status").at(-1)?.text;
-	expect(text).toContain("Uso:");
-	expect(text).not.toContain("tarefas");
-	expect(text).not.toContain("Concluída · Ler");
+	expect(handler).toHaveBeenCalledWith("tarefas", expect.anything());
+	expect(h.eventsOfType("ciel_status")).toHaveLength(0);
 });
 
 it("opens a scrollable Tree panel over the branch tasks and closes with the Esc default", async () => {
@@ -186,21 +183,21 @@ it("opens a scrollable Tree panel over the branch tasks and closes with the Esc 
 	await save(many);
 	const opened = await openPanel(new KeybindingsManager(), [
 		(screen, rows) => {
-			expect(rows[0]).toMatch(/^── Tarefas 1\/8 · 1 bloqueada ─+$/);
+			expect(rows[0]).toMatch(/^── Tasks 1\/8 · 1 blocked ─+$/);
 			expect(rows[1]).toBe("");
-			expect(screen).toContain("✓ #1 Concluída · Ler");
-			expect(screen).toContain("◉ #2 Em andamento · Comparar");
-			expect(screen).toContain("! #3 Bloqueada · Esperar");
+			expect(screen).toContain("✓ #1 Completed · Ler");
+			expect(screen).toContain("◉ #2 In progress · Comparar");
+			expect(screen).toContain("! #3 Blocked · Esperar");
 			expect(screen).not.toContain("Tarefa 8");
 			expect(rows.length).toBeLessThan(10);
 		},
 		"\x1b[6~",
 		(screen) => {
-			expect(screen).toContain("○ #8 Pendente · Tarefa 8");
-			expect(screen).toContain("antes");
+			expect(screen).toContain("○ #8 Pending · Tarefa 8");
+			expect(screen).toContain("earlier");
 		},
 		"\x1b[5~",
-		(screen) => expect(screen).toContain("Concluída · Ler"),
+		(screen) => expect(screen).toContain("Completed · Ler"),
 		"\x1b",
 	]);
 	expect(opened).toBe(1);
@@ -215,17 +212,17 @@ it("prioritizes active and blocked rows in the compact dock without changing the
 		showTasks(ui, h.sessionManager, running);
 		const panel = setWidget.mock.lastCall![1](undefined, getThemeByName("ciel")!);
 		const rows = panel.render(80).map(stripTerminalSequences);
-		expect(rows[0]).toContain("Tarefas 1/8 · 1 bloqueada");
-		expect(rows[0].includes("atualizada há")).toBe(running);
+		expect(rows[0]).toContain("Tasks 1/8 · 1 blocked");
+		expect(rows[0].includes("updated ")).toBe(running);
 		expect(rows[1]).toContain("#7 Comparar");
 		expect(rows[2]).toContain("Esperar · Aprovação");
-		expect(rows.at(-1)).toContain(running ? "mais 2" : "mais 4");
+		expect(rows.at(-1)).toContain(running ? "2 more" : "4 more");
 		expect(panel.render(12).every((line: string) => visibleWidth(line) <= 12)).toBe(true);
 	}
 	expect(
 		await openPanel(new KeybindingsManager(), [
 			"\r",
-			(screen) => expect(screen).toContain("#1 · Pendente"),
+			(screen) => expect(screen).toContain("#1 · Pending"),
 			"\x1b",
 			"\x1b",
 		]),
@@ -238,20 +235,20 @@ it("opens task details and returns to the selected row without changing the task
 	await openPanel(new KeybindingsManager(), [
 		"\r",
 		(screen) => {
-			expect(screen).toContain("#1 · Em andamento");
-			expect(screen).toContain("Tentativas: 1");
-			expect(screen).toContain("Desde a criação:");
+			expect(screen).toContain("#1 · In progress");
+			expect(screen).toContain("Attempts: 1");
+			expect(screen).toContain("Time since creation:");
 		},
 		"\x1b",
 		"\x1b[B",
 		"\r",
 		(screen) => {
-			expect(screen).toContain("#2 · Bloqueada");
-			expect(screen).toContain("Motivo: Aprovação");
-			expect(screen).toContain("Depende de #1 · Em andamento · Comparar");
+			expect(screen).toContain("#2 · Blocked");
+			expect(screen).toContain("Reason: Aprovação");
+			expect(screen).toContain("Depends on #1 · In progress · Comparar");
 		},
 		"\x1b",
-		(screen) => expect(screen).toContain("Tarefas 0/2 · 1 bloqueada"),
+		(screen) => expect(screen).toContain("Tasks 0/2 · 1 blocked"),
 		"\x1b",
 	]);
 });
@@ -263,12 +260,12 @@ it("scrolls long reasons within the details view", async () => {
 		new KeybindingsManager(),
 		[
 			"\r",
-			(screen) => expect(screen).not.toContain("Atualizada:"),
+			(screen) => expect(screen).not.toContain("Updated:"),
 			"\x1b[6~",
 			"\x1b[6~",
 			"\x1b[6~",
 			(screen, rows) => {
-				expect(screen).toContain("Atualizada:");
+				expect(screen).toContain("Updated:");
 				expect(rows.length).toBeLessThan(8);
 			},
 			"\x1b",
@@ -300,21 +297,21 @@ it("closes with the configured cancel key and not with the replaced default", as
 				.then((view) => {
 					view.handleInput?.("\x1b");
 					expect(closed).toBe(false);
-					expect(stripTerminalSequences(view.render(60).join("\n"))).toContain("Tarefas 1/8");
+					expect(stripTerminalSequences(view.render(60).join("\n"))).toContain("Tasks 1/8");
 					expect(view.render(12).every((line) => visibleWidth(line) <= 12)).toBe(true);
 					view.handleInput?.("q");
 				})
 				.catch(reject);
 		});
 	await h.session.bindExtensions({ mode: "tui", uiContext: createTestUiContext({ custom }) });
-	await h.session.prompt("/tarefas");
+	await h.session.prompt("/tasks");
 	expect(closed).toBe(true);
 });
 
 it("shows a message instead of a list when the branch has no tasks", async () => {
 	h = await createHarness({ initialActiveToolNames: ["tasklist"] });
 	await openPanel(new KeybindingsManager(), [
-		(screen) => expect(screen).toContain("Nenhuma tarefa neste ramo."),
+		(screen) => expect(screen).toContain("No tasks on this branch."),
 		"\x1b",
 	]);
 });
@@ -369,23 +366,23 @@ it("shows in the conversation only the tasks an update touched, and the whole li
 			.render(80)
 			.map((line) => line.trimEnd());
 	expect(render({ tasks })).toEqual(["├─ ✓ #1 Ler", "└─ ◉ #2 Comparar"]);
-	expect(render({ tasks, cancel: [3] })[0]).toBe("├─ – #3 cancelada");
+	expect(render({ tasks, cancel: [3] })[0]).toBe("├─ – #3 cancelled");
 	expect(render({ tasks }, tasks, true)).toEqual(["├─ ✓ #1 Ler", "├─ ◉ #2 Comparar", "└─ ○ #4 Testar"]);
-	expect(render({ tasks: [], cancel: [1] }, [])).toEqual(["└─ – #1 cancelada"]);
+	expect(render({ tasks: [], cancel: [1] }, [])).toEqual(["└─ – #1 cancelled"]);
 	expect(render({ action: "update", id: 2 })).toEqual(["└─ ◉ #2 Comparar"]);
 	expect(render({ action: "add" })).toEqual(["└─ ○ #4 Testar"]);
 	expect(render({ action: "update", id: 2 }, tasks, true)).toEqual(render({ tasks }, tasks, true));
-	expect(render({ action: "clear" }, [])).toEqual(["Lista limpa."]);
+	expect(render({ action: "clear" }, [])).toEqual(["List cleared."]);
 	// Reading the list changes nothing.
-	expect(render({})).toEqual(["Tarefas 1/3"]);
-	expect(render({}, [])).toEqual(["Nenhuma tarefa neste ramo."]);
+	expect(render({})).toEqual(["Tasks 1/3"]);
+	expect(render({}, [])).toEqual(["No tasks on this branch."]);
 });
 
 it("renders the call with the completed count", () => {
 	const render = (args: Parameters<NonNullable<typeof tasklist.renderCall>>[0]) =>
 		tasklist.renderCall?.(args, plainTheme, callContext(args)).render(200).join("\n").trimEnd();
-	expect(render({ tasks: many })).toBe("Tarefas 1/8");
-	expect(render({ tasks: [{ content: "Ler", status: "completed" }] })).toBe("Tarefas 1/1");
-	expect(render({})).toBe("Tarefas");
-	expect(render({ tasks: [] })).toBe("Tarefas");
+	expect(render({ tasks: many })).toBe("Tasks 1/8");
+	expect(render({ tasks: [{ content: "Ler", status: "completed" }] })).toBe("Tasks 1/1");
+	expect(render({})).toBe("Tasks");
+	expect(render({ tasks: [] })).toBe("Tasks");
 });

@@ -127,8 +127,8 @@ a torna inativa. Compactar ou retomar não a invalida. Revogar remove o registro
 privado compartilhado pelos descendentes. O índice de histórico não é fonte
 de autorização e reconstruí-lo não recria permissões.
 
-`/ciel permissoes` mostra o escopo e as reutilizações. `/ciel revogar <id>` e
-`/ciel revogar todas` retiram permissões do ramo. Métricas e digest separam
+`/permissions` mostra o escopo e as reutilizações. `/revoke <id>` e
+`/revoke all` retiram permissões do ramo. Métricas e digest separam
 `approved` (uma vez), `granted`, `reused` e `revoked`, sem incluir o diretório.
 Essas decisões não são mensagens para o modelo.
 
@@ -277,11 +277,12 @@ ao passar para Planejamento, `read` continua disponível e `write` deixa de ser 
 `write` ainda passa pela política Go e é bloqueada sem diálogo. Ao voltar
 para Implementação, `write` reaparece mesmo após reiniciar o processo.
 
-Os comandos diretos `/analise`, `/plan` e `/build` trocam o modo pelo mesmo
-caminho de `/ciel modo <x>`, não aceitam argumento e não
-gravam entrada ao repetir o modo atual. `/ciel modo` segue com autocompletar de
-argumento (`modo analise|plan|build|status`) e o servidor web o usa. Os três
-funcionam no terminal, na impressão e no RPC.
+`/ask`, `/plan` e `/build` trocam o modo no terminal, na impressão e no RPC.
+Não aceitam argumento. Repetir o modo atual não grava entrada. `/mode` mostra
+o modo ativo e a troca pendente sem alterar a escolha. O [catálogo de comandos](../packages/coding-agent/src/core/terminal/slash-commands.ts)
+reúne as descrições e as sugestões de argumentos. A sessão reconhece os comandos
+locais também durante uma resposta ou compactação, sem enfileirá-los para o modelo.
+O servidor web usa `request_ciel_mode` e mantém `analise` no contrato HTTP.
 
 `AgentSession` mantém `cielMode` ativo e no máximo um `pendingCielMode` em memória.
 A troca ocorre antes de notificar os observadores de `agent_settled`, não em
@@ -348,7 +349,7 @@ progresso, IDs, estados e dependências abertas, sem incorporar o texto das
 tarefas. A seção desaparece ao encerrar o trabalho. Na conversa, o renderizador
 mostra a tarefa incluída ou editada. Em lote, exibe os cancelamentos e até três
 tarefas com o horário de atualização mais recente. Ctrl+O expande a lista gravada
-naquela chamada. `/tarefas` consulta o estado atual do ramo sem chamar o modelo:
+naquela chamada. `/tasks` consulta o estado atual do ramo sem chamar o modelo:
 abre uma lista rolável no terminal e publica o resumo em impressão e RPC.
 
 O rodapé acompanha cada turno: mostra a fase, os caracteres de raciocínio
@@ -383,7 +384,7 @@ termina, sem timer. No `agent_end`, o resumo vira a entrada oculta
 `<sessão>.payload.ndjson`. A extensão não é `.jsonl` porque as listagens de
 sessão e o índice Go leem todo `*.jsonl` da pasta como sessão. Sessões em
 memória gravam só o resumo. Uma falha de gravação é avisada uma vez em `stderr`
-e não interrompe o run. `/ciel trace` mostra o último run, e
+e não interrompe o run. `/trace` mostra o último run, e
 `npm run trace` lê o arquivo de detalhe.
 
 O resumo também mede edições sem verificação. `codeEdits` conta os `edit` e
@@ -396,10 +397,10 @@ têm `willRetry`. É uma heurística só para medir: não avisa o modelo, não
 interrompe, não vê arquivos alterados pelo shell e não sabe se o comando cobre
 a edição.
 
-`/ciel instrucoes on|off|status` controla os complementos por ramo. O status
+`/instructions on|off|status` controla os complementos por ramo. O status
 mostra modelo, modo, família, variante e arquivos ativos. O último segmento do ID
 do modelo determina o perfil, inclusive em gateways. Claude 5+ e GPT 6+ usam
-`models/gpt.md` seguido de `models/gpt-astra.md` (rodapé: `gpt-astra`).
+`models/gpt.md` seguido de `models/gpt-astra.md` (rodapé: `instructions: advanced`).
 Versões anteriores usam apenas `models/claude.md` ou `models/gpt.md`.
 Sem geração explícita vale o perfil da família, exceto GPT Astra, que mantém
 os dois arquivos. Um alias `latest` não informa a geração. Qwen, GLM e DeepSeek compartilham
@@ -471,7 +472,7 @@ Durante a execução, o painel mostra até cinco tarefas e o tempo desde a últi
 atualização da primeira tarefa em andamento. Ao encerrar o turno, mostra até
 três tarefas abertas, priorizando as em andamento e as bloqueadas. O cabeçalho
 conta os bloqueios; a lista desaparece quando não há pendências. A ordem gravada
-não muda. Em `/tarefas`, use as setas ou PageUp/PageDown para navegar, Enter para
+não muda. Em `/tasks`, use as setas ou PageUp/PageDown para navegar, Enter para
 ver ID, motivo, dependências, tentativas registradas e tempos, e Esc para voltar
 ou fechar. As teclas seguem os atalhos configurados. O tempo desde a criação
 inclui períodos de espera; não representa tempo de CPU. O painel usa o histórico
@@ -490,33 +491,34 @@ não o caminho gravado. Falhas geram `ciel_plan_error` sem substituir a resposta
 Sessões em memória não salvam automaticamente.
 
 A apresentação no terminal não altera o Markdown salvo. O runtime grava o plano,
-não o modelo. Só `/plano exportar` grava em `plan/` no projeto. `/plano executar`
+não o modelo. Só `/plans export` grava em `plan/` no projeto. `/plans execute`
 pede confirmação, salva o plano se necessário, muda para Implementação e instrui
 o modelo a reler o arquivo e usar `tasklist`.
 
 #### Acompanhamento do plano
 
-O Planejamento é um só modo. `/plan` (como `/analise` e `/build`) troca o modo
-pelo mesmo caminho de `/ciel modo <x>`; não há mais a variante “B” nem
-`plan-b.md`. A última seção `Plan:` ou `Plano:` da resposta pública final
+`/plan` muda para Planejamento sem abrir ou executar um plano. `/plans` lista
+os planos salvos e `/plans open [nome]` abre o atual ou o indicado.
+A última seção `Plan:` ou `Plano:` da resposta pública final
 fornece os passos, um por linha (`1.` ou `1)`): use uma lista simples, a partir
 de 1, sem saltos nem repetições; sublistas não viram passos e blocos de código
 cercados e o raciocínio não participam.
 
 Ao concluir uma resposta de planejamento, o terminal ou o RPC interativo
-oferecem **Continuar em Planejamento**, **Refinar** (abre o editor multilinha) e
-**Executar**. Sem diálogo, o plano fica pendente. `/plano status` mostra os
-passos sem chamar o modelo e `/plano executar` inicia a Implementação para
+oferecem **Stay in plan mode** (continuar em Planejamento), **Revise** (abrir o
+editor multilinha) e **Execute** (executar o plano). Sem diálogo, o plano fica
+pendente. `/plans status` mostra os
+passos sem chamar o modelo e `/plans execute` inicia a Implementação para
 executar o plano aprovado. Um novo pedido em Planejamento invalida a proposta
 anterior no ramo até surgir outra válida.
 
 A execução conta apenas linhas públicas sem recuo contendo só marcadores
 `[DONE:n]`, fora de blocos de código — não há conclusão por texto livre nem
-global. O rodapé mostra `modo: Implementação · plano n/m` enquanto o plano é
+global. O rodapé mostra `mode: build · plan n/m` enquanto o plano é
 executado. O painel limita a exibição a cinco passos de até 64 colunas e
-`/plano status` conserva a lista completa. Ao concluir todos os passos,
-`ciel_plan_complete` carrega os `steps`: a TUI mostra um cartão “Plano
-concluído” e a impressão, uma linha. Em impressão de texto, a resposta final e
+`/plans status` conserva a lista completa. Ao concluir todos os passos,
+`ciel_plan_complete` carrega os `steps`: a TUI mostra um cartão “Plan complete”
+e a impressão, uma linha. Em impressão de texto, a resposta final e
 eventuais erros continuam sendo os do assistente.
 
 O JSONL do ramo guarda os passos e a transição para execução. Ao retomar, a

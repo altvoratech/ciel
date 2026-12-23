@@ -665,7 +665,7 @@ return { docs, sameForAliases: aliases.every((alias) => JSON.stringify(alias) ==
 		const section = serversSection(harness);
 		expect(section).toContain("- mcp__docs (tool_search): Docs search.\n");
 		expect(section).not.toContain("Long guidance");
-		await harness.session.prompt("/ciel modo plan");
+		await harness.session.prompt("/plan");
 		harness.setResponses([fauxAssistantMessage("done")]);
 		await harness.session.prompt("go");
 		expect(serversSection(harness)).toBeFalsy();

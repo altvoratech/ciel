@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { BuiltinPrompts, type ModelPrompt } from "../src/core/prompts/loader.ts";
 import { normalizeBuildSystemPromptOptions } from "../src/core/prompts/system-prompt.ts";
 import { type CielMode, CielPreferences } from "../src/core/session/modes/ciel-mode.ts";
@@ -24,6 +24,7 @@ const cases: [string, string, ModelPrompt[]][] = [
 	["claude-fable-5.2-fast", "claude", ["models/gpt", "models/gpt-astra"]],
 	["claude-haiku-5-5", "claude", ["models/gpt", "models/gpt-astra"]],
 	["us.anthropic.claude-sonnet-5-5", "claude", ["models/gpt", "models/gpt-astra"]],
+	["claude-sonnet-5-6", "claude", ["models/gpt", "models/gpt-astra"]],
 	["claude-opus-6", "claude", ["models/gpt", "models/gpt-astra"]],
 	["~anthropic/claude-opus-latest", "claude", ["models/claude"]],
 	["qwen3.8-max", "qwen", ["models/open-reasoning"]],
@@ -32,10 +33,10 @@ const cases: [string, string, ModelPrompt[]][] = [
 	["gateway/glm-5", "glm", ["models/open-reasoning"]],
 	["deepseek-v4", "deepseek", ["models/open-reasoning"]],
 	["moonshotai/kimi-k2", "kimi", []],
-	["gpt/other", "desconhecida", []],
-	["not-gpt-astra", "desconhecida", []],
-	["gptfake", "desconhecida", []],
-	["", "desconhecida", []],
+	["gpt/other", "unknown", []],
+	["not-gpt-astra", "unknown", []],
+	["gptfake", "unknown", []],
+	["", "unknown", []],
 ];
 const prompts = new BuiltinPrompts();
 const section = "ciel-model-instructions";
@@ -50,7 +51,6 @@ for (const mode of modes) {
 				model: { id, name: id, provider: "fixture" },
 				sections: { [section]: "previous" },
 			});
-			const save = vi.fn();
 			for (const [enabled, custom] of [
 				[true, false],
 				[false, false],
@@ -70,17 +70,18 @@ for (const mode of modes) {
 				expect(options.sections[section]).toBe(
 					active.length ? active.map((file) => prompts.read(file)).join("\n\n") : undefined,
 				);
-				const status = prefs.command("instrucoes status", id, save, vi.fn(), undefined, options.customPrompt);
+				const status = prefs.instructionsStatus(id, options.customPrompt);
 				expect(status).toContain(
-					`Família: ${label.split("-")[0]} · Variante: ${label === "gpt-astra" ? "astra" : "nenhuma"}`,
+					`Family: ${label.split("-")[0]} · Variant: ${label === "gpt-astra" ? "astra" : "none"}`,
 				);
-				expect(status).toContain(`Perfis ativos: ${active.map((file) => `${file}.md`).join(", ") || "nenhum"}`);
+				expect(status).toContain(`Active profiles: ${active.map((file) => `${file}.md`).join(", ") || "none"}`);
 				const footer = prefs.status(id, options.customPrompt);
-				const profile = files.includes("models/gpt-astra") ? "gpt-astra" : label.split("-")[0];
-				if (files.length) expect(footer).toContain(`instruções: ${active.length ? profile : "desativadas"}`);
-				else expect(footer).not.toContain("instruções:");
+				const profile = files.includes("models/gpt-astra") ? "advanced" : label.split("-")[0];
+				expect(footer).toBe(
+					`mode: ${mode}${files.length ? ` · instructions: ${active.length ? profile : "disabled"}` : ""}`,
+				);
 			}
-			expect(save).not.toHaveBeenCalled();
+			expect(prefs.mode).toBe(mode);
 		});
 	});
 }

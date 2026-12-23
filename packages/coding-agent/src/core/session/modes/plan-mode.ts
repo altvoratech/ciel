@@ -59,7 +59,7 @@ export function planSteps(data: unknown): string[] {
 	return Array.isArray(data) && data.every((s: unknown) => typeof s === "string" && s.trim()) ? data : [];
 }
 
-/** Steps proposed in Planning, then their progress in Implementação. Replayed after the latest mode switch on the branch, including before compaction. */
+/** Steps proposed in plan mode, then their progress in build mode. Replayed after the latest mode switch on the branch, including before compaction. */
 export class PlanTracker {
 	steps: readonly string[];
 	revising = false;
@@ -91,12 +91,12 @@ export class PlanTracker {
 	}
 
 	lines(compact = false): string[] {
-		if (this.revising) return ["Plano: revisão pendente. Solicite uma nova proposta."];
-		if (!this.steps.length) return ["Plano: nenhum passo proposto ainda."];
-		const lines = [`Plano: ${this.done.size}/${this.steps.length}`];
+		if (this.revising) return ["Plan: revision pending. Request a new proposal."];
+		if (!this.steps.length) return ["Plan: no steps proposed yet."];
+		const lines = [`Plan: ${this.done.size}/${this.steps.length}`];
 		for (const [i, step] of this.steps.entries()) {
 			if (compact && lines.length === 6) {
-				lines.push(`… mais ${this.steps.length - i} em /plano status`);
+				lines.push(`… ${this.steps.length - i} more in /plans status`);
 				break;
 			}
 			const line = `${this.done.has(i + 1) ? "[x]" : "[ ]"} ${i + 1}. ${stripTerminalSequences(step)}`;
@@ -112,5 +112,5 @@ export class PlanTracker {
 
 /** The completion card the terminal shows once every step is marked done. */
 export function planCompleteMarkdown(steps: readonly string[]): string {
-	return `**Plano concluído** · ${steps.length}/${steps.length}\n\n${steps.map((step, i) => `${i + 1}. ~~${step}~~`).join("\n")}`;
+	return `**Plan complete** · ${steps.length}/${steps.length}\n\n${steps.map((step, i) => `${i + 1}. ~~${step}~~`).join("\n")}`;
 }

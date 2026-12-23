@@ -125,7 +125,7 @@ try {
 	assert.equal(await run("prompt", "--model", "fixture/local", "Seed"), "private-seed");
 	assert.equal(JSON.parse(await run("history")).length, 2);
 	id = JSON.parse(await run("history"))[0].sessionId;
-	assert.match(await run("prompt", "--continue", "/ciel modo analise"), /Análise/);
+	assert.match(await run("prompt", "--continue", "/ask"), /^Mode: ask$/);
 	assert.equal(await run("prompt", "--continue", "Analise a sessão mais recente"), "readers-ok");
 	await verify();
 	if (process.argv.includes("--tui")) {

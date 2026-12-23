@@ -14,7 +14,6 @@ export const instructionsEntry = "ciel-instrucoes-do-modelo";
 const modeSection = "ciel-mode";
 const instructionsSection = "ciel-model-instructions";
 const mapSection = "ciel-map";
-export const modeLabels = { ask: "Análise", plan: "Planejamento", build: "Implementação" };
 export const readerNames = new Set([
 	"read",
 	"ls",
@@ -28,21 +27,10 @@ export const readerNames = new Set([
 	...goReaderNames,
 ]);
 export const listerNames = ["ls", "find", "grep"];
-/** Direct slash commands that switch the mode: the same path as `/ciel modo <mode>`. */
-export const modeCommands: ReadonlyMap<string, CielMode> = new Map([
-	["analise", "ask"],
-	["plan", "plan"],
-	["build", "build"],
-]);
 
-// The labels shown by the interface also select the mode.
-const modeAliases = new Map<string, CielMode>([
-	["análise", "ask"],
-	["analise", "ask"],
-	["planejamento", "plan"],
-	["implementação", "build"],
-	["implementacao", "build"],
-]);
+export function isCielMode(name: string): name is CielMode {
+	return name === "ask" || name === "plan" || name === "build";
+}
 
 function modelProfile(id: string): { family?: string; variant?: string; files: ModelPrompt[] } {
 	const name = id
@@ -71,7 +59,7 @@ function modelProfile(id: string): { family?: string; variant?: string; files: M
 export class CielPreferences {
 	mode: CielMode = "build";
 	enabled = true;
-	/** Planning always tracks the proposed steps; Implementação keeps them while executing an approved plan. */
+	/** Plan mode tracks the proposed steps; build mode keeps them while executing an approved plan. */
 	plan?: PlanTracker;
 	/** Listers the current read-only mode activated; the return to Build deactivates them. */
 	listers: string[] = [];
@@ -87,11 +75,11 @@ export class CielPreferences {
 	status(model: string, customPrompt?: string, pending?: CielMode): string {
 		const { family, files } = modelProfile(model);
 		const plan = this.mode === "build" && this.plan && !this.plan.complete ? this.plan : undefined;
-		const mode = `modo: ${modeLabels[this.mode]}${pending ? ` → ${modeLabels[pending]} (pendente)` : ""}${plan ? ` · plano ${plan.done.size}/${plan.steps.length}` : ""}`;
+		const mode = `mode: ${this.mode}${pending ? ` → ${pending} (pending)` : ""}${plan ? ` · plan ${plan.done.size}/${plan.steps.length}` : ""}`;
 		if (!files.length) return mode;
 		const profile =
-			this.enabled && !customPrompt ? (files.includes("models/gpt-astra") ? "gpt-astra" : family) : "desativadas";
-		return `${mode} · instruções: ${profile}`;
+			this.enabled && !customPrompt ? (files.includes("models/gpt-astra") ? "advanced" : family) : "disabled";
+		return `${mode} · instructions: ${profile}`;
 	}
 
 	restore(manager: SessionManager): void {
@@ -135,40 +123,15 @@ export class CielPreferences {
 		}
 	}
 
-	command(
-		args: string,
-		model: string,
-		save: (type: string, data: object) => void,
-		requestMode: (mode: CielMode) => string,
-		pending: CielMode | undefined,
-		customPrompt?: string,
-	): string {
-		const [command, ...parts] = args.trim().toLowerCase().split(/\s+/);
-		const value = parts.join(" ");
-		if (command === "modo") {
-			const mode = modeAliases.get(value) ?? value;
-			if (mode && mode !== "status") {
-				if (mode !== "ask" && mode !== "plan" && mode !== "build")
-					throw new Error("Uso: /ciel modo analise|plan|build|status");
-				return requestMode(mode);
-			}
-			return `Modo Ciel: ${modeLabels[this.mode]}${pending ? ` → ${modeLabels[pending]} (pendente até o fim da operação)` : ""}`;
-		}
-		if (command === "instrucoes" || command === "instruções") {
-			if (value && value !== "status") {
-				if (value !== "on" && value !== "off") throw new Error("Uso: /ciel instrucoes on|off|status");
-				save(instructionsEntry, { enabled: value === "on" });
-			}
-			const { family, variant, files } = modelProfile(model);
-			const active = this.enabled && !customPrompt ? files : [];
-			return [
-				`Instruções por modelo: ${this.enabled ? "ativadas" : "desativadas"}${customPrompt ? " · prompt personalizado" : ""}`,
-				`Modelo: ${model || "não selecionado"} · Modo: ${modeLabels[this.mode]}`,
-				`Família: ${family ?? "desconhecida"} · Variante: ${variant ?? "nenhuma"}`,
-				`Perfis ativos: ${active.map((file) => `${file}.md`).join(", ") || "nenhum"}`,
-			].join("\n");
-		}
-		return "Uso: /ciel modo analise|plan|build|status · instrucoes on|off|status · mudancas · trace · reabrir <id> · permissoes · revogar <id|todas>";
+	instructionsStatus(model: string, customPrompt?: string): string {
+		const { family, variant, files } = modelProfile(model);
+		const active = this.enabled && !customPrompt ? files : [];
+		return [
+			`Model instructions: ${this.enabled ? "enabled" : "disabled"}${customPrompt ? " · custom prompt" : ""}`,
+			`Model: ${model || "not selected"} · Mode: ${this.mode}`,
+			`Family: ${family ?? "unknown"} · Variant: ${variant ?? "none"}`,
+			`Active profiles: ${active.map((file) => `${file}.md`).join(", ") || "none"}`,
+		].join("\n");
 	}
 
 	apply(options: NormalizedBuildSystemPromptOptions): void {
@@ -177,9 +140,7 @@ export class CielPreferences {
 		if (!declared("codemode")) delete sections.codemode;
 		if (!declared("codemode") && !declared("tool_search")) delete sections.mcp_servers;
 		// Replace the previous mode explicitly, including when leaving a read-only mode.
-		const mode = [
-			`Current Ciel mode: ${modeLabels[this.mode]} (${this.mode}). This replaces earlier Ciel mode instructions.`,
-		];
+		const mode = [`Current Ciel mode: ${this.mode}. This replaces earlier Ciel mode instructions.`];
 		if (this.mode === "build") {
 			if (!options.customPrompt) mode.push(this.prompts.read("modes/build"));
 			if (this.plan && !this.plan.complete) mode.push(this.prompts.read("modes/plan-execution"));

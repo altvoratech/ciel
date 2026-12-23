@@ -1,4 +1,4 @@
-// Read-only Git inventory for /ciel mudancas. Checkpoints belong to the active branch.
+// Read-only Git inventory for /changes. Checkpoints belong to the active branch.
 import type { Executor } from "../execution/executor.ts";
 import type { SessionManager } from "../session/session-manager.ts";
 

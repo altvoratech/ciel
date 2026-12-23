@@ -14,36 +14,49 @@ export interface BuiltinSlashCommand {
 	name: string;
 	description: string;
 	argumentHint?: string;
+	argumentChoices?: string[];
 }
 
-export const BUILTIN_SLASH_COMMANDS: ReadonlyArray<BuiltinSlashCommand> = [
+// Handled by the session, including during streaming. Never queue them as model input.
+const sessionCommands: BuiltinSlashCommand[] = [
+	{ name: "ask", description: "Analyze without making changes" },
+	{ name: "plan", description: "Create a plan without making changes" },
+	{ name: "build", description: "Implement and test changes" },
+	{ name: "mode", description: "Show the current and pending modes" },
+	{ name: "tasks", description: "Show tasks for this branch" },
 	{
-		name: "ciel",
-		description: "Modo, instruções, mudanças Git, trace e aprovações",
-		argumentHint: "modo|instrucoes|mudancas|trace|reabrir|permissoes|revogar",
+		name: "plans",
+		description: "Manage saved plans",
+		argumentHint: "[action]",
+		argumentChoices: ["open", "save", "export", "status", "revise", "execute"],
 	},
-	{ name: "analise", description: "Mudar para Análise (somente leitura)" },
-	{ name: "plan", description: "Mudar para Planejamento" },
-	{ name: "build", description: "Mudar para Implementação" },
+	{ name: "tools", description: "Select tools for this branch" },
+	{
+		name: "instructions",
+		description: "Manage model instructions",
+		argumentHint: "on|off|status",
+		argumentChoices: ["on", "off", "status"],
+	},
+	{ name: "changes", description: "Show Git changes" },
+	{ name: "permissions", description: "List active directory permissions" },
+	{ name: "revoke", description: "Revoke directory permissions", argumentHint: "<id|all>" },
+	{ name: "reopen", description: "Reopen a denied action for review", argumentHint: "<id>" },
+	{ name: "trace", description: "Show run diagnostics" },
+	{ name: "digest", description: "Save a session report with Markdown and JSON downloads" },
+	{ name: "reload-runtime", description: "Reload session resources" },
+];
+
+export const sessionCommandNames: ReadonlySet<string> = new Set(sessionCommands.map(({ name }) => name));
+
+export const BUILTIN_SLASH_COMMANDS: ReadonlyArray<BuiltinSlashCommand> = [
+	...sessionCommands,
 	{ name: "settings", description: "Open settings menu" },
 	{ name: "model", description: "Select model (opens selector UI)", argumentHint: "<provider/model>" },
 	{ name: "tree", description: "Navigate session tree (switch branches)" },
 	{ name: "thinking", description: "Set thinking level", argumentHint: "<level>" },
 	{ name: "scoped-models", description: "Enable/disable models for Ctrl+P cycling" },
 	{ name: "export", description: "Export session (HTML default, or specify path: .html/.jsonl)" },
-	{
-		name: "digest",
-		description: "Salvar o visualizador do ramo atual (export + camada digest, com botões de Markdown e JSON)",
-	},
 	{ name: "import", description: "Import a JSONL session, preserving its ID and working directory" },
-	{
-		name: "plano",
-		description: "Abrir, salvar, exportar, acompanhar, revisar ou executar o plano",
-		argumentHint: "salvar|exportar|status|revisar|executar",
-	},
-	{ name: "planos", description: "Listar os planos salvos do projeto" },
-	{ name: "tools", description: "Selecionar as ferramentas do ramo atual" },
-	{ name: "tarefas", description: "Mostrar as tarefas do ramo atual" },
 	{ name: "share", description: "Share session via a Radius artifact or a GitHub gist" },
 	{ name: "bug", description: "Report a bug to the Pi developers", argumentHint: "<description>" },
 	{ name: "copy", description: "Copy last agent message to clipboard" },
@@ -60,6 +73,5 @@ export const BUILTIN_SLASH_COMMANDS: ReadonlyArray<BuiltinSlashCommand> = [
 	{ name: "compact", description: "Manually compact the session context" },
 	{ name: "resume", description: "Resume another session" },
 	{ name: "reload", description: "Reload keybindings, extensions, skills, prompts, themes, and context files" },
-	{ name: "reload-runtime", description: "Recarregar os recursos da sessão do Ciel" },
 	{ name: "quit", description: `Quit ${APP_NAME}` },
 ];
