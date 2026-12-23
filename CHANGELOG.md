@@ -110,6 +110,8 @@ versão do pacote interno, não uma versão publicada do fork.
 
 ### Changed
 
+- As versões fixadas passam a Node 24.24.0 e npm 11.21.3. Rode `nvm install 24.24.0`
+  ou `mise install` e depois `npm ci --ignore-scripts`.
 - O código Go fica em `go/` e o Rust em um único workspace, `rust/`. Os modelos da
   exportação HTML passam para `go/internal/exporthtml`, usados por Go e TypeScript.
 - Os executáveis saem em `bin/` e os intermediários em `build/`, no lugar de
@@ -204,6 +206,8 @@ versão do pacote interno, não uma versão publicada do fork.
 
 ### Fixed
 
+- `semver` 7.8.6 corrige uma negação de serviço na leitura de intervalos de versão
+  ([GHSA-rfgr-cjwv-66j6](https://github.com/advisories/GHSA-rfgr-cjwv-66j6)).
 - O CI remove o filtro Git LFS da máquina do GitHub antes de `make verify-cli`. Com
   ele, `/ciel mudancas` não consulta o estado local e o smoke falhava.
 - Dois blocos de teste do OpenRouter foram removidos. Eles citavam `z-ai/glm-4.5v`,

@@ -49,6 +49,10 @@ atrasada, gravando-a em `scripts/toolchain-review.json`. Na última semana, o pu
 mostra um aviso. Vencido o prazo, o push e o CI param; compilar e testar na sua máquina
 continua funcionando, inclusive sem rede. Para atualizar, mude o número no
 arquivo da tabela e no `mise.toml`, instale a versão e rode a revisão de novo.
+Inclua `scripts/toolchain-review.json` no commit: o push e o CI leem a data dali.
+
+Com `nvm`, ferramentas npm globais ficam na versão antiga do Node. Para levá-las,
+use `nvm install <nova> --reinstall-packages-from=<antiga>`.
 
 [`npm audit`](../scripts/npm-audit.mjs) bloqueia vulnerabilidades de nível moderado
 ou maior. Uma exceção aceita precisa de motivo e data de validade.
