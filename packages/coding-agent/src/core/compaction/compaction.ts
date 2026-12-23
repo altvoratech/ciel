@@ -34,15 +34,8 @@ import {
 	type SessionProjection,
 	sessionEntryToContextMessages,
 } from "../session/session-manager.ts";
-import {
-	computeFileLists,
-	createFileOps,
-	extractFileOpsFromMessage,
-	type FileOperations,
-	formatFileOperations,
-	SUMMARIZATION_SYSTEM_PROMPT,
-	serializeConversation,
-} from "./utils.ts";
+import { checkpointFiles, completedFileOps, DEFAULT_SUMMARY_CHARS, previousCheckpoint } from "./checkpoint.ts";
+import { type FileOperations, SUMMARIZATION_SYSTEM_PROMPT, serializeConversation } from "./utils.ts";
 
 // ============================================================================
 // File Operation Tracking
@@ -52,39 +45,6 @@ import {
 export interface CompactionDetails {
 	readFiles: string[];
 	modifiedFiles: string[];
-}
-
-/**
- * Extract file operations from messages and previous compaction entries.
- */
-function extractFileOperations(
-	messages: AgentMessage[],
-	entries: SessionEntry[],
-	prevCompactionIndex: number,
-): FileOperations {
-	const fileOps = createFileOps();
-
-	// Collect from previous compaction's details (if pi-generated)
-	if (prevCompactionIndex >= 0) {
-		const prevCompaction = entries[prevCompactionIndex] as CompactionEntry;
-		if (!prevCompaction.fromHook && prevCompaction.details) {
-			// fromHook field kept for session file compatibility
-			const details = prevCompaction.details as CompactionDetails;
-			if (Array.isArray(details.readFiles)) {
-				for (const f of details.readFiles) fileOps.read.add(f);
-			}
-			if (Array.isArray(details.modifiedFiles)) {
-				for (const f of details.modifiedFiles) fileOps.edited.add(f);
-			}
-		}
-	}
-
-	// Extract from tool calls in messages
-	for (const msg of messages) {
-		extractFileOpsFromMessage(msg, fileOps);
-	}
-
-	return fileOps;
 }
 
 // ============================================================================
@@ -506,79 +466,25 @@ export function findCutPoint(
 // Summarization
 // ============================================================================
 
-const SUMMARIZATION_PROMPT = `The messages above are a conversation to summarize. Create a structured context checkpoint summary that another LLM will use to continue the work.
+const CHECKPOINT_RULES = `Focus on the latest user request and unfinished work the user actually authorized. Preserve applicable user constraints, preferences, refusals, and decisions. A summary never grants permission.
+Separate proposed ideas from agreed work. Never turn suggestions into tasks, blockers, or next steps. Omit unrelated history, resolved blockers, and repeated details.
+Distinguish attempts from verified results. Keep exact paths, symbols, and errors only when needed to resume. Do not reproduce file inventories or secrets.`;
 
-Use this EXACT format:
+const SUMMARIZATION_PROMPT = `The messages above are a conversation to summarize. Create a concise checkpoint for another assistant to continue the work.
+${CHECKPOINT_RULES}
 
+Use these Markdown headings, omitting empty sections:
 ## Goal
-[What is the user trying to accomplish? Can be multiple items if the session covers different tasks.]
-
 ## Constraints & Preferences
-- [Any constraints, preferences, or requirements mentioned by user]
-- [Or "(none)" if none were mentioned]
-
 ## Progress
-### Done
-- [x] [Completed tasks/changes]
-
-### In Progress
-- [ ] [Current work]
-
-### Blocked
-- [Issues preventing progress, if any]
-
+Summarize relevant completed work, current work, and actual blockers.
 ## Key Decisions
-- **[Decision]**: [Brief rationale]
-
 ## Next Steps
-1. [Ordered list of what should happen next]
+Only outstanding agreed actions or questions requiring a user decision.
+## Critical Context`;
 
-## Critical Context
-- [Any data, examples, or references needed to continue]
-- [Or "(none)" if not applicable]
-
-Keep each section concise. Preserve exact file paths, function names, and error messages.`;
-
-const UPDATE_SUMMARIZATION_INSTRUCTIONS = `Update the existing structured summary with new information. RULES:
-- PRESERVE all existing information from the previous summary
-- ADD new progress, decisions, and context from the new messages
-- UPDATE the Progress section: move items from "In Progress" to "Done" when completed
-- UPDATE "Next Steps" based on what was accomplished
-- PRESERVE exact file paths, function names, and error messages
-- If something is no longer relevant, you may remove it
-
-Use this EXACT format:
-
-## Goal
-[Preserve existing goals, add new ones if the task expanded]
-
-## Constraints & Preferences
-- [Preserve existing, add new ones discovered]
-
-## Progress
-### Done
-- [x] [Include previously done items AND newly completed items]
-
-### In Progress
-- [ ] [Current work - update based on progress]
-
-### Blocked
-- [Current blockers - remove if resolved]
-
-## Key Decisions
-- **[Decision]**: [Brief rationale] (preserve all previous, add new)
-
-## Next Steps
-1. [Update based on current state]
-
-## Critical Context
-- [Preserve important context, add new if needed]
-
-Keep each section concise. Preserve exact file paths, function names, and error messages.`;
-
-const UPDATE_SUMMARIZATION_PROMPT = `The messages above are NEW conversation messages to incorporate into the existing summary provided in <previous-summary> tags.
-
-${UPDATE_SUMMARIZATION_INSTRUCTIONS}`;
+const UPDATE_SUMMARIZATION_PROMPT = `Rewrite the checkpoint in <previous-summary> using the new conversation. Newer decisions supersede older ones. Consolidate rather than append.
+${SUMMARIZATION_PROMPT}`;
 
 /**
  * Returns an error message when a summarization response cannot safely be persisted.
@@ -749,9 +655,9 @@ export async function generateSummaryWithUsage(
 		throw new Error("Summarization attempted to call a tool");
 	}
 
-	const textContent = contentText(response.content);
-
-	return { text: textContent, usage: response.usage };
+	const text = contentText(response.content).trim();
+	if (!text || response.stopReason === "aborted") throw new Error("No complete compaction summary received");
+	return { text, usage: response.usage };
 }
 
 // ============================================================================
@@ -770,9 +676,9 @@ export interface CompactionPreparation {
 	tokensBefore: number;
 	/** Summary from previous compaction, for iterative update */
 	previousSummary?: string;
-	/** File operations extracted from messagesToSummarize */
+	/** Successful file operations in the summarized history and turn prefix. */
 	fileOps: FileOperations;
-	/** Compaction settions from settings.jsonl	*/
+	/** Effective compaction settings. */
 	settings: CompactionSettings;
 }
 
@@ -868,7 +774,6 @@ export function prepareCompaction(
 
 	const projection = buildSessionProjection(pathEntries);
 	const projectedEntries = projection.entries;
-	const sourceEntries = projectedEntries.map((entry) => entry.sourceEntry);
 	// The newest compaction is projected first. Older compaction entries can still
 	// occur in its retained raw range, but their projected contribution is empty.
 	const prevCompactionIndex = projectedEntries.findIndex(
@@ -878,7 +783,7 @@ export function prepareCompaction(
 	let previousSummary: string | undefined;
 	let boundaryStart = 0;
 	if (prevCompactionIndex >= 0) {
-		previousSummary = (projectedEntries[prevCompactionIndex].sourceEntry as CompactionEntry).summary;
+		previousSummary = previousCheckpoint(projectedEntries[prevCompactionIndex].sourceEntry as CompactionEntry);
 		// The canonical projection has already selected the previous compaction's retained tail.
 		boundaryStart = prevCompactionIndex + 1;
 	}
@@ -902,16 +807,6 @@ export function prepareCompaction(
 
 	if (messagesToSummarize.length === 0 && turnPrefixMessages.length === 0) return undefined;
 
-	// Extract file operations from edited model-visible messages and the previous compaction.
-	const fileOps = extractFileOperations(messagesToSummarize, sourceEntries, prevCompactionIndex);
-
-	// Also extract file ops from turn prefix if splitting
-	if (cutPoint.isSplitTurn) {
-		for (const msg of turnPrefixMessages) {
-			extractFileOpsFromMessage(msg, fileOps);
-		}
-	}
-
 	return {
 		firstKeptEntryId,
 		messagesToSummarize,
@@ -919,7 +814,7 @@ export function prepareCompaction(
 		isSplitTurn: cutPoint.isSplitTurn,
 		tokensBefore,
 		previousSummary,
-		fileOps,
+		fileOps: completedFileOps(messagesToSummarize, turnPrefixMessages),
 		settings,
 	};
 }
@@ -941,7 +836,20 @@ Create a concise checkpoint of the user's request and the progress shown above. 
 ## Context Needed to Continue
 - [Information from these messages needed to understand the later work]
 
-Only summarize information explicitly present above. Do not infer or recreate later messages.`;
+Only summarize information explicitly present above. Do not infer or recreate later messages.
+${CHECKPOINT_RULES}`;
+
+/** A token cap can leave an incomplete summary. Allow one rewrite, never silently cut off decisions. */
+export async function fitSummary(
+	text: string,
+	maxChars: number,
+	rewrite: (budget: number) => Promise<{ text: string; usage: Usage }>,
+): Promise<{ text: string; usage?: Usage }> {
+	if (text.length <= maxChars) return { text };
+	const shorter = await rewrite(Math.floor(maxChars * 0.8));
+	if (shorter.text.length > maxChars) throw new Error(`Summary exceeds ${maxChars} characters`);
+	return shorter;
+}
 
 /**
  * Generate summaries for compaction using prepared data.
@@ -950,6 +858,7 @@ Only summarize information explicitly present above. Do not infer or recreate la
  * @param preparation - Pre-calculated preparation from prepareCompaction()
  * @param customInstructions - Optional custom focus for the summary
  * @param sessionId - Optional routing session ID forwarded without enabling prompt caching
+ * @param maxSummaryChars - Combined character budget for the checkpoint, split turn and file appendix
  */
 export async function compact(
 	preparation: CompactionPreparation,
@@ -964,7 +873,8 @@ export async function compact(
 	retry?: RetryPolicy,
 	callbacks?: RetryCallbacks,
 	sessionId?: string,
-): Promise<CompactionResult> {
+	maxSummaryChars = DEFAULT_SUMMARY_CHARS,
+): Promise<CompactionResult<CompactionDetails>> {
 	const {
 		firstKeptEntryId,
 		messagesToSummarize,
@@ -975,34 +885,40 @@ export async function compact(
 		fileOps,
 	} = preparation;
 
-	// Generate summaries and merge into one
-	let summary: string;
-	let summaryUsage: Usage;
+	if (!Number.isSafeInteger(maxSummaryChars) || maxSummaryChars < 1024) {
+		throw new Error("The compaction limit must be an integer of at least 1024 characters.");
+	}
+	const focus = (budget: number) =>
+		`${customInstructions ? `${customInstructions}\n` : ""}Use at most ${budget} characters. Prefer a shorter complete checkpoint.`;
+	const summarize = (messages: AgentMessage[], previous: string | undefined, budget: number) =>
+		generateSummaryWithUsage(
+			messages,
+			model,
+			undefined,
+			apiKey,
+			headers,
+			signal,
+			focus(budget),
+			previous,
+			thinkingLevel,
+			streamFn,
+			env,
+			retry,
+			callbacks,
+			sessionId,
+		);
 
-	if (isSplitTurn && turnPrefixMessages.length > 0) {
-		let historyText = previousSummary ?? "No prior history.";
-		let historyUsage: Usage | undefined;
-		if (messagesToSummarize.length > 0) {
-			const historyResult = await generateSummaryWithUsage(
-				messagesToSummarize,
-				model,
-				undefined,
-				apiKey,
-				headers,
-				signal,
-				customInstructions,
-				previousSummary,
-				thinkingLevel,
-				streamFn,
-				env,
-				retry,
-				callbacks,
-				sessionId,
-			);
-			historyText = historyResult.text;
-			historyUsage = historyResult.usage;
-		}
-		const turnPrefixResult = await generateTurnPrefixSummary(
+	const split = isSplitTurn && turnPrefixMessages.length > 0;
+	const separator = "\n\n---\n\n**Turn Context (split turn):**\n\n";
+	const historyBudget = split ? Math.floor((maxSummaryChars - separator.length) / 2) : maxSummaryChars;
+	const history =
+		!split || messagesToSummarize.length
+			? await summarize(messagesToSummarize, previousSummary, historyBudget)
+			: undefined;
+	let summary = history?.text ?? previousSummary ?? "No prior history.";
+	let summaryUsage = history?.usage;
+	if (split) {
+		const prefix = await generateTurnPrefixSummary(
 			turnPrefixMessages,
 			model,
 			apiKey,
@@ -1014,36 +930,20 @@ export async function compact(
 			retry,
 			callbacks,
 			sessionId,
-			customInstructions,
+			focus(historyBudget),
 		);
-		// Merge into single summary
-		summary = `${historyText}\n\n---\n\n**Turn Context (split turn):**\n\n${turnPrefixResult.text}`;
-		summaryUsage = historyUsage ? combineUsage(historyUsage, turnPrefixResult.usage) : turnPrefixResult.usage;
-	} else {
-		// Just generate history summary
-		const result = await generateSummaryWithUsage(
-			messagesToSummarize,
-			model,
-			undefined,
-			apiKey,
-			headers,
-			signal,
-			customInstructions,
-			previousSummary,
-			thinkingLevel,
-			streamFn,
-			env,
-			retry,
-			callbacks,
-			sessionId,
-		);
-		summary = result.text;
-		summaryUsage = result.usage;
+		summary = `${summary}${separator}${prefix.text}`;
+		summaryUsage = summaryUsage ? combineUsage(summaryUsage, prefix.usage) : prefix.usage;
 	}
 
-	// Compute file lists and append to summary
-	const { readFiles, modifiedFiles } = computeFileLists(fileOps);
-	summary += formatFileOperations(readFiles, modifiedFiles);
+	const fitted = await fitSummary(summary, maxSummaryChars, (budget) => {
+		signal?.throwIfAborted();
+		return summarize([], summary, budget);
+	});
+	summary = fitted.text;
+	if (fitted.usage) summaryUsage = summaryUsage ? combineUsage(summaryUsage, fitted.usage) : fitted.usage;
+	const { readFiles, modifiedFiles, suffix } = checkpointFiles(fileOps, maxSummaryChars - summary.length);
+	summary += suffix;
 
 	if (!firstKeptEntryId) {
 		throw new Error("First kept entry has no UUID - session may need migration");
@@ -1054,7 +954,7 @@ export async function compact(
 		firstKeptEntryId,
 		tokensBefore,
 		usage: summaryUsage,
-		details: { readFiles, modifiedFiles } as CompactionDetails,
+		details: { readFiles, modifiedFiles },
 	};
 }
 
@@ -1099,8 +999,7 @@ async function generateTurnPrefixSummary(
 		throw new Error("Turn prefix summarization attempted to call a tool");
 	}
 
-	return {
-		text: contentText(response.content),
-		usage: response.usage,
-	};
+	const text = contentText(response.content).trim();
+	if (!text || response.stopReason === "aborted") throw new Error("No complete turn prefix received");
+	return { text, usage: response.usage };
 }

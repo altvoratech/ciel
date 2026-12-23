@@ -14,6 +14,8 @@ export interface FileOperations {
 	read: Set<string>;
 	written: Set<string>;
 	edited: Set<string>;
+	/** Completion order across writes and edits when tracking a context checkpoint. */
+	modified?: Set<string>;
 }
 
 export function createFileOps(): FileOperations {
@@ -31,7 +33,9 @@ export function createFileOps(): FileOperations {
 export function extractFileOpsFromMessage(message: AgentMessage, fileOps: FileOperations): void {
 	if (message.role === "toolResult") {
 		// Calls made from codemode scripts are recorded on the script's result.
-		for (const call of message.nestedCalls?.calls ?? []) addFileOp(call.name, call.arguments, fileOps);
+		for (const call of message.nestedCalls?.calls ?? []) {
+			if (call.status === "ok") addFileOp(call.name, call.arguments, fileOps);
+		}
 		return;
 	}
 	if (message.role !== "assistant") return;
@@ -45,19 +49,17 @@ export function extractFileOpsFromMessage(message: AgentMessage, fileOps: FileOp
 	}
 }
 
-function addFileOp(toolName: string, args: Record<string, unknown> | undefined, fileOps: FileOperations): void {
+export function addFileOp(toolName: string, args: Record<string, unknown> | undefined, fileOps: FileOperations): void {
 	const path = typeof args?.path === "string" ? args.path : undefined;
 	if (!path) return;
-	switch (toolName) {
-		case "read":
-			fileOps.read.add(path);
-			break;
-		case "write":
-			fileOps.written.add(path);
-			break;
-		case "edit":
-			fileOps.edited.add(path);
-			break;
+	if (toolName === "read") {
+		fileOps.read.delete(path);
+		fileOps.read.add(path);
+	} else if (toolName === "write" || toolName === "edit") {
+		const changed = toolName === "write" ? fileOps.written : fileOps.edited;
+		changed.add(path);
+		fileOps.modified?.delete(path);
+		fileOps.modified?.add(path);
 	}
 }
 
@@ -146,8 +148,9 @@ export function serializeConversation(messages: Message[]): string {
 			}
 		} else if (msg.role === "toolResult") {
 			const content = contentText(msg.content, "");
-			if (content) {
-				parts.push(`[Tool result]: ${truncateForSummary(content, TOOL_RESULT_MAX_CHARS)}`);
+			if (content || msg.isError) {
+				const label = msg.isError ? `Tool error: ${msg.toolName}` : "Tool result";
+				parts.push(`[${label}]: ${truncateForSummary(content, TOOL_RESULT_MAX_CHARS)}`);
 			}
 		}
 	}

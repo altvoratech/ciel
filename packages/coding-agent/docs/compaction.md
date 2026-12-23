@@ -20,7 +20,7 @@ Pi has two summarization mechanisms:
 | Compaction | Context exceeds threshold, or `/compact` | Summarize old messages to free up context |
 | Branch summarization | `/tree` navigation | Preserve context when switching branches |
 
-Both use closely related structured formats and track file operations cumulatively. Summarization requests disable prompt-cache writes because these one-off prompts are unlikely to be reused.
+Both use structured summaries. Context compaction tracks successful file operations from the current cut; branch summaries retain their cumulative inventories. Summarization requests disable prompt-cache writes because these one-off prompts are unlikely to be reused.
 
 ## Compaction
 
@@ -38,7 +38,16 @@ During a multi-turn agent run, Pi checks the canonical projected context after t
 
 A provider context-overflow error or an early final `stopReason: "length"` can select one compact-and-retry recovery attempt. Length responses with tool calls retain their synthetic failed tool results and follow the ordinary tool/queue scheduler rather than forcing the run to end.
 
-You can also trigger manually with `/compact [instructions]`, where optional instructions focus the summary.
+You can also trigger manually with `/compact [instructions]`, where optional instructions focus the summary. Automatic compaction and `/compact` never wait for review.
+
+### Ciel review and limits
+
+The [built-in extension](../src/extensions/compaction.ts) adds `/compact-review [instructions]` in the terminal. It uses the same prepared cut and [summary generator](../src/core/compaction/compaction.ts) as `/compact`, not a second summary of the raw branch. Submit the edited draft and confirm to apply it. Cancelling leaves the model context alone and records the preview usage. A failed review cannot fall back to an unreviewed checkpoint.
+
+- `--compaction-limit 4096` sets the maximum summary size in characters (minimum 1024, default 8192), including file lists. This does not change the token threshold or recent history budget. If the generated text is too long, one rewrite is allowed. Neither a truncated provider response nor a second oversized summary is saved.
+- `--compaction-model provider/model` explicitly routes summarization to another model, which receives the history being summarized. The chat model remains selected. An invalid selection cancels compaction rather than sending the request to another provider.
+
+These flags apply to manual and automatic compaction for this run, not tree navigation. `--no-extensions` disables the flags and `/compact-review`, not the default compactor.
 
 ### How It Works
 
@@ -197,11 +206,11 @@ After navigation with summary:
          └─ E ─ F ─ [summary of B,C,D] (new leaf)
 ```
 
-### Cumulative File Tracking
+### File Tracking
 
-Default compaction and branch summarization track files cumulatively. Both extract file operations from tool calls in the messages being summarized. Compaction also carries file lists from the previous Pi-generated compaction. Branch summarization carries file lists from Pi-generated branch summaries in the entries it summarizes.
+[Context checkpoints](../src/core/compaction/checkpoint.ts) pair direct calls with successful results and include only completed, successful nested calls. The appendix includes up to eight changed paths and four read-only paths from the summarized messages, as space permits. Old generated inventories are not merged into new summaries. The original session entries remain available. An edited draft is stored as submitted, without an automatic appendix.
 
-File tracking therefore accumulates across default compactions and nested default branch summaries. Pi does not automatically carry file lists from extension-generated summaries whose `fromHook` field is `true`; extensions manage their own `details` format.
+Branch summarization still carries file lists from nested Pi-generated branch summaries. Extension-owned `details` are not interpreted as native file lists.
 
 ### BranchSummaryEntry Structure
 
@@ -233,7 +242,7 @@ See [`collectEntriesForBranchSummary()`](https://github.com/earendil-works/pi/bl
 
 ## Summary Format
 
-Both formats include Goal, Constraints & Preferences, Progress, Key Decisions, and Next Steps. Compaction summaries also include Critical Context. Branch summaries stop after Next Steps. Pi appends file lists to either format when relevant.
+Both formats use Goal, Constraints & Preferences, Progress, Key Decisions, and Next Steps. Compaction summaries also use Critical Context and may omit empty sections. Each update consolidates the current request, applicable user constraints, decisions and verified results. Suggestions are not pending work. Branch summaries stop after Next Steps. Pi appends file lists to either format when relevant.
 
 Compaction summaries use this format:
 

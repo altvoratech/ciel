@@ -10,6 +10,7 @@ Referência dos comandos e recursos da CLI. Para instalar, comece pelos
 - [Mapa do projeto](#mapa-do-projeto)
 - [Investigações em paralelo](#investigações-em-paralelo)
 - [Ramos e cópias](#ramos-e-cópias)
+  - [Revisar a compactação](#revisar-a-compactação)
 - [Uma conversa em vários comandos](#uma-conversa-em-vários-comandos)
 - [Histórico e memória do projeto](#histórico-e-memória-do-projeto)
 - [Digest da sessão](#digest-da-sessão)
@@ -28,6 +29,7 @@ Referência dos comandos e recursos da CLI. Para instalar, comece pelos
 | Listar sessões do projeto e seus IDs | `ciel history` |
 | Ver a árvore de uma conversa | `ciel history <id-da-sessão>` |
 | Consultar consumo e decisões da última conversa | `ciel metrics` |
+| Reduzir o contexto antigo | `/compact` ou `/compact-review` para revisar antes |
 | Consultar o relatório local da última conversa | `ciel digest` |
 | Salvar o relatório do ramo aberto em HTML | `/digest` |
 | Exportar a conversa completa | `/export` (HTML) ou `/export conversa.jsonl` |
@@ -299,6 +301,7 @@ Escolha pelo que deve acontecer com o histórico, não pelo tamanho da conversa.
 | Comparar alternativas a partir do estado atual | `/clone` | Cria outra sessão com o ramo até a folha inclusive, sem os ramos irmãos. Exige uma folha e deixa o editor vazio. |
 | Separar uma tarefa anterior | `/fork` | Escolha uma mensagem sua. A nova sessão recebe o caminho até **antes** dela e o texto volta ao editor. Edite e envie para iniciar a alternativa. |
 | Reduzir o histórico enviado ao modelo | `/compact` | Resume o contexto antigo e conserva mensagens recentes na mesma sessão. Não apaga as entradas anteriores nem cria uma cópia. |
+| Revisar antes de compactar | `/compact-review` | Abre o trecho a compactar no editor e pede confirmação antes de aplicá-lo. |
 
 **Exemplo:** termine um diagnóstico em Análise. Use `/tree` para voltar à
 resposta com as premissas comuns e `/clone` para iniciar uma comparação
@@ -311,7 +314,37 @@ O modelo recebe o contexto projetado do ramo ativo, não todos os irmãos.
 Ao sair de um ramo pelo `/tree`, é possível anexar um resumo ao destino.
 Esse resumo traz informação do caminho abandonado, não mescla as duas árvores.
 `/compact Preserve as decisões e os testes pendentes` orienta a síntese do
-ramo atual. Resumir pode chamar o provedor, consumir tokens ou falhar.
+ramo atual. A compactação automática e `/compact` não pedem revisão.
+
+### Revisar a compactação
+
+Use `/compact-review Preserve as decisões e os testes pendentes` para conferir
+apenas o trecho antigo a compactar. As mensagens recentes ficam fora da prévia
+porque serão mantidas na íntegra. Edite se necessário e confirme **Apply
+compaction?**. **Esc** ou **No** mantém o contexto. A geração da prévia consome
+tokens mesmo se você não a aplicar. Se o histórico ainda couber inteiro na parte
+recente, não há o que compactar.
+
+O Ciel pede um resumo do trabalho autorizado, das restrições e das decisões
+que ainda importam. Não trata sugestões como pendências. O limite padrão é de
+8.192 caracteres, incluindo até oito arquivos alterados e quatro apenas lidos.
+A lista prioriza as operações mais recentes concluídas com sucesso no trecho
+resumido. Não é um `git diff`.
+Se o texto passar do limite, o Ciel pede uma reescrita. Se ainda não couber,
+não grava um resumo cortado.
+
+```sh
+ciel --continue --compaction-limit 4096
+ciel --continue --compaction-model provedor/modelo
+```
+
+As opções valem para a execução atual e podem ser combinadas. O limite mínimo
+é 1.024 caracteres. O modelo da conversa é o padrão. **Outro provedor receberá
+o histórico a resumir** se você o escolher. O modelo da conversa não muda.
+O [módulo de compactação](../packages/coding-agent/src/extensions/compaction.ts)
+fornece as duas opções e `/compact-review`.
+`--no-extensions` desativa as opções e o comando da extensão, mas
+mantém `/compact` e a compactação automática.
 
 **O que acompanha o ramo:** modo efetivado, tarefas e escolhas registradas são
 reconstruídos pelos ancestrais disponíveis. Uma intenção de modo pendente não

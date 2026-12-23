@@ -17,7 +17,7 @@ Em [`src/core/`](../../packages/coding-agent/src/core/), só o [SDK](../../packa
 | --- | --- |
 | [`session/`](../../packages/coding-agent/src/core/session/) | Coordenar turnos, gravar e retomar a conversa, exportar o ramo. |
 | [`session/modes/`](../../packages/coding-agent/src/core/session/modes/) | Aplicar Análise, Planejamento e Implementação e acompanhar os planos. As interfaces de terminal, impressão e RPC ficam em [`src/modes/`](../../packages/coding-agent/src/modes/). |
-| [`compaction/`](../../packages/coding-agent/src/core/compaction/) | Compactar o contexto e resumir ramos. |
+| [`compaction/`](../../packages/coding-agent/src/core/compaction/) | O [compactador](../../packages/coding-agent/src/core/compaction/compaction.ts) resume o trecho antigo; [checkpoint.ts](../../packages/coding-agent/src/core/compaction/checkpoint.ts) seleciona os arquivos confirmados. A [extensão de compactação](../../packages/coding-agent/src/extensions/compaction.ts) cuida de `/compact-review` e das opções de modelo e tamanho. A sessão continua responsável pelo corte e pela gravação. |
 | [`delegation/`](../../packages/coding-agent/src/core/delegation/) | Delegar tarefas e acompanhar subagentes. |
 | [`tools/`](../../packages/coding-agent/src/core/tools/) | Definir e selecionar ferramentas, inclusive chamadas aninhadas. [`renderers/`](../../packages/coding-agent/src/core/tools/renderers/) cuida da apresentação. |
 | [`extensions/`](../../packages/coding-agent/src/core/extensions/) | Carregar extensões e entregar eventos. O registro das extensões embutidas fica em [`src/extensions/index.ts`](../../packages/coding-agent/src/extensions/index.ts). |
