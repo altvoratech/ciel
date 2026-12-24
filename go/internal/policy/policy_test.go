@@ -65,6 +65,15 @@ func TestReference(t *testing.T) {
 		"grep -rn sudo src", "git status", "git diff --cached", "git log -1", "echo oi > /dev/null 2>&1",
 		"rm draft/nota", "dd --help",
 		"rm -rf node_modules dist", "chmod 755 script.sh", "(cd alias); echo hi > local")
+	check(Allow, "", "[ -f docs/guia.md ]", "test -f docs/guia.md",
+		`for f in docs/*.md; do [ -f "$f" ] && wc -l "$f"; done`)
+	check(Deny, "comando-dinamico", `"$program" -f file ]`, `tool[12] -f file ]`, `tool* file`, `[ -f file`)
+	check(Deny, "escrita-alvo-dinamico", `[ -f file ] > "$dest"`, `mkdir newdir && cd newdir && tar -xf file.tar`)
+	check(Deny, "autodefesa", `[ -f file ] > link`)
+	check(Deny, "privilegio", `[ -n "$(sudo id)" ]`, `[ -f file ] && sudo id`)
+	check(Ask, "exclusao-versionada", `[ -f docs/guia.md ] && rm docs/guia.md`)
+	check(Ask, "git-push", `[ -f package.json ] && git push`)
+	check(Deny, "git-separado", `[ -f package.json ] && git push && git push`)
 	check(Deny, "privilegio", "sudo apt update", "/usr/bin/sudo id", "cd /tmp && sudo rm x",
 		"ls | sudo tee /etc/x", "FOO=1 sudo id", "env -i sudo id", "echo $(sudo id)", `bash -c "sudo id"`,
 		"doas id", "su -c id", "pkexec id", "nice -n 2 sudo id", "git reset --hard && sudo id")

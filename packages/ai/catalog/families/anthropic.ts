@@ -10,23 +10,55 @@ function stripPrefix(modelId: string): string {
 	return modelId.toLowerCase().replace(/^~?anthropic\//, "");
 }
 
-/** Models that accept per-message `output_config` effort changes. */
-export function supportsClaudeMidConvoEffort(modelId: string): boolean {
-	const id = stripPrefix(modelId);
-	return (
-		/^claude-opus-(?:5|5[.-]5)(?:-\d{8})?$/.test(id) ||
-		/^claude-(?:sonnet|haiku)-5[.-]5(?:-\d{8})?$/.test(id) ||
-		/^claude-(?:fable|mythos)-5[.-][12](?:-\d{8})?$/.test(id)
-	);
+/** Parse only versioned IDs, not moving aliases or arbitrary gateway suffixes. */
+function claudeVersion(id: string) {
+	const parts = /^claude-(opus|sonnet|haiku|fable|mythos)-(\d+)(?:[.-](\d{1,3}))?(?:-\d{8})?$/.exec(id);
+	if (!parts) return undefined;
+	const [, family, major, minor] = parts;
+	return {
+		family,
+		atLeast: (generation: number, revision = 0) =>
+			Number(major) > generation || (Number(major) === generation && Number(minor ?? 0) >= revision),
+	};
 }
 
-/** Models that accept system messages and tool changes after the conversation starts. */
+export function supportsClaudeMidConvoEffort(modelId: string): boolean {
+	const version = claudeVersion(stripPrefix(modelId));
+	if (!version) return false;
+	switch (version.family) {
+		case "opus":
+			return version.atLeast(5);
+		case "sonnet":
+		case "haiku":
+			return version.atLeast(5, 5);
+		default:
+			return version.atLeast(5, 1);
+	}
+}
+
+/** Tool changes have a narrower support matrix than system messages. */
 export function supportsClaudeMidConvoChanges(modelId: string): boolean {
-	return (
-		/^claude-opus-(?:4[.-]8|5(?:[.-]5)?)(?:-\d{8})?$/.test(modelId) ||
-		/^claude-(?:sonnet|haiku)-5[.-]5(?:-\d{8})?$/.test(modelId) ||
-		/^claude-(?:fable|mythos)-5(?:[.-][12])?(?:-\d{8})?$/.test(modelId)
-	);
+	const version = claudeVersion(modelId);
+	if (!version) return false;
+	switch (version.family) {
+		case "opus":
+			return version.atLeast(4, 8);
+		case "sonnet":
+		case "haiku":
+			return version.atLeast(5, 5);
+		default:
+			return version.atLeast(5);
+	}
+}
+
+export function supportsClaudeSystemUpdates(modelId: string): boolean {
+	const version = claudeVersion(modelId);
+	return !!version && (version.family === "opus" ? version.atLeast(4, 8) : version.atLeast(5));
+}
+
+export function hasClaudeExtendedEffort(modelId: string): boolean {
+	const version = claudeVersion(modelId);
+	return !!version && ["opus", "sonnet", "haiku"].includes(version.family) && version.atLeast(5, 5);
 }
 
 /** Enable per-message effort changes. */
@@ -105,7 +137,10 @@ export function applyClaudeFamilyRules(model: ChatModel, ctx: ProviderContext): 
 	if (isClaudeLatestAlias(model.id) || idIncludesAny(model.id, ADAPTIVE_THINKING)) {
 		mergeCompat(messagesModel, { forceAdaptiveThinking: true });
 	}
-	if (idIncludesAny(model.id.toLowerCase(), TEMPERATURE_UNSUPPORTED)) {
+	if (
+		hasClaudeExtendedEffort(stripPrefix(model.id)) ||
+		idIncludesAny(model.id.toLowerCase(), TEMPERATURE_UNSUPPORTED)
+	) {
 		mergeCompat(messagesModel, { supportsTemperature: false });
 	}
 }

@@ -154,6 +154,8 @@ function buildRules(
 	for (const name of selectedTools) {
 		for (const rule of toolGuidelines[name] ?? []) addRule(rule);
 	}
+	if (selectedTools.includes("ciel_delegate") || selectedTools.includes("subagent"))
+		addRule("When delegating, include the goal and relevant paths. Inspect every result before reporting success.");
 	for (const rule of promptGuidelines) addRule(rule);
 	return rules.map((rule) => `- ${rule}`).join("\n");
 }
@@ -206,8 +208,13 @@ export function buildSystemPromptSections(input: BuildSystemPromptOptions): Syst
 			promptSections.tools = tools.join("\n");
 		}
 		promptSections.rules = buildRules(declaredTools, toolGuidelines, promptGuidelines);
-		// Only questions about the harness need these paths, so the guide names stay terse.
-		promptSections.docs = `Read only for questions about ${APP_TITLE} itself: ${getReadmePath()}; guides in ${getDocsPath()} (extensions, themes, skills, prompt-templates, tui, keybindings, sdk, custom-provider, models, packages, environment-variables, mcp, codemode: scripts and non-LLM models); examples in ${getExamplesPath()}. Resolve docs/... and examples/... there, not in the working directory. Before changing the harness, read the relevant guides and examples in full.`;
+		promptSections.docs = `Consult these resources only for questions about ${APP_TITLE} itself or changes to its harness.
+README: ${getReadmePath()}
+Guides: ${getDocsPath()} (extensions, themes, skills, prompt-templates, tui, keybindings, sdk, custom-provider, models, packages, environment-variables, mcp, codemode: scripts and non-LLM models)
+Examples: ${getExamplesPath()}
+
+Resolve docs/... and examples/... against their respective directories, not the working directory.
+Before changing the harness, read the relevant guides and examples in full.`;
 	}
 
 	// Some models (Qwen4) reason far less on agent turns when the prompt does not name them.

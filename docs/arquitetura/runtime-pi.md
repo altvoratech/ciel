@@ -35,6 +35,12 @@ Em [`src/core/`](../../packages/coding-agent/src/core/), só o [SDK](../../packa
 | [`diagnostics/`](../../packages/coding-agent/src/core/diagnostics/) | Registrar tempos, consumo, falhas e relatórios de execução. |
 | [`export-html/`](../../packages/coding-agent/src/core/export-html/) | Converter a sessão e os resultados das ferramentas em HTML. |
 
+## Catálogo de modelos
+
+O [runtime](../../packages/coding-agent/src/core/models/model-runtime.ts) começa com os modelos empacotados e restaura os dados locais da mesma origem. Na abertura interativa, provedores configurados compartilham a consulta ao [models.dev v2](https://models.dev/experimental/v2.0/api.json) se a última verificação tiver quatro horas ou mais. Não há consulta periódica. `ciel update --models` força a revalidação; `--offline` impede a consulta na inicialização.
+
+O [catálogo em runtime](../../packages/ai/catalog/runtime.ts) reaproveita as regras de geração, incluindo [família e versão do Claude](../../packages/ai/catalog/families/anthropic.ts). O [adaptador](../../packages/coding-agent/src/core/models/providers/remote-catalog-provider.ts) restringe APIs e endereços aos já presentes no provedor local. O pedido público não leva credenciais. Respostas inválidas não substituem o cache. OpenRouter personaliza a lista local pela chave; Radius usa seu gateway. NVIDIA e Vercel dependem de fontes próprias do build.
+
 ## Pacotes herdados
 
 A dependência do Pi é código do repositório, não do npm: os nomes `@earendil-works/*` resolvem para `packages/`. Todos os nove pacotes são necessários. A [ADR-001](../decisoes/001-pi-como-base.md) registra a escolha; a [sincronização](../ciel.md#sincronizar-com-o-pi) explica como trazer correções.

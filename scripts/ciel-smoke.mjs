@@ -293,7 +293,10 @@ try {
 	assert.equal(requests.length, beforeMode);
 	assert.equal(await run([...args, "--continue", "Generate manually"]), "smoke-ok");
 	assert.deepEqual(requests[beforeMode].tools.map(tool => tool.function.name), ["read"]);
-	assert.match(messageText(requests.at(-1).messages.at(-1)), /Read-only/);
+	const afterDenial = requests.at(-1).messages;
+	assert.match(messageText(afterDenial.findLast(message => message.role === "tool")), /Read-only/);
+	assert.match(messageText(afterDenial.at(-1)), /^<ciel-guardian>\nThe current policy denied/);
+	assert.deepEqual(afterDenial.slice(0, requests[beforeMode].messages.length), requests[beforeMode].messages);
 	assert.ok(!existsSync(join(cwd, "generated")));
 	console.log("Ciel: print resumed Plan and blocked an undeclared write.");
 	assert.equal(await run([...args, "--continue", "Plan the test"]), plan);
@@ -314,7 +317,7 @@ try {
 		await run([...bashArgs, "Write to env"], { overrides: { PATH: process.env.PATH, CIEL_PROTECTED_PATHS: "1" } }),
 		"smoke-ok",
 	);
-	assert.match(messageText(requests.at(-1).messages.at(-1)), /Blocked by Ciel policy: Protected path/);
+	assert.match(messageText(requests.at(-1).messages.findLast(message => message.role === "tool")), /Blocked by Ciel policy: Protected path/);
 	assert.ok(!existsSync(join(cwd, ".env")));
 	assert.equal(
 		await run([...bashArgs, "Remove tree"], { overrides: { PATH: process.env.PATH, CIEL_PERMISSION_GATE: "1" } }),

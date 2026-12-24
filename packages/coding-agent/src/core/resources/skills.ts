@@ -361,10 +361,11 @@ export function formatSkillIndex(catalog: readonly Skill[]): string {
 		"Resolve relative paths from the skill's directory.",
 		"",
 	];
-	for (const { name, description } of catalog) {
-		lines.push(`- ${escapeXml(name)}: ${escapeXml(description)}`.replace(/\s+/g, " ").trimEnd());
-	}
-	return lines.join("\n");
+	return [...lines, ...catalog.map(formatSkillDescription)].join("\n");
+}
+
+export function formatSkillDescription({ name, description }: Pick<Skill, "name" | "description">): string {
+	return `- ${escapeXml(name)}: ${escapeXml(description)}`.replace(/\s+/g, " ").trimEnd();
 }
 
 /**

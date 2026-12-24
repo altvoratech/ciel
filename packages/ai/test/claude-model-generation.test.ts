@@ -54,6 +54,36 @@ const effort: NonNullable<ModelsDevV2Model["capabilities"]["reasoning"]["effort"
 	"max",
 ];
 
+it("inherits Claude capabilities by version without enabling tools or effort on unsupported revisions", () => {
+	const ids = [
+		"claude-sonnet-5-6",
+		"claude-opus-5-6",
+		"claude-sonnet-5.10-20270101",
+		"claude-opus-6",
+		"claude-sonnet-5",
+		"claude-opus-4-8",
+		"claude-sonnet-4-6",
+		"claude-sonnet-latest",
+	];
+	const models = generateCatalog(
+		{
+			anthropic: { models: Object.fromEntries(ids.map((id) => [id, claudeModel(id, { supported: true, effort })])) },
+		},
+		"anthropic",
+	);
+	for (const id of ids.slice(0, 4)) {
+		expect(models[id].compat).toMatchObject({
+			supportsMidConvoSystemMessages: true,
+			supportsMidConvoToolChanges: true,
+			supportsMidConvoEffort: true,
+		});
+	}
+	expect(models["claude-sonnet-5"].compat).toMatchObject({ supportsMidConvoSystemMessages: true });
+	expect(models["claude-sonnet-5"].compat).not.toHaveProperty("supportsMidConvoToolChanges");
+	expect(models["claude-opus-4-8"].compat).not.toHaveProperty("supportsMidConvoEffort");
+	for (const id of ids.slice(-2)) expect(models[id].compat).not.toHaveProperty("supportsMidConvoSystemMessages");
+});
+
 describe("Claude thinking off", () => {
 	// Copilot lists no thinking toggle on any Claude model; Sonnet 5.5 rejects `disabled` there (#12429).
 	it("follows the thinking toggle of Anthropic's own models.dev entry on other hosts", () => {

@@ -1,6 +1,6 @@
 # ADR-012 — Ferramentas de busca e índice de skills por padrão
 
-**Estado:** Adotada. Substitui a escolha do catálogo compacto como padrão na [ADR-008](008-descoberta-e-selecao.md).
+**Estado:** Mantida a seleção de ferramentas. O índice que substituiu o catálogo compacto da [ADR-008](008-descoberta-e-selecao.md) passou a ser opcional. O [padrão contextual](../ciel.md#modos-e-contexto) sugere até três candidatas fora do prefixo, inclusive por nome parcial, e mantém a busca sob demanda. O custo menor de contexto não garante a mesma cobertura do índice.
 
 ## Problema e escolha
 

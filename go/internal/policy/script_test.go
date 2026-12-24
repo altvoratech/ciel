@@ -12,6 +12,8 @@ func TestScriptFile(t *testing.T) {
 	c := repo(t)
 	for name, data := range map[string]string{
 		"safe.sh":    "set -eu\necho ok\nls -la > /dev/null\n",
+		"test.sh":    "[ -f docs/guia.md ] && echo ok\n",
+		"guard.sh":   "[ -f docs/guia.md ] && rm docs/guia.md\n",
 		"risky.sh":   "echo a\n\nrm -rf draft\n",
 		"dynamic.sh": "echo a\nrm -rf \"$1\"\n",
 		"sudo.sh":    "sudo id\n",
@@ -31,13 +33,14 @@ func TestScriptFile(t *testing.T) {
 		return found[0]
 	}
 	for _, command := range []string{"bash safe.sh", "sh -e safe.sh arg", "bash -- safe.sh", "bash -n risky.sh",
-		"sh -n dynamic.sh", "bash -xn sudo.sh"} {
+		"sh -n dynamic.sh", "bash -xn sudo.sh", "bash test.sh"} {
 		if f := first(command); f.Outcome != Allow {
 			t.Errorf("%s: %+v", command, f)
 		}
 	}
 	for command, want := range map[string]string{
 		"bash risky.sh":            "exclusao-nao-versionada|risky.sh:3",
+		"bash guard.sh":            "exclusao-versionada|guard.sh:1",
 		"bash dynamic.sh draft":    "script-indireto|dynamic.sh:2",
 		"bash self.sh":             "script-indireto|",
 		"bash broken.sh":           "script-indireto|broken.sh",

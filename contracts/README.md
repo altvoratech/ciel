@@ -234,6 +234,14 @@ agregado entra uma vez, por `toolResult.usage` do lote.
 
 ## Modos e instruções
 
+A sessão registra orientações temporárias como `custom_message` com `display: false`:
+
+- `ciel-guardian` orienta a próxima resposta.
+- `ciel-tasks` atualiza ou encerra o resumo das tarefas abertas. A sessão retoma o último resumo do ramo projetado e, após compactação, pode publicá-lo novamente.
+- `ciel-skill-suggestions` apresenta até três nomes e descrições curtas no [modo contextual](../docs/ciel.md#modos-e-contexto). A sessão omite sugestões idênticas às últimas no contexto do ramo. A mensagem não inclui caminhos nem carrega instruções das skills.
+
+A conversão para o modelo usa o papel `user`, mas essas mensagens não são pedidos do usuário nem autorizações. Não recompõem o prefixo de sistema. O modo e as regras de aprovação continuam no sistema.
+
 O [runtime RPC](../packages/coding-agent/src/modes/rpc/rpc-mode.ts) aceita
 `ask`, `plan` ou `build` no campo `mode` de `request_ciel_mode`. A resposta e
 `get_state` distinguem `cielMode` ativo de `pendingCielMode` opcional. O

@@ -80,7 +80,9 @@ func (c *command) parse(call *syntax.CallExpr) {
 		c.args = append(c.args, word(arg.Parts, false))
 	}
 	for len(c.args) > 0 {
-		if c.args[0] == "" || strings.ContainsAny(c.args[0], "*?[") {
+		// A literal [ ... ] invokes test. Keep inspecting its redirections and nested commands.
+		bracketTest := c.args[0] == "[" && c.args[len(c.args)-1] == "]"
+		if c.args[0] == "" || !bracketTest && strings.ContainsAny(c.args[0], "*?[") {
 			c.head = "?"
 			return
 		}
@@ -411,6 +413,10 @@ func (i *inspection) gitCommand(c command) error {
 				value, args = args[0], args[1:]
 			}
 			if opt[1] == 'C' {
+				if value == "" {
+					i.unknown("git-alvo-indireto")
+					return nil
+				}
 				var err error
 				c.cwd, err = canonical(c.cwd, value)
 				if err != nil {

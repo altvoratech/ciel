@@ -33,12 +33,19 @@ describe("built-in tool system prompt contributions", () => {
 		},
 	);
 
-	test.each([
-		["bash", createBashToolDefinition],
-		["powershell", createPowerShellToolDefinition],
-	] as const)("keeps %s session-environment guidance conditional", (_name, createDefinition) => {
-		const definition = createDefinition("/workspace", { exposeSessionEnvironment: false });
+	test("keeps Bash operation guidance independent of session environment variables", () => {
+		const definition = createBashToolDefinition("/workspace", { exposeSessionEnvironment: false });
+		expect(definition.promptGuidelines).toEqual(bashToolSystemPromptContribution.guidelines);
+		const text = definition.promptGuidelines?.join(" ");
+		expect(text).toContain("literal paths for git -C");
+		expect(text).toContain("directory in a separate call");
+		expect(text).toContain("each git push");
+		expect(text).not.toContain("PI_");
+	});
 
-		expect(definition.promptGuidelines).toBeUndefined();
+	test("does not add Bash guidance to PowerShell", () => {
+		expect(
+			createPowerShellToolDefinition("/workspace", { exposeSessionEnvironment: false }).promptGuidelines,
+		).toBeUndefined();
 	});
 });

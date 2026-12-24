@@ -344,9 +344,10 @@ alteração via `ciel-executor --tasklist` sem iniciar o daemon Rust. Execute
 
 O último resultado válido nos ancestrais do ramo guarda o estado no JSONL,
 mesmo antes de uma compactação. Listas antigas recebem IDs pela ordem original.
-Com a ferramenta ativa, a seção `ciel-tasks` do prompt padrão mostra revisão,
-progresso, IDs, estados e dependências abertas, sem incorporar o texto das
-tarefas. A seção desaparece ao encerrar o trabalho. Na conversa, o renderizador
+Com a ferramenta ativa, a sessão acrescenta um lembrete interno `ciel-tasks`
+quando muda o resumo de revisão, progresso, IDs, estados e dependências.
+O lembrete não contém o texto das tarefas. Ao encerrar o trabalho, um novo
+aviso encerra o lembrete sem reescrever o histórico. Na conversa, o renderizador
 mostra a tarefa incluída ou editada. Em lote, exibe os cancelamentos e até três
 tarefas com o horário de atualização mais recente. Ctrl+O expande a lista gravada
 naquela chamada. `/tasks` consulta o estado atual do ramo sem chamar o modelo:
@@ -421,13 +422,20 @@ continua enquanto a ferramenta estiver ativa.
 O terminal resume as skills descobertas em uma linha. Expanda com **Ctrl+O**
 ou use `--verbose` para ver os caminhos. Com `ciel_skill_search` disponível
 diretamente e `read` ou `bash` ativo, o [padrão](../packages/coding-agent/src/core/tools/ciel-skills.ts)
-é `index`: o modelo recebe nomes e descrições de todas as skills elegíveis,
-sem caminhos nem instruções completas. Não é preciso definir `CIEL_SKILLS_MODE`.
+é `contextual`: o sistema mantém uma orientação fixa de busca. A sessão envia
+até três nomes e descrições curtas em mensagem interna, sem caminhos nem
+conteúdo dos arquivos. A seleção prioriza nomes explícitos e depois compara
+palavras do pedido com nomes e descrições. Pode não haver sugestão.
+Sugestões iguais à última não são reenviadas. A escolha cabe ao modelo.
 A busca ignora acentos, reconhece termos como “segurança” e devolve até cinco
 resultados com descrição e caminho. A escolha depende da tarefa.
 `disable-model-invocation: true` reserva a skill para uso explícito com `/skill:nome`.
 
-Para reduzir o texto do catálogo, `CIEL_SKILLS_MODE=compact ciel` mantém a
+A [ajuda da CLI TypeScript](../packages/coding-agent/src/cli/args.ts) lista os
+valores de `CIEL_SKILLS_MODE` e identifica `contextual` como padrão. Para
+consultá-la após o build, use `node packages/coding-agent/dist/bundle/cli.js --help`.
+Use `CIEL_SKILLS_MODE=index ciel` para incluir todos os nomes e descrições no
+sistema, sem caminhos. `CIEL_SKILLS_MODE=compact ciel` mantém a
 orientação de busca e inclui até três skills citadas pelo nome completo no
 pedido. `CIEL_SKILLS_MODE=native ciel` inclui também os caminhos de todas as
 skills elegíveis. Com um leitor ativo, o catálogo nativo também é usado quando

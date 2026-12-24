@@ -1316,7 +1316,7 @@ export class AgentSession {
 				toolSnippets: { ...this._baseSystemPromptOptions.toolSnippets, ...runOptions.toolSnippets },
 				toolGuidelines: { ...this._baseSystemPromptOptions.toolGuidelines, ...runOptions.toolGuidelines },
 			});
-			const updateMessage = this._preparePromptAndToolLoadout(options, nextContext.messages);
+			const updates = this._preparePromptAndToolLoadout(options, nextContext.messages);
 			// Keep session.systemPrompt and ctx.getSystemPrompt() in step with what the provider sees.
 			this._runSystemPromptOptions = options;
 
@@ -1326,9 +1326,7 @@ export class AgentSession {
 					...nextContext,
 					tools: this.agent.state.tools.slice(),
 				},
-				messages: updateMessage
-					? [...(previousSnapshot?.messages ?? []), updateMessage]
-					: previousSnapshot?.messages,
+				messages: updates.length ? [...(previousSnapshot?.messages ?? []), ...updates] : previousSnapshot?.messages,
 				model: this.agent.state.model,
 				thinkingLevel: this.agent.state.thinkingLevel,
 			};
@@ -2027,14 +2025,39 @@ export class AgentSession {
 		if (this._ciel.mode !== "build")
 			options.selectedTools = options.selectedTools.filter((name) => this._modeAllows(name));
 		this._ciel.apply(options);
-		const reminder =
-			options.selectedTools.includes(tasklist.name) &&
-			!options.customPrompt &&
-			options.forceSystemPrompt === undefined
-				? taskReminder(this.sessionManager)
-				: undefined;
-		if (reminder) options.sections["ciel-tasks"] = reminder;
-		else delete options.sections["ciel-tasks"];
+	}
+
+	private _appendGuidance(
+		options: NormalizedBuildSystemPromptOptions,
+		messages: AgentMessage[],
+		updates: AgentMessage[],
+	): void {
+		const hint = this._ciel.guidance(options);
+		if (options.customPrompt || options.forceSystemPrompt !== undefined) return;
+		const reminder = options.selectedTools.includes(tasklist.name) ? taskReminder(this.sessionManager) : undefined;
+		// Look only at the active projection: forks and compaction can discard the last snapshot.
+		const previous = messages.findLast(
+			(m): m is CustomMessage => m.role === "custom" && m.customType === "ciel-tasks",
+		);
+		const tasks = reminder ?? "No open task reminder.";
+		if ((reminder || previous) && previous?.content !== tasks) {
+			updates.push({
+				role: "custom",
+				customType: "ciel-tasks",
+				display: false,
+				content: tasks,
+				timestamp: Date.now(),
+			});
+		}
+		if (hint) {
+			updates.push({
+				role: "custom",
+				customType: "ciel-guardian",
+				display: false,
+				content: `<ciel-guardian>\n${hint}\n</ciel-guardian>`,
+				timestamp: Date.now(),
+			});
+		}
 	}
 
 	/** The model section's identity: always the model the next request goes to. */
@@ -2380,7 +2403,7 @@ export class AgentSession {
 		options: NormalizedBuildSystemPromptOptions,
 		messages: AgentMessage[] = this.agent.state.messages,
 		prompt?: string,
-	): SystemMessage | undefined {
+	): AgentMessage[] {
 		options.selectedTools = this._applyToolLoadout(options.selectedTools).map((tool) => tool.name);
 		// The tool list and rules must match the declarations the request carries.
 		options.hiddenTools = [...this._hiddenDeclarations];
@@ -2405,13 +2428,29 @@ export class AgentSession {
 				options.sections[analysisHint] = `Available tools for this analysis: ${readers.join(", ")}.`;
 			else delete options.sections[analysisHint];
 		}
-		if (prompt !== undefined && this.getToolDefinition(this._skills.tool.name) === this._skills.tool)
-			this._skills.compact(options, prompt);
+		const suggestions =
+			prompt !== undefined && this.getToolDefinition(this._skills.tool.name) === this._skills.tool
+				? this._skills.compact(options, parseSkillBlock(prompt) ? "" : prompt)
+				: undefined;
 		const sections = diffSystemPromptSections(
 			getCurrentSystemMessage(messages)?.sections ?? {},
 			buildSystemPromptSections(options),
 		);
-		return sections ? { role: "system", content: "", sections, timestamp: Date.now() } : undefined;
+		const updates: AgentMessage[] = [];
+		if (sections) updates.push({ role: "system", content: "", sections, timestamp: Date.now() });
+		if (suggestions) {
+			const last = messages.findLast((m) => m.role === "custom" && m.customType === "ciel-skill-suggestions");
+			if (last?.role !== "custom" || last.content !== suggestions)
+				updates.push({
+					role: "custom",
+					customType: "ciel-skill-suggestions",
+					display: false,
+					content: suggestions,
+					timestamp: Date.now(),
+				});
+		}
+		this._appendGuidance(options, messages, updates);
+		return updates;
 	}
 
 	/**
@@ -2750,7 +2789,7 @@ export class AgentSession {
 			);
 			this._setActiveTools(result.systemPromptOptions.selectedTools);
 		}
-		const updateMessage = this._preparePromptAndToolLoadout(
+		const updates = this._preparePromptAndToolLoadout(
 			result.systemPromptOptions,
 			this.agent.state.messages,
 			trigger.messageType === "user" ? trigger.prompt : "",
@@ -2760,7 +2799,7 @@ export class AgentSession {
 				? { kind: "input", prompt: originalInput ?? trigger.prompt, extensions }
 				: undefined;
 		this._runSystemPromptOptions = result.systemPromptOptions;
-		if (updateMessage) messages.unshift(updateMessage);
+		messages.unshift(...updates);
 		return messages;
 	}
 

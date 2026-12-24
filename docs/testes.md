@@ -491,7 +491,9 @@ O teste verifica o isolamento do atualizador e executa a seguinte sequência:
 
 1. A CLI TypeScript escreve e lê `sample.txt`, recebe `smoke-ok` e salva a sessão.
 2. `-p` seleciona Planejamento, retoma o ramo e recebe do provedor uma tentativa de
-   escrita não declarada. A operação falha e o arquivo não aparece. A CLI Go
+   escrita não declarada. A operação falha e o arquivo não aparece. O teste
+   confere que a recusa continua no resultado da ferramenta e que o aviso do
+   Guardian chega ao fim da conversa sem alterar o prefixo já enviado. A CLI Go
    recupera o mesmo ID, arquivo e número de mensagens com `state --continue`,
    confirma Planejamento e volta à Implementação sem consultar o modelo.
 3. `ciel prompt` envia dois turnos. O provedor recebe o primeiro no contexto

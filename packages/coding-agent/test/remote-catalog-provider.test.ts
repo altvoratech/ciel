@@ -12,8 +12,8 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { VERSION } from "../src/config.ts";
 import {
+	ModelsDevSource,
 	type PersonalizeCatalog,
-	REMOTE_CATALOG_MODEL_TYPES,
 	withPersonalizedCatalog,
 	withRemoteCatalog,
 } from "../src/core/models/providers/remote-catalog-provider.ts";
@@ -25,8 +25,8 @@ function model(id: string): Model<"openai-completions"> {
 		id,
 		name: id,
 		api: "openai-completions",
-		provider: "test-provider",
-		baseUrl: "https://example.test/v1",
+		provider: "groq",
+		baseUrl: "https://api.groq.com/openai/v1",
 		reasoning: false,
 		input: ["text"],
 		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
@@ -37,7 +37,7 @@ function model(id: string): Model<"openai-completions"> {
 
 function builtinProvider(): Provider {
 	return createProvider({
-		id: "test-provider",
+		id: "groq",
 		auth: { apiKey: { name: "Test", resolve: async () => ({ auth: {} }) } },
 		models: [model("static")],
 		api: {
@@ -51,8 +51,25 @@ function builtinProvider(): Provider {
 	});
 }
 
-function testProvider(localGeneratedAt?: number) {
-	return withRemoteCatalog(builtinProvider(), "https://pi.dev", localGeneratedAt);
+function testProvider() {
+	return withRemoteCatalog(builtinProvider());
+}
+
+function catalog(id: string) {
+	return {
+		groq: {
+			models: {
+				[id]: {
+					id,
+					name: id,
+					type: "chat",
+					modalities: { input: ["text"], output: ["text"] },
+					capabilities: { tools: { supported: true }, reasoning: { supported: false } },
+					api: {},
+				},
+			},
+		},
+	};
 }
 
 async function refreshProvider(
@@ -79,10 +96,10 @@ async function refreshProvider(
 afterEach(() => vi.restoreAllMocks());
 
 describe("remote catalog provider", () => {
-	it("parses keyed catalogs, sends version headers, observes the refresh TTL, and supports forced refreshes", async () => {
+	it("loads v2 metadata, sends no credentials, observes the refresh TTL, and supports forced refreshes", async () => {
 		const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(
 			async () =>
-				new Response(JSON.stringify({ dynamic: model("dynamic") }), {
+				new Response(JSON.stringify(catalog("dynamic")), {
 					status: 200,
 					headers: { "content-type": "application/json" },
 				}),
@@ -100,83 +117,40 @@ describe("remote catalog provider", () => {
 			"User-Agent": expect.stringContaining(`ciel/${VERSION}`),
 		});
 		const requested = new URL(String(fetchSpy.mock.calls[0]?.[0]));
-		expect(requested.pathname).toBe("/api/models/providers/test-provider");
-		expect(requested.searchParams.get("types")).toBe(REMOTE_CATALOG_MODEL_TYPES.join(","));
+		expect(requested.href).toBe("https://models.dev/experimental/v2.0/api.json");
+		expect(fetchSpy.mock.calls[0]?.[1]?.headers).not.toHaveProperty("authorization");
 	});
 
-	it("overlays image and classifier models and drops unknown model types", async () => {
-		vi.spyOn(globalThis, "fetch").mockImplementation(
-			async () =>
-				new Response(
-					JSON.stringify({
-						chat: { ...model("chat"), type: "chat" },
-						flux: {
-							type: "image",
-							id: "flux",
-							name: "FLUX",
-							api: "openrouter-chat-images",
-							provider: "test-provider",
-							baseUrl: "https://example.test/v1",
-							input: ["text"],
-							output: ["image"],
-							cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-						},
-						jev: {
-							type: "classifier",
-							id: "jev",
-							name: "Jev",
-							api: "typesafe-system-one",
-							provider: "test-provider",
-							baseUrl: "https://example.test/v1",
-							input: ["text"],
-							cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-							contextWindow: 64000,
-						},
-						clip: { ...model("clip"), type: "video" },
-					}),
-					{ status: 200, headers: { "content-type": "application/json" } },
-				),
-		);
+	it("rejects malformed metadata and keeps the last valid models offline", async () => {
 		const provider = testProvider();
 		const store = new InMemoryModelsStore();
+		const fetchSpy = vi
+			.spyOn(globalThis, "fetch")
+			.mockResolvedValueOnce(Response.json(catalog("dynamic")))
+			.mockResolvedValueOnce(Response.json({ groq: { models: { bad: { id: "bad" } } } }));
 		await refreshProvider(provider, store);
-
-		const models = createModels({ modelsStore: store });
-		models.setProvider(provider);
-		expect(models.getAllModels("test-provider").map((entry) => entry.id)).toEqual(["static", "chat", "flux", "jev"]);
-		expect(models.getModelOfType("image", "test-provider", "flux")?.type).toBe("image");
-		expect(models.getModelOfType("classifier", "test-provider", "jev")?.type).toBe("classifier");
-		expect(models.getModel("test-provider", "flux")).toBeUndefined();
-		const stored = await store.read(provider.id);
-		expect(stored?.models.map((entry) => entry.id)).toEqual(["chat", "flux", "jev"]);
+		await expect(refreshProvider(provider, store, { force: true })).rejects.toThrow(/Invalid models.dev/);
+		const offline = testProvider();
+		await refreshProvider(offline, store, { allowNetwork: false });
+		expect(offline.getModels().map((entry) => entry.id)).toEqual(["static", "dynamic"]);
+		expect(fetchSpy).toHaveBeenCalledTimes(2);
 	});
 
-	it("prefers the newer of the generated and remote catalogs", async () => {
-		const localGeneratedAt = Date.parse("2026-07-23T10:00:00.000Z");
-		const newerHeader = new Date(localGeneratedAt + 60_000).toUTCString();
-		const responses = [
-			new Response(JSON.stringify({ old: model("old") }), {
-				headers: { "last-modified": new Date(localGeneratedAt - 60_000).toUTCString() },
-			}),
-			new Response(JSON.stringify({ newer: model("newer") }), {
-				headers: { "last-modified": newerHeader },
-			}),
-		];
-		vi.spyOn(globalThis, "fetch").mockImplementation(async () => responses.shift() as Response);
-		const provider = testProvider(localGeneratedAt);
-		const store = new InMemoryModelsStore();
-
-		await refreshProvider(provider, store);
-		expect(provider.getModels().map((entry) => entry.id)).toEqual(["static"]);
-
-		await refreshProvider(provider, store, { force: true });
-		expect(provider.getModels().map((entry) => entry.id)).toEqual(["static", "newer"]);
-		expect(await store.read(provider.id)).toMatchObject({ lastModified: Date.parse(newerHeader) });
+	it("shares the public download and isolates cancellation", async () => {
+		const source = new ModelsDevSource();
+		const controller = new AbortController();
+		const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json(catalog("dynamic")));
+		const first = source.read(controller.signal);
+		const second = source.read(neverAbortedSignal);
+		controller.abort();
+		await first;
+		expect((await second)?.catalog.get("groq")?.some((m) => m.id === "dynamic")).toBe(true);
+		expect(fetchSpy).toHaveBeenCalledTimes(1);
 	});
 
 	it("revalidates a stored catalog with its etag and keeps the overlay on 304", async () => {
 		const responses = [
-			new Response(JSON.stringify({ dynamic: model("dynamic") }), {
+			new Response(JSON.stringify(catalog("dynamic")), {
 				headers: { "content-type": "application/json", etag: '"catalog-1"' },
 			}),
 			new Response(null, { status: 304, headers: { etag: '"catalog-1"' } }),
@@ -200,26 +174,9 @@ describe("remote catalog provider", () => {
 		expect(stored?.checkedAt).toBeGreaterThanOrEqual(checkedAt ?? 0);
 	});
 
-	it("drops a stale etag when the overlay becomes unavailable", async () => {
-		const responses = [
-			new Response(JSON.stringify({ dynamic: model("dynamic") }), {
-				headers: { "content-type": "application/json", etag: '"catalog-1"' },
-			}),
-			new Response("not implemented", { status: 501 }),
-		];
-		vi.spyOn(globalThis, "fetch").mockImplementation(async () => responses.shift() as Response);
-		const provider = testProvider();
-		const store = new InMemoryModelsStore();
-
-		await refreshProvider(provider, store);
-		await refreshProvider(provider, store, { force: true });
-
-		expect((await store.read(provider.id))?.etag).toBeUndefined();
-	});
-
 	it("keeps the etag and overlay after a transient failure", async () => {
 		const responses = [
-			new Response(JSON.stringify({ dynamic: model("dynamic") }), {
+			new Response(JSON.stringify(catalog("dynamic")), {
 				headers: { "content-type": "application/json", etag: '"catalog-1"' },
 			}),
 			new Response("rate limited", { status: 429 }),
@@ -259,7 +216,7 @@ describe("remote catalog provider", () => {
 				markFirstStarted?.();
 				return firstResponse;
 			}
-			return new Response(JSON.stringify({ newer: model("newer") }), {
+			return new Response(JSON.stringify(catalog("newer")), {
 				headers: { "content-type": "application/json" },
 			});
 		});
@@ -276,7 +233,7 @@ describe("remote catalog provider", () => {
 		expect(provider.getModels().map((entry) => entry.id)).toEqual(["static", "newer"]);
 
 		finishFirst?.(
-			new Response(JSON.stringify({ older: model("older") }), {
+			new Response(JSON.stringify(catalog("older")), {
 				headers: { "content-type": "application/json" },
 			}),
 		);
@@ -286,10 +243,10 @@ describe("remote catalog provider", () => {
 		expect((await store.read(provider.id))?.models.map((entry) => entry.id)).toEqual(["newer"]);
 	});
 
-	it("fetches the pi.dev catalog without refreshing a stale OAuth login", async () => {
+	it("fetches models.dev without refreshing a stale OAuth login", async () => {
 		const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(
 			async () =>
-				new Response(JSON.stringify({ dynamic: model("dynamic") }), {
+				new Response(JSON.stringify(catalog("dynamic")), {
 					headers: { "content-type": "application/json" },
 				}),
 		);
@@ -324,16 +281,6 @@ describe("remote catalog provider", () => {
 		expect(fetchSpy).toHaveBeenCalledTimes(1);
 		expect(provider.getModels().map((entry) => entry.id)).toEqual(["static", "dynamic"]);
 	});
-
-	it("treats unimplemented pi.dev catalog routes as an unavailable overlay", async () => {
-		vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("not implemented", { status: 501 }));
-		const provider = testProvider();
-		const store = new InMemoryModelsStore();
-
-		await expect(refreshProvider(provider, store)).resolves.toBeUndefined();
-		expect(provider.getModels().map((entry) => entry.id)).toEqual(["static"]);
-		expect(await store.read(provider.id)).toMatchObject({ models: [], checkedAt: expect.any(Number) });
-	});
 });
 
 describe("personalized catalog provider", () => {
@@ -342,7 +289,7 @@ describe("personalized catalog provider", () => {
 		id: "image",
 		name: "image",
 		api: "openrouter-chat-images",
-		provider: "test-provider",
+		provider: "groq",
 		baseUrl: "https://example.test/v1",
 		input: ["text"],
 		output: ["image"],
@@ -354,7 +301,7 @@ describe("personalized catalog provider", () => {
 		vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("not found", { status: 404 }));
 		const store = new InMemoryModelsStore();
 		const saved = { models: [model("allowed")], checkedAt: 1 };
-		await store.write("test-provider", saved);
+		await store.write("groq", saved);
 		const personalize: PersonalizeCatalog = async () => {
 			throw new Error("user models request failed");
 		};
@@ -412,20 +359,12 @@ describe("personalized catalog provider", () => {
 		expect(provider.getAllModels?.()).toEqual([imageModel, imagesEndpointModel]);
 	});
 
-	it("migrates a pre-rename remote catalog so it does not overwrite chat image models with openrouter-images", async () => {
-		const oldImageModel = { ...imageModel, api: "openrouter-images" };
-		vi.spyOn(globalThis, "fetch").mockResolvedValue(
-			new Response(JSON.stringify([model("remote"), oldImageModel]), {
-				status: 200,
-				headers: { "last-modified": "Tue, 01 Dec 2026 12:00:00 GMT" },
-			}),
-		);
-		const personalize: PersonalizeCatalog = async (catalog) => catalog;
+	it("personalizes without sending credentials to an intermediate catalog", async () => {
+		const fetchSpy = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("unexpected network call"));
 		const store = new InMemoryModelsStore();
-		const provider = withPersonalizedCatalog(builtinProvider(), personalize);
-
-		await refreshProvider(provider, store, { allowNetwork: true });
-		expect(provider.getAllModels?.()).toEqual([model("static"), model("remote"), imageModel]);
-		expect((await store.read(provider.id))?.models).toEqual([model("static"), model("remote"), imageModel]);
+		const provider = withPersonalizedCatalog(builtinProvider(), async (catalog) => catalog);
+		await refreshProvider(provider, store);
+		expect(fetchSpy).not.toHaveBeenCalled();
+		expect((await store.read(provider.id))?.models).toEqual([model("static")]);
 	});
 });

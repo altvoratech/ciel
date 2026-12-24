@@ -81,7 +81,7 @@ export function createSubagent(parent: () => AgentSession, create: typeof create
 			"Delegate to scout (investigate), planner (plan), reviewer (review), worker (implement), or a named Markdown agent. Choose exactly one: agent + task, tasks (up to 8 parallel jobs, 4 concurrent), or chain (substitute {previous}). Optional cwd per job. Profiles default to built-ins and user; agentScope both adds project overrides.",
 		promptSnippet: "Delegate isolated specialist tasks, parallel work or a sequential chain",
 		promptGuidelines: [
-			"Use subagent for independent work or handoffs. Include the goal and relevant paths. Do not parallelize edits to the same files. Inspect every result before reporting success.",
+			"Use subagent for specialist tasks, independent parallel work or sequential handoffs. Never parallelize edits to the same files.",
 		],
 		parameters,
 		...subagentRenderers,

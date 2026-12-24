@@ -16,6 +16,7 @@
 			"types": "./dist/index.d.ts",
 			"import": "./dist/index.js"
 		},
+		"./catalog": "./catalog/runtime.ts",
 		"./models": {
 			"types": "./dist/models.d.ts",
 			"import": "./dist/models.js"

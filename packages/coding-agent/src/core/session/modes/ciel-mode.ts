@@ -134,6 +134,10 @@ export class CielPreferences {
 		].join("\n");
 	}
 
+	guidance(options: NormalizedBuildSystemPromptOptions): string | undefined {
+		return this.guardian?.guidance(options, this.prompts);
+	}
+
 	apply(options: NormalizedBuildSystemPromptOptions): void {
 		const { sections, selectedTools, hiddenTools } = options;
 		const declared = (name: string) => selectedTools.includes(name) && !hiddenTools.includes(name);
@@ -150,14 +154,14 @@ export class CielPreferences {
 				this.prompts.read("modes/read-only"),
 			);
 		}
-		sections[modeSection] = mode.join("\n\n");
-		this.guardian?.apply(options, this.prompts);
 		// Forced prompts are projected separately. Keep the recorded sections stable.
 		if (options.customPrompt) {
+			sections[modeSection] = mode.join("\n\n");
 			delete sections[instructionsSection];
 			return;
 		}
 		const core = selectedTools.length ? [this.prompts.read("core/tool-policy")] : [];
+		if (declared("ciel_delegate") || declared("subagent")) core.push(this.prompts.read("core/delegation"));
 		if (this.mode === "build") {
 			core.push(this.prompts.read("policy/approvals"));
 			if (declared("bash") && process.env.CIEL_PERMISSION_GATE === "1")
@@ -167,6 +171,7 @@ export class CielPreferences {
 		}
 		core.push(this.prompts.read("core/delivery"), this.prompts.read("core/communication"));
 		sections.ciel = core.join("\n\n");
+		sections[modeSection] = mode.join("\n\n");
 		const { files } = modelProfile(options.model?.id ?? "");
 		if (this.enabled && files.length) {
 			sections[instructionsSection] = files.map((file) => this.prompts.read(file)).join("\n\n");

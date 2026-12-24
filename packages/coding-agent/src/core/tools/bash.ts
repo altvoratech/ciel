@@ -48,7 +48,9 @@ const bashSchema = Type.Object({
 
 export const bashToolSystemPromptContribution = {
 	snippet: "Run shell commands, checks and searches",
-	guidelines: [],
+	guidelines: [
+		"Use literal paths for git -C and output files. Create a directory in a separate call before entering it. Run each git push, git commit --amend or git commit -a in its own call.",
+	],
 } as const;
 
 export type BashToolInput = Static<typeof bashSchema>;
@@ -304,7 +306,7 @@ export function createShellToolDefinition(
 		label: config.label,
 		description: `Execute a ${config.shellName} command in the current working directory. Returns stdout and stderr. Output is truncated to last ${DEFAULT_MAX_LINES} lines or ${DEFAULT_MAX_BYTES / 1024}KB (whichever is hit first). If truncated, full output is saved to a temp file. Optionally provide a timeout in seconds.`,
 		promptSnippet: config.promptSnippet,
-		promptGuidelines: exposeSessionEnvironment && config.promptGuidelines ? [...config.promptGuidelines] : undefined,
+		promptGuidelines: config.promptGuidelines?.length ? [...config.promptGuidelines] : undefined,
 		parameters: bashSchema,
 		outputSchema: bashOutputSchema,
 		constrainedSampling: { type: "json_schema", strict: "prefer" },

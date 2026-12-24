@@ -1,0 +1,1 @@
+The policy could not verify the output path. Nothing ran. Use a literal destination in a known working directory. If a directory must be created first, do that separately before entering it. Retry once only with the same target and scope; if blocked again, stop and report it.

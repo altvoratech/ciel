@@ -1,1 +1,1 @@
-The edit failed before writing. Do not resend the full batch or overwrite the file. Read the affected lines with surrounding context, then fix one conflicting region using unique, current text. The remaining edits are still pending.
+The target text was not found. Do not resend the full batch or overwrite the file. Reread the affected lines and match the current text, including whitespace and newlines. No edits in the batch were applied.

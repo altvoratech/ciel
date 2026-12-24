@@ -1,12 +1,16 @@
+import { isAbsolute } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { AgentEvent } from "@earendil-works/pi-agent-core";
 import type { JsonObject, ToolResultMessage } from "@earendil-works/pi-ai";
+import { isPathWithin } from "../../utils/paths.ts";
 import type { BuiltinPrompts } from "../prompts/loader.ts";
 import type { NormalizedBuildSystemPromptOptions } from "../prompts/system-prompt.ts";
 import type { ReadonlySessionManager, SessionEntry } from "../session/session-manager.ts";
 import { findGitPaths } from "../terminal/footer-data-provider.ts";
 import { branchSnapshot, isTaskSnapshot } from "../tools/conversation.ts";
-import { resolveToCwd } from "../tools/path-utils.ts";
+import { expandPath, resolveToCwd } from "../tools/path-utils.ts";
+import { bashFailure } from "./bash-diagnostics.ts";
+import { ReadCoverage } from "./read-coverage.ts";
 import { ThinkingLoopDetector } from "./thinking-loop.ts";
 
 const readers = new Set(["read", "ls", "grep", "find"]);
@@ -43,24 +47,70 @@ function inspecting(name: string, args?: JsonObject): boolean {
 	return inspection.has(name) || (name === "bash" && bashInspection(args?.command));
 }
 
+/** Decisions come from session JSON. Only the leading rule controls the denial, not tool output. */
+function recordedDenial(data: unknown) {
+	if (
+		!data ||
+		typeof data !== "object" ||
+		!("status" in data) ||
+		data.status !== "deny" ||
+		!("toolCallId" in data) ||
+		typeof data.toolCallId !== "string" ||
+		!("rules" in data) ||
+		!Array.isArray(data.rules)
+	)
+		return undefined;
+	const first: unknown = data.rules[0];
+	if (!first || typeof first !== "object" || !("rule" in first) || typeof first.rule !== "string") return undefined;
+	return { id: data.toolCallId, rule: first.rule };
+}
+
 /** One request's consecutive operations. Intent is presentation metadata; offsets and limits matter. */
 class Streaks {
-	private previous?: { name: string; args: JsonObject };
+	private previous?: { name: string; args: JsonObject; output?: string };
 	private identical = 0;
 	private errors = 0;
 	private empty = 0;
+	private readonly searches: { name: string; args: JsonObject; text: string }[] = [];
+	private revisits = 0;
 
-	observe(name: string, input: JsonObject | undefined, failed: boolean, empty: boolean) {
+	observe(name: string, input: JsonObject | undefined, failed: boolean, empty: boolean, text?: string) {
 		const args = input && { ...input };
 		if (args) delete args.i;
+		const search =
+			name === "grep" ||
+			name === "find" ||
+			name === "ciel_map" ||
+			(name === "bash" &&
+				typeof args?.command === "string" &&
+				/^\s*(rg|grep|fd|fdfind)\s/.test(args.command) &&
+				bashInspection(args.command));
+		const output = !failed && (search || name === "read") ? text : undefined;
 		this.identical =
-			args && this.previous?.name === name && isDeepStrictEqual(this.previous.args, args) ? this.identical + 1 : 1;
-		this.previous = args ? { name, args } : undefined;
+			args &&
+			this.previous?.name === name &&
+			this.previous.output === output &&
+			isDeepStrictEqual(this.previous.args, args)
+				? this.identical + 1
+				: 1;
+		this.previous = args ? { name, args, output } : undefined;
 		this.errors = failed ? this.errors + 1 : 0;
 		this.empty = empty ? this.empty + 1 : 0;
+
+		// Catch cycles such as A, B, A, B. Refinements, new pages and changed results are progress.
+		if (search && args && output && !empty) {
+			const prior = this.searches.findLast((item) => item.name === name && isDeepStrictEqual(item.args, args));
+			this.revisits = prior?.text === output ? this.revisits + 1 : 0;
+			this.searches.push({ name, args, text: output });
+			if (this.searches.length > 8) this.searches.shift();
+		} else {
+			this.searches.length = 0;
+			this.revisits = 0;
+		}
 		if (this.errors === 3) return "failures";
-		if (this.identical === 3) return "repeat";
 		if (this.empty === 3) return "search";
+		if (this.identical === 3) return "repeat";
+		if (this.revisits === 2) return "search-cycle";
 		return undefined;
 	}
 }
@@ -182,10 +232,14 @@ export class Guardian {
 	private cursor: string | null;
 	private streaks = new Streaks();
 	private children = new Streaks();
+	private coverage = new ReadCoverage();
 	private readonly args = new Map<string, JsonObject>();
 	private readonly hints = new Set<string>();
 	private readonly sent = new Set<string>();
 	private readonly editFailures = new Map<string, number>();
+	private readonly denials = new Map<string, string>();
+	private readonly rewrites = new Set<string>();
+	private localMiss = false;
 	private nested = 0;
 	private failed = 0;
 	private unfinished = 0;
@@ -197,11 +251,13 @@ export class Guardian {
 
 	private clearTurn() {
 		this.args.clear();
+		this.denials.clear();
 		this.hints.clear();
+		this.localMiss = false;
 		this.nested = this.failed = this.unfinished = 0;
 	}
 
-	apply(options: NormalizedBuildSystemPromptOptions, prompts: BuiltinPrompts) {
+	guidance(options: NormalizedBuildSystemPromptOptions, prompts: BuiltinPrompts): string | undefined {
 		const pending: SessionEntry[] = [];
 		let entry = this.manager.getLeafEntry();
 		while (entry && entry.id !== this.cursor) {
@@ -211,16 +267,24 @@ export class Guardian {
 		}
 		for (const item of pending.reverse()) {
 			this.cursor = item.id;
-			if (item.type !== "message") continue;
-			const message = item.message;
-			if (message.role === "user") {
+			if (item.type === "compaction" || (item.type === "message" && item.message.role === "user")) {
 				this.investigation = new Investigation();
 				this.clearTurn();
 				this.streaks = new Streaks();
 				this.children = new Streaks();
+				this.coverage = new ReadCoverage();
 				this.sent.clear();
+				this.rewrites.clear();
 				this.editFailures.clear();
-			} else if (message.role === "assistant") {
+				continue;
+			}
+			if (item.type === "custom" && item.customType === "ciel-decisao") {
+				const denial = recordedDenial(item.data);
+				if (denial) this.denials.set(denial.id, denial.rule);
+			}
+			if (item.type !== "message") continue;
+			const message = item.message;
+			if (message.role === "assistant") {
 				this.clearTurn();
 				if (message.stopReason === "toolUse") {
 					if (this.flagged.has(message)) this.once("thinking", prompts);
@@ -236,8 +300,6 @@ export class Guardian {
 				this.observe(message, prompts, options.cwd);
 			}
 		}
-		const section = "ciel-guardian";
-		delete options.sections[section];
 		if (options.customPrompt || options.forceSystemPrompt !== undefined) return;
 		const pace = this.investigation.check(prompts);
 		if (pace) this.hints.add(pace);
@@ -255,34 +317,51 @@ export class Guardian {
 					.replace("{{unfinished}}", String(this.unfinished)),
 			);
 		}
-		if (!lines.length) return;
+		if (!lines.length && !this.localMiss) return;
 		const available = options.selectedTools.filter(
-			(name) => readers.has(name) && !options.hiddenTools.includes(name),
+			(name) => (readers.has(name) || name === "ciel_map") && !options.hiddenTools.includes(name),
 		);
+		if (this.localMiss) {
+			const search = [];
+			if (available.includes("ciel_map")) search.push("ciel_map (action: files)");
+			if (available.includes("find")) search.push("find");
+			lines.push(
+				prompts
+					.read("guardian/local-path")
+					.replace("{{search}}", search.length ? ` with ${search.join(" or ")}` : ""),
+			);
+		}
 		if (available.length) lines.push(`Available readers: ${available.join(", ")}.`);
-		options.sections[section] = lines.join("\n");
+		return lines.join("\n");
 	}
 
 	private observe(result: ToolResultMessage, prompts: BuiltinPrompts, cwd: string) {
 		const { toolName: name, isError, nestedCalls } = result;
 		const children = nestedCalls?.calls ?? [];
+		const args = this.args.get(result.toolCallId);
 		const readerBatch =
 			name === "codemode" && children.length && children.every((child) => inspecting(child.name, child.arguments));
-		if (!isError && !inspecting(name, this.args.get(result.toolCallId)) && !readerBatch)
-			this.investigation = new Investigation();
+		if (!isError && !inspecting(name, args) && !readerBatch) this.investigation = new Investigation();
 		if (this.investigation.steps) {
 			this.investigation.direct++;
 			this.investigation.nested += children.length;
 		}
 		const first = result.content[0];
 		const text = first?.type === "text" ? first.text : "";
-		this.trackEdit(name, this.args.get(result.toolCallId), isError, text, cwd, prompts);
+		this.trackEdit(name, args, isError, text, cwd, prompts);
+		const issue = isError ? this.diagnose(name, result.toolCallId, args, text, prompts) : undefined;
 		const empty =
-			!isError &&
-			((name === "find" && text === "No files found matching pattern") ||
-				(name === "grep" && text === "No matches found"));
-		const signal = this.streaks.observe(name, this.args.get(result.toolCallId), isError, empty);
-		if (signal) this.hints.add(prompts.read(`guardian/${signal}`));
+			issue === "empty" ||
+			(!isError &&
+				((name === "find" && text === "No files found matching pattern") ||
+					(name === "grep" && text === "No matches found")));
+		const signal = this.streaks.observe(name, args, isError && !empty, empty, text);
+		if (signal === "search-cycle") this.once(signal, prompts);
+		else if (signal) this.hints.add(prompts.read(`guardian/${signal}`));
+		if (name === "read" && !isError && args && this.coverage.observe(args, text, cwd) && signal !== "repeat") {
+			this.once("reread", prompts);
+		}
+		if (nestedCalls && !nestedCalls.complete) this.coverage = new ReadCoverage();
 		// Tool details are arbitrary JSON, including results supplied by extensions.
 		const raw = result.details;
 		if (
@@ -294,31 +373,74 @@ export class Guardian {
 		) {
 			this.once("partial", prompts);
 		}
-		if (isError && text.includes("Blocked by Ciel policy:")) this.once("policy", prompts);
-		if (isError && text.includes("Blocked by Ciel policy (rewrite the call):")) this.once("policy-rewrite", prompts);
-		let missing = isError && readers.has(name) && missingPath.test(text);
+		if (issue === "paths") this.pathMiss(args, cwd, prompts);
 		if (!nestedCalls?.calls.length) this.children = new Streaks();
 		for (const child of nestedCalls?.calls ?? []) {
 			this.nested++;
 			if (child.status !== "unfinished")
 				this.trackEdit(child.name, child.arguments, child.status === "error", child.error ?? "", cwd, prompts);
-			if (child.status === "error") {
-				this.failed++;
-				if (readers.has(child.name) && missingPath.test(child.error ?? "")) missing = true;
-			} else if (child.status === "unfinished") this.unfinished++;
-			const childSignal = this.children.observe(child.name, child.arguments, child.status === "error", false);
+			const childIssue =
+				child.status === "error"
+					? this.diagnose(child.name, child.id, child.arguments, child.error ?? "", prompts)
+					: undefined;
+			const failed = child.status === "error" && childIssue !== "empty";
+			if (failed) this.failed++;
+			else if (child.status === "unfinished") this.unfinished++;
+			if (childIssue === "paths") this.pathMiss(child.arguments, cwd, prompts);
+			const childSignal = this.children.observe(child.name, child.arguments, failed, childIssue === "empty");
 			if (childSignal) this.hints.add(prompts.read(`guardian/${childSignal}`));
 		}
-		if (missing && !this.sent.has("paths")) {
-			this.sent.add("paths");
-			const root = findGitPaths(cwd)?.repoDir ?? "not detected";
-			this.hints.add(
-				prompts
-					.read("guardian/paths")
-					.replace("{{cwd}}", () => cwd)
-					.replace("{{root}}", () => root),
-			);
+	}
+
+	private pathMiss(args: JsonObject | undefined, cwd: string, prompts: BuiltinPrompts) {
+		if (this.sent.has("paths") && this.sent.has("local-path")) return;
+		const root = findGitPaths(cwd)?.repoDir;
+		const path = typeof args?.path === "string" ? args.path : undefined;
+		if (
+			root &&
+			path &&
+			!path.startsWith("file://") &&
+			!isAbsolute(expandPath(path)) &&
+			isPathWithin(root, resolveToCwd(path, cwd))
+		) {
+			if (!this.sent.has("local-path")) {
+				this.sent.add("local-path");
+				this.localMiss = true;
+			}
+			return;
 		}
+		if (this.sent.has("paths")) return;
+		this.sent.add("paths");
+		this.hints.add(
+			prompts
+				.read("guardian/paths")
+				.replace("{{cwd}}", () => cwd)
+				.replace("{{root}}", () => root ?? "not detected"),
+		);
+	}
+
+	private diagnose(name: string, id: string, args: JsonObject | undefined, text: string, prompts: BuiltinPrompts) {
+		const rule = this.denials.get(id);
+		if (rule) {
+			if (text.startsWith("Blocked by Ciel policy:")) this.once("policy", prompts);
+			if (text.startsWith("Blocked by Ciel policy (rewrite the call):") && !this.rewrites.has(rule)) {
+				this.rewrites.add(rule);
+				const hint =
+					rule === "escrita-alvo-dinamico"
+						? "policy-output"
+						: rule === "git-separado"
+							? "policy-publish"
+							: "policy-rewrite";
+				this.hints.add(prompts.read(`guardian/${hint}`));
+			}
+			return undefined;
+		}
+		if ((readers.has(name) || name === "edit") && missingPath.test(text)) return "paths";
+		if (name !== "bash") return undefined;
+		const failure = bashFailure(args?.command, text);
+		if (failure === "paths" || failure === "empty") return failure;
+		if (failure) this.once(failure, prompts);
+		return undefined;
 	}
 
 	private trackEdit(
@@ -329,26 +451,55 @@ export class Guardian {
 		cwd: string,
 		prompts: BuiltinPrompts,
 	) {
-		if ((name !== "edit" && name !== "write") || typeof args?.path !== "string") return;
-		const path = resolveToCwd(args.path, cwd);
+		if (name !== "edit" && name !== "write") return;
+		// A failed edit also calls for a fresh read before retrying.
+		const path = typeof args?.path === "string" ? resolveToCwd(args.path, cwd) : undefined;
+		if (path) this.coverage.forget(path);
 		if (!failed) {
-			this.editFailures.delete(path);
+			if (path) this.editFailures.delete(path);
 			return;
 		}
+		if (name !== "edit") return;
 		if (
-			name !== "edit" ||
-			!/Could not find (?:edits\[|the exact text)|occurrences of (?:edits\[|the text)|edits\[\d+\] overlap in/.test(
+			/^(?:Validation failed for tool "edit"|Invalid arguments for tool "edit"|Edit tool input is invalid|(?:edits\[\d+\]\.)?oldText must not be empty)/.test(
 				text,
 			)
-		)
+		) {
+			this.once("edit-input", prompts);
 			return;
+		}
+		if (/^No changes made to /.test(text)) {
+			this.once("edit-unchanged", prompts);
+			return;
+		}
+		if (!path) return;
+		const mismatch = /Could not find (?:edits\[|the exact text)/.test(text);
+		const ambiguous = /occurrences of (?:edits\[|the text)/.test(text);
+		const overlap = /edits\[\d+\] overlap in/.test(text);
+		if (!mismatch && !ambiguous && !overlap) return;
 		const count = (this.editFailures.get(path) ?? 0) + 1;
 		this.editFailures.set(path, count);
-		if (count === 1) this.hints.add(prompts.read("guardian/edit"));
+		if (count > 2) return;
 		if (count === 2) this.hints.add(prompts.read("guardian/edit-repeat"));
+		if (mismatch) this.hints.add(prompts.read("guardian/edit"));
+		if (ambiguous) this.hints.add(prompts.read("guardian/edit-ambiguous"));
+		if (overlap) this.hints.add(prompts.read("guardian/edit-overlap"));
 	}
 
-	private once(rule: "policy" | "policy-rewrite" | "partial" | "thinking", prompts: BuiltinPrompts) {
+	private once(
+		rule:
+			| "policy"
+			| "bash-command"
+			| "bash-usage"
+			| "bash-check"
+			| "partial"
+			| "thinking"
+			| "reread"
+			| "search-cycle"
+			| "edit-input"
+			| "edit-unchanged",
+		prompts: BuiltinPrompts,
+	) {
 		if (this.sent.has(rule)) return;
 		this.sent.add(rule);
 		this.hints.add(prompts.read(`guardian/${rule}`));

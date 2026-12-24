@@ -3,8 +3,10 @@ import { addMissing, defineProvider, mergeCompat, mergeThinking, modelsDevModels
 import {
 	CLAUDE_55_THINKING_LEVELS,
 	enableClaudeMidConvoEffort,
+	hasClaudeExtendedEffort,
 	supportsClaudeMidConvoChanges,
 	supportsClaudeMidConvoEffort,
+	supportsClaudeSystemUpdates,
 } from "../families/anthropic.ts";
 
 // Models the API may fall back to, with the price the caller is billed.
@@ -15,7 +17,6 @@ const ALLOWED_FALLBACK_MODELS: Record<string, string[]> = {
 };
 
 const MODELS_WITH_1M_CONTEXT = new Set(["claude-opus-4-6", "claude-sonnet-4-6"]);
-const MODELS_55 = new Set(["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]);
 
 // Released 2026-11-09; models.dev does not list it for Anthropic yet.
 // https://platform.claude.com/docs/en/models/fable-5-2/whats-new-fable-5-2
@@ -42,7 +43,7 @@ export default defineProvider({
 				api: "anthropic-messages",
 				baseUrl: "https://api.anthropic.com",
 				map: (model) => {
-					if (MODELS_55.has(model.id)) mergeThinking(model, CLAUDE_55_THINKING_LEVELS);
+					if (hasClaudeExtendedEffort(model.id)) mergeThinking(model, CLAUDE_55_THINKING_LEVELS);
 					if (MODELS_WITH_1M_CONTEXT.has(model.id)) model.contextWindow = 1000000;
 					return model;
 				},
@@ -53,9 +54,8 @@ export default defineProvider({
 		if (model.api !== "anthropic-messages") return;
 		const messagesModel = model as Model<"anthropic-messages">;
 		if (supportsClaudeMidConvoEffort(model.id)) enableClaudeMidConvoEffort(messagesModel);
-		if (supportsClaudeMidConvoChanges(model.id)) {
-			mergeCompat(messagesModel, { supportsMidConvoSystemMessages: true, supportsMidConvoToolChanges: true });
-		}
+		if (supportsClaudeSystemUpdates(model.id)) mergeCompat(messagesModel, { supportsMidConvoSystemMessages: true });
+		if (supportsClaudeMidConvoChanges(model.id)) mergeCompat(messagesModel, { supportsMidConvoToolChanges: true });
 		mergeCompat(messagesModel, { supportsStrictTools: true });
 		// Ephemeral entries have a hard five-minute lifetime; `ttl: "1h"` extends
 		// it to one hour. Proxies are annotated only after their lifetimes were

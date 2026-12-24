@@ -5,11 +5,13 @@ import { getBuiltinPromptsPath } from "../../config.ts";
 export type ModelPrompt = `models/${"gpt" | "gpt-astra" | "claude" | "open-reasoning"}`;
 
 type PromptFile =
-	| `core/${"tool-policy" | "delivery" | "communication"}`
+	| `core/${"tool-policy" | "delegation" | "delivery" | "communication"}`
 	| `modes/${"analysis" | "plan" | "plan-execution" | "read-only" | "build"}`
 	| ModelPrompt
 	| `policy/${"approvals" | "permission-gate" | "protected-paths"}`
-	| `guardian/${"repeat" | "failures" | "search" | "batch" | "paths" | "policy" | "policy-rewrite" | "partial" | "pace" | "thinking" | "edit" | "edit-repeat" | "tasks"}`
+	| `guardian/${"repeat" | "failures" | "search" | "search-cycle" | "reread" | "batch" | "local-path" | "paths" | "policy" | "policy-rewrite" | "partial" | "pace" | "thinking" | "tasks"}`
+	| `guardian/${"edit" | "edit-repeat" | "edit-ambiguous" | "edit-overlap" | "edit-unchanged" | "edit-input"}`
+	| `guardian/${"bash-command" | "bash-usage" | "bash-check" | "policy-output" | "policy-publish"}`
 	| `tools/${"codemode" | "project-map"}`;
 
 /** One snapshot per run, including subsequent calls in the same tool loop. */

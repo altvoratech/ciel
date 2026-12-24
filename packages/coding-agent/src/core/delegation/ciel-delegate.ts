@@ -106,6 +106,7 @@ export function createDelegate(parent: () => AgentSession, create: typeof create
 		description:
 			"Run up to six independent read-only investigations, two at a time. Each starts with only its prompt and a subset of active built-in readers. Defaults per task: current model, 4 model turns, 4096 output tokens, 60 seconds. Request evidence with paths. Results follow input order.",
 		promptSnippet: "Delegate independent read-only investigations.",
+		promptGuidelines: ["Use ciel_delegate only for independent read-only investigations."],
 		parameters: schema,
 		exposure: "model-only",
 		executionMode: "sequential",

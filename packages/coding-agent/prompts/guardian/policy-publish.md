@@ -1,0 +1,1 @@
+The policy requires separate approval for each Git publication. Nothing ran. Only retry actions the user authorized, one per call, with the original repository, branch and flags. Stop if approval is incomplete or a call is blocked again.

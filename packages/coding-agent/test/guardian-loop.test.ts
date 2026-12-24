@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { bashFailure } from "../src/core/governance/bash-diagnostics.ts";
 import { bashInspection } from "../src/core/governance/guardian.ts";
+import { ReadCoverage } from "../src/core/governance/read-coverage.ts";
 import { ThinkingLoopDetector } from "../src/core/governance/thinking-loop.ts";
 
 function detected(text: string, size = 19) {
@@ -38,6 +40,68 @@ describe("thinking loop signals", () => {
 			Array.from({ length: words.length }, (_, j) => words[(i + j * ((i % 6) + 1)) % words.length]).join(" "),
 		);
 		expect(detected(lines.join("\n"))).toBe(true);
+	});
+});
+
+it("recognizes only silent exit 1 from a standalone search as no matches", () => {
+	const silent = "(no output)\n\nCommand exited with code 1";
+	for (const command of ["rg x", "grep -q needle file", `rg -n -o 'a|b|c' . -g '*.md'`, `grep -E "(a|b)" file`]) {
+		expect(bashFailure(command, silent)).toBe("empty");
+	}
+	for (const command of [
+		"rg x | false",
+		`rg 'a|b' | false`,
+		`rg "$(false)"`,
+		"rg x && false",
+		"rg x; false",
+		"rg x\nfalse",
+		"rg x 2>/dev/null",
+		"false",
+		undefined,
+	]) {
+		expect(bashFailure(command, silent)).toBeUndefined();
+	}
+	expect(bashFailure("rg x", "(no output)\n\nCommand exited with code 2")).toBeUndefined();
+	expect(bashFailure("rg x", "file: No such file or directory\n\nCommand exited with code 2")).toBe("paths");
+	expect(bashFailure("tool", "Uso: tool\n\nCommand exited with code 1")).toBe("bash-usage");
+	expect(bashFailure("ciel invalid", "ciel: Uso: ciel ...\n\nCommand exited with code 1")).toBe("bash-usage");
+	expect(bashFailure("npm run check", silent)).toBe("bash-check");
+	expect(bashFailure("npx --no-install prettier --list-different .", "file.ts\n\nCommand exited with code 1")).toBe(
+		"bash-check",
+	);
+	expect(bashFailure("npm install prettier", silent)).toBeUndefined();
+	expect(bashFailure("rg x", "Command exited with code 127\n\nCommand exited with code 1")).toBeUndefined();
+	expect(bashFailure("rg x", "Command timed out after 1 seconds")).toBeUndefined();
+});
+
+describe("recent read coverage", () => {
+	it.each(["3 more lines in file", "Showing lines 1-2 of 5", "Showing lines 1-2 of 5 (50KB limit)"])(
+		"does not count the continuation footer: %s",
+		(notice) => {
+			const coverage = new ReadCoverage();
+			const read = (offset: number, text: string) => coverage.observe({ path: "file", offset }, text, "/work");
+			expect(read(1, `a\nb\n\n[${notice}. Use offset=3 to continue.]`)).toBe(false);
+			expect(read(1, "a")).toBe(false);
+			expect(read(2, "b\n")).toBe(false);
+			expect(read(3, "\nd")).toBe(false);
+			expect(read(1, "a\nb")).toBe(false);
+			expect(read(2, "b\n\nd")).toBe(true);
+		},
+	);
+
+	it("invalidates all ranges on a changed line and does not mix files or count gaps", () => {
+		const coverage = new ReadCoverage();
+		const read = (offset: number, text: string, path = "file") => coverage.observe({ path, offset }, text, "/work");
+		expect(read(1, "a")).toBe(false);
+		expect(read(2, "b", "other")).toBe(false);
+		expect(read(3, "c")).toBe(false);
+		expect(read(1, "a")).toBe(false);
+		expect(read(1, "a\nb\nc")).toBe(false);
+		expect(read(2, "b")).toBe(false);
+		expect(read(2, "changed")).toBe(false);
+		expect(read(1, "a")).toBe(false);
+		expect(read(2, "changed")).toBe(false);
+		expect(read(1, "a\nchanged")).toBe(true);
 	});
 });
 

@@ -85,7 +85,7 @@ import {
 	resolveConfiguredModelHeaders,
 	validateExtensionProvider,
 } from "./providers/provider-composer.ts";
-import { withPersonalizedCatalog, withRemoteCatalog } from "./providers/remote-catalog-provider.ts";
+import { ModelsDevSource, withPersonalizedCatalog, withRemoteCatalog } from "./providers/remote-catalog-provider.ts";
 import {
 	createVirtualModel,
 	findLatestResponse,
@@ -229,7 +229,7 @@ export class ModelRuntime implements Models {
 			(modelsPath
 				? new FileModelsStore(options.modelsStorePath ?? join(dirname(modelsPath), "models-store.json"))
 				: new InMemoryCodingAgentModelsStore());
-		const builtinModelDataGeneratedAt = builtinProviderCatalog.getBuiltinModelDataGeneratedAt();
+		const catalog = new ModelsDevSource(options.catalogBaseUrl);
 		const ultraClient = getGoogleAiUltraClient();
 		const providers = [
 			...builtinProviderCatalog.builtinProviders(),
@@ -238,14 +238,10 @@ export class ModelRuntime implements Models {
 			if (provider.id === "radius") return provider;
 			// OpenRouter narrows the catalog to the models, limits and prices of the user's key.
 			if (provider.id === "openrouter") {
-				return withPersonalizedCatalog(
-					provider,
-					personalizeOpenRouterCatalog,
-					options.catalogBaseUrl,
-					builtinModelDataGeneratedAt,
-				);
+				return withPersonalizedCatalog(provider, personalizeOpenRouterCatalog);
 			}
-			return withRemoteCatalog(provider, options.catalogBaseUrl, builtinModelDataGeneratedAt);
+			if (provider.id === "vercel-ai-gateway" || provider.id === "nvidia") return provider;
+			return withRemoteCatalog(provider, catalog);
 		});
 		const runtime = new ModelRuntime(
 			credentials,

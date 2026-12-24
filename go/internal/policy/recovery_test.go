@@ -12,6 +12,7 @@ func TestRecoveryReasons(t *testing.T) {
 		{"build", "mv -n -t draft docs/guia.md", "target-directory", "directory last"},
 		{"build", "cp --target-directory=draft docs/guia.md", "target-directory", "directory last"},
 		{"build", "echo test > \"$dest\"", "escrita-alvo-dinamico", "literal destination"},
+		{"build", `for d in .; do git -C "$d" status; done`, "git-alvo-indireto", "explicit repository"},
 		{"ask", "ls", "modo", "declared readers"},
 	} {
 		c.Mode, c.Command = tc.mode, tc.command

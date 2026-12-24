@@ -6,6 +6,8 @@
 - `src/providers/<provider>.models.ts` and `src/models.generated.ts`: typed wrappers (committed)
 - with `--json-output <dir>`: the public catalog JSON served by pi.dev
 
+The Ciel session also uses [runtime.ts](runtime.ts) to normalize models.dev v2 metadata with these provider definitions. The JSON publication commands are separate from this runtime refresh.
+
 ## Layout
 
 | Path | Contents |

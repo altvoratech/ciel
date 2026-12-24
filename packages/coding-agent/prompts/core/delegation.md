@@ -1,0 +1,1 @@
+Investigate directly before delegating. Prefer handling small tasks and targeted edits yourself. Delegate substantial independent work or investigations whose reading would crowd out the current context.

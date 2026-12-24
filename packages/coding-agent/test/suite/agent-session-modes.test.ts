@@ -284,7 +284,11 @@ describe("Ciel modes", () => {
 		const identified = tasks.map((task, i) => ({ ...task, id: i + 1 }));
 		expect(first.result.details).toMatchObject({ revision: 1, lastId: 2, tasks: identified });
 		expect(JSON.parse(getMessageText(first.result))).toEqual({ revision: 1, tasks: identified });
-		const reminder = () => getCurrentSystemMessage(h.session.messages)?.sections?.["ciel-tasks"];
+		const reminder = () => {
+			expect(getCurrentSystemMessage(h.session.messages)?.sections).not.toHaveProperty("ciel-tasks");
+			const latest = h.session.messages.findLast((m) => m.role === "custom" && m.customType === "ciel-tasks");
+			return getMessageText(latest).match(/Task revision .*/)?.[0];
+		};
 		expect(reminder()).toContain("#2 in_progress");
 		expect(reminder()).not.toContain("Comparar");
 		const widgetLines = () => {
@@ -348,7 +352,10 @@ describe("Ciel modes", () => {
 		h = await createHarness({ sessionManager: manager, initialActiveToolNames: ["tasklist"] });
 		const read = await invoke("tasklist", {});
 		expect(read.result.details).toMatchObject({ revision: 1, tasks: [{ id: 1, content, status: "blocked" }] });
-		expect(h.session.systemPrompt).toContain("#1 blocked");
+		expect(h.session.systemPrompt).not.toContain("#1 blocked");
+		const snapshot = h.session.messages.findLast((m) => m.role === "custom" && m.customType === "ciel-tasks");
+		expect(getMessageText(snapshot)).toContain("#1 blocked");
+		expect(getMessageText(snapshot)).not.toContain(content);
 		expect(h.session.systemPrompt).not.toContain(content);
 		const resumed = await invoke("tasklist", { revision: 1, tasks: [{ id: 1, content, status: "in_progress" }] });
 		expect(resumed.result.details).toMatchObject({ revision: 2, tasks: [{ id: 1, status: "in_progress" }] });
@@ -891,63 +898,89 @@ describe("Ciel modes", () => {
 		expect(observed[2]).toBe(observed[0]);
 	});
 
-	it.each([7, 15])("indexes %i skills by default and resolves paths on demand", async (size) => {
-		vi.stubEnv("CIEL_SKILLS_MODE", undefined);
-		const loader = createTestResourceLoader();
-		const skills = Array.from({ length: size }, (_, i) => ({
-			name: i === 0 ? "private" : i === 1 ? "security" : `guide-${i}`,
-			description: i === 3 ? "Compare wrappers.\nUseful for <Button> migrations." : "security guidelines",
-			filePath: join(home, `${i}.md`),
-			baseDir: home,
-			disableModelInvocation: i === 0,
-			sourceInfo: createSyntheticSourceInfo("test", { source: "test" }),
-		}));
-		loader.getSkills = () => ({ skills, diagnostics: [] });
-		h = await createHarness({ resourceLoader: loader });
-		await h.session.prompt("/plan");
-		const { result, tools } = await invoke("ciel_skill_search", { query: "segurança" });
-		expect(tools).toEqual(["read", "grep", "find", "ls", "ciel_skill_search"]);
-		// The name match leaves out skills that only mention the word in their description.
-		const found = JSON.parse(getMessageText(result));
-		expect(found).toEqual([expect.objectContaining({ name: "security", path: skills[1].filePath })]);
-		const broad = JSON.parse(getMessageText((await invoke("ciel_skill_search", { query: "guidelines" })).result));
-		expect(broad).toHaveLength(5);
-		expect(getMessageText(result)).not.toContain("private");
-		const sections = getCurrentSystemMessage(h.session.messages)?.sections;
-		const index = sections?.["ciel-skills"];
-		expect(index).toContain("not requirements");
-		expect(index).toContain("- guide-3: Compare wrappers. Useful for &lt;Button&gt; migrations.");
-		expect(index).toContain(`- guide-${size - 1}: security guidelines`);
-		expect(index).not.toContain("private");
-		expect(index).not.toContain(home);
-		expect(sections?.skills).toBeFalsy();
-		expect(sections?.tools).toContain("- ciel_skill_search:");
-		vi.stubEnv("CIEL_SKILLS_MODE", "index");
-		h.setResponses([fauxAssistantMessage("done")]);
-		await h.session.prompt("guide-2");
-		expect(getCurrentSystemMessage(h.session.messages)?.sections?.["ciel-skills"]).toBe(index);
+	it.each([7, 15])(
+		"suggests from %i skills without changing the prefix and resolves paths on demand",
+		async (size) => {
+			vi.stubEnv("CIEL_SKILLS_MODE", undefined);
+			const loader = createTestResourceLoader();
+			const skills = Array.from({ length: size }, (_, i) => ({
+				name: i === 0 ? "private" : i === 1 ? "security" : `guide-${i}`,
+				description: i === 3 ? "Compare wrappers.\nUseful for <Button> migrations." : "security guidelines",
+				filePath: join(home, `${i}.md`),
+				baseDir: home,
+				disableModelInvocation: i === 0,
+				sourceInfo: createSyntheticSourceInfo("test", { source: "test" }),
+			}));
+			loader.getSkills = () => ({ skills, diagnostics: [] });
+			h = await createHarness({ resourceLoader: loader });
+			await h.session.prompt("/plan");
+			const { result, tools } = await invoke("ciel_skill_search", { query: "segurança" });
+			expect(tools).toEqual(["read", "grep", "find", "ls", "ciel_skill_search"]);
+			// The name match leaves out skills that only mention the word in their description.
+			const found = JSON.parse(getMessageText(result));
+			expect(found).toEqual([expect.objectContaining({ name: "security", path: skills[1].filePath })]);
+			const broad = JSON.parse(getMessageText((await invoke("ciel_skill_search", { query: "guidelines" })).result));
+			expect(broad).toHaveLength(5);
+			expect(getMessageText(result)).not.toContain("private");
+			const prefix = getCurrentSystemMessage(h.session.messages)?.sections;
+			expect(prefix?.["ciel-skills"]).toContain("ciel_skill_search");
+			expect(prefix?.["ciel-skills"]).not.toContain("guide-3");
+			const suggestions = () =>
+				h.session.messages.flatMap((m) =>
+					m.role === "custom" && m.customType === "ciel-skill-suggestions" && !m.display ? [m.content] : [],
+				);
+			expect(suggestions()).toEqual([]);
+			h.setResponses(Array.from({ length: 5 }, () => fauxAssistantMessage("done")));
+			await h.session.prompt("revise a segurança");
+			expect(suggestions()).toHaveLength(1);
+			expect(suggestions()[0]).toContain("- security:");
+			expect(suggestions()[0]).not.toContain(home);
+			await h.session.prompt("segurança");
+			expect(suggestions()).toHaveLength(1);
+			await h.session.prompt("guide-3");
+			expect(suggestions()[1]).toContain("Compare wrappers. Useful for &lt;Button&gt; migrations.");
+			await h.session.prompt("private");
+			expect(suggestions()).toHaveLength(2);
+			await h.session.prompt("guide-2 guide-3 guide-4 guide-5");
+			expect(String(suggestions()[2]).match(/^- guide-/gm)).toHaveLength(3);
+			expect(getCurrentSystemMessage(h.session.messages)?.sections).toEqual(prefix);
 
-		vi.stubEnv("CIEL_SKILLS_MODE", "compact");
-		h.setResponses([fauxAssistantMessage("done"), fauxAssistantMessage("done")]);
-		await h.session.prompt("go");
-		const compact = getCurrentSystemMessage(h.session.messages)?.sections;
-		expect(compact?.skills).toBeFalsy();
-		expect(compact?.["ciel-skills"]).toContain("ciel_skill_search");
-		expect(compact?.["ciel-skills"]).not.toContain("guide-3");
-		await h.session.prompt("guide-2");
-		const mentioned = getCurrentSystemMessage(h.session.messages)?.sections;
-		expect(mentioned?.skills).toContain("guide-2");
-		expect(mentioned?.skills).not.toContain("guide-3");
+			vi.stubEnv("CIEL_SKILLS_MODE", "index");
+			h.setResponses([fauxAssistantMessage("done")]);
+			await h.session.prompt("guide-2");
+			const sections = getCurrentSystemMessage(h.session.messages)?.sections;
+			const index = sections?.["ciel-skills"];
+			expect(index).toContain("not requirements");
+			expect(index).toContain("- guide-3: Compare wrappers. Useful for &lt;Button&gt; migrations.");
+			expect(index).toContain(`- guide-${size - 1}: security guidelines`);
+			expect(index).not.toContain("private");
+			expect(index).not.toContain(home);
+			expect(sections?.skills).toBeFalsy();
+			expect(sections?.tools).toContain("- ciel_skill_search:");
+			expect(suggestions()).toHaveLength(3);
 
-		vi.stubEnv("CIEL_SKILLS_MODE", "native");
-		h.setResponses([fauxAssistantMessage("done")]);
-		await h.session.prompt("go");
-		const native = getCurrentSystemMessage(h.session.messages)?.sections;
-		expect(native?.skills).toContain("guide-3");
-		expect(native?.skills).toContain(skills[3].filePath);
-		expect(native?.skills).not.toContain("private");
-		expect(native?.["ciel-skills"]).toBeFalsy();
-	});
+			vi.stubEnv("CIEL_SKILLS_MODE", "compact");
+			h.setResponses([fauxAssistantMessage("done"), fauxAssistantMessage("done")]);
+			await h.session.prompt("go");
+			const compact = getCurrentSystemMessage(h.session.messages)?.sections;
+			expect(compact?.skills).toBeFalsy();
+			expect(compact?.["ciel-skills"]).toContain("ciel_skill_search");
+			expect(compact?.["ciel-skills"]).not.toContain("guide-3");
+			await h.session.prompt("guide-2");
+			const mentioned = getCurrentSystemMessage(h.session.messages)?.sections;
+			expect(mentioned?.skills).toContain("guide-2");
+			expect(mentioned?.skills).not.toContain("guide-3");
+
+			vi.stubEnv("CIEL_SKILLS_MODE", "native");
+			h.setResponses([fauxAssistantMessage("done")]);
+			await h.session.prompt("go");
+			const native = getCurrentSystemMessage(h.session.messages)?.sections;
+			expect(native?.skills).toContain("guide-3");
+			expect(native?.skills).toContain(skills[3].filePath);
+			expect(native?.skills).not.toContain("private");
+			expect(native?.["ciel-skills"]).toBeFalsy();
+		},
+	);
 
 	it("handles /plans and /plans open locally in AgentSession and respects defaultTools for ciel_skill_search", async () => {
 		const skillDir = join(home, "skills");

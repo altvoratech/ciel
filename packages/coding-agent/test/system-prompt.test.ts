@@ -156,6 +156,13 @@ describe("buildSystemPrompt", () => {
 			expect(prompt).toContain(expected);
 		});
 
+		test("shares delegation rules only across declared delegates", () => {
+			const selectedTools = ["ciel_delegate", "subagent"];
+			const options = { cwd: "/tmp", selectedTools };
+			expect(buildSystemPrompt(options).match(/When delegating/g)).toHaveLength(1);
+			expect(buildSystemPrompt({ ...options, hiddenTools: selectedTools })).not.toContain("When delegating");
+		});
+
 		test("instructs models to resolve Ciel docs and examples under absolute base paths", () => {
 			const prompt = buildSystemPrompt({
 				contextFiles: [],
@@ -163,9 +170,12 @@ describe("buildSystemPrompt", () => {
 				cwd: process.cwd(),
 			});
 
-			expect(prompt).toContain(`guides in ${getDocsPath()} (extensions,`);
+			expect(prompt).toContain("questions about Ciel itself or changes to its harness");
+			expect(prompt).toContain(`Guides: ${getDocsPath()} (extensions,`);
 			expect(prompt).toContain("environment-variables, mcp, codemode");
-			expect(prompt).toContain("Resolve docs/... and examples/... there, not in the working directory.");
+			expect(prompt).toContain(
+				"Resolve docs/... and examples/... against their respective directories, not the working directory.",
+			);
 			expect(prompt).toContain("Before changing the harness, read the relevant guides and examples in full.");
 		});
 	});

@@ -3,7 +3,7 @@ import { type Api, clampThinkingLevel, type Model, type ModelThinkingLevel } fro
 import { streamSimple } from "@earendil-works/pi-ai/compat";
 import { builtinProviders } from "@earendil-works/pi-ai/providers/all";
 import { describe, expect, it, vi } from "vitest";
-import { withRemoteCatalog } from "../src/core/models/providers/remote-catalog-provider.ts";
+import { ModelsDevSource, withRemoteCatalog } from "../src/core/models/providers/remote-catalog-provider.ts";
 
 async function payload(model: Model<Api>, level: ModelThinkingLevel) {
 	const reasoning = clampThinkingLevel(model, level);
@@ -89,7 +89,7 @@ describe("Qwen Token Plan (Ciel runtime)", () => {
 		const stored = { ...base.getModels().find((m) => m.id === "glm-5.2")!, id: "glm-5.4", name: "stored" };
 		await provider.refreshModels?.({
 			credential: { type: "api_key" },
-			stored: { models: [stored] },
+			stored: { models: [stored], source: new ModelsDevSource().url },
 			allowNetwork: false,
 			signal: new AbortController().signal,
 			publish: async (publication) => {

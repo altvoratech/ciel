@@ -517,7 +517,7 @@ ${chalk.bold("Environment Variables:")}
   ${ENV_SESSION_DIR.padEnd(32)} - Session storage directory (overridden by --session-dir)
   CIEL_PACKAGE_DIR                 - Override package directory (for Nix/Guix store paths)
   CIEL_OFFLINE                     - Disable startup network operations when set to 1/true/yes
-  CIEL_SKILLS_MODE                 - Skill catalog in the prompt: index (default), compact, native
+  CIEL_SKILLS_MODE                 - Skill discovery: contextual (default), index, compact, native
   CIEL_VERSION_URL                 - URL of a trusted Ciel release manifest (no default)
   CIEL_SKIP_VERSION_CHECK          - Skip automatic release checks
   CIEL_SELF_UPDATE_COMMAND          - Custom update command ({packageName}, {version}, {installSpec})
